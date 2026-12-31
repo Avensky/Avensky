@@ -1,11 +1,11 @@
-import { Box3, Line3, Vector3 } from 'three';
+import { Box3, Line3, Matrix4, Vector3 } from 'three';
 import { ExtendedTriangle, MeshBVH } from 'three-mesh-bvh';
 import { prepareSupra98VarisKitCandidate } from '../src/vehicles/tools/supra98VarisKit.ts';
 
 // Review-only. Audit the existing runtime preview transform over the actual
 // complete stock and mounted hatch, not a second estimated hinge or an export.
 // Source coordinates use the separately authored 1.25 A80 scale.
-const MM = 1250, MIN_SEGMENT_MM = .5;
+const MM = 1250, MIN_SEGMENT_MM = .5, SEATED_MAX_DEG = 5;
 const shared = ['boot_ok001','stiv_r34_tailgateglass','boot_ok001_1','boot_ok001_3','boot_ok001_4'];
 const stockNames = ['boot_ok001_2','bonnet_ok001_2',...shared];
 const fittedNames = ['varis-hatch-shell','factory-lamp-flange','factory-retained-trim','lamp-mount-left','lamp-mount-right'];
@@ -51,12 +51,31 @@ function crossings(moving,stationary) {
   }
   return {count,maxSegmentMm};
 }
-function surfaceRows(root,objects,stationary) {
+const identity=new Matrix4();
+function boxGap(a,b){
+  return Math.hypot(...['x','y','z'].map(k=>Math.max(0,a.min[k]-b.max[k],b.min[k]-a.max[k])));
+}
+// An exact triangle-distance query at a pose. A bounded search returning
+// no nearer surface certifies the requested distance bound for this pair;
+// it does not establish closed-volume or native collision behavior.
+function probeSeparation(g,fixed,threshold) {
+  if(boxGap(g.boundingBox,fixed.geometry.boundingBox)>=threshold)return;
+  fixed.bvh??=new MeshBVH(fixed.geometry,{indirect:true});
+  g.boundsTree??=new MeshBVH(g,{indirect:true});
+  const h=fixed.bvh.closestPointToGeometry(g,identity,{},null,0,threshold);
+  if(h&&h.distance<threshold)return h.distance*MM;
+}
+function surfaceRows(root,objects,stationary,probe,measureSegments=true) {
   const out=new Map();
   for(const [mesh,role] of objects){
     const g=geometryInRoot(root,mesh);
     try {
       for(const fixed of stationary) {
+        if(probe){
+          const distanceMm=probeSeparation(g,fixed,probe.threshold);
+          if(distanceMm!==undefined)probe.near.push({moving:role,fixed:fixed.name,distanceMm});
+        }
+        if(!measureSegments)continue;
         const h=crossings(g,fixed);if(!h.count)continue;
         const key=JSON.stringify([role,fixed.id]);
         const old=out.get(key)??{moving:role,fixed:fixed.name,fixedId:fixed.id,count:0,maxSegmentMm:0};
@@ -83,12 +102,12 @@ function local(root,o){return root.matrixWorld.clone().invert().multiply(o.matri
  * Segment length is not penetration depth; point, coplanar and sub-.5 mm
  * contacts are not counted. An inherited intersection remains an open hold.
  */
-export function auditSupra98HatchMotion(factory,kit,{stepDegrees=1,maxDegrees=80}={}){
-  if(!Number.isInteger(stepDegrees)||stepDegrees<1||stepDegrees>10||!Number.isInteger(maxDegrees)||
+export function auditSupra98HatchMotion(factory,kit,{stepDegrees=1,maxDegrees=80,verifySurfaceBounds=stepDegrees<=.25}={}){
+  if(typeof verifySurfaceBounds!=='boolean'||![.03125,.0625,.125,.25,.5,1,2,4,5,10].includes(stepDegrees)||!Number.isInteger(maxDegrees)||
     maxDegrees<0||maxDegrees>80||maxDegrees%stepDegrees)throw new Error('Invalid hatch audit angle range');
   factory.updateWorldMatrix(true,true);
   const source=stockNames.map(name=>findMesh(factory,name)),stockSet=new Set(source);
-  const stationary=[];
+  const stationary=[],hoodFixed=[];
   let control;
   try{
     // Keep individual fixed meshes separate even if imported names repeat.
@@ -98,14 +117,25 @@ export function auditSupra98HatchMotion(factory,kit,{stepDegrees=1,maxDegrees=80
     control=prepareSupra98VarisKitCandidate(factory,kit);
     control.select('varis-shallow-clean');
     const additions=fittedNames.map(n=>findMesh(factory,n)),hood=hoodNames.map(n=>findMesh(factory,n));
+    // The candidate hood is held at rest throughout; cache the actual
+    // additional surfaces instead of rebuilding their BVHs at each pose.
+    for(const [i,m] of hood.entries())hoodFixed.push({id:stationary.length+i,name:m.name,geometry:geometryInRoot(factory,m)});
+    const candidateFixed=[...stationary,...hoodFixed];
     const stock=source.map((m,i)=>[m,i===0?'outer':i===1?'stock-badge':m.name]);
     const candidate=[...additions.map(m=>[m,'outer']),...source.slice(2).map(m=>[m,m.name])];
     const all=[...source,...additions],rest=all.map(m=>local(factory,m)),hingeRest=rest[0].clone();
-    const motion=[],glass=findMesh(factory,'stiv_r34_tailgateglass'),glassRest=geometryInRoot(factory,glass);
+    const restBounds=new Box3();
+    for(const m of all){const g=geometryInRoot(factory,m);try{restBounds.union(g.boundingBox);}finally{g.dispose();}}
+    const motion=[],reverseSamples=new Map(),glass=findMesh(factory,'stiv_r34_tailgateglass'),glassRest=geometryInRoot(factory,glass);
     let tail;
     try{const a=glassRest.attributes.position;tail=vector(a,0);for(let i=1;i<a.count;i++){const x=vector(a,i);if(x.z<tail.z)tail=x;}}
     finally{glassRest.dispose();}
-    let previousLift=-Infinity;
+    let previousLift=-Infinity,openAxis,openRadius,cellBound;
+    // The exact corrected preview is a single fixed X-axis rotation. For
+    // a sample cell, any point can travel at most 2 r sin(half-step/2);
+    // a distance larger than that bound proves no triangle intersection
+    // within that cell. Validate that the observed pose really uses the
+    // same axis before trusting this conservative surface-only bound.
     for(let deg=0;deg<=maxDegrees;deg+=stepDegrees){
       control.setPreviewPose(0,deg);
       const transform=local(factory,source[0]).multiply(hingeRest.clone().invert());
@@ -113,27 +143,106 @@ export function auditSupra98HatchMotion(factory,kit,{stepDegrees=1,maxDegrees=80
         throw new Error('A80 hatch components do not share a rigid pose');
       const liftMm=(tail.clone().applyMatrix4(transform).y-tail.y)*MM;
       if(liftMm<previousLift-1e-4)throw new Error('A80 opening reverses rear glass lift');previousLift=liftMm;
-      const base=surfaceRows(factory,stock,stationary),next=surfaceRows(factory,candidate,stationary);
-      // Candidate hood is held at rest. Check it too; it is not part of the
-      // stock stationary geometry and must not intersect the moving hatch.
-      const extraFixed=[];
-      try{
-        for(const [i,m] of hood.entries())extraFixed.push({id:stationary.length+i,name:m.name,geometry:geometryInRoot(factory,m)});
-        for(const [k,v] of surfaceRows(factory,candidate,extraFixed))next.set(k,v);
+      let stockProbe,candidateProbe;
+      if(deg>=SEATED_MAX_DEG&&verifySurfaceBounds){
+        const a=deg*Math.PI/180,c=1-Math.cos(a),s=Math.sin(a),den=c*c+s*s,
+          t=new Vector3().setFromMatrixPosition(transform);
+        if(!openAxis){
+          openAxis=new Vector3(0,(c*t.y-s*t.z)/den,(s*t.y+c*t.z)/den);
+          openRadius=Math.hypot(Math.max(Math.abs(restBounds.min.y-openAxis.y),Math.abs(restBounds.max.y-openAxis.y)),
+            Math.max(Math.abs(restBounds.min.z-openAxis.z),Math.abs(restBounds.max.z-openAxis.z)));
+          cellBound=2*openRadius*Math.sin(stepDegrees*Math.PI/180/4)+.1/MM;
+        }
+        const expected=new Matrix4().makeTranslation(0,openAxis.y,openAxis.z).multiply(new Matrix4().makeRotationX(a))
+          .multiply(new Matrix4().makeTranslation(0,-openAxis.y,-openAxis.z));
+        if(!matrixNear(transform,expected))throw new Error('A80 fixed open rotation axis changed');
+        stockProbe={threshold:cellBound,near:[]};candidateProbe={threshold:cellBound,near:[]};
       }
-      finally{for(const e of extraFixed)e.geometry.dispose();}
+      if([0,5,40,80].includes(deg))reverseSamples.set(deg,all.map(m=>local(factory,m)));
+      const base=surfaceRows(factory,stock,stationary,stockProbe),next=surfaceRows(factory,candidate,candidateFixed,candidateProbe);
       const changes=delta(base,next);
-      motion.push({degrees:deg,liftMm,stock:[...base.values()],candidate:[...next.values()],changes});
+      motion.push({degrees:deg,liftMm,stock:[...base.values()],candidate:[...next.values()],changes,
+        ...(stockProbe?{surfaceBound:{stockNear:stockProbe.near,candidateNear:candidateProbe.near}}:{})});
+    }
+    // Refine only sample cells whose conservative distance bound was not
+    // established. The original pose receipt is retained; each subdivision
+    // uses a fresh exact distance query with the smaller movement bound.
+    let stockRefinedCells=0,candidateRefinedCells=0,refinementQueries=0,refinementPointNear=0;
+    function certifyInterval(objects,fixed,lo,hi,depth){
+      if(hi===lo)return false;
+      const deg=(lo+hi)/2,a=deg*Math.PI/180;
+      control.setPreviewPose(0,deg);
+      const transform=local(factory,source[0]).multiply(hingeRest.clone().invert()),
+        expected=new Matrix4().makeTranslation(0,openAxis.y,openAxis.z).multiply(new Matrix4().makeRotationX(a))
+        .multiply(new Matrix4().makeTranslation(0,-openAxis.y,-openAxis.z));
+      if(!matrixNear(transform,expected)||!all.every((m,i)=>matrixNear(local(factory,m),transform.clone().multiply(rest[i]))))
+        throw new Error('A80 refinement changed rigid motion');
+      const probe={threshold:2*openRadius*Math.sin((hi-lo)*Math.PI/180/4)+.1/MM,near:[]};
+      refinementQueries++;surfaceRows(factory,objects,fixed,probe,false);
+      if(!probe.near.length)return true;
+      if(probe.near.some(n=>n.distanceMm<=.1)){refinementPointNear++;return false;}
+      if(depth===0)return false;
+      const left=certifyInterval(objects,fixed,lo,deg,depth-1),right=certifyInterval(objects,fixed,deg,hi,depth-1);
+      return left&&right;
+    }
+    for(const x of motion.filter(x=>x.surfaceBound)){
+      const lo=Math.max(SEATED_MAX_DEG,x.degrees-stepDegrees/2),hi=Math.min(maxDegrees,x.degrees+stepDegrees/2);
+      if(hi<=lo)continue;
+      const mid=(lo+hi)/2;
+      const refine=(objects,fixed)=>{
+        const left=certifyInterval(objects,fixed,lo,mid,2),right=certifyInterval(objects,fixed,mid,hi,2);
+        return left&&right;
+      };
+      if(x.surfaceBound.stockNear.length&&refine(stock,stationary))stockRefinedCells++;
+      if(x.surfaceBound.candidateNear.length&&refine(candidate,candidateFixed))candidateRefinedCells++;
+    }
+    for(const [deg,matrices] of [...reverseSamples.entries()].reverse()){
+      control.setPreviewPose(0,deg);
+      if(!all.every((m,i)=>matrixNear(local(factory,m),matrices[i])))throw new Error('A80 reverse pose differs from opening');
     }
     control.setPreviewPose(0,0);
     if(!all.every((m,i)=>matrixNear(local(factory,m),rest[i])))throw new Error('A80 hatch failed to restore exact rest');
     const stockContactAngles=motion.filter(x=>x.stock.length).length,candidateContactAngles=motion.filter(x=>x.candidate.length).length;
     const pairChanges=motion.flatMap(x=>x.changes.map(c=>({degrees:x.degrees,...c})));
-    return {status:candidateContactAngles?'held-sampled-contact':'sampled-no-segment-contact-not-runtime-clearance',
+    // The closed source has inherited overlapping meshes. They remain a hold
+    // for physical certification, but must not create a new pair or worse
+    // segment as the hatch unseats. After five degrees require no measured
+    // segment for either complete assembly, not merely relative parity.
+    const seat=motion[0], seatedChanges=[];let maxSeatedSegmentIncreaseMm=0;
+    const key=c=>JSON.stringify([c.moving,c.fixedId]);
+    for(const x of motion.filter(x=>x.degrees<SEATED_MAX_DEG)){
+      for(const variant of ['stock','candidate']){
+        const baseline=new Map(seat[variant].map(c=>[key(c),c]));
+        for(const current of x[variant]){
+          const original=baseline.get(key(current));
+          maxSeatedSegmentIncreaseMm=Math.max(maxSeatedSegmentIncreaseMm,current.maxSegmentMm-(original?.maxSegmentMm??0));
+          if(!original||current.maxSegmentMm>original.maxSegmentMm+1)
+            seatedChanges.push({degrees:x.degrees,variant,...current,closedMaxSegmentMm:original?.maxSegmentMm??0});
+        }
+      }
+    }
+    const stockOpenContactAngles=motion.filter(x=>x.degrees>=SEATED_MAX_DEG&&x.stock.length).length,
+      candidateOpenContactAngles=motion.filter(x=>x.degrees>=SEATED_MAX_DEG&&x.candidate.length).length;
+    const openProbes=motion.filter(x=>x.surfaceBound),
+      stockDirectBoundCells=openProbes.filter(x=>!x.surfaceBound.stockNear.length).length,
+      candidateDirectBoundCells=openProbes.filter(x=>!x.surfaceBound.candidateNear.length).length,
+      stockPointNearAngles=openProbes.filter(x=>x.surfaceBound.stockNear.some(n=>n.distanceMm<=.1)).length,
+      candidatePointNearAngles=openProbes.filter(x=>x.surfaceBound.candidateNear.some(n=>n.distanceMm<=.1)).length;
+    const correctedOpenRange=stepDegrees<=1&&maxDegrees===80&&!stockOpenContactAngles&&!candidateOpenContactAngles&&!stockPointNearAngles&&!candidatePointNearAngles&&!refinementPointNear;
+    // Report a clear open range separately from the remaining closed-seat
+    // hold. Never treat either as a live/physical admission decision.
+    return {status:correctedOpenRange?(seatedChanges.length?'sampled-open-range-clear-closed-seat-growth-held':'sampled-open-range-clear-closed-seat-held'):
+      candidateContactAngles||stockContactAngles?'held-sampled-contact':'sampled-no-segment-contact-not-runtime-clearance',
+      seatReleaseDegrees:SEATED_MAX_DEG,stockOpenContactAngles,candidateOpenContactAngles,maxSeatedSegmentIncreaseMm,seatedChanges,
+      surfaceBoundOpenCells:openProbes.length,stockDirectBoundCells,candidateDirectBoundCells,
+      stockBoundCells:stockDirectBoundCells+stockRefinedCells,candidateBoundCells:candidateDirectBoundCells+candidateRefinedCells,
+      stockRefinedCells,candidateRefinedCells,refinementQueries,refinementPointNear,
+      stockPointNearAngles,candidatePointNearAngles,cellMovementBoundMm:cellBound===undefined?null:cellBound*MM,
+      reverseCheckedPoses:reverseSamples.size,
       samples:motion.length,stepDegrees,stockContactAngles,candidateContactAngles,
       newPairAngles:motion.filter(x=>x.changes.some(c=>c.kind==='new-pair')).length,
       raisedSegmentAngles:motion.filter(x=>x.changes.some(c=>c.kind==='raised-segment')).length,
       movingStockMeshes:stock.length,movingCandidateMeshes:candidate.length,stationaryMeshes:stationary.length,
       rearGlassLiftMm:motion.at(-1).liftMm,pairChanges,motion};
-  }finally{control?.dispose();for(const item of stationary)item.geometry.dispose();}
+  }finally{control?.dispose();for(const item of [...stationary,...hoodFixed])item.geometry.dispose();}
 }

@@ -12,7 +12,7 @@ import {buildSupra98VarisKitDocument} from '../scripts/supra98-varis-fit.mjs';
 import {prepareSupra98VarisKitCandidate} from '../src/vehicles/tools/supra98VarisKit.ts';
 import {bindSupra98Lights,fitSupra98Surfaces} from '../src/vehicles/tools/supra98Surfaces.ts';
 import {createRoadParts} from '../src/vehicles/damage/roadParts.ts';
-const {SUPRA_BASE_GLB,SUPRA_VARIS_GLB,SUPRA_KIT_OUT}=process.env;
+const {SUPRA_BASE_GLB,SUPRA_VARIS_GLB,SUPRA_KIT_GLB,SUPRA_KIT_OUT}=process.env;
 const names=['varis-hatch-shell','factory-lamp-flange','factory-retained-trim','lamp-mount-left','lamp-mount-right','varis-hood-paint','varis-hood-carbon'];
 const sameMatrix=(a,b)=>a.elements.every((x,i)=>Math.abs(x-b.elements[i])<1e-6);
 function snapshot(root){const rows=[];root.traverse(o=>{if(o.isMesh)rows.push({o,parent:o.parent,matrix:o.matrix.clone(),auto:o.matrixAutoUpdate,material:o.material,visible:o.visible,geometry:o.geometry});});return rows;}
@@ -32,15 +32,24 @@ test('combined adapter refuses unknown or unverified candidate without modifying
   const root=new Group(),kit=new Group();assert.throws(()=>prepareSupra98VarisKitCandidate(root,kit),/Unknown A80 private kit/);assert.equal(root.children.length,0);
 });
 
-test('actual private seven-piece build is deterministic, mounted atomically, isolated, paintable and restores exact stock with active brake/reverse circuit',{
-  skip:!SUPRA_BASE_GLB||!SUPRA_VARIS_GLB?'requires both approved private objects':false
+test('actual private seven-piece kit is pinned, mounted atomically, isolated, paintable and restores exact stock with active brake/reverse circuit',{
+  skip:!SUPRA_BASE_GLB||(!SUPRA_KIT_GLB&&!SUPRA_VARIS_GLB)?'requires stock and verified kit or approved donor':false
 },async()=>{
-  const [baseBytes,varisBytes]=await Promise.all([readFile(SUPRA_BASE_GLB),readFile(SUPRA_VARIS_GLB)]),
-    [factory,donor]=await Promise.all([baseBytes,varisBytes].map(async b=>(await loadVehicleGeometry(b)).scene));
+  const baseBytes=await readFile(SUPRA_BASE_GLB),factory=(await loadVehicleGeometry(baseBytes)).scene;
+  const stockPins=JSON.parse(await readFile(new URL('../scripts/staging-migrated-vehicles.json',import.meta.url),'utf8'));
+  const stockPin=stockPins.find(p=>p.url==='/models/vehicles/land/sports-cars/supra-1998/model.glb');
+  assert.equal(baseBytes.byteLength,stockPin.size);assert.equal(createHash('sha256').update(baseBytes).digest('hex'),stockPin.sha256);
   await MeshoptDecoder.ready;const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'draco3d.decoder':await draco.createDecoderModule(),'meshopt.decoder':MeshoptDecoder});
-  const [baseDoc,varisDoc]=await Promise.all([baseBytes,varisBytes].map(b=>io.readBinary(b)));
-  const doc=await buildSupra98VarisKitDocument(baseDoc,varisDoc,factory,donor),bytes=await io.writeBinary(doc),
-    repeat=await io.writeBinary(await buildSupra98VarisKitDocument(baseDoc,varisDoc,factory,donor));assert.deepEqual(bytes,repeat);
+  // Reuse the exact already verified immutable candidate for motion-only
+  // regressions. A donor input still exercises the deterministic rebuild.
+  let bytes;
+  if(SUPRA_VARIS_GLB){
+    const varisBytes=await readFile(SUPRA_VARIS_GLB),donor=(await loadVehicleGeometry(varisBytes)).scene;
+    const [baseDoc,varisDoc]=await Promise.all([baseBytes,varisBytes].map(b=>io.readBinary(b)));
+    bytes=await io.writeBinary(await buildSupra98VarisKitDocument(baseDoc,varisDoc,factory,donor));
+    const repeat=await io.writeBinary(await buildSupra98VarisKitDocument(baseDoc,varisDoc,factory,donor));assert.deepEqual(bytes,repeat);
+    if(SUPRA_KIT_GLB)assert.deepEqual(Buffer.from(bytes),await readFile(SUPRA_KIT_GLB));
+  }else bytes=await readFile(SUPRA_KIT_GLB);
   const reread=await io.readBinary(bytes),r=reread.getRoot(),nodes=r.listScenes()[0].listChildren();
   assert.deepEqual(nodes.map(n=>n.getName()),names);assert.equal(r.listMaterials().length,4);
   assert.equal(r.getExtras().hood.profile,'shallow');assert.equal(r.getExtras().activation,'held-until-runtime-and-private-publication-verified');

@@ -4,25 +4,27 @@ import {
   MeshStandardMaterial, ShaderLib, RepeatWrapping, LinearMipmapLinearFilter, NoColorSpace,
 } from "three";
 import { detailPalmMaterials } from "../src/world/palmMaterials.ts";
+import { bayColors, bayEmission, signalLayers } from "../src/world/bayColors.ts";
+
+function compile(mat) {
+  const {vertexShader, fragmentShader}=ShaderLib.standard;
+  const shader={vertexShader, fragmentShader, uniforms:{}};
+  mat.onBeforeCompile(shader,{});
+  return shader;
+}
 
 function shaders() {
   const mats=Array.from({length:24},()=>new MeshStandardMaterial());
   const hooks=mats.map(m=>m.onBeforeCompile);
   const release=detailPalmMaterials(mats);
-  function compile(mat) {
-    const {vertexShader, fragmentShader}=ShaderLib.standard;
-    const shader={vertexShader, fragmentShader, uniforms:{}};
-    mat.onBeforeCompile(shader,{});
-    return shader;
-  }
   const road=compile(mats[1]), cement=compile(mats[6]);
   return { mats, hooks, road, cement, soil: [compile(mats[4]), compile(mats[9])], release, tile:road.uniforms.palmGrain.value };
 }
 
-test("Palm textures follow transformed road, concrete and soil surfaces, preserving paint and other layers",()=>{
+test("Palm textures follow transformed surfaces, preserving paint and other layers",()=>{
   const {mats,hooks,road,cement,release,tile}=shaders();
   mats.forEach((mat,i)=>{
-    if (![1,4,6,9].includes(i)) assert.equal(mat.onBeforeCompile,hooks[i]);
+    if (![1,4,6,7,9,14].includes(i)) assert.equal(mat.onBeforeCompile,hooks[i]);
   });
   assert.notEqual(mats[1].customProgramCacheKey(),mats[6].customProgramCacheKey());
   for (const shader of [road,cement]) {
@@ -40,6 +42,34 @@ test("Palm textures follow transformed road, concrete and soil surfaces, preserv
   tile.addEventListener("dispose",()=>++disposals);
   release();
   assert.equal(disposals,1);
+});
+
+test("Saturn masts and housings share the filtered tile and leave the lenses unchanged",t=>{
+  const mats=[...Array.from({length:6},()=>new MeshStandardMaterial()),
+    ...bayColors.map(color=>new MeshStandardMaterial({color,emissive:bayEmission(color),roughness:.88}))];
+  const original=mats.map(m=>[m.color.getHex(),m.emissive.getHex(),m.roughness,m.metalness,m.onBeforeCompile]);
+  const release=detailPalmMaterials(mats);
+  t.after(()=>{release(); mats.forEach(m=>m.dispose());});
+  const mast=compile(mats[7]), housing=compile(mats[14]), tile=compile(mats[1]).uniforms.palmGrain.value;
+  assert.equal(mats[7].customProgramCacheKey(),mats[14].customProgramCacheKey());
+  assert.notEqual(mats[7].customProgramCacheKey(),mats[1].customProgramCacheKey());
+  assert.equal(mast.fragmentShader,housing.fragmentShader);
+  assert.equal(mast.vertexShader,housing.vertexShader);
+  for(const [shader,galvanized] of [[mast,1],[housing,0]]) {
+    assert.equal(shader.uniforms.palmGrain.value,tile);
+    assert.equal(shader.uniforms.palmGalvanized.value,galvanized);
+    assert.match(shader.vertexShader,/modelMatrix\*palmVertex/);
+    assert.equal(shader.fragmentShader.match(/texture2D\(palmGrain,/g)?.length,1);
+    for(const term of ["offsetSaturn","length(vViewPosition)","roughnessFactor=mix","metalnessFactor=mix"])
+      assert.ok(shader.fragmentShader.includes(term));
+    assert.ok(!shader.fragmentShader.includes("palmHeight"));
+  }
+  for (const [i,m] of mats.entries()) {
+    assert.deepEqual([m.color.getHex(),m.emissive.getHex(),m.roughness,m.metalness],original[i].slice(0,4));
+    if(i!==7 && i!==14) assert.equal(compile(m).uniforms.palmGalvanized,undefined);
+  }
+  for(const layer of Object.values(signalLayers))
+    assert.equal(mats[layer-1].onBeforeCompile,original[layer-1][4]);
 });
 
 test("Independent views generate the same bounded, mipmapped aggregate and cement pores",()=>{

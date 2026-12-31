@@ -18,6 +18,9 @@ const PARTS = [
   ["lamp-mount-left",36,"interior-plastic"], ["lamp-mount-right",36,"interior-plastic"],
   ["varis-hood-paint",3378,"selected-body-paint"], ["varis-hood-carbon",992*3,"carbon-insert"],
 ] as const;
+// Reviewed game-only pivot correction, measured using the A80 1.25
+// model registration. This is not a claim about the original hinge hardware.
+const HATCH_HINGE_RAISE_MM=25, A80_SOURCE_PHYSICAL_MM=1250;
 const leases=new WeakSet<Object3D>();
 const hash=(a:ArrayLike<number>)=>{let h=2166136261;for(let i=0;i<a.length;i++)h=Math.imul(h^a[i],16777619)>>>0;return h;};
 function unique(root:Object3D,name:string) {
@@ -31,7 +34,10 @@ function rootPoints(root:Object3D,mesh:Mesh) {
 }
 function hatchPivot(root:Object3D,mesh:Mesh) {
   // Match the exact stock center island used by the offline sweep, not the
-  // variant's lip or the stock high wing. This is an estimated review hinge.
+  // variant's lip or the stock high wing. The roof-edge estimate alone
+  // collided throughout opening; lift its virtual axis 25 physical mm.
+  // This keeps every attached panel on one fixed transverse rotation
+  // and leaves the exact closed pose untouched.
   const points=rootPoints(root,mesh),indices=mesh.geometry.index!.array,parents=points.map((_,i)=>i),weld=new Map<string,number>();
   const find=(i:number):number=>parents[i]===i?i:parents[i]=find(parents[i]);
   const join=(a:number,b:number)=>{a=find(a);b=find(b);if(a!==b)parents[b]=a;};
@@ -45,7 +51,7 @@ function hatchPivot(root:Object3D,mesh:Mesh) {
   if(target.length!==1)throw new Error("A80 center hatch island changed");
   const frame=target[0].map(i=>points[i]),bounds=new Box3().setFromPoints(frame),top=bounds.max.z,edge=frame.filter(p=>p.z>=top-.025);
   if(!edge.length)throw new Error("A80 trial hatch hinge unavailable");
-  const pivot=bounds.getCenter(new Vector3());pivot.set(pivot.x,edge.reduce((s,p)=>s+p.y,0)/edge.length,top);
+  const pivot=bounds.getCenter(new Vector3());pivot.set(pivot.x,edge.reduce((s,p)=>s+p.y,0)/edge.length+HATCH_HINGE_RAISE_MM/A80_SOURCE_PHYSICAL_MM,top);
   return pivot;
 }
 function restPose(root:Object3D,objects:readonly Mesh[]) {
@@ -63,7 +69,8 @@ export type VarisPaint={color:string;roughness:number;metalness:number};
 export type VarisKitChoice="factory"|"varis-shallow-clean";
 
 /** Assemble only into an explicitly isolated review clone. Callers may not
- * treat a successful mount as driving admission or an authored hatch joint.
+ * treat a successful mount or review motion as driving admission or an OEM/
+ * live gameplay hatch joint.
  * The factory hood stays the parent, including for existing damage motion.
  * Do not clone/hide the entire car or replace lamp/glass materials. */
 export function prepareSupra98VarisKitCandidate(root:Object3D,kit:Object3D) {

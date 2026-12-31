@@ -668,15 +668,40 @@ widths, tapers and grades. The county traces in `scripts/gis/palm-grid.py` suppl
 street order and connectivity. The four links are Carol, Doris, Calla and Cypress.
 
 The 10 signals follow an 80-second game cycle offset for a westbound 35 mph
-progression. Palm gets 46 seconds of green, then 4 amber and 2 all red.
+progression. At nine sites Palm gets 46 seconds of green, then 4 amber and 2 all red.
 Cross traffic gets 22 green, 4 amber and 2 all red. Signals display red if
 the room clock is unavailable. Still renders retain a reference phase.
+
+At Palm and Saturn, open the [west](https://staging.avensky.com/?ib-loop-check#palm-saturn-west),
+[east](https://staging.avensky.com/?ib-loop-check#palm-saturn-east),
+[north](https://staging.avensky.com/?ib-loop-check#palm-saturn-north) or
+[south](https://staging.avensky.com/?ib-loop-check#palm-saturn-south) view. These
+links use a local road preview after sign-in. Select Overhead on Palm to follow
+the median into the turn lanes. The preview fits regional ground to the cut.
+Verify live terrain and room time in Free Drive.
+
+The four reference views support different mast layouts. Supply the road
+builder with `california` approaches using the far curb, optional median or
+repeater, and projected lane centres ordered from left to right. A protected
+island supports a split pair. Other arms extend from the right sidewalk.
+Both Saturn queues use two lefts, one through and one right with two
+receiving lanes. The extra pockets taper back to four total lanes. These
+assignments, tapers, socket elevations and game timings are estimates.
+Palm through and right run for 26 seconds, Palm lefts for 9, northbound
+Saturn for 10 and southbound for 11. Each release has 4 seconds of amber
+and 2 seconds of all red before the next movement.
+
+At 13th and Saturn the median generator reuses the sidewalk curb return
+to round the ends of long concrete dividers. A 36 m taper opens a left
+lane in the width of the planted centre. Through lanes stay in place.
+Leave the raised island unstriped and mark the auxiliary lane in white.
+Keep the yellow separation on open, undivided pavement.
 
 After regenerating the blocks, run `node frontend/build-palm-blocks.mjs --turns`
 to write steering guides for native tests. Then run the normal `--check` and
 `node --test frontend/tests/regional-palm-turns.test.mjs`. The inventory checks
-115 directional movements and both lanes of the westbound Saturn left for
-116 paths in all. Tire checks sample the rendered pavement every half metre
+115 movements with a second left-turn path westbound on Palm and in both
+directions on Saturn for 118 paths in all. Tire checks sample the rendered pavement every half metre
 or less, independently of the compressed native guides.
 
 Run `cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_palm_turns_drive`

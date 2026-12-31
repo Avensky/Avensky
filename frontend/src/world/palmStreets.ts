@@ -1,4 +1,6 @@
+import { inSaturnApproach } from "../worldBuilder/roads/saturnApproach.ts";
 import { northExits } from "../worldBuilder/roads/lotExit.ts";
+import { saturnPanel } from "./palmSaturnPaint.ts";
 import { centerPaint } from "./palmCenterLane.ts";
 import { turnsAt, type CenterLane } from "../worldBuilder/roads/centerTurnLane.ts";
 import { signalLayers } from "./bayColors.ts";
@@ -54,6 +56,10 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
         span(g,2,lo(a),hi(a),hi(b),lo(b));
         span(g,5,edge(a,d,0,-.09),edge(a,d,5,-.38),edge(b,d,5,-.38),edge(b,d,0,-.09));
         if(!full)continue;
+        if(street.queue && inSaturnApproach(street.queue,m)) {
+          if(d<0) saturnPanel(g,a,b,street.queue);
+          continue;
+        }
         if(band && paint && m>=band.start && m<=band.end) {
           if(d<0)paint.panel(g,a,b);
           continue;
@@ -101,6 +107,7 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
   // White cycle stencils on the measured crown. Add double chevrons in
   // shared lanes and keep symbols outside crossings, driveways and flares.
   for(let s=first+31;s<last-14;s+=64) {
+    if(street.queue && inSaturnApproach(street.queue,s+3*street.queue.dir)) continue;
     const row=samplePalm(rows,s);
     add(east?s:row[1],east?row[1]:s,(g,full)=>{
       if(!full)return;

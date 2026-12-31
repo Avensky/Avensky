@@ -230,7 +230,7 @@ function streets(g:Brush) {
           band(g,yellow,x,u,c+p.outer,v+q.outer,.128);
           if(p.dash) band(g,yellow,x,u,c+p.inner,v+q.inner,.128);
         }
-      } else if (!junction) {
+      } else if (!junction && x>=6740 && !island) {
         band(g,yellow,x,u,a.mn-.11,b.mn-.11,.128);
         band(g,yellow,x,u,a.ms+.11,b.ms+.11,.128);
       }
@@ -331,11 +331,7 @@ function furniture(g:Brush) {
       });
     }
   };
-  // The two directions have independent far-side signals and stop bars.
-  // Keep the footing on the curb side of the westbound sidewalk.
-  arm(6493.75,2.05,14635.85,14665);
-  for(const lane of avenueLanes(6524).wb) head(palmSignalSites.saturn,6493.75,2.05,lane.center,-1);
-  guide(g,6493.75,9.50,14654,-1,8.7,"SATURN BLVD",0);
+  // Both Palm approaches at Saturn belong to the same west-sector assembly.
   arm(6939.5,10.9,14645.1,14667);
   arm(6915.4,10.88,14646,14660);
   for(const lane of avenueLanes(6942).wb.filter(l=>l.width>2.6)) head(palmSignalSites.south,6915.4,10.88,lane.center,-1);
@@ -377,6 +373,8 @@ function furniture(g:Brush) {
     if(x>=6900 && x<7181) continue;
     for(const d of [-1,1]) {
       if(d>0 && x>6730 && x<7181 || d<0 && x>=6570 && x<=6615) continue;
+      // The far-side Saturn pole now carries the south curb lamp.
+      if(x===6534 && d>0)continue;
       const z=(d>0?s:n)+d*.68;
       g.lamp(x,avenueGrade(x,z)-.42,z,0,-d);
     }
