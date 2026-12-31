@@ -177,9 +177,11 @@ pub(super) fn assert_drive_and_stop(
     let body = w.vehicles[player].body;
     let config = w.vehicles[player].config;
     let start = *w.bodies[body].translation();
-    let pickup = id == BAJA || crate::vehicle_setup::workshop_truck_config(id).is_some();
+    let ambulance = id == crate::emergency_vehicle::AMBULANCE_ID;
+    let heavy = ambulance || id == BAJA || crate::vehicle_setup::workshop_truck_config(id).is_some();
     let mut braking_at = None;
     let mut peak_roll = 0_f32;
+    let mut peak_compression = 0_f32;
     for tick in 0..720 {
         let v = w.vehicles.get_mut(player).unwrap();
         v.powertrain.engine_requested = true;
@@ -189,11 +191,23 @@ pub(super) fn assert_drive_and_stop(
         v.brake = if drive { 0. } else { 1. };
         assert!(room.before_step(w));
         w.step(SIMULATION_DT);
+        let driven = *w.bodies[body].position();
         room.after_step(w);
+        if ambulance {
+            assert_eq!(*w.bodies[body].position(), driven, "EMS recovery is not a continuous drive");
+            assert!(!room.halted);
+            if tick >= 90 {
+                let tires = &w.wheels[&body];
+                assert_eq!(tires.len(), 4);
+                assert!(tires.iter().all(|wheel| wheel.grounded && wheel.normal_force.is_finite()
+                    && wheel.normal_force > 0. && wheel.compression.is_finite()));
+                peak_compression = tires.iter().fold(peak_compression, |peak, wheel| peak.max(wheel.compression));
+            }
+        }
         let car = &w.bodies[body];
         let distance = start.x - car.translation().x;
         let speed = car.linvel().norm();
-        if pickup {
+        if heavy {
             let up = (car.rotation() * Vector::y()).y;
             let roll = (car.rotation() * Vector::x())
                 .y
@@ -215,7 +229,7 @@ pub(super) fn assert_drive_and_stop(
                 }
             }
         }
-        if distance > (if pickup { 15. } else { 5. }) {
+        if distance > (if heavy { 15. } else { 5. }) {
             braking_at.get_or_insert((distance, speed));
         }
         if braking_at.is_some() && speed < 0.25 {
@@ -226,7 +240,7 @@ pub(super) fn assert_drive_and_stop(
     let (distance, speed) = braking_at.unwrap_or_else(|| panic!("{id} failed to drive"));
     assert!(car.linvel().norm() < 0.25 && !room.halted, "{id}");
     assert_eq!(paved_wheels(w, config, *car.position()), 4, "{id}");
-    if pickup {
+    if heavy {
         let stop = start.x - car.translation().x - distance;
         eprintln!("{id} Palm speed {speed:.2} m/s, braking {stop:.2} m, roll {peak_roll:.2} deg");
         assert!(
@@ -234,6 +248,11 @@ pub(super) fn assert_drive_and_stop(
             "{id}"
         );
         assert!(w.wheels[&body].iter().all(|wheel| wheel.grounded), "{id}");
+        if ambulance {
+            assert!(peak_compression < config.suspension_max_length);
+            println!("EMS Palm speed_mph={:.2} braking_m={stop:.2} roll_deg={peak_roll:.2} compression_m={peak_compression:.3}",
+                speed * 2.2369363);
+        }
     }
 }
 
@@ -315,6 +334,25 @@ mod tests {
         assert!(live.before_step(&mut w));
         assert!(live.palm_destination(&mut w, "a", "palm-launch").is_err());
         assert!(w.vehicles.len() == 2 && !live.halted);
+    }
+
+    #[test]
+    #[ignore = "requires the pinned private mixed collision pack"]
+    fn regional_ambulance_palm_native_brake() {
+        let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
+        let (mut w, mut room) = open(std::path::Path::new(&dir), POINT_LOMA_MANIFEST).unwrap();
+        assert!(room.race && w.native_mixed_ground);
+        assert_eq!(w.active_map_id(), Some("binational_practice"));
+        w.set_combat_allowed(false);
+        let id = crate::emergency_vehicle::AMBULANCE_ID;
+        // Test-only placement on the installed fleet start. This is deliberately
+        // not a claim of a continuous home-to-Palm or Coronado Island drive.
+        let body = room.spawn_palm_vehicle(&mut w, "driver", id, "red").unwrap();
+        assert_eq!(w.vehicles["driver"].body, body);
+        assert_eq!(w.vehicles["driver"].config.mass, 4200.);
+        assert_drive_and_stop(&mut room, &mut w, "driver", id);
+        w.despawn_vehicle_for_player("driver");
+        assert!(w.vehicles.is_empty() && !room.halted);
     }
 
     #[test]
