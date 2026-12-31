@@ -59,3 +59,58 @@ test('light-only, mute, hide/suspend, mode change, off and dispose release audio
  ctx.state='suspended';update('wail',1620);assert.equal(sources.length,3);ctx.state='running';update('wail',1630);
  a.dispose();a.dispose();assert.equal(sources[3].disconnected,true);assert.equal(panners[0].disconnected,true);update('wail',1640);assert.equal(sources.length,4);
 });
+
+import {createRecordedSirenBank,decodeRecordedLoop,SILVERADO_RECORDED_LOOPS} from '../src/vehicles/emergency/recordedSiren.ts';
+import {stagingRecordedSirenBank} from '../src/vehicles/emergency/recordedSirenAssets.ts';
+import {readFile} from 'node:fs/promises';
+async function fixture(samples=120000){
+ const bytes=new ArrayBuffer(44+samples*2),v=new DataView(bytes);
+ for(const [i,n] of [[0,0x52494646],[8,0x57415645],[12,0x666d7420],[36,0x64617461]])v.setUint32(i,n);
+ for(const [i,n] of [[4,bytes.byteLength-8],[16,16],[24,48000],[28,96000],[40,samples*2]])v.setUint32(i,n,true);
+ for(const [i,n] of [[20,1],[22,1],[32,2],[34,16],[44,16384]])v.setUint16(i,n,true);
+ const sha256=Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex');
+ return {bytes,spec:{path:'/models/test.bin',bytes:bytes.byteLength,samples,sha256}};
+}
+test('recorded bank verifies PCM and hash, deduplicates preparation and isolates bad clips',async()=>{
+ const {ctx}=fakeGraph(), {bytes,spec}=await fixture();
+ let calls=0;
+ const bank=createRecordedSirenBank(ctx,async s=>{calls++;return s.path===spec.path?bytes:bytes.slice(0,-1);},{wail:spec,yelp:{...spec,path:'/other.bin'}});
+ assert.equal(bank.get('wail'),null);assert.equal(bank.prepare(),bank.prepare());await bank.prepare();
+ assert.equal(calls,2);assert.equal(bank.get('wail').samples[0],.5);assert.equal(bank.get('yelp'),null);
+ const bad=bytes.slice(0);new Uint8Array(bad)[44]^=1;
+ await assert.rejects(decodeRecordedLoop(ctx,bad,spec),/digest/);
+ const badHeader=bytes.slice(0);new DataView(badHeader).setUint16(22,2,true);
+ await assert.rejects(decodeRecordedLoop(ctx,badHeader,{...spec,sha256:Buffer.from(await crypto.subtle.digest('SHA-256',badHeader)).toString('hex')}),/header/);
+});
+test('late recorded upgrade uses its actual period and bounded crossfade; no new voice when off',async()=>{
+ const {ctx,sources,output}=fakeGraph(), {bytes,spec}=await fixture();
+ const bank=createRecordedSirenBank(ctx,async()=>bytes,{wail:spec,yelp:spec});
+ const a=mountEmergencySiren(ctx,output,bank), now=8250;
+ const update=(mode,t)=>a.update(emergencyFrame(state(mode,t,1000),t),t,[0,0,0],true);
+ update('wail',now);assert.equal(sources[0].buffer.length,192000);
+ await bank.prepare();update('wail',now);assert.equal(sources.length,2);
+ assert.equal(sources[1].buffer,bank.get('wail'));assert.deepEqual(sources[1].starts,[[10,2.25]]);
+ assert.deepEqual(sources[0].stops[0],[10.045]);update('wail',now+10);assert.equal(sources.length,2);
+ update('lights',now+20);assert.equal(sources[0].disconnected,true);a.dispose();assert.equal(sources[1].disconnected,true);
+});
+test('missing release makes no network request and shares bank only within its audio context',async()=>{
+ const {ctx}=fakeGraph(), other=fakeGraph().ctx;
+ const bank=stagingRecordedSirenBank(ctx);assert.equal(bank,stagingRecordedSirenBank(ctx));assert.notEqual(bank,stagingRecordedSirenBank(other));
+ await bank.prepare();assert.equal(bank.get('wail'),null);assert.equal(bank.get('yelp'),null);
+});
+test('private recorded loop readback matches exact production pins and decodes', {skip:!process.env.AVENSKY_PRIVATE_SIREN_DIR},async()=>{
+ const {ctx}=fakeGraph();
+ for(const mode of ['wail','yelp']){
+  const file=await readFile(process.env.AVENSKY_PRIVATE_SIREN_DIR+'/'+mode+'.wav');
+  const spec=SILVERADO_RECORDED_LOOPS[mode], buffer=await decodeRecordedLoop(ctx,Uint8Array.from(file).buffer,spec);
+  assert.equal(buffer.length,spec.samples);assert.equal(buffer.sampleRate,48000);
+  let peak=0;for(const v of buffer.samples)peak=Math.max(peak,Math.abs(v));
+  assert.ok(peak>.1&&peak<1);
+ }
+});
+test('pending manifest matches runtime pins and stays outside active release catalogs',async()=>{
+ const manifest=JSON.parse(await readFile(new URL('../scripts/pending-silverado-emergency-audio.json',import.meta.url),'utf8'));
+ const active=JSON.parse(await readFile(new URL('../scripts/staging-private-asset-catalogs.json',import.meta.url),'utf8'));
+ assert.deepEqual(manifest,Object.fromEntries(Object.values(SILVERADO_RECORDED_LOOPS).map(s=>[s.path,{sha256:s.sha256,size:s.bytes}])));
+ assert.ok(!active.includes('frontend/scripts/pending-silverado-emergency-audio.json'));
+});

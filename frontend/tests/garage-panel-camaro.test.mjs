@@ -15,15 +15,18 @@ test("the original white rally stays first and the Camaro offers seven distinct 
   assert.equal(new Set(camaroStripes.map(({ style }) => style.body)).size, 4);
 });
 
-test("White Spear leaves the trunk clean and stays on the Camaro hood", () => {
+test("White Spear pairs hood and deck only on the Camaro and preserves old hood-only saves", () => {
   const { style } = camaroStripes.find(item => item.id === "white-spear");
   const wire = heroAppearanceForSave(style, "camaro");
   assert.equal(wire.hoodArt, "spear");
   assert.equal(wire.hoodAccent, whiteRally.hoodAccent);
-  assert.ok(!("trunkArt" in wire) && !("trunkAccent" in wire));
+  assert.equal(wire.trunkArt, "spear");
+  assert.equal(wire.trunkAccent, "#c51226");
+  assert.equal(wire.trunkAccent, wire.hoodAccent);
   assert.equal(normalizeHeroAppearance(wire).hoodArt, "spear");
   assert.equal(normalizeHeroAppearance(wire, "brz").hoodArt, "factory");
-  assert.equal(normalizeHeroAppearance({ trunkArt:"spear" }, "camaro").trunkArt, "factory");
+  assert.equal(normalizeHeroAppearance(wire, "brz").trunkArt, "factory");
+  assert.equal(normalizeHeroAppearance({ hoodArt:"spear" }, "camaro").trunkArt, "factory");
 });
 
 const hardware = {

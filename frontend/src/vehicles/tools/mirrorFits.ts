@@ -1,7 +1,33 @@
+import type { Mesh } from "three";
+
 // Only dedicated glass primitives. The Camaro interior shares int1.001, and
 // one Supra bumper part actually uses mirror.001. Neither is a mirror face.
-type Face = [mesh: string, slot: string, vertices: number, indices: number];
+type Face = [mesh: string, slot: string, vertices: number, indices: number, materialId?: string];
+
+export function matchesMirrorFace(mesh: Mesh, [name, slot, vertices, indices, materialId]: Face) {
+  const material = mesh.material;
+  return !Array.isArray(material) && material.visible && mesh.name === name && material.name === slot &&
+    (!materialId || material.userData.avenlab?.id === materialId) &&
+    mesh.geometry.attributes.position?.count === vertices && mesh.geometry.index?.count === indices;
+}
+
 export const faces = new Map<string, Face[]>([
+  // Separate glass confirmed on both Marisma and Camry exports. Marisma's
+  // painted shells and rubber surrounds are distinct from material 44.
+  ["review-civic-ek9-spoon", [
+    ["MIRROR_R001", "mirrors", 57, 243, "material_44"],
+    ["MIRROR_L001", "mirrors", 57, 243, "material_44"],
+    ["MIRROR_C001", "mirrors", 37, 108, "material_44"],
+  ]],
+  ["review-camry-xv70-hybrid", [
+    ["Mesh073_5", "Mirror", 57, 258, "material_15"],
+    ["Mesh074_5", "Mirror", 57, 258, "material_15"],
+    ["Mesh002_5", "Mirror", 96, 480, "material_15"],
+  ]],
+  ["review-wrx-sti-sti", [
+    ["Plane065_2", "Mirror", 196, 864, "material_28"],
+    ["Plane080_1", "Mirror", 246, 1248, "material_28"],
+  ]],
   ["review-wrangler-adventure-rubicon", [["Object_429", "black.039", 28, 78]]],
   ["brz", [
     ["Mesh142_mirror_0", "mirror", 42, 42],

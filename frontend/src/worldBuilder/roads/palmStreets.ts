@@ -3,6 +3,10 @@
 // at flat lips. Vertical and horizontal pavement never stack at a stop line.
 import { samplePalm } from "../../world/palmAvenue.ts";
 
+import trace from "./palmGridTrace.json" with {type:"json"};
+import { coastHeight } from "../../world/regionalRelief.ts";
+import { gridCrossings } from "./palmGridLinks.ts";
+
 type Row = number[]; // station, transverse center, crown height, half-width, fall
 type Approach = { name:string; x:number; y:number; z:number; half:number; north:number; south:number };
 type Street = {
@@ -60,6 +64,12 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     const z=j.z+d*(d>0?j.south:j.north);
     const vertices=west.deck.flat().filter(p=>Math.abs(p[2]-z)<.001 && Math.abs(p[0]-j.x)<j.half+1);
     const c=vertices.find(p=>p[0]===j.x),edge=vertices.find(p=>p[0]<j.x);
+    // Short local arms have one flat edge with no centre vertex.
+    if(!c && edge) {
+      const other=vertices.find(p=>p[0]>j.x);
+      if(other && Math.abs(other[1]-edge[1])<.001 && Math.abs(other[0]+edge[0]-2*j.x)<.001)
+        return point(z,j.x,edge[1],j.x-edge[0],0);
+    }
     if(!c || !edge) throw Error("Missing Palm lip for "+name);
     const w=j.x-edge[0];
     return point(z,c[0],c[1],w,(c[1]-edge[1])/w);
@@ -130,6 +140,55 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     ...pad(ib[3]),point(6340,15425,8.42,10.5),...pad(ib[4]),
   ],ib.map(([x,,,w],i)=>[x,w,1,0,+(i!==1)]));
 
+  // End one intersection half-width short of the Exit 4 southbound
+  // terminal. Neither the ramp nor the grade-separated I-5 crossing is a
+  // continuation of this surface. Blend the local survey into the county
+  // alignment, retaining Saturn's existing level intersection.
+  const endX=trace.exitCoronadoSB.at(-1)![0]-10;
+  const source=trace.coronadoWest.slice().reverse();
+  const start=boulevard.rows.at(-1)!;
+  const controls=[start];
+  const blend=(x:number)=>{
+    const u=Math.min(1,(x-start[0])/470);
+    return u*u*(3-2*u);
+  };
+  for(let x=start[0]+58;x<endX-32;x+=58) {
+    const t=blend(x), z=start[1]+t*(samplePalm(source,x)[1]-start[1]);
+    controls.push(point(x,z,start[2]+t*(coastHeight(x,z)-start[2]),10.5));
+  }
+  const terminal=samplePalm(source,endX)[1], height=coastHeight(endX,terminal);
+  controls.push(point(endX-25,terminal,height,10.5,0),point(endX,terminal,height,10.5,0));
+  boulevard.rows.push(...gradeStreet(controls).slice(1));
+
+  // Reuse the hand-fitted intersections above as fixed controls. Add
+  // remaining blocks from their actual Palm lips, adjusting source offsets
+  // locally. Junctions own both surfaces up to the edge of each curb.
+  function insert(street:Street,x:number,through:boolean) {
+    const [,z,y,across]=samplePalm(street.rows,x);
+    const half=5;
+    if(street.openings.some(([s,w])=>Math.abs(s-x)<w+half+12))
+      throw Error("Street too close to another junction on "+street.name);
+    const j=[x,z,y,half,across];
+    const before=street.rows.filter(r=>r[0]<x-half-7);
+    const after=street.rows.filter(r=>r[0]>x+half+7);
+    const [left,right]=pad(j);
+    const apron=gradeStreet([before.at(-1)!,left,right,after[0]]);
+    street.rows=[...before,...apron.slice(1,-1),...after];
+    street.openings.push([x,half,1,+through,0]);
+    street.openings.sort((a,b)=>a[0]-b[0]);
+    return j;
+  }
+  for(const {name,palm,donax:middle,south} of gridCrossings()) {
+    if(roads.some(r=>r.name===name)) continue;
+    const first=lip(name);
+    const fit=(p:number[])=>round(first[1]+p[0]-palm[0]);
+    const mid=insert(donaxRoad,fit(middle),!!south);
+    street(roads,name,2,[first,end(mid,-1)]);
+    if(!south) continue;
+    const last=insert(boulevard,fit(south),false);
+    const a=end(mid,1), b=end(last,-1);
+    street(roads,name,2,[a,point((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,5),b]);
+  }
   // Derive the drive guides from the same stations as the pavement.
   // End short of the terminal seams so the car can settle under braking.
   const line=(r:Street,start:number,stop:number,offset:number)=>{
@@ -156,6 +215,7 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
       ...Array.from({length:11},(_,i)=>palm(6509.5,14704-i*8)),...line(north,14613.75,14312,2.55)],
     donaxEast:line(donaxRoad,4543,6530,1.75),
     coronadoWest:line(boulevard,6554,4521,-2.1),
+    coronadoApproach:line(boulevard,endX-11,4521,-2.1),
     thermal:line(thermal,14725,14841,-2),
   };
   return JSON.parse(JSON.stringify({roads,links,cut,routes},(_,v)=>typeof v==="number"?round(v):v));

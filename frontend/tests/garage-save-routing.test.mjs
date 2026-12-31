@@ -49,9 +49,11 @@ test('garage routes mobile previews, pending saves, late profile data and local 
     const paint = async () => {
       await click('[data-vehicle-customize]');
       await click('[data-look="color"]');
-      if (get('[data-palette="custom"]')) await click('[data-palette="custom"]');
+      await click('[data-look="custom"]');
       await click('[aria-label="Paint: Crimson red"]');
       await click('.look-commit [role=button]:last-child');
+      await click('[data-look-back]');
+      assert.equal(document.activeElement.dataset.look,'custom');
       await click('[data-look-back]');
       await click('[data-header-back]');
     };
@@ -111,8 +113,16 @@ test('garage routes mobile previews, pending saves, late profile data and local 
     await click('[data-fleet-reference]');
     assert.equal(draft(),null,'a fleet display has no previous hero draft');
     await click('#hero-workshop-role-tab-all');
-    await click('[data-hero=brz]');
+    await click('[data-open-filters]');
+    await act(async () => {
+      const field = get('[aria-label="Search vehicles"]');
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set.call(field,'Subaru BRZ');
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    await click('[data-filter-results]');
+    assert.ok(get('[data-hero=brz][aria-pressed=true]'),'applying the search previews the matching vehicle');
     assert.equal(draft().vehicle,'brz');
+    assert.equal(requests.length,2,'switching between filtered results never saves a new appearance');
 
     const parts = {wing:'pandem',hood:'mesa'};
     await act(async () => root.render(h(HeroWorkshop,{reviewHero:'ae86',reviewBody:{ae86_parts:parts}})));

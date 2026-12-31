@@ -1,11 +1,13 @@
+import { stationCanopy } from "./stationCanopy.ts";
 import type { avenueBrush } from "./palmAvenue.ts";
 import { streetStandards } from "../worldBuilder/roads/streetSection.ts";
 
 type Brush = ReturnType<typeof avenueBrush>;
-type Rail = { x:number; z:number; y:number; spacing:number; offset:number; north:number; south:number; platform:number[] };
-const white=3, yellow=4, concrete=7, steel=8, blue=9, timber=13, dark=15, silver=17, ballast=20, light=21, red=22;
+type Rail = { x:number; z:number; y:number; spacing:number; offset:number; north:number; south:number; platform:number[]; opposite:number[] };
+const white=3, yellow=4, concrete=7, steel=8, timber=13, dark=15, silver=17, ballast=20, red=22;
 const curb=12, walk=curb+streetStandards.walk, gauge=1.435, head=.07;
 const top=.024, soil=-.04;
+export const crossingPaintHalf=9;
 
 // A single trim plane above the unbroken road and walk colliders. Channels,
 // running faces, expansion joints and infill tile it edge to edge. Never draw
@@ -62,7 +64,7 @@ function trackBed(g:Brush,{x,y,z,spacing,north,south}:Rail) {
   }
   // Cantilever from the far side of the tracks so the boarding edge and
   // the entire width of both sidewalks remain free of wire supports.
-  const span=spacing+2.95, pole=x-spacing/2-2.1;
+  const pole=x-spacing/2-7.15, span=x+spacing/2+.85-pole;
   for(let v=z-16;v>=north+.4;v-=32) support(v);
   for(let v=z+16;v<=south-.4;v+=32) support(v);
   function support(v:number) {
@@ -85,9 +87,31 @@ function gateFoot(beds:number[][][],x:number) {
     const a=bed[i-1],b=bed[i];
     if(x<a[0] || x>b[0]) continue;
     const t=(x-a[0])/(b[0]-a[0]), sample=(k:number)=>a[k]+t*(b[k]-a[k]);
-    return {v:(sample(2)+sample(4))/2,h:(sample(1)+sample(3))/2};
+    return {v:(sample(2)+sample(4))/2,h:(sample(1)+sample(3))/2,n:sample(2),s:sample(4)};
   }
   throw Error("Missing Palm gate island");
+}
+
+// Join the two islands with yellow edges and carry the westbound turn
+// stripe over the panels. Leave the running surfaces and flangeways bare.
+export function crossingPaint(g:Brush,{x,y,spacing,offset}:Rail,beds:number[][][],turn:number) {
+  const pad=gateFoot(beds,x+offset);
+  const stripe=(layer:number,v:number,start:number,end:number)=>{
+    let a=start;
+    function segment(b:number) {
+      const p=(u:number,d:number)=>[u,y+top+.01,v+d*.06];
+      if(b>a) g.quad(layer,p(a,-1),p(a,1),p(b,1),p(b,-1));
+    }
+    for(const d of [-1,1]) for(const side of [-1,1]) {
+      const rail=x+d*spacing/2+side*(gauge+head)/2;
+      segment(rail-.13);
+      a=rail+.13;
+    }
+    segment(end);
+  };
+  const west=beds[0].at(-1)![0],east=beds[1][0][0];
+  for(const v of [pad.n,pad.s]) stripe(yellow,v,west,east);
+  stripe(white,turn,Math.round(x-crossingPaintHalf),Math.round(x+crossingPaintHalf));
 }
 
 // DOT 662042N uses two quadrants with median gates. Keep the exits
@@ -127,7 +151,11 @@ function crossing(g:Brush,{x,y,z,offset}:Rail,beds:number[][][]) {
   for(const dir of [-1,1]) {
     const u=x-dir*offset;
     const median=gateFoot(beds,u);
-    g.box(white,u-dir*2,y+.024,z+dir*6.925,.44,.014,9.45);
+    // Cover the open pocket up to the curb, including the third lane
+    // before the westbound gate. Sample at the bar, not at the mast.
+    const stop=u-dir*2, bed=gateFoot(beds,stop);
+    const inside=dir<0?bed.n-.1:bed.s+.1, outside=z+dir*11.65;
+    g.box(white,stop,y+.024,(inside+outside)/2,.44,.014,Math.abs(inside-outside));
     for(const outer of [false,true]) {
       const {v,h}=outer?{v:z+dir*(curb+.46),h:y}:median;
       g.post(concrete,u,h,v,.30,.32);
@@ -154,43 +182,9 @@ function crossing(g:Brush,{x,y,z,offset}:Rail,beds:number[][][]) {
   }
 }
 
-function platform(g:Brush,[west,east,start,end,y]:number[]) {
-  const mid=(start+end)/2, length=end-start;
-  g.box(white,west+.74,y+.014,mid,.085,.01,length);
-  for(let v=start;v<end;v+=1.5) {
-    const a=v+.012,b=Math.min(v+1.5,end)-.012;
-    g.quad(yellow,[west+.05,y+top,a],[west+.05,y+top,b],
-      [west+.63,y+top,b],[west+.63,y+top,a]);
-  }
-  for(const d of [-1,1]) {
-    const v=mid+d*length*.24;
-    const ridge=east-1.85;
-    // Two pitched roofs with the posts and seats along the rear edge.
-    for(const sign of [-1,1]) {
-      const edge=ridge+sign*1.81,post=v+sign*7.4;
-      g.quad(blue,[ridge,y+3.55,v-9],[ridge,y+3.55,v+9],[edge,y+3.19,v+9],[edge,y+3.19,v-9]);
-      g.box(dark,edge,y+3.02,v,.09,.18,18);
-      g.box(steel,east-.59,y,post,.15,3.30,.15);
-      g.box(steel,ridge,y+3.03,post,3.62,.12,.14);
-      const seat=v+sign*4;
-      g.box(blue,east-.82,y+.4,seat,.54,.08,3.3);
-      g.box(blue,east-.57,y+.48,seat,.07,.46,3.3);
-      for(const k of [-1,1]) g.box(steel,east-.81,y,seat+k*1.25,.33,.4,.10);
-    }
-    g.box(light,ridge,y+2.96,v,.16,.07,14.85);
-    g.sign({kind:"street",text:"PALM AVENUE",position:[west+1.34,y+2.76,v],
-      yaw:-Math.PI/2,width:3.45,height:.56,both:true});
-    for(const k of [-1,1]) g.box(steel,west+1.34,y+3.04,v+k*1.4,.04,.26,.04);
-  }
-  // Face the station name toward the approach on Palm.
-  const center=(west+east)/2;
-  g.sign({kind:"street",text:"PALM AVE STATION",position:[center,y+2.78,end-1.4],
-    yaw:0,width:4.1,height:.73,both:true});
-  for(const d of [-1,1]) g.post(steel,center+d*1.5,y,end-1.4,.072,2.43);
-}
-
 export function stationTrack(g:Brush,rail:Rail,beds:number[][][]) {
   trackBed(g,rail);
   crossing(g,rail,beds);
-  platform(g,rail.platform);
+  stationCanopy(g,rail.platform,1);
+  stationCanopy(g,rail.opposite,-1);
 }

@@ -1,5 +1,6 @@
-import { faces } from "../../vehicles/tools/mirrorFits.ts";
-import { Color, DoubleSide, Mesh, MeshStandardMaterial, ShaderChunk, type BufferGeometry, type Material, type Object3D } from "three";
+import { faces, matchesMirrorFace } from "../../vehicles/tools/mirrorFits.ts";
+import { mirrorGlass } from "../../vehicles/tools/fleetReflections.ts";
+import { Mesh, MeshStandardMaterial, ShaderChunk, type BufferGeometry, type Material, type Object3D } from "three";
 
 // The probe contains only luminous fixtures against black. Fill the dark
 // angles with a box projection of the bay, using garageDoorLayout's wall
@@ -46,17 +47,14 @@ export function reflectBay(fragment: string, mask: "" | "vGarageMirror" | "palom
 // fixture probe as the camera moves. No mirror camera or screen texture.
 export function prepareGarageMirrors(root: Object3D, model: string, materials: Set<Material>) {
   let mirror: MeshStandardMaterial | undefined;
-  for (const [name, slot, vertices, indices] of faces.get(model) ?? []) {
+  for (const face of faces.get(model) ?? []) {
+    const [name, slot] = face;
     const mesh = root.getObjectByName(name);
-    if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial) ||
-        mesh.material.name !== slot || !mesh.material.visible ||
-        mesh.geometry.attributes.position?.count !== vertices || mesh.geometry.index?.count !== indices) continue;
+    if (!(mesh instanceof Mesh) || !matchesMirrorFace(mesh, face)) continue;
     if (!mirror) {
       // Preserve the slot name for the AE86 door split. The glass follows
       // its original door and the housing keeps its own paint material.
-      mirror = new MeshStandardMaterial({
-        name: slot, color: new Color(.72, .78, .84), metalness: .93, roughness: .06, side: DoubleSide,
-      });
+      mirror = mirrorGlass(slot, !mesh.geometry.hasAttribute("normal"));
       mirror.onBeforeCompile = shader => { shader.fragmentShader = reflectBay(shader.fragmentShader, ""); };
       materials.add(mirror);
     }

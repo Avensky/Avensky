@@ -1,7 +1,7 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial, type Object3D } from "three";
+import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D } from "three";
 import { mirrorParts } from "../cockpit/mirrorParts.ts";
-import { faces, mirrorFits, type MirrorFit } from "./mirrorFits.ts";
-import { finishReflection } from "./fleetReflections.ts";
+import { faces, matchesMirrorFace, mirrorFits, type MirrorFit } from "./mirrorFits.ts";
+import { mirrorGlass } from "./fleetReflections.ts";
 
 // Mark the exact triangles in a shared trim draw without moving their indices.
 // One byte per vertex follows any subsequent door, steering or damage split.
@@ -117,23 +117,22 @@ export function fitVehicleMirrors(root: Object3D, id: string) {
   if (!dedicated && !layouts) return;
   const undo: (() => void)[] = [];
   root.traverse(mesh => {
-    if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial) ||
-        ("isSkinnedMesh" in mesh && model !== "review-w09-wrecker") || !mesh.visible || mesh.geometry.groups.length) return;
+    if (!(mesh instanceof Mesh) || ("isSkinnedMesh" in mesh && model !== "review-w09-wrecker") ||
+        !mesh.visible || mesh.geometry.groups.length || Array.isArray(mesh.material)) return;
     const source = mesh.material, g: BufferGeometry = mesh.geometry;
     if (source.userData.mirrorFace || source.userData.mirrorMask || g.hasAttribute("mirrorPane")) return;
+    const paneFit = dedicated?.some(face => matchesMirrorFace(mesh, face));
+    if (!(source instanceof MeshStandardMaterial) && !(paneFit && source instanceof MeshBasicMaterial)) return;
     const layout = layouts?.find(part => part.material === source.name && matches(g, part));
     const all = layout && layout.ranges.reduce((n, [a, b]) => n + 3 * (b - a), 0) ===
       (g.index?.count ?? g.attributes.position.count);
-    if (layout && !all) {
+    if (layout && !all && source instanceof MeshStandardMaterial) {
       const restore = maskedTrim(mesh, source, layout, model === "supra" && layout.count === 83676);
       if (restore) undo.push(restore);
       return;
     }
-    if (!all && mesh.parent?.name !== "cabin-mirror-glass" &&
-        !dedicated?.some(([name, slot, vertices, indices]) => mesh.name === name &&
-          source.name === slot && g.attributes.position?.count === vertices && g.index?.count === indices)) return;
-    const pane = new MeshStandardMaterial({ name: source.name, side: DoubleSide });
-    finishReflection(pane, "mirror");
+    if (!all && mesh.parent?.name !== "cabin-mirror-glass" && !paneFit) return;
+    const pane = mirrorGlass(source.name, !g.hasAttribute("normal"));
     mesh.material = pane;
     undo.push(() => {
       if (mesh.material === pane) mesh.material = source;

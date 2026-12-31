@@ -1,3 +1,5 @@
+import { createStationFleet } from "../../world/stationFleet";
+import { stationCars } from "../../world/palmStation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AmbientLight, BackSide, Color, DirectionalLight, DoubleSide, Float32BufferAttribute,
@@ -35,7 +37,9 @@ function staticView(
 ) {
   const { focus, eye } = palmVistas[mode];
   const [sector] = sectorsNear(view.manifest, ...focus);
-  if (mode === "station" || mode === "hollister" || mode === "harris" ||
+  if (mode === "parkride" || mode === "platforms" || mode === "palmlights" ||
+      mode === "station" || mode === "hollister" || mode === "harris" ||
+      mode === "island" || mode === "eastgate" || mode === "turnwest" ||
       mode === "gates" || mode === "parking" || mode === "centerlane")
     return () => loaded.has("palm-station") && (!sector || loaded.has(sector)) && view.ready(...focus);
   if (mode === "rainbow" || mode === "bikeway" || mode === "seacoast")
@@ -169,8 +173,10 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
       const loaded = new Set<string>();
       const lamps = createPalmStreetlights(scene,signal);
       const signs = createPalmSigns(scene,signal,()=>{ element.dataset.signs=signs.summary(); dirty=true; });
+      const fleet = createStationFleet(scene,signal);
       const planting = createPalmVegetation(scene,signal);
       const view = await openRoadViewSurface(receipt, world, revision, signal, (key, layers) => {
+        if(key==="palm-station") fleet.replace(key,layers.length?stationCars:[]);
         planting.replace(key,layers);
         lamps.replace(key,layers);
         signs.replace(key,layers);
@@ -245,12 +251,13 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
           last = now;
           const choice = lens.current, pose = frame.current;
           const vista = palmVistas[choice === "chase" ? "overview" : choice];
+          const night = choice==="night" || choice==="palmlights";
           const moving = validPose(pose);
           const chase = choice === "chase" && moving;
           if (choice !== priorMode) {
             dirty = true;
             streamAt = -Infinity;
-            sky.night(choice==="night");
+            sky.night(night);
             camera.fov = choice === "chase" ? 52 : vista.fov;
             camera.updateProjectionMatrix();
             ready = choice === "chase" ? undefined : staticView(choice, view, loaded);
@@ -276,8 +283,12 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
             view.update(chase ? center.x : vista.focus[0], chase ? center.z : vista.focus[1]);
             streamAt = now;
           }
-          if (lamps.tick(camera.position.x,camera.position.z,now,choice==="night" ? 1 : 0)) {
+          if (lamps.tick(camera.position.x,camera.position.z,now,night ? 1 : 0)) {
             element.dataset.streetlights = lamps.summary();
+            dirty = true;
+          }
+          if (fleet.tick(camera.position.x,camera.position.z)) {
+            element.dataset.fleet = fleet.summary();
             dirty = true;
           }
           if (planting.tick(camera.position.x,camera.position.z,now,gl)) {

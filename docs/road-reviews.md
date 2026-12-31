@@ -47,7 +47,7 @@ Check **Palm planted median** for spacing from both carriageways, then **Rainbow
 
 ## Real streets and repeatable builds
 
-In **World Editor → My world → Real streets · Barrio Logan**, choose the lane counts, street controls, bridge crest and starting point. Build editable streets creates a local update draft. Export road files saves the recipe, editable geometry, QA, lane inventory, ground, road triangles, surface and paint, plus a separate Silver Strand profile. In Free Drive open **M → Streets** to compare the dashed source lines to installed pavement. Select Silver Strand to inspect that corridor. A source line alone cannot carry traffic or routing.
+In **World Editor → My world → Real streets · Palm & Barrio Logan**, choose the lane counts, street controls, bridge crest and starting point. Build editable streets creates a local update draft. Export road files saves the recipe, editable geometry, QA, lane inventory, ground, road triangles, surface and paint, plus a separate Silver Strand profile. In Free Drive open **M → Streets** to compare the dashed source lines to installed pavement. Select Silver Strand to inspect that corridor. A source line alone cannot carry traffic or routing.
 
 For offline generation install the frontend dependencies once with Node 24 and `npm --prefix frontend ci`. From the repo root, give each run a new folder.
 
@@ -64,6 +64,110 @@ The [hosted check](https://github.com/Avensky/Avensky/actions/workflows/real-str
 Eight street traces share 16 intersections. Local lanes and the district plane are editable estimates. The deck uses the paired bridge traces and a five-lane profile. Its supports are illustrative, with clearance beside the surveyed grid. Both ends still need ramp connections. The 2+2 Strand estimate follows one carriageway with a smoothed elevation profile. A dry survey can hide an underpass. Mark protected spans before grading. The estimate and river backdrop do not alter the installed collision.
 
 Reproduce the public data from the [2025 Census TIGER/Line county archive](https://www2.census.gov/geo/tiger/TIGER2025/EDGES/tl_2025_06073_edges.zip). Pass the local ZIP to `python3 scripts/gis/logan-census.py` and redirect stdout. The default writes the Logan and bridge guides. Use `--strand` for the Strand, `--rivers` for named local reaches, or `--index` for county street edges in geographical coordinates. The index leaves unknown lane counts, levels and turn permissions blank. It excludes addresses, paths and roads outside the selected road classes. These county records do not include Mexican streets.
+
+## Palm to Coronado Avenue, I-5 exits 5A and 4
+
+Open **World Editor → My world → Real streets · Palm & Barrio Logan → Palm & Coronado Avenue grid**.
+Select a segment of Saturn Boulevard. The first count points toward the named destination.
+Set the reverse count separately. A shared left turn, parking and bike space are separate from through lanes.
+Apply lanes to suggest counts within the same street profile. A verified segment keeps its own count
+until you uncheck verification and apply or reset. Conflicting edits leave untouched blocks at baseline.
+The browser keeps choices locally. **Export lane choices** saves the inputs for the offline street builder.
+
+Run `node frontend/build-palm-blocks.mjs --grid Palm-Coronado-Lanes.json` for the edited plan,
+or omit the filename for defaults. The output contains ordered traces, lengths, nominal lane offsets,
+sources and the distinction between fitted roads and planned connections. These choices do not
+republish collision geometry. Fit and check any changed profile before replacing installed roads.
+
+The [Palm Avenue technical report](https://www.sandiego.gov/sites/default/files/final_palm_avenue_technical_report.pdf)
+describes a shared turn lane and one through lane each way on Saturn south of Palm. North toward
+Southland Plaza, use two each way. Check these older counts on site. [9th Street](https://imperialbeachca.gov/1717/9th-Street-Enhancement-Project)
+has a separate improvement project. Treat local profiles, merge lengths and grades as provisional.
+The [2026 Palm environmental filing](https://ceqanet.lci.ca.gov/2026050668) includes an existing
+aerial at Delaware. Follow [three westbound lanes at 9th](https://staging.avensky.com/?ib-loop-check#palm-ninth)
+to [the split](https://staging.avensky.com/?ib-loop-check#palm-fork) 231 m farther west.
+An additional pocket opens in the median. Two lefts feed Old Palm and two right lanes continue
+along SR 75 toward the Strand. The second left has about 38 m at full width before the stop line.
+Its length still needs a field check.
+
+Use `python3 scripts/gis/palm-grid.py tl_2025_06073_edges.zip` with the
+[2025 Census TIGER/Line edges](https://www2.census.gov/geo/tiger/TIGER2025/EDGES/tl_2025_06073_edges.zip)
+to reproduce the road traces. The planning map uses one line per arterial. Fitting matches
+existing Palm intersection positions, adjusts survey offsets and preserves the installed elevation
+at each join. Six more streets cross Donax, including Emory, 10th, Florida, 12th, Georgia and 18th.
+Florence and 16th stop at Donax in the fitted grid. Do not infer through connections from partial traces.
+
+Coronado Avenue extends east from Saturn on an estimated grade to 10 m west of the southbound
+Exit 4 junction center. The terminal, separate I-5 crossing, ramps and Hollister / Outer Road connection
+remain to be fitted and driven. The westbound BRZ test begins on the west approach, clear of the ramp.
+The fork tests drive one lane per destination and brake on the receiving road. These are independent
+of the separate bridge and island route below.
+
+## I-5 to Imperial Beach via Coronado Island
+
+In **World Editor → My world → Real streets · Palm & Barrio Logan**, expand **I-5 → Coronado → Imperial Beach**.
+Select either exit and generate the corridor. Inspect a transition to see the generated pavement,
+paint and retained test lane. The status records the last native review below. The browser does
+not run the server test, install collision or change a save.
+
+Run the same build from the repository root with Node 24. Each invocation takes a new folder.
+The guide is in east, up, south metres in travel order. Add `--pieces` for the 54 bounded pavement,
+marking and traffic exports. These are alternative tests of the same route. Never install both sets.
+
+```sh
+node frontend/build-street-corridor.mjs "I-5 northbound to Imperial Beach via Coronado" north --pieces
+node frontend/build-street-corridor.mjs "I-5 southbound to Imperial Beach via Coronado" south
+node --test frontend/tests/regional-street-corridor.test.mjs frontend/tests/unified-corridor-review.test.mjs
+```
+
+Reproduce the linked ramp, bridge and village traces with `python3 scripts/gis/coronado-route.py`
+and the county ZIP above. Both chains share exact source nodes through the start of the existing
+Strand trace. The compiler rounds bends across joins, including the left from Third onto Orange.
+It checks the continuity of one selected travel lane. Other lane changes, side roads, signals,
+turn permissions and where additional lanes begin still need individual checks.
+
+The [city street inventory](https://www.coronado.ca.us/DocumentCenter/View/904/Appendix-A---Existing-Conditions-Report-PDF?bidId=#page=59)
+informs the three-lane one-way section on Pomona and Third and the two through lanes each way on
+Orange and Silver Strand. The [bridge](https://dot.ca.gov/-/media/dot-media/district-11/documents/coronado-bridge/20220119-sdcbbsigneddraft.pdf#page=97)
+uses the existing reversible five-lane template with two lanes toward the island for this test.
+Both single-lane exits, the three-lane landing, lane offsets, grade controls and divider position are
+planning estimates. Inspect local changes in medians and lanes before accepting any of these sections.
+
+### Native review on December 30, 2026
+
+Use the verified normal installation and the same manifest pin as the
+[Palm native workflow](../.github/workflows/palm-5a-native.yml). Set AVENLAB_PALM_TEST_DIR
+and AVENLAB_STAGING_RACE_SHA256 as in that workflow. Keep all private inputs outside the checkout.
+Run each test separately. A failure with unsupported samples is expected on this revision.
+
+```sh
+for side in north south; do
+  AVENLAB_CORRIDOR_PATH="$side/route.json" cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_corridor_drive -- --ignored --nocapture
+done
+```
+
+The signed normal room (manifest prefix `d9d4cc503932`) failed both approaches.
+The probe checks a ±0.5 m height window and all four BRZ wheel contacts at intervals
+of at most 0.5 m. Each section includes its own endpoints. Counts measure samples,
+not the percentage of road built. Both routes had zero broken guide joins.
+
+| Section | Supported samples | Main review |
+| --- | ---: | --- |
+| I-5 northbound exit | 761 / 1,161 | Ramp alignment and lanes |
+| I-5 southbound exit | 0 / 841 | Missing surface and grade |
+| Bridge | 3,934 / 5,265 | Cross-section, joins and divider |
+| Fourth landing | 837 / 1,393 | Fit to exit geometry |
+| Pomona | 407 / 609 | Travel lane offset |
+| Third | 505 / 546 | Left-turn path |
+| Orange | 73 / 4,138 | Missing road and ground |
+| Strand | 19,587 / 25,055 | Lateral fit and protected Cays crossing |
+
+A separate plan-view scan of the source collision at 0.5 m spacing found about 1.70 km
+without pavement even within 30 m either side of Orange. Do not move the road onto a nearby street
+or fill across the Cays crossing. Restore the missing surface with verified ownership, crossing and
+terrain coverage, then rerun both guides. A clear preflight starts one continuous native drive
+without resets. Neither drive started on this revision. Signed-in Free Drive and physical phone
+acceptance remain open. The Coronado and Imperial Beach connections to Palm remain on hold.
 
 ## I-5 South to Imperial Beach
 
@@ -208,9 +312,34 @@ to [the shared center lane](https://staging.avensky.com/?ib-loop-check#palm-cent
 The June views show a two-way station entrance, curbside bus shelter,
 curved islands at the tracks and paint between Hollister and I-5 North.
 Keep the raised freeway divider west of that signal. The opening radii,
-island offsets, two parking aisles and 28 stalls are playable estimates.
-The parking drive checks the westbound right turn and first aisle in a
-stock BRZ. This does not test a booked parking space or trolley boarding.
+island offsets and parking capacity are playable estimates.
+
+Compare the [north-facing park and ride](https://staging.avensky.com/?ib-loop-check#palm-parkride)
+with the owner's aerial reference. Keep the frontage, the original 28 spaces
+and the return lane by the platforms. The bus shelter opens into a planted
+forecourt with two rows of bicycle stands. Four more double-loaded aisles behind
+the frontage bring the total to 188 spaces. The generated plan locates
+169 fixed cars and 19 open spaces. Cars use shared civilian exteriors with
+16 finishes and compact collision boxes. The private drive checks the
+westbound right turn and first aisle in a stock BRZ. Use the native bay
+test for parked car clearance. Parking is static and has no reservations.
+
+Check [both platforms](https://staging.avensky.com/?ib-loop-check#palm-platforms)
+and [canopy lighting](https://staging.avensky.com/?ib-loop-check#palm-palmlights).
+The paired ramps and boarding edges follow the existing track centers.
+The curved solar roofs, numbered signs and fare kiosks are a design proposal
+in the installed street generator. The fare screens are decorative.
+
+Compare [east from Hollister](https://staging.avensky.com/?ib-loop-check#palm-island)
+and [east across the rails](https://staging.avensky.com/?ib-loop-check#palm-eastgate)
+with the [westbound turn lane](https://staging.avensky.com/?ib-loop-check#palm-turnwest).
+The owner's east-facing views show the main bend on the station side
+and a short return at Hollister. The westbound turn opens before the
+first gate. The fitted taper runs from 26.75 to 9.75 m east of the
+track center. Allow 3.15 m from the white line to either gate island
+and at least 3.10 m along the short western curb. These are estimates.
+Keep the center markings clear of all four running rails and leave
+the opposing turn into the station open at Harris.
 
 Check all four rail heads across both walks and pan along the platform.
 The rail bed supplies a height limit for scenery even before survey cells
@@ -223,7 +352,7 @@ study](https://www.sandiego.gov/sites/default/files/2024-08/dsd_appendix-d-local
 and [pedestrian plan](https://www.sandiego.gov/sites/default/files/2024-03/dsd_appendix-s-evacuation-plan.pdf#page=10)
 inform the street order and openings. The local 12.4 m level, signal positions,
 approach lengths, turn pockets, platform and track spacing are gameplay fits.
-Side streets are short approaches. The platform has walking support. Gate
+Side streets are short approaches. Both platforms have walking support. Gate
 arms are raised, signal faces have a fixed phase and structures are visual.
 Palm has no active train service, signal preemption or player boarding yet.
 The existing shared trolley short turn is in Barrio Logan.
@@ -231,7 +360,7 @@ The existing shared trolley short turn is in Barrio Logan.
 Edit `palmStationSite` in `frontend/src/worldBuilder/roads/palmStation.ts`.
 The builder starts at the final freeway cross section and path, fits two
 signal plans and generates pavement, earth cuts, raised islands, walks and
-two BRZ guides together. The level crossing detector follows consecutive
+three BRZ guides together. The level crossing detector follows consecutive
 near-collinear street samples through a gate's footprint and rejects short
 or sharply turning approaches. The road owns the running surface across
 both tracks. Rail geometry never becomes a vehicle turn. Regenerate with

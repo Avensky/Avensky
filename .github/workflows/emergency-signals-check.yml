@@ -1,0 +1,22 @@
+name: Emergency signals check
+on:
+  pull_request:
+    paths:
+      - 'frontend/src/vehicles/emergency/**'
+      - 'frontend/tests/emergency-siren.test.mjs'
+      - 'frontend/scripts/pending-silverado-emergency-audio.json'
+      - '.github/workflows/emergency-signals-check.yml'
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test frontend/tests/emergency-siren.test.mjs

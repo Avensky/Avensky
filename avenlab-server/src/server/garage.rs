@@ -1,11 +1,81 @@
 use super::*;
 use crate::social::garage::{GarageLayout, SavedGarage};
 
+fn installed_build_chassis(id: &str) -> bool {
+    crate::vehicle_setup::config_for_vehicle(id)
+        .or_else(|| crate::vehicle_setup::staging_fleet_config(id))
+        .or_else(|| crate::vehicle_setup::workshop_truck_config(id))
+        .is_some_and(|config| config.wheeled_ground())
+}
+
+#[test]
+fn garage_build_catalog_only_references_installed_ground_chassis() {
+    let catalog: std::collections::BTreeMap<String, Vec<String>> =
+        serde_json::from_str(include_str!("../assets/garage-builds.json")).unwrap();
+    for (base, options) in catalog {
+        assert!(installed_build_chassis(&base), "{base}");
+        for id in options {
+            assert!(installed_build_chassis(&id), "{id}");
+        }
+    }
+}
+
 impl Server {
     pub(super) fn full_garage(&self, player: &str, profile: &Profile) -> bool {
         self.staff.permissions(profile).game_master ||
             (self.private_staging && profile.account.is_some() &&
              self.accounts.as_ref().is_some_and(|access| access.garage_reviewer(player, &profile.id)))
+    }
+
+    /// Add a complimentary complete build. This is inventory only. Home,
+    /// marina and regional driving continue to check their own admission.
+    pub(super) async fn claim_garage_build(
+        &self,
+        player: &str,
+        value: &Value,
+    ) -> Result<Value, String> {
+        let owner = self.actor(player).await?;
+        if !self.private_staging || !self.connections.lock().await.get(player)
+            .is_some_and(|client| client.staging_session.as_deref().is_some_and(|id| !id.is_empty()))
+        {
+            return Err("Sign in to the private staging garage first.".into());
+        }
+        let slot = value["character_slot_id"].as_str().ok_or("Choose a saved character.")?;
+        let base = value["base"].as_str().ok_or("Choose a base vehicle.")?;
+        let vehicle = value["vehicle"].as_str().ok_or("Choose a build.")?;
+        let revision = value["garage_revision"].as_u64().ok_or("Refresh your garage first.")?;
+        if value["confirm"].as_bool() != Some(true) || value.get("price").is_some() {
+            return Err("Confirm this complimentary build first.".into());
+        }
+        if ![base, vehicle].into_iter().all(|id| self.staging_craft_available(id) && installed_build_chassis(id)) {
+            return Err("Choose an installed road build.".into());
+        }
+        let mut data = self.data.lock().await;
+        let profile = data.profile(&owner)?;
+        if !self.player_accounts_enabled() || profile.account.is_none()
+            || profile.active_character.as_deref() != Some(slot) || !profile.characters.contains_key(slot)
+        {
+            return Err("Select this character on your registered account first.".into());
+        }
+        if self.full_garage(player, profile) {
+            return Err("Developer previews never grant builds.".into());
+        }
+        // Validate against a copy of this career before taking a snapshot of
+        // every account. Rejected requests and retries never need one.
+        let mut p = profile.progression.clone();
+        p.claim_garage_build(base, vehicle, revision)?;
+        let result = json!({
+            "character_slot_id": slot, "base": base, "vehicle": vehicle,
+            "charged": 0, "cash": p.cash, "garage_revision": p.garage_revision,
+            "garage_vehicles": p.garage_vehicles(), "garage_suspension": p.garage_suspension,
+        });
+        if p.garage_revision != profile.progression.garage_revision {
+            let previous = data.clone();
+            data.profiles.get_mut(&owner).ok_or("Profile unavailable.")?.progression = p;
+            drop(data);
+            self.commit(previous).await?;
+        }
+        Ok(result)
     }
 
     /// Unlock a kit for one chassis on the selected career. Installation and

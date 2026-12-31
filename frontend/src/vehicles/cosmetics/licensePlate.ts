@@ -91,7 +91,8 @@ function customStyle(model: string, style: PlateStyle) {
 
 /** Keep all source geometry, UVs and material atlases intact. A mismatched
  * export or reduced-detail LOD receives no partial or floating override. */
-export function mountLicensePlate(root: Object3D, model: string, style?: PlateStyle, trialRoad = false) {
+export function mountLicensePlate(root: Object3D, model: string, style?: PlateStyle,
+  trialRoad = false, lighting: "road" | "garage" = "road") {
   const holders = plateHolders(model);
   if (!style || (!holders.length && !trialRoad)) return;
   const plate = customStyle(model, style);
@@ -112,8 +113,11 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
   const map = new CanvasTexture(ctx.canvas);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
+  // The plate mounts after the garage's vehicle lighting pass. Give the
+  // printed texture neutral fill even when the fixture probe is disabled.
+  const fill = lighting === "garage" ? .22 : 0;
   const material = new MeshStandardMaterial({
-    map, roughness: .43, metalness: .06, alphaTest: .5, emissive: 0xfff1cd, emissiveMap: map, emissiveIntensity: 0,
+    map, roughness: .43, metalness: .06, alphaTest: .5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: fill,
   });
   const meshes = mounts.map(({ host, face }) => {
     const geometry = faceGeometry(model, face);
@@ -137,7 +141,12 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
       map.needsUpdate = true;
       return true;
     },
-    setNight(night: boolean) { material.emissiveIntensity = night ? .42 : 0; },
+    setNight(night: boolean) {
+      const intensity = night ? .42 : fill;
+      if (material.emissiveIntensity === intensity) return;
+      material.emissive.setHex(night ? 0xfff1cd : 0xffffff);
+      material.emissiveIntensity = intensity;
+    },
     dispose() {
       for (const mesh of meshes) {
         mesh.removeFromParent();

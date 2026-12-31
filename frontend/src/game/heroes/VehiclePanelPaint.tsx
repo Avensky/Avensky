@@ -60,6 +60,8 @@ const designs = PANEL_ART.map(id => {
   return {id, title:wrap?.name ?? titles[id], thumbnail:wrap?.thumbnail};
 });
 
+const camaroDesigns = [...designs, {id:"spear", title:"Spear", thumbnail:undefined}];
+
 function stripeColor(style: string, accent: string) {
   return accent !== "factory" ? accent : style === "heritage" ? "#ef7023" : "#20232a";
 }
@@ -67,15 +69,19 @@ function stripeColor(style: string, accent: string) {
 export function PrintShape({title, value, disabled, change}: {
   title: string; value?: string; disabled: boolean; change: (id:string) => void;
 }) {
-  return <label className="art-crop" data-controller-row>{title} shape
-    <select disabled={disabled} value={value ?? "factory"} onChange={e=>change(e.target.value)}>
-      {Object.entries(PRINT_CROPS).map(([id,label])=><option key={id} value={id}>{label}</option>)}
-    </select>
-  </label>;
+  return <div className="art-crop" role="group" aria-label={title+" shape"} data-controller-row data-controller-columns="auto">
+    {Object.entries(PRINT_CROPS).map(([id,label])=>
+      <GameButton key={id} variant="custom" disabled={disabled} data-crop={id}
+        aria-pressed={(value??"factory")===id} onPress={()=>change(id)}>
+        <i aria-hidden="true"/>{label}
+      </GameButton>)}
+  </div>;
 }
 
-export function VehiclePanelPaint({panel, title, current, applied, bodyColor, presets, disabled, preview}: Palette & {
+export function VehiclePanelPaint({vehicle, panel, title, current, applied, bodyColor, presets, disabled, preview, onArtwork}: Palette & {
+  vehicle: string;
   panel: Panel;
+  onArtwork: () => void;
   title: string;
   current: HeroAppearance;
   applied: HeroAppearance;
@@ -90,6 +96,7 @@ export function VehiclePanelPaint({panel, title, current, applied, bodyColor, pr
   const color = current[colorKey] ?? "factory";
   const accent = current[accentKey] ?? "factory";
   const canTint = stripeStyles.includes(art);
+  const print = garageWrap(art);
   const [editAccent, setEditAccent] = useState(false);
   const tint = canTint && editAccent;
   const channelKey = tint ? accentKey : colorKey;
@@ -100,12 +107,12 @@ export function VehiclePanelPaint({panel, title, current, applied, bodyColor, pr
   const colorName = value === "factory" ? defaultName : presets.find(p=>p.color === value)?.label ?? value.toUpperCase();
 
   return <>
-    <div className="panel-designs" role="group" aria-label={title + " design"} data-controller-row data-controller-columns="4">
-      {designs.map(({id, title:label, thumbnail}) =>
+    <div className="panel-designs" role="group" aria-label={title + " design"} data-controller-row data-controller-columns="auto">
+      {(vehicle === "camaro" ? camaroDesigns : designs).map(({id, title:label, thumbnail}) =>
         <GameButton variant="custom" key={id} disabled={disabled} pressFeedback data-panel-art={id}
           aria-pressed={art === id} onPress={()=>{
             if (!stripeStyles.includes(id)) setEditAccent(false);
-            preview({[artKey]:id});
+            preview({[artKey]:id, [cropKey]:"factory"});
           }}>
           <i aria-hidden="true" style={{"--panel-base":base, "--panel-accent":stripeColor(id, accent)} as CSSProperties}>
             {thumbnail && <img alt="" src={thumbnail} loading="lazy" decoding="async" />}
@@ -113,16 +120,12 @@ export function VehiclePanelPaint({panel, title, current, applied, bodyColor, pr
           <span>{label}</span>
         </GameButton>)}
     </div>
-    <label className="art-crop" data-controller-row>{title} artwork
-      <select disabled={disabled} value={garageWrap(art)?.id ?? ""} onChange={e=>{
-        setEditAccent(false);
-        preview({[artKey]:e.target.value || "factory", [cropKey]:e.target.value ? "centerpiece" : "factory"});
-      }}>
-        <option value="">No illustration</option>
-        {GARAGE_WRAPS.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}
-      </select>
-    </label>
-    {garageWrap(art) && <PrintShape title={title} value={current[cropKey]} disabled={disabled}
+    <GameButton variant="custom" className="panel-gallery" data-panel-gallery data-controller-row
+      aria-label={title+" artwork"} onPress={onArtwork}>
+      <img src={print?.thumbnail ?? GARAGE_WRAPS[0].thumbnail} alt="" />
+      <strong>{print?.name ?? "Artwork"}</strong><span aria-hidden="true">›</span>
+    </GameButton>
+    {print && <PrintShape title={title} value={current[cropKey]} disabled={disabled}
       change={id=>preview({[cropKey]:id})}/>}
     {canTint ? <div className="look-palette panel-channel" role="group" aria-label={title + " paint area"} data-controller-row>
       <GameButton variant="custom" data-panel-channel="color" aria-pressed={!tint} onPress={()=>setEditAccent(false)}>

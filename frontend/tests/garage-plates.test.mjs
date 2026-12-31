@@ -6,6 +6,7 @@ import { roadModels } from "../scripts/garage-parts.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { plateHolders, supportsLicensePlate } from "../src/vehicles/cosmetics/plateFits.ts";
 import { mountLicensePlate } from "../src/vehicles/cosmetics/licensePlate.ts";
+import { displayPlate, playerRegistration, STOCK_PLATE } from "../src/vehicles/cosmetics/plateStyle.ts";
 import { batchStaticVehicleMeshes } from "../src/vehicles/tools/staticVehicleBatches.ts";
 
 function stubCanvas(t) {
@@ -76,6 +77,48 @@ test("registration edits reuse one canvas per car, follow lights and restore unt
   assert.equal(host.material, original);
   assert.equal(copy.getObjectByName("custom-rear-plate"), separate);
   second.dispose();
+});
+
+test("garage plates keep neutral fill through a lamp cycle and live edits without lighting road plates", t => {
+  const calls = stubCanvas(t);
+  for (const model of ["supra", "supra-1998", "skyline34", "enforcer"]) {
+    const root = new Group();
+    const [{ mesh, vertices, indices, faces }] = plateHolders(model);
+    const host = new Mesh(new BufferGeometry(), new MeshStandardMaterial());
+    host.name = mesh;
+    host.geometry.setAttribute("position", { count: vertices });
+    host.geometry.setIndex({ count: indices });
+    if (model === "supra") host.rotation.x = Math.PI / 2;
+    root.add(host);
+    const issued = displayPlate(STOCK_PLATE, playerRegistration());
+    const plate = mountLicensePlate(root, model, issued, false, "garage");
+    assert.deepEqual(calls.at(-1), ["PLAYER", STOCK_PLATE.plateInk]);
+    const material = host.children[0].material;
+    const fill = material.emissiveIntensity;
+    assert.ok(fill > 0 && fill < .42, model);
+    assert.equal(material.emissiveMap, material.map);
+    root.updateMatrixWorld(true);
+    for (const face of faces) {
+      const sign = Math.sign(face.z);
+      const ray = new Raycaster(new Vector3(face.x / 1000, face.y / 1000, face.z / 1000 + sign * .5),
+        new Vector3(0, 0, -sign));
+      const [hit] = ray.intersectObjects(host.children);
+      assert.ok(hit && Math.abs(hit.distance - .5) < .00001, model + " outward face at the holder");
+      assert.equal(hit.object.material, material);
+    }
+    plate.setNight(true);
+    assert.equal(material.emissiveIntensity, .42);
+    assert.equal(material.emissive.getHex(), 0xfff1cd);
+    assert.ok(plate.update({ plateText: "A12", plateInk: "#e0d0c0", plateColor: "#202830" }));
+    assert.deepEqual(calls.at(-1), ["A12", "#e0d0c0"]);
+    plate.setNight(false);
+    assert.equal(material.emissiveIntensity, fill);
+    assert.equal(material.emissive.getHex(), 0xffffff);
+    plate.dispose();
+    const road = mountLicensePlate(root, model, issued);
+    assert.equal(host.children[0].material.emissiveIntensity, 0);
+    road.dispose();
+  }
 });
 
 // Shoot through the whole car, not just the plate, so an opaque bumper or

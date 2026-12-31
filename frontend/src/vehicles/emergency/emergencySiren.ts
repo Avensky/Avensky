@@ -1,5 +1,5 @@
 import type { EmergencyFrame } from './emergencySignals.ts';
-type Tone = 'wail'|'yelp';
+import type { RecordedSirenBank, SirenTone as Tone } from './recordedSiren.ts';
 const designs = {wail:{period:4,center:760,swing:220},yelp:{period:.5,center:900,swing:240}} as const;
 export function sirenPeriod(mode:Tone){return designs[mode].period;}
 export function sirenFrequency(mode:Tone,t:number){
@@ -31,7 +31,7 @@ function bufferFor(context:BaseAudioContext,mode:Tone){
 /** Pass the already unlocked shared vehicle audio context and master output.
  * Position is in listener-normalized Three/world metres. No audio context
  * creation, autoplay, global volume override or ownership of the host graph. */
-export function mountEmergencySiren(context:AudioContext,output:AudioNode){
+export function mountEmergencySiren(context:AudioContext,output:AudioNode,recorded?:RecordedSirenBank){
   const panner=context.createPanner();
   panner.panningModel='HRTF';panner.distanceModel='inverse';
   panner.refDistance=5;panner.maxDistance=110;panner.rolloffFactor=1.25;
@@ -58,12 +58,14 @@ export function mountEmergencySiren(context:AudioContext,output:AudioNode){
       const now=context.currentTime;
       panner.positionX.setValueAtTime(position[0],now);panner.positionY.setValueAtTime(position[1],now);panner.positionZ.setValueAtTime(position[2],now);
       const epoch=clockMs-frame.elapsedSeconds*1000;
-      if(active&&active.mode===frame.siren&&Math.abs(active.epoch-epoch)<20)return;
+      const mode=frame.siren;
+      const buffer=(recorded?.context===context?recorded.get(mode):null)??bufferFor(context,mode);
+      if(active&&active.mode===mode&&active.source.buffer===buffer&&Math.abs(active.epoch-epoch)<20)return;
       stop();
-      const source=context.createBufferSource(),gain=context.createGain(),mode=frame.siren;
-      source.buffer=bufferFor(context,mode);source.loop=true;source.connect(gain).connect(panner);
+      const source=context.createBufferSource(),gain=context.createGain();
+      source.buffer=buffer;source.loop=true;source.connect(gain).connect(panner);
       gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.24,now+.045);
-      source.start(now,frame.elapsedSeconds%sirenPeriod(mode));
+      source.start(now,frame.elapsedSeconds%(buffer.length/buffer.sampleRate));
       active={source,gain,mode,epoch};
     },
     dispose(){if(disposed)return;disposed=true;stop(true);panner.disconnect();}

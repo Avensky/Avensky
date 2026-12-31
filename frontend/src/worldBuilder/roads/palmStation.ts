@@ -17,7 +17,7 @@ export const palmStationSite={
   rail:{x:7410.74,z:14661.51,y:12.4,spacing:4.6},
   streets:[
     {x:7383.3,half:6.6,north:106,south:94,northName:"HOLLISTER ST",southName:"HOLLISTER ST",westWalk:true},
-    {x:7458,half:5.6,north:98,south:85,northName:"STATION ACCESS",southName:"HARRIS AVE",westWalk:false},
+    {x:7458,half:5.6,north:156,south:85,northName:"STATION ACCESS",southName:"HARRIS AVE",westWalk:false},
   ],
   end:7558,
 };
@@ -55,6 +55,7 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
     [{id:"Palm",width:2*width,elevated:false,points:rows.map(([x,v,h])=>[x,h,v])}],spacing/2);
   if(hits.length!==1 || Math.abs(hits[0].point[2]-z)>.001) throw Error("Missing level crossing");
   const rail={...site.rail,north,south,offset:hits[0].offset,
+    opposite:[track-spacing/2-6.6,track-spacing/2-1.6,z-115,z-24,y+.4],
     platform:[track+spacing/2+1.6,track+spacing/2+6.6,z-115,z-24,y+.4]};
   const parking=stationParking(rail,last);
   const roads=junctions.flatMap(({x,north,south,half})=>[-1,1].map(d=>{
@@ -137,32 +138,35 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
   }
   // The rail bed stops at each walk. Neither carriageway gets a second
   // collision plane. The station ramp joins the outer edge of the walk.
-  const [left,right,top,bottom,high]=rail.platform;
   const edge=width+walk;
   for(const [a,b] of [[rail.north,z-edge],[z+edge,rail.south]]) {
-    const w=track-10,e=track+10;
+    const w=track-(a===north?15:10),e=track+10;
     // Keep the verge below the ballast and the platform ramp toe.
     const base=y-.04;
     quad(soil,[w,base,a],[w,base,b],[e,base,b],[e,base,a]);
     bank.push([w-10,e+10,a-10,b+10,y-.45]);
     cut.push([w,e,a,b]);
   }
-  strip([[left,high,top,right,high,top],[left,high,bottom,right,high,bottom],[left,y,z-edge,right,y,z-edge]]);
-  // Keep the gate pedestals on wide noses. Bend the opposite end
-  // away from the approaching left-turn lane at each signal.
+  for(const [left,right,top,bottom,high] of [rail.platform,rail.opposite])
+    strip([[left,high,top,right,high,top],[left,high,bottom,right,high,bottom],[left,y,z-edge,right,y,z-edge]]);
+  // Westbound drivers are already in the Hollister pocket at the first
+  // gate. Keep both gate pads on the same alignment across the track gap.
   const from=first.x+first.half+6.4, to=last.x-last.half-6.4;
   const gap=spacing/2+2.2;
-  if(Math.min(track-from,to-track)<gap+6) throw Error("No clearance for crossing islands");
+  const eastPad=track+rail.offset+4, westPad=track-rail.offset-.75;
+  const startTurn=Math.min(eastPad+17,to-5);
+  if(track-from<gap+6 || startTurn-eastPad<13) throw Error("No clearance for crossing islands");
   const beds=intersectionMedians({from,to,openings:[{x:track,half:gap}],
-    stations:[-1,1].flatMap(d=>[track+d*rail.offset,track+d*(rail.offset+.75)]),
+    stations:[track-rail.offset,track+rail.offset,westPad,
+      ...Array.from({length:18},(_,i)=>eastPad+(startTurn-eastPad)*i/17)],
     limits:x=>{
+      // The long S runs entirely east of the rails. Only the short,
+      // shallow return at the Hollister crosswalk lies to the west.
       const east=x>track;
-      const run=east?to-track:track-from;
-      const base=rail.offset+.75;
-      const f=Math.max(0,Math.min(1,(Math.abs(x-track)-base)/Math.min(13,run-base-.65)));
-      const t=f*f*(3-2*f);
-      const center=z+(east?-1:1)*1.59*t, half=1.58-1.24*t;
-      return [center-half,center+half];
+      const f=east?(x-eastPad)/(startTurn-eastPad):(westPad-x)/(westPad-from);
+      const t=f<=0?0:f>=1?1:f*f*(3-2*f);
+      const north=east?-1.93:.9, south=east?-1.25:1.58;
+      return [z+.95+(north-.95)*t,z+1.95+(south-1.95)*t];
     },grade:()=>y});
   for(const bed of beds) strip(bed.map(([u,h,l,v,r])=>[u,h,l,u,v,r]));
   // Keep the I-5 lane boundaries before tapering to 3.55 m through lanes.

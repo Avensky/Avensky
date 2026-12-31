@@ -52,6 +52,9 @@ test('hero guide explains shipped actions and returns without equipping or repla
    assert.equal(document.querySelector('.hero-portrait-card[aria-pressed="true"]').dataset.hero,'brz');assert.equal(document.querySelector('.hero-main-hold').disabled,true);
    assert.equal(document.querySelector('.hero-workshop-actions [data-controller-key="Y"]'),null);
    await act(async()=>route('activate'));assert(document.querySelector('.vehicle-studio'),'A opens customization for the shown favorite');
+   assert.equal(document.getElementById('vehicle-studio-tab-paint').getAttribute('aria-selected'),'true');
+   await act(async()=>route('next_tab'));
+   assert.equal(document.getElementById('vehicle-studio-tab-performance').getAttribute('aria-selected'),'true');
    await act(async()=>route('next_tab'));
    assert.equal(document.getElementById('vehicle-studio-tab-tuning').getAttribute('aria-selected'),'true');
    const rearTrack=()=>document.querySelector('.gt-hud dl div:last-child dd').textContent;
@@ -104,10 +107,15 @@ test('hero guide explains shipped actions and returns without equipping or repla
    social.setState({view:{profile:{id:'me',name:'Player',progression:{default_hero:'brz',hero_loadouts:{brz:factory},owned:['factory'],tier:'BRONZE',color:'#aabbcc',prestige:0,level:1,xp:0,required_xp:100,credits:0}},alpha:{skins:[]}}});loadouts.getState().adopt('me','brz',{brz:{...factory}});alpha.getState().preview('brz');ui.setState({screen:'heroes',overlay:null,isModeLoading:false});
    await act(async()=>root.render(h(Host,{key:'chosen-vehicle'})));
    const before=JSON.stringify(loadouts.getState().loadouts);
-   assert.deepEqual([...document.querySelectorAll('[role=tab]')].map(tab=>tab.textContent),['ALL','ROAD','UTILITY','AIR','WATER','CONCEPTS']);
-   assert.deepEqual([...document.querySelectorAll('[role=tab]:has(.menu-icon)')].map(tab=>tab.textContent),['ROAD','UTILITY','AIR','WATER','CONCEPTS']);
+   assert.deepEqual([...document.querySelectorAll('[role=tab]')].map(tab=>tab.textContent),['ALL','ROAD','UTILITY','LAW','AIR','WATER','CONCEPTS']);
+   assert.deepEqual([...document.querySelectorAll('[role=tab]:has(.menu-icon)')].map(tab=>tab.textContent),['ROAD','UTILITY','LAW','AIR','WATER','CONCEPTS']);
    await click('#hero-workshop-role-tab-concepts');assert(document.querySelector('.hero-concept-gallery'));assert.equal(document.querySelector('.hero-roster'),null);
-   await click('#hero-workshop-role-tab-cars');await click('[data-vehicle-group=Patrol]');assert.equal(alpha.getState().previewHero,'brz','a filter does not choose a vehicle');
+   await click('#hero-workshop-role-tab-law');
+   await click('[data-open-filters]');
+   await click('[data-filter-mode=Class]');
+   await click('[data-layer-option=Patrol]');
+   assert.equal(alpha.getState().previewHero,document.querySelector('[data-grid-item][aria-pressed=true]').dataset.hero,'preview follows the filtered roster');
+   assert.equal(loadouts.getState().defaultHero,'brz','filtering does not change the main vehicle');
    assert.ok(document.querySelector('[data-hero="enforcer"][data-role="support"]'),'body categories can include multiple team roles');
    await click('#hero-workshop-role-tab-trucks');await click('[data-hero="tank"]');
    await click('.vehicle-studio-panel .vehicle-studio-panel-toggle');
@@ -118,7 +126,7 @@ test('hero guide explains shipped actions and returns without equipping or repla
    assert.equal(document.querySelector('.hero-roster'),null);
    assert.equal(document.querySelector('.hero-guide-overview h2').textContent,'VANGUARD');
    assert.equal(document.querySelectorAll('.hero-ability-grid article').length,4);
-   assert(document.querySelector('.hero-main-hold').disabled);
+   assert.equal(document.querySelector('.hero-main-hold'),null,'Abilities cannot set a main vehicle');
    await click('#vehicle-studio-tab-performance');
    assert.equal(document.querySelector('.vehicle-studio-panel .vehicle-studio-panel-toggle').getAttribute('aria-expanded'),'false');
    await act(async()=>route('back'));

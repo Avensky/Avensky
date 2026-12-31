@@ -87,13 +87,15 @@ const artwork = `
     }
     float mask;
     if (design == 6.0) {
-      // Measured in metres. Keep the outer edges inside the hood vents.
-      // A rounded slot terminates before the nose, joining the two bands.
-      float z = avPanelPoint.z;
-      float u = clamp((z - .96) / 1.21, 0.0, 1.0);
+      // Match the band widths at both windows. Taper toward each outer
+      // edge and round the end of the white slot in panel metres.
+      float run = side > 0.0 ? 1.21 : frame.z;
+      float alongPanel = side > 0.0 ? avPanelPoint.z - .96 : (1.0 - t) * run;
+      float u = clamp(alongPanel / run, 0.0, 1.0);
       float outer = mix(.245, .208, u);
       float inner = mix(.063, .045, u);
-      float slot = length(vec2(avPanelPoint.x, max(z - 1.916, 0.0))) - inner;
+      float joinAt = side > 0.0 ? .956 : .68 * run;
+      float slot = length(vec2(avPanelPoint.x, max(alongPanel - joinAt, 0.0))) - inner;
       float feather = max(.0006, .65 * fwidth(slot));
       mask = avBand(abs(avPanelPoint.x), outer, aa * frame.y) * smoothstep(-feather, feather, slot);
     } else if (design == 1.0) {
@@ -171,6 +173,7 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
   const fit = panelFit(model);
   if (!fit) return;
   const layers = {hood:makeLayer("hood",invalidate), trunk:makeLayer("trunk",invalidate)};
+  const wing = model === "camaro" ? {value:new Color("#1f1f1f")} : undefined;
   const release: Array<() => void> = [];
   const present = new Set<Panel>();
   root.traverse(mesh => {
@@ -218,6 +221,14 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
       }
       shader.fragmentShader = declarations + artwork.replace("AV_CAMARO",String(model === "camaro")).replace("AV_VENTED",String(model === "camaro" || model === "brz")).replaceAll("AV_FRS",String(model === "brz")).replace("AV_VERTICAL_REAR", String(!!fit.rearVertical)) +
         shader.fragmentShader.replace("#include <roughnessmap_fragment>", calls + "#include <roughnessmap_fragment>");
+      if (wing && surface.mesh === "TRUNK_WING") {
+        // Restore solid paint after the temporary projected patterns, before
+        // lighting. The raised blade overlaps the deck in every top view.
+        shader.uniforms.avWingColor = wing;
+        shader.fragmentShader = "uniform vec3 avWingColor;\n" + shader.fragmentShader.replace(
+          "#include <normal_fragment_begin>",
+          "if (avPanelSide > -.5) diffuseColor.rgb = avWingColor;\n#include <normal_fragment_begin>");
+      }
     };
     mesh.material = paint;
     panels.forEach(panel => present.add(panel));
@@ -231,6 +242,7 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
       const style = normalizePanelPaint(appearance, model);
       const body = appearance?.body && /^#[\da-f]{6}$/i.test(appearance.body) ? appearance.body :
         model === "camaro" ? "#1f1f1f" : undefined;
+      if (wing && body) wing.value.set(body);
       return Promise.all([...present].map(panel => layers[panel].update(style, body))).then(results => results.every(Boolean));
     },
     dispose() {
@@ -261,6 +273,7 @@ export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: (
   const roof = model === "camaro" ? mountCamaroRoof(root) : undefined;
   const weave = mountWeave(root,model);
   return {
+    setLights(on: boolean) { for (const hood of hoods) hood.setLights(on); },
     update(appearance?: HeroAppearance) {
       hoods.forEach(hood => hood.update(appearance));
       kit?.update(appearance);

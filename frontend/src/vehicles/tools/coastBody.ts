@@ -1,10 +1,11 @@
-import { Box3, Group, MathUtils, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
+import { mountAxleFlaps, mountTrailLights } from "./wrxRally.ts";
+import { Box3, DoubleSide, MeshBasicMaterial, Raycaster, Group, MathUtils, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
 import type { HeroAppearance } from "../cosmetics/heroLoadouts.ts";
 import { WINDOW_TONES, type WindowTone } from "../../game/preview/windowTones.ts";
 import { bindCoastWheels } from "./coastWheels.ts";
 
 export type CoastStyle = Partial<Pick<HeroAppearance,
-  "coast_base" | "coast_kit" | "spoiler" | "rearBumper" | "body" | "finish" | "metallic" | "rimColor" |
+  "trailKit" | "coast_base" | "coast_kit" | "spoiler" | "rearBumper" | "body" | "finish" | "metallic" | "rimColor" |
   "hoodColor" | "trunkColor" | "spoilerColor">>;
 
 // Only the painted shells take a panel color. The hinge carries other pieces,
@@ -101,16 +102,51 @@ export function assembleCoast(core: Object3D, modules: Object3D) {
   const trunk = hinge(["Trunk", "Spoiler"], false);
   const radius = new Box3().setFromObject(wheels[0].spin, true).getSize(new Vector3()).y / 2;
   let selected = 0, selectedWing = 0, selectedDiffuser = 0, damage = -1;
+  // Measure the installed shell once per equipment change. Work relative
+  // to the hinge even if the player fits a kit while the hood is open.
+  let lights: ReturnType<typeof mountTrailLights>, flaps: ReturnType<typeof mountAxleFlaps>;
+  let equipment: CoastStyle["trailKit"];
+  function fitEquipment(kit: CoastStyle["trailKit"]) {
+    lights?.dispose();
+    flaps?.dispose();
+    lights = flaps = undefined;
+    equipment = kit;
+    if (kit !== "rally" && kit !== "baja") return;
+    flaps = mountAxleFlaps(root,wheels,radius);
+    hood.updateWorldMatrix(true,true);
+    const toHinge = hood.matrixWorld.clone().invert();
+    const material = new MeshBasicMaterial({side:DoubleSide});
+    const surfaces = pieces.filter(p => p.part === "Hood" && (p.variants & selected)).map(({mesh})=>{
+      const copy = new Mesh(mesh.geometry,material);
+      copy.matrixAutoUpdate = false;
+      copy.matrix.multiplyMatrices(toHinge,mesh.matrixWorld);
+      copy.updateMatrixWorld(true);
+      return copy;
+    });
+    const box = new Box3();
+    for (const surface of surfaces) box.expandByObject(surface,true);
+    const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0));
+    if (!box.isEmpty()) lights = mountTrailLights(hood,kit,0,box.getCenter(new Vector3()).z,
+      box.max.z-box.min.z,1,(x,z)=>{
+        ray.ray.origin.set(x,box.max.y+1,z);
+        return ray.intersectObjects(surfaces,false)[0]?.point.y;
+      });
+    material.dispose();
+  }
+
   function choose(variant: number, mask: number, style?: CoastStyle) {
     const wing = accessoryVariant(variant, style?.spoiler);
     const diffuser = accessoryVariant(variant, style?.rearBumper);
-    if (selected === variant && selectedWing === wing && selectedDiffuser === diffuser && damage === mask) return;
+    if (selected === variant && selectedWing === wing && selectedDiffuser === diffuser && damage === mask && equipment === style?.trailKit) return;
     if (![1, 2, 4, 8].includes(variant)) throw Error("Invalid Coast fit");
+    const refit = selected !== variant || equipment !== style?.trailKit;
     selected = variant;
     selectedWing = wing;
     selectedDiffuser = diffuser;
     damage = mask;
     const lost = (bits: number) => ((mask >>> bits) & 3) === 3;
+    if (refit) fitEquipment(style?.trailKit);
+    if (lights) lights.group.visible = !lost(12);
     for (const d of doors) d.pivot.visible = !lost(d.side > 0 ? 8 : 10);
     for (const {mesh, variants, part} of pieces) {
       const fit = part === "Spoiler" ? wing : part === "Diffusor" ? diffuser : variant;
@@ -144,7 +180,8 @@ export function assembleCoast(core: Object3D, modules: Object3D) {
     }
   }
   return { root, wheels, radius, doors, hood, trunk, choose, paint,
-    dispose() { for (const {material} of materials.values()) material.dispose(); } };
+    setLights(on:boolean) { lights?.setLights(on); },
+    dispose() { lights?.dispose(); flaps?.dispose(); for (const {material} of materials.values()) material.dispose(); } };
 }
 
 /** Share the same physical hinge mapping across the garage, world and delivery check. */

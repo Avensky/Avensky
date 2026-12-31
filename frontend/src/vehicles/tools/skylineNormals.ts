@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, MeshStandardMaterial, type Mesh } from "three";
+import { BufferGeometry, Float32BufferAttribute, MathUtils, MeshStandardMaterial, type Mesh } from "three";
 
 // Wheel clearance edits split the highlights at the painted arch. Smooth the
 // outward side skin across UV seams, without moving the wheel cutout or welding
@@ -38,6 +38,18 @@ function sideNormals(source: BufferGeometry) {
       sx += weight*ax;
       sy += weight*ay;
       sz += weight*az;
+    }
+    // Wide door triangles span more than the seam filter. Give both sides
+    // a continuous shallow crown between the wheel openings, fading into
+    // the original creases at the sill and shoulder.
+    const smooth = MathUtils.smoothstep;
+    const blend = .87 * smooth(Math.abs(nx),.88,.97) * smooth(Math.abs(x),.755,.815)
+      * (1-smooth(Math.abs(z),.62,1.02)) * smooth(y,-.41,-.29) * (1-smooth(y,.105,.22));
+    if (blend > 0) {
+      const scale = Math.hypot(sx,sy,sz);
+      sx = sx*(1-blend) + scale*blend*Math.sign(x);
+      sy = sy*(1-blend) + scale*blend*(y+.085)*.72;
+      sz = sz*(1-blend) + scale*blend*z*.032;
     }
     const length = Math.hypot(sx,sy,sz);
     if (length > 0) {

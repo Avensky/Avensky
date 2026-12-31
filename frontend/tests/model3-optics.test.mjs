@@ -65,3 +65,27 @@ test("a standard save gets the donor's clear optics, powered-only projectors, wi
   assert.equal(disposed, 3);
   model.children.forEach((mesh, i) => assert.equal(mesh.material, original[i]));
 });
+
+test("the upgraded Model 3 separates chrome bowls, brakes and signals from adjacent atlas draws", () => {
+  const root = new Group();
+  const cover = part("Object_425", new MeshStandardMaterial({ name: "tembus_red.0" }), 3078, 17304);
+  const chrome = new MeshStandardMaterial({ name: "back_chrome_light.0", map: new Texture() });
+  const reflector = part("Object_66", chrome, 3078, 17604), other = part("Other", chrome, 3078, 17604);
+  const brake = part("Object_75", new MeshStandardMaterial({ name: "breaklight_l", emissive: 0xffffff }), 302, 1632);
+  const passive = part("Object_438", new MeshStandardMaterial({ name: "light_pantulan.0" }), 338, 1776);
+  const signal = part("Object_261", new MeshStandardMaterial({ name: "indicator_rr" }), 173, 936);
+  root.add(cover, reflector, other, brake, signal, passive);
+  const restore = prepareTrialSurfaces(base, root);
+  for (const { material } of [reflector, brake, signal, passive]) {
+    assert.ok(material.userData.opticalInsert && material.depthWrite && !material.transparent);
+    assert.equal(material.emissiveIntensity, 0);
+    assert.ok(!material.map);
+  }
+  assert.ok(reflector.material.metalness > brake.material.metalness);
+  assert.ok(brake.material.color.r > brake.material.color.b);
+  assert.ok(signal.material.color.g > brake.material.color.g);
+  assert.equal(other.material, chrome);
+  restore();
+  assert.equal(reflector.material, chrome);
+  assert.ok(chrome.map);
+});

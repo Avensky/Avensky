@@ -127,7 +127,11 @@ for (const model of ["brz", "camaro", "supra-1998"]) {
       const keys = new Set(hits.flatMap(h => h.mirrorVertices ? ["mirrorCapsColor", h.color] : [h.color]));
       const masked = sources.length > 1 || !!hits[0].mirrorVertices || !!hits[0].roof;
       if (masked) assert.match(shader.vertexShader, /gl_VertexID/);
-      if (model === "camaro") assert.match(shader.fragmentShader, /neutral \* paintBand/);
+      if (model === "camaro") {
+        if (keys.has("mirrorCapsColor")) {
+          assert.match(shader.fragmentShader, /if \(avPartColor.r >= 0.0\) \{\s*diffuseColor.rgb = avPartColor;/);
+        } else assert.match(shader.fragmentShader, /neutral \* paintBand/);
+      }
       if (keys.has("spoilerColor")) assert.equal(shader.uniforms.avtrunkDesign.value, 2);
       [...keys].forEach((key, i) => {
         const uniform = shader.uniforms[masked ? "avPart" + i : "avPartColor"];

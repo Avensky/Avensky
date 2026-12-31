@@ -131,6 +131,8 @@ pub struct HeroAppearance {
     pub trunk_art: String,
     #[serde(rename = "trunkProp", skip_serializing_if = "is_factory")]
     pub trunk_prop: String,
+    #[serde(rename = "trailKit", skip_serializing_if = "is_factory")]
+    pub trail_kit: String,
     #[serde(skip_serializing_if = "is_brz_base")]
     pub coast_base: String,
     #[serde(skip_serializing_if = "is_stock_kit")]
@@ -177,6 +179,7 @@ impl Default for HeroAppearance {
             hood_shell: "factory".into(), hood_vents: "factory".into(),
             hood_art: "factory".into(), trunk_art: "factory".into(),
             trunk_prop: "factory".into(),
+            trail_kit: "factory".into(),
             coast_base: "brz".into(),
             coast_kit: "stock".into(),
             ae86_parts: BTreeMap::new(),
@@ -206,6 +209,13 @@ impl HeroAppearance {
             ("wing" | "skirts" | "arches", "pandem") | ("fogs" | "hood", "mesa")
         )) {
             return Err("Choose parts that fit the AE86.".into());
+        }
+        if self.trail_kit != "factory"
+            && (!HOOD_MODELS.contains(&vehicle)
+                || !matches!(self.trail_kit.as_str(), "rally" | "baja")
+                || self.ae86_parts.contains_key("hood"))
+        {
+            return Err("Choose trail equipment that fits this hood.".into());
         }
         if !matches!((vehicle, self.coast_base.as_str()), (_, "brz") | ("brz", "gt86" | "frs"))
             || !matches!((vehicle, self.coast_kit.as_str()), (_, "stock") | ("brz", "v1" | "v2")) {
@@ -263,9 +273,9 @@ impl HeroAppearance {
                 return Err("Choose a valid artwork crop.".into());
             }
         }
-        let known = |id: &str| PANEL_ART.contains(&id) || GARAGE_WRAPS.contains(&id);
-        let camaro_spear = vehicle == "camaro" && self.hood_art == "spear";
-        if !(camaro_spear || known(&self.hood_art)) || !known(&self.trunk_art) {
+        let known = |id: &str| PANEL_ART.contains(&id) || GARAGE_WRAPS.contains(&id)
+            || (vehicle == "camaro" && id == "spear");
+        if !known(&self.hood_art) || !known(&self.trunk_art) {
             return Err("Choose a known hood or trunk design.".into());
         }
         if self.plate_text.len() > 8 || self.plate_text.trim() != self.plate_text
@@ -308,7 +318,7 @@ mod tests {
  use serde_json::json;
 
  #[test]
- fn spear_is_only_valid_on_the_camaro_hood() {
+ fn spear_is_valid_on_either_panel_only_for_the_camaro() {
      let owned = std::collections::BTreeSet::from(["factory".to_owned()]);
      let style: HeroAppearance = serde_json::from_value(json!({
          "body":"#f6f5ef", "hoodArt":"spear", "hoodAccent":"#c51226"
@@ -320,7 +330,14 @@ mod tests {
      assert!(wire.get("trunkArt").is_none());
      assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), style);
      let trunk: HeroAppearance = serde_json::from_value(json!({"trunkArt":"spear"})).unwrap();
-     assert!(trunk.validate("camaro", &owned).is_err());
+     trunk.validate("camaro", &owned).unwrap();
+     assert!(trunk.validate("brz", &owned).is_err());
+     let paired: HeroAppearance = serde_json::from_value(json!({
+         "body":"#f6f5ef", "hoodArt":"spear", "hoodAccent":"#c51226",
+         "trunkArt":"spear", "trunkAccent":"#c51226"
+     })).unwrap();
+     paired.validate("camaro", &owned).unwrap();
+     assert_eq!(serde_json::from_value::<HeroAppearance>(json!(&paired)).unwrap(), paired);
  }
 
  #[test]
@@ -360,6 +377,25 @@ mod tests {
          let wire = json!(&style);
          assert_eq!(wire.get("ae86_parts").is_none(), mask == 0);
          assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), style);
+     }
+ }
+
+ #[test]
+ fn trail_hardware_checks_vehicle_and_survives_body_swaps() {
+     let owned = std::collections::BTreeSet::from(["factory".to_owned()]);
+     assert!(json!(HeroAppearance::default()).get("trailKit").is_none());
+     for kit in ["rally", "baja"] {
+         let mut look = HeroAppearance { trail_kit: kit.into(), ..Default::default() };
+         assert_eq!(json!(&look)["trailKit"], kit);
+         assert_eq!(serde_json::from_value::<HeroAppearance>(json!(&look)).unwrap(), look);
+         for &model in HOOD_MODELS {
+             assert!(look.validate(model, &owned).is_ok(), "{model}");
+         }
+         assert!(look.validate("timecar", &owned).is_err());
+         look.coast_base = "frs".into();
+         assert!(look.validate("brz", &owned).is_ok());
+         look.trail_kit = "unknown".into();
+         assert!(look.validate("brz", &owned).is_err());
      }
  }
 

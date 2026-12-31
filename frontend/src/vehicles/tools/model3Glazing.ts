@@ -1,4 +1,5 @@
-import { Color, DoubleSide, MeshStandardMaterial, type BufferGeometry, type Mesh } from "three";
+import { DoubleSide, MeshStandardMaterial, type BufferGeometry, type Mesh } from "three";
+import { mirrorGlass } from "./fleetReflections.ts";
 
 const standard = "review-model-3-standard-source";
 const realistic = "review-model-3-realistic-graphics";
@@ -56,11 +57,7 @@ export function fitModel3Glazing(id: string, mesh: Mesh) {
   const flatShading = !geometry.hasAttribute("normal");
   const vertices = geometry.getAttribute("position")?.count, indices = geometry.index.count;
   if (source.name === "mirror_inside.0" && mirrorFace(mesh, base, vertices, indices)) {
-    const face = new MeshStandardMaterial({
-      name: "Model 3 mirror face", flatShading, color: new Color(.72, .78, .84),
-      metalness: .93, roughness: .06, side: DoubleSide,
-    });
-    face.userData.mirrorFace = true;
+    const face = mirrorGlass("Model 3 mirror face", flatShading);
     mesh.material = face;
     return () => { face.dispose(); };
   }

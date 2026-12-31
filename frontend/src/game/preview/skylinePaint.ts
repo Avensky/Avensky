@@ -2,6 +2,10 @@ import { MeshPhysicalMaterial, type MeshStandardMaterial } from "three";
 
 const stock = new WeakMap<MeshStandardMaterial, {value: number}>();
 
+export function hasSkylineLivery(material: MeshStandardMaterial) {
+  return stock.get(material)?.value === 1;
+}
+
 // The original silver coat, sponsor placards and tire ads share one image.
 // Work in vehicle metres so UV seams and texture quality cannot bend the lines.
 export function skylinePaint(material: MeshStandardMaterial, factory: boolean) {
@@ -21,13 +25,21 @@ export function skylinePaint(material: MeshStandardMaterial, factory: boolean) {
     material.clearcoatRoughness = .38;
   }
   const key = material.customProgramCacheKey(), previous = material.onBeforeCompile;
-  material.customProgramCacheKey = () => key + "|skyline-silver-v1";
+  material.customProgramCacheKey = () => key + "|skyline-silver-v2";
   material.onBeforeCompile = function(shader, renderer) {
     previous.call(this, shader, renderer);
     shader.uniforms.avSkylineStock = enabled;
-    shader.vertexShader = "varying vec3 avSkylinePoint;\n" + shader.vertexShader.replace(
-      "#include <begin_vertex>", "#include <begin_vertex>\navSkylinePoint = position;");
-    shader.fragmentShader = "varying vec3 avSkylinePoint; uniform float avSkylineStock;\n" +
+    // Several long door triangles run from a hard crease into the middle of
+    // the skin. A vertex-only blend spreads the crease across the whole face.
+    // Interpolate a continuous view-space normal and fade at the panel edges
+    // per pixel, including the unperturbed normal used by the clear coat.
+    const varyings = "varying vec3 avSkylinePoint, avSkylineCrown;\n";
+    shader.vertexShader = varyings + shader.vertexShader.replace("#include <begin_vertex>", `
+      #include <begin_vertex>
+      avSkylinePoint = position;
+      avSkylineCrown = normalMatrix * vec3(position.x, .60 * (position.y + .085), .025 * position.z);
+    `);
+    shader.fragmentShader = varyings + "uniform float avSkylineStock;\n" +
       shader.fragmentShader.replace("#include <map_fragment>", `
         #include <map_fragment>
         vec3 avBody = avSkylinePoint;
@@ -44,6 +56,17 @@ export function skylinePaint(material: MeshStandardMaterial, factory: boolean) {
           avSkylineStock * max(avBand * avDeck, avSill));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.055,.31,.64),
           avSkylineStock * avKeyline * avDeck);
+      `).replace("#include <normal_fragment_begin>", `
+        #include <normal_fragment_begin>
+        float avDoor = smoothstep(.735,.79,avX)
+          * smoothstep(-.39,-.29,avBody.y) * (1. - smoothstep(.07,.18,avBody.y))
+          * (1. - smoothstep(.80,1.04,abs(avBody.z)));
+        if (avDoor > 0.) {
+          vec3 avCrown = normalize(avSkylineCrown);
+          float avSkin = smoothstep(.56,.79,dot(normal,avCrown));
+          normal = normalize(mix(normal,avCrown,avDoor * avSkin));
+          nonPerturbedNormal = normal;
+        }
       `);
   };
   material.needsUpdate = true;

@@ -29,6 +29,9 @@ async fn private_portal_admin_can_review_the_fleet_but_never_spend_or_grant_titl
     let buy = json!({"action":"garage_suspension_buy","character_slot_id":slot,"vehicle":"brz",
         "kit":"springs","price":450,"garage_revision":0,"confirm":true});
     assert!(s.handle(&driver, buy).await.unwrap_err().contains("Developer"));
+    let claim = json!({"action":"garage_build_claim","character_slot_id":slot,"base":"supra",
+        "vehicle":"review-gr-supra-a91-cf","garage_revision":0,"confirm":true});
+    assert!(s.handle(&driver, claim).await.unwrap_err().contains("Developer"));
     {
         let data = s.data.lock().await;
         let current = data.profile(profile).unwrap();
@@ -44,6 +47,73 @@ async fn private_portal_admin_can_review_the_fleet_but_never_spend_or_grant_titl
     let (ordinary, _, _rx) = test_socket(&s).await;
     s.attach_staging_profile(&ordinary, profile, crate::net::staging_now_ms(), expiry, Some(&session)).await.unwrap();
     assert!(s.handle(&ordinary, save).await.is_err());
+    drop(db);
+    cleanup(s).await;
+}
+
+#[tokio::test]
+async fn garage_build_claim_is_staging_only_per_career_and_complimentary() {
+    let mut s = server(2, 6);
+    s.private_staging = true;
+    s.accounts = Some(AccountAccess::default());
+    let registered = s.staging_account(&json!({"action":"register","name":"Build Driver",
+        "login":"garage-builds","password":"a test-only garage passphrase"})).await.unwrap();
+    let owner = registered["profile_id"].as_str().unwrap();
+    let db = portal_fixture(&s, owner);
+    db.execute_batch("ALTER TABLE testers ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;").unwrap();
+    let session = "a".repeat(64);
+    let expiry = timestamp() + 600;
+    db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)", rusqlite::params![session,expiry]).unwrap();
+    let (driver, _view, _messages) = test_socket(&s).await;
+    s.attach_staging_profile(&driver, owner, crate::net::staging_now_ms(), expiry, Some(&session)).await.unwrap();
+    let create = |name: &str| json!({"action":"character_create","name":name,"style":"street","body":"male"});
+    let first = s.handle(&driver, create("First Driver")).await.unwrap();
+    let slot = &first["profile"]["active_character_id"];
+    let claim = json!({"action":"garage_build_claim","character_slot_id":slot,"base":"supra",
+        "vehicle":"review-gr-supra-a91-cf","garage_revision":0,"confirm":true});
+    assert!(s.handle(&driver, claim.clone()).await.unwrap_err().contains("own"));
+    // A pre-ownership save has a titled Supra and an unchanged wallet.
+    {
+        let mut data = s.data.lock().await;
+        let p = &mut data.profiles.get_mut(owner).unwrap().progression;
+        p.default_hero = "supra".into();
+        p.cash = 3800;
+        p.credits = 25;
+        assert!(p.garage_vehicles().contains("supra"));
+    }
+    s.private_staging = false;
+    assert!(s.handle(&driver, claim.clone()).await.is_err());
+    s.private_staging = true;
+    for (key, forged) in [
+        ("character_slot_id", json!("other")), ("base", json!("stage-supra-1998")),
+        ("vehicle", json!("review-supra-jza80-varis")), ("vehicle", json!("supra")),
+        ("vehicle", json!("review-w09-trx-recovery")), ("vehicle", json!("not-installed")),
+        ("price", json!(1)), ("confirm", Value::Null), ("garage_revision", json!(2))
+    ] {
+        let mut request = claim.clone();
+        request[key] = forged;
+        assert!(s.handle(&driver, request).await.is_err(), "{key}");
+    }
+    let (a, b) = tokio::join!(s.handle(&driver, claim.clone()), s.handle(&driver, claim.clone()));
+    let receipt = a.unwrap();
+    assert_eq!(receipt, b.unwrap());
+    assert_eq!(receipt["charged"], 0);
+    assert_eq!(receipt["cash"], 3800);
+    assert_eq!(receipt["garage_revision"], 1);
+    assert_eq!(receipt["garage_vehicles"], json!(["brz","review-gr-supra-a91-cf","supra"]));
+    let mut other = claim.clone();
+    other["vehicle"] = json!("review-gr-supra-lb-silhouette");
+    assert!(s.handle(&driver, other.clone()).await.is_err());
+    other["garage_revision"] = json!(1);
+    let both = s.handle(&driver, other).await.unwrap();
+    assert_eq!(both["garage_revision"], 2);
+    let second = s.handle(&driver, create("Second Driver")).await.unwrap();
+    assert_eq!(second["profile"]["progression"]["garage_vehicles"], json!(["brz"]));
+    assert!(s.handle(&driver, claim).await.is_err());
+    let saved = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    let old = saved.profile(owner).unwrap().characters[slot.as_str().unwrap()].inactive.as_ref().unwrap();
+    assert_eq!((old.cash, old.credits, old.garage_revision), (3800, 25, 2));
+    assert_eq!(json!(old.garage_vehicles()), both["garage_vehicles"]);
     drop(db);
     cleanup(s).await;
 }

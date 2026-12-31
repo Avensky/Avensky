@@ -26,29 +26,54 @@ export function projectPanel(point: Vector3, target: WrapFit, source: WrapFit) {
   return point.set(.5 + longitudinal / source.length, (vertical - source.floor) / source.height, point.x / target.side);
 }
 
-// Three can reuse a material's earlier compiled program after a reset. Keep
-// the uniform object stable, without retaining a released image.
-const uniforms = new WeakMap<MeshStandardMaterial, { value: Texture | null }>();
+// A full-length print can shrink to a few hundred pixels in the garage.
+// Recover some local contrast against the next coarser mip of the same art.
+// Keep the filtered alpha, limit overshoot at dark outlines and highlights,
+// and skip the extra lookup on clear paint. No extra canvas or texture.
+const studioSampler = `
+  vec4 avStudioPrint(sampler2D art, vec2 uv) {
+    vec4 ink = texture2D(art, uv);
+    vec2 texels = uv * vec2(textureSize(art, 0));
+    vec2 dx = dFdx(texels), dy = dFdy(texels);
+    if (ink.a > 0.0) {
+      float footprint = max(dot(dx, dx), dot(dy, dy));
+      float coarse = 1.0 + 0.5 * log2(max(footprint, 1.0));
+      vec4 avg = textureLod(art, uv, coarse);
+      vec3 bound = 0.30 * min(ink.rgb, 1.0 - ink.rgb);
+      ink.rgb += clamp(0.25 * avg.a * (ink.rgb - avg.rgb), -bound, bound);
+    }
+    return ink;
+  }
+`;
+
+// Three can reuse a program when switching prints within the same crop.
+// Keep both the artwork and its focal point current without retaining the image.
+const uniforms = new WeakMap<MeshStandardMaterial, {
+  art: { value: Texture | null }; frame: { value: number[] };
+}>();
 function printOn(material: MeshStandardMaterial, texture: Texture, studio: boolean, crop: string, id: string) {
   const shape = cropIndex(crop);
-  const uniform = uniforms.get(material) ?? { value: null };
-  uniform.value = texture;
+  const sample = studio ? "avStudioPrint" : "texture2D";
+  const uniform = uniforms.get(material) ?? { art: { value: null }, frame: { value: [] } };
+  uniform.art.value = texture;
+  uniform.frame.value = printFrame(id, crop);
   uniforms.set(material, uniform);
   const previous = material.onBeforeCompile;
   const previousKey = material.customProgramCacheKey;
   const key = previousKey.call(material);
-  material.customProgramCacheKey = () => key + "|garage-side-print-v3-" + shape + (studio ? "-studio" : "");
+  material.customProgramCacheKey = () => key + "|garage-side-print-v4-" + shape + (studio ? "-studio" : "");
   material.onBeforeCompile = function(shader, renderer) {
     previous.call(this, shader, renderer);
-    shader.uniforms.avenskyPrint = uniform;
-    shader.uniforms.avSideFrame = {value:printFrame(id,crop)};
+    shader.uniforms.avenskyPrint = uniform.art;
+    shader.uniforms.avSideFrame = uniform.frame;
     shader.vertexShader = "attribute vec3 avenskyPanel;\nvarying vec3 vPanel;\n" +
       shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vPanel = avenskyPanel;");
-    shader.fragmentShader = (shape ? cropShader("avSideCrop") + "uniform vec4 avSideFrame;\n" : "") +
+    shader.fragmentShader = (studio ? studioSampler : "") +
+      (shape ? cropShader("avSideCrop", sample) + "uniform vec4 avSideFrame;\n" : "") +
       "uniform sampler2D avenskyPrint;\nvarying vec3 vPanel;\n" +
       shader.fragmentShader.replace("#include <color_fragment>", `
         #include <color_fragment>
-        vec4 vinyl = ${shape ? `avSideCrop(avenskyPrint, vPanel.xy, avSideFrame, ${shape}.0)` : "texture2D(avenskyPrint, vPanel.xy)"};
+        vec4 vinyl = ${shape ? `avSideCrop(avenskyPrint, vPanel.xy, avSideFrame, ${shape}.0)` : `${sample}(avenskyPrint, vPanel.xy)`};
         float ink = vinyl.a * smoothstep(0.995, 1.01, abs(vPanel.z))
           ${shape ? "" : "* step(0.0, min(vPanel.x, vPanel.y)) * step(max(vPanel.x, vPanel.y), 1.0)"};
         diffuseColor.rgb = mix(diffuseColor.rgb, vinyl.rgb, ink);
@@ -66,7 +91,7 @@ function printOn(material: MeshStandardMaterial, texture: Texture, studio: boole
   };
   material.needsUpdate = true;
   return () => {
-    uniform.value = null;
+    uniform.art.value = null;
     material.onBeforeCompile = previous;
     material.customProgramCacheKey = previousKey;
     material.needsUpdate = true;
@@ -88,6 +113,9 @@ export function applyPanelPrint(root: Object3D, model: string, source: WrapFit, 
   const local = new Matrix4(), point = new Vector3();
   root.traverse(mesh => {
     if (!(mesh instanceof Mesh)) return;
+    // The side projection reaches the tips of the floating Camaro spoiler.
+    // The deck has its own artwork, so neither surface needs door vinyl.
+    if (model === "camaro" && mesh.name === "TRUNK_WING") return;
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     const selected = materials.filter((material): material is MeshStandardMaterial =>
       material instanceof MeshStandardMaterial && isVehicleBodyMaterial(material.name, model));

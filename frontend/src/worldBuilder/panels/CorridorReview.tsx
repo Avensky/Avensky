@@ -1,0 +1,129 @@
+import { useMemo, useState } from "react";
+import { WorldButton } from "../components/WorldEditorChrome";
+import { terrainOutline } from "../document/terrainGrid.ts";
+import { corridorPavement } from "../roads/streetCorridor.ts";
+import "./corridorReview.css";
+
+type Builder = typeof import("../roads/coronadoCorridor.ts").buildCoronadoCorridor;
+type Approach = Parameters<Builder>[0];
+type Corridor = ReturnType<Builder>;
+
+function RouteTrace({route}:{route:Corridor}) {
+  // Project X/Z in native metres, north up. Each guide ends at its own
+  // endpoint so a missing link can never appear as a straight road.
+  let west=Infinity, north=Infinity, east=-Infinity, south=-Infinity;
+  function include(x:number,z:number) {
+    west=Math.min(west,x); east=Math.max(east,x);
+    north=Math.min(north,z); south=Math.max(south,z);
+  }
+  const sections=route.sections.filter(s=>s.guide.length);
+  if(!sections.length)return null;
+  for(const s of sections)for(const [x,,z] of s.guide)include(x,z);
+  for(const h of route.holds)include(h.x,h.z);
+  const scale=Math.min(72/Math.max(1,east-west),160/Math.max(1,south-north));
+  const X=(x:number)=>44+(x-(east+west)/2)*scale;
+  const Y=(z:number)=>102+(z-(south+north)/2)*scale;
+  const [start,,startZ]=sections[0].guide[0], [end,,endZ]=sections.at(-1)!.guide.at(-1)!;
+  const labelX=(x:number)=>Math.min(75,Math.max(13,X(x)));
+  return <svg className="ww-route-overview" viewBox="0 0 88 204" role="img" aria-label="Generated route from I-5 to Imperial Beach, north up">
+    {sections.map((s,i)=><polyline key={i} fill="none" stroke={i%2?"#82b8eb":"#77d9ce"} strokeWidth="3"
+      strokeLinejoin="round" points={s.guide.map(([x,,z])=>X(x).toFixed(2)+","+Y(z).toFixed(2)).join(" ")}>
+      <title>{s.name}</title>
+    </polyline>)}
+    <g fill="#edeee9" fontSize="12" fontWeight="700" textAnchor="middle">
+      <circle cx={X(start)} cy={Y(startZ)} r="2.5"/>
+      <circle cx={X(end)} cy={Y(endZ)} r="2.5"/>
+      <text x={labelX(start)} y={Y(startZ)-9}>I-5</text>
+      <text x={labelX(end)} y={Y(endZ)+17}>IB</text>
+    </g>
+    {route.holds.map((h,i)=><path key={i} d="M0 -4L4 0L0 4L-4 0Z" fill="#f4c376" stroke="#091623"
+      transform={"translate("+X(h.x)+" "+Y(h.z)+")"}><title>{h.name}</title></path>)}
+  </svg>;
+}
+
+// Inspect a joint from the same generated pavement and lane ribbons as
+// the offline build. Avoid generating 18 km of paint for a small viewport.
+function JointPlan({route}:{route:Corridor}) {
+  const [joint,select]=useState(5);
+  const {guide,startM}=route.sections[joint];
+  const [x,,z]=guide[0];
+  const pieces=useMemo(()=>Array.from(corridorPavement(route,startM-90,startM+90)),[route,startM]);
+  return <div className="ww-joint-plan">
+    <label>Inspect
+      <select value={joint} onChange={e=>select(Number(e.target.value))}>
+        {route.sections.slice(1).map((s,i)=><option value={i+1} key={s.name}>{s.name}</option>)}
+      </select>
+    </label>
+    <svg role="img" aria-label="Generated pavement at the selected transition, north up"
+      viewBox={[x-64,z-44,128,88].join(" ")}>
+      {pieces.flatMap(({built})=>built.objects.map(o=><polygon key={o.id}
+        points={terrainOutline(o).join(" ")} fill={o.color} stroke={o.color} strokeWidth={o.solid ? .05 : .16}/>))}
+      {pieces.map(({input,travel})=><polyline key={input.id} fill="none" stroke="#70f6e1"
+        strokeWidth="1" points={travel.map(([a,,b])=>a+","+b).join(" ")}/>)}
+    </svg>
+    <small>Teal follows the test lane from {route.sections[joint-1].name}.</small>
+  </div>;
+}
+
+function Review({route}:{route:Corridor}) {
+  const count=route.holds.length;
+  return <>
+    <div className="ww-corridor-overview">
+      <RouteTrace route={route}/>
+      <div role="status">
+        <p><strong>{(route.lengthM/1000).toFixed(2)} km</strong>Generated length</p>
+        <p><strong>{route.maxGradePct.toFixed(1)}%</strong>Estimated peak grade</p>
+        <p className="ww-corridor-verdict">{count ? count+(count===1?" hold":" holds") : "No geometry holds"}</p>
+        <p>Last native check failed · Drive blocked</p>
+      </div>
+    </div>
+    <JointPlan route={route}/>
+    {count>0 && <ul aria-label="Locations to review">{route.holds.map((h,i)=><li key={i}>{h.name}</li>)}</ul>}
+    <table>
+      <caption>Estimated travel lanes</caption>
+      <thead><tr><th scope="col">Section</th><th scope="col">To IB</th><th scope="col">Opposing</th></tr></thead>
+      <tbody>{route.sections.map((s,i)=><tr key={i}>
+        <th scope="row">{s.name}<small>{Math.round(s.lengthM).toLocaleString("en-US")} m</small></th>
+        <td>{s.lanes}</td><td>{s.opposing}</td>
+      </tr>)}</tbody>
+    </table>
+  </>;
+}
+
+export function CorridorReview() {
+  const [approach,setApproach]=useState<Approach>("northbound");
+  const [route,setRoute]=useState<Corridor|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  async function generate() {
+    setBusy(true);
+    setRoute(null);
+    setError("");
+    try {
+      const {buildCoronadoCorridor}=await import("../roads/coronadoCorridor.ts");
+      setRoute(buildCoronadoCorridor(approach));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to generate the corridor.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <details className="ww-corridor">
+    <summary>I-5 → Coronado → Imperial Beach</summary>
+    <div className="ww-corridor-tools">
+      <p>Choose an I-5 approach to preview the bridge and Silver Strand. This preset leaves the world unchanged.</p>
+      <div className="ww-action-row" role="group" aria-label="Exit approach">
+        {(["northbound","southbound"] as const).map(side=>
+          <WorldButton key={side} selected={approach===side} disabled={busy} onPress={()=>{
+            if(side!==approach){setApproach(side);setRoute(null);setError("");}
+          }}>{side==="northbound"?"I-5 North":"I-5 South"}</WorldButton>)}
+      </div>
+      <WorldButton className="ww-primary" disabled={busy} onPress={()=>void generate()}>
+        {busy?"Generating…":"Generate corridor"}
+      </WorldButton>
+      {error && <p role="alert">{error}</p>}
+      {route && <Review route={route}/>}
+    </div>
+  </details>;
+}

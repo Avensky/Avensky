@@ -8,7 +8,7 @@ const graphite = "#191c22";
 export const camaroStripes = [
   { id:"white-rally", name:"White Rally", style:whiteRally },
   { id:"white-spear", name:"White Spear", style:{
-    ...whiteRally, hoodArt:"spear", trunkArt:"factory", trunkAccent:"factory",
+    ...whiteRally, hoodArt:"spear", trunkArt:"spear",
   }},
   { id:"white-center", name:"White Center", style:{
     ...whiteRally, hoodArt:"center", trunkArt:"center", roofColor:graphite, mirrorCapsColor:red, finish:"high-gloss",

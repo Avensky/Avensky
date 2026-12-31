@@ -1,0 +1,66 @@
+// Run with Node 24. The application imports this same registry, including order.
+import assert from "node:assert/strict";
+import {readFileSync, writeFileSync} from "node:fs";
+import {vehicleActionOrder, vehicleActions, vehicleFacets, vehicleTabs, vehicleZones} from "../src/game/heroes/vehicleMenuFlow.ts";
+
+const file = new URL("../../docs/VEHICLE_MENU.md",import.meta.url);
+const current = readFileSync(file,"utf8");
+const unique = items => assert.equal(new Set(items.map(text=>text.toLowerCase())).size, items.length, "Duplicate menu option");
+const tabs = {all:"All", cars:"Road", trucks:"Utility", law:"Law", air:"Air", sea:"Water"};
+const outcomes = {
+  inspect:"Opens inspection. Back restores the catalog.",
+  favorite:"Toggles this exact vehicle in Favorites.",
+  bay:"Places or returns the display vehicle. Remains in the garage.",
+  bottle:"Toggles a compatible trial loadout.",
+  posture:"Toggles the bus passenger posture.",
+  retry:"Retries the selected model after loading fails.",
+  reset:"Resets the inspection camera.",
+  garage:"Opens the garage from a review link. The garage checks ownership.",
+  drive:"Requests admission to the active world for this vehicle.",
+};
+unique(vehicleTabs);
+unique(vehicleZones);
+unique(Object.values(vehicleActions));
+assert.deepEqual(Object.keys(tabs),[...vehicleTabs], "Update the header routes");
+assert.deepEqual(Object.keys(outcomes),vehicleActionOrder, "Document each action and its destination");
+const lines = [
+  "<!-- vehicle-flow:start -->",
+  "~~~mermaid",
+  "flowchart TD",
+  '  Garage["Garage access"] --> Tabs["' + vehicleTabs.map(id=>tabs[id]).join(' · ') + '"]',
+  '  Tabs --> Results{"Matching vehicles?"}',
+  '  Results -->|No| Empty["Clear filters or change category"]',
+  '  Empty --> Tabs',
+  '  Results -->|Yes| Cards["Vehicle cards"]',
+  '  Cards -->|Favorites or page| Results',
+  '  Cards --> Refine["Refine"]',
+  '  Refine -->|Search or choose a picture| Results',
+  '  Cards -->|Focus or tap| Preview["Preview selected vehicle"]',
+  '  Preview -->|Customize| Studio["Available parts and builds"]',
+  '  Studio -->|Back| Cards',
+  '  Preview --> Actions["Actions"]',
+  '  Actions -->|Back| Preview',
+  '  Actions -->|'+vehicleActions.inspect+'| Inspect["Inspection"]',
+  '  Inspect -->|Back| Cards',
+  '  Actions -->|'+vehicleActions.bay+'| Display["Garage display"]',
+  '  Actions -->|'+vehicleActions.drive+'| Check{"Saves and world admission valid?"}',
+  '  Check -->|No| Preview',
+  '  Check -->|Yes| World["Enter current world"]',
+  "~~~", "",
+  "The lower focus cycle is **" + vehicleZones.join(" → ") + "**. It wraps and skips unavailable controls.", "",
+  "| Header | Possible Refine tiles |", "| --- | --- |",
+  ...vehicleTabs.map(id=>{
+    const choices = vehicleFacets(id);
+    unique(choices);
+    assert.ok(choices.every(name=>!Object.values(tabs).includes(name)), "The header already covers this option");
+    return "| " + tabs[id] + " | " + choices.join(", ") + " |";
+  }),
+  "", "| Action | Effect |", "| --- | --- |",
+  ...vehicleActionOrder.map(id=>"| " + vehicleActions[id] + " | " + outcomes[id] + " |"),
+  "<!-- vehicle-flow:end -->",
+].join("\n");
+const block = /<!-- vehicle-flow:start -->[\s\S]*?<!-- vehicle-flow:end -->/g;
+assert.equal(current.match(block)?.length,1,"Keep one flowchart in docs/VEHICLE_MENU.md");
+const expected = current.replace(block,()=>lines);
+if (process.argv.includes("--write")) writeFileSync(file,expected);
+else assert.ok(expected===current,"Vehicle menu changed. Review the routes and run node scripts/vehicle-menu-flow.mjs --write from frontend.");

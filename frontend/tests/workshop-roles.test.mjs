@@ -41,7 +41,11 @@ test("pickup families preserve role, active model, title, search and favorites",
   assert.deepEqual(ids("trucks",sierra,"sierra"),[hd]);
   assert.deepEqual(ids("all",{query:"2500 HD"}),[hd]);
   assert.deepEqual(ids("all",sierra,"sierra",garageCatalog(directory,[hd])),[hd]);
-  assert.deepEqual(ids("all",{...sierra,favoritesOnly:true},null,directory,["sierra",hd]),["sierra",hd]);
+  const favorites = {...sierra,favoritesOnly:true};
+  assert.deepEqual(ids("all",favorites,null,directory,["sierra",hd]),["sierra"]);
+  assert.deepEqual(ids("all",favorites,hd,directory,["sierra",hd]),[hd]);
+  assert.deepEqual(ids("trucks",favorites,"sierra",directory,["sierra",hd]),[hd]);
+  assert.deepEqual(ids("all",favorites,hd,directory,["sierra"]),["sierra"]);
   assert.deepEqual(ids("trucks",{query:"Tacoma"},rescue),[rescue]);
   assert.deepEqual(ids("all",{query:"Baja Sprint"}),[sprint]);
   assert.deepEqual(new Set(ids("all",{query:"Tacoma"})), new Set([trd,"review-tacoma-baja"]));

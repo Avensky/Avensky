@@ -8,7 +8,7 @@ export type Island = readonly [
 ];
 export type MarkFit = readonly [slot: string, vertices: number, indices: number, islands: readonly Island[]];
 
-export function removeMarkIslands(mesh: Mesh, fit: MarkFit | undefined) {
+export function removeMarkIslands(mesh: Mesh, fit: MarkFit | undefined, layout: "compact" | "preserve" = "compact") {
   if (!fit || !mesh.visible || !(mesh.material instanceof MeshStandardMaterial)) return;
   const [material, vertices, indices, islands] = fit;
   const source = mesh.geometry, index = source.index, position = source.attributes.position;
@@ -24,6 +24,12 @@ export function removeMarkIslands(mesh: Mesh, fit: MarkFit | undefined) {
       if (!(x >= x0 && x <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1)) return;
     }
     for (; cursor < start * 3; cursor++) kept.push(index.getX(cursor));
+    // Some assemblies address triangles by their original offsets. Collapse
+    // the marked faces to zero area without changing any neighbouring face.
+    if (layout === "preserve") {
+      const anchor = index.getX(0);
+      for (let i = start; i < end; i++) kept.push(anchor, anchor, anchor);
+    }
     cursor = end * 3;
   }
   for (; cursor < index.count; cursor++) kept.push(index.getX(cursor));

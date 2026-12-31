@@ -1,10 +1,12 @@
+import { stationLandscape } from "./stationLandscape.ts";
 import { signalLayers } from "./bayColors.ts";
 import plan from "../../../avenlab-server/src/world/palmStation.json" with {type:"json"};
 import { stationParking } from "./stationParking.ts";
 import { avenueBrush, mergePaint, roadArrow, samplePalm } from "./palmAvenue.ts";
 import { elevation } from "./palmNorthGarden.ts";
-import { stationTrack } from "./stationTrack.ts";
+import { crossingPaint, crossingPaintHalf, stationTrack } from "./stationTrack.ts";
 
+export const stationCars=plan.lot.cars;
 const {lanes,rail,junctions}=plan;
 const {z,y}=rail;
 const white=3,yellow=4,concrete=7,steel=8,black=15,green=18;
@@ -15,14 +17,17 @@ const road=(x:number,v:number)=>[x,elevation(plan.deck,x,v)+.034,v];
 const hasLeft=(j:Junction,d:number)=>d===1 || j===junctions[0];
 
 // Paint uses the same cross sections and centre clearances as the BRZ
-// guide. End turn pockets on their own side of the track envelope.
+// guide. The Hollister turn stripe continues through both tracks.
 function markings(g:Brush) {
   const start=lanes[0][0],end=lanes.at(-1)![0];
   const [hollister,access]=junctions;
+  const [west,east]=plan.beds;
+  const [,,,,turnEdge]=samplePalm(lanes,rail.x);
+  crossingPaint(g,rail,plan.beds,z-turnEdge);
   for(let x=start;x<end;x++) {
     const u=Math.min(x+1,end),m=(x+u)/2;
     const near=junctions.find(j=>Math.abs(j.x-m)<j.half+5.5);
-    if(near || Math.abs(m-rail.x)<9) continue;
+    if(near || Math.abs(m-rail.x)<crossingPaintHalf) continue;
     const a=samplePalm(lanes,x),b=samplePalm(lanes,u);
     function band(color:number,l:number,r:number,w=.135) {
       const edge=([s,h,c,f]:number[],d:number)=>[s,h-f*Math.abs(d)+.034,c+d];
@@ -42,9 +47,10 @@ function markings(g:Brush) {
         band(left && d>0?white:yellow,p.outer,q.outer,.128);
         if(left?d<0:p.dash) band(yellow,p.inner,q.inner,.128);
       } else {
-        // The curved island opens a left pocket on its approach side.
-        // Harris has no westbound left turn.
-        const pocket=d<0?m<rail.x:m>rail.x && m<access.x;
+        // Mark the lane that opens beside the island. Stop the opposing
+        // turn line as the S bends back toward the through traffic.
+        const [,,n,,s]=samplePalm(m<rail.x?west:east,m);
+        const pocket=m<access.x && (d<0?n-(z-a[inner]):z+a[inner]-s)>.8;
         band(pocket?white:yellow,d*a[inner],d*b[inner]);
       }
     }
@@ -78,14 +84,13 @@ function markings(g:Brush) {
   }
 }
 
-// A keep-right blade faces westbound traffic at the parking-lot end
-// of the island. Follow the generated curb if the access road moves.
-function keepRight(g:Brush) {
-  const bed=plan.beds[1],tip=bed.at(-1)![0];
-  const x=tip-1.35, [,h,n,,s]=samplePalm(bed,x), v=(n+s)/2;
+// Face each sign toward its own approach, following the curb at the tip.
+function keepRight(g:Brush,bed:number[][],dir:number) {
+  const tip=dir>0?bed.at(-1)![0]:bed[0][0];
+  const x=tip-dir*1.35, [,h,n,,s]=samplePalm(bed,x), v=(n+s)/2;
   g.post(steel,x,h,v,.055,1.55);
   g.box(white,x,h+.69,v,.065,.95,.71);
-  const p=(u:number,k:number)=>[x+.038,h+.69+k,v-u];
+  const p=(u:number,k:number)=>[x+dir*.038,h+.69+k,v-dir*u];
   const stripe=(l:number,b:number,r:number,t:number,w=.045)=>
     g.quad(black,p(l-w,b),p(l+w,b),p(r+w,t),p(r-w,t));
   stripe(-.06,.09,-.06,.29);
@@ -93,7 +98,7 @@ function keepRight(g:Brush) {
   stripe(.15,.55,.15,.69);
   g.tri(black,p(.15,.87),p(.01,.66),p(.29,.66));
   stripe(-.2,.47,-.2,.83,.078);
-  for(const k of [-1,0,1]) g.box(yellow,x+.065,h+.38,v+.155*k,.035,.095,.095);
+  for(const k of [-1,0,1]) g.box(yellow,x+dir*.065,h+.38,v+.155*k,.035,.095,.095);
 }
 
 // The mast and sign share a single coordinate frame for both road axes.
@@ -155,10 +160,12 @@ export function palmStation() {
   }
   markings(g);
   for(const j of junctions) signals(g,j);
-  keepRight(g);
+  keepRight(g,plan.beds[0],-1);
+  keepRight(g,plan.beds[1],1);
   stationParking(g,rail,plan.lot);
   stationTrack(g,rail,plan.beds);
+  const garden=stationLandscape(g,rail,plan.lot);
   // The exposed rail bed has no drivable deck. Include its ground in
   // relief generation while the signed survey sector is streaming.
-  return g.finish().map(part=>part.layer===5?{...part,reliefGround:true}:part);
+  return [...g.finish().map(part=>part.layer===5?{...part,reliefGround:true}:part),...garden];
 }
