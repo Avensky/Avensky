@@ -1,3 +1,5 @@
+import { wrxRallyOptic } from "./wrxRallyOptics.ts";
+import { withReflector } from "./lampReflector.ts";
 import { FrontSide, Mesh, MeshStandardMaterial } from "three";
 import { lampHardware, marismaChamber } from "./lampHardware.ts";
 import { reviewLampRole } from "./reviewLamps.ts";
@@ -52,13 +54,7 @@ export function reviewOptic(id: string, mesh: Mesh) {
       return;
     }
     case "review-wrx-sti-spec-c":
-      if (/^x0_light_glass_b[lr]$/.test(mesh.name) && matches("mat_9", 211, 696))
-        return lampHardware(mesh, m.name, "clear");
-      if (/^x0_light_combi_pod_b[lr]$/.test(mesh.name) && matches("mat_3", 94, 276))
-        return lampHardware(mesh, m.name, "tail");
-      if (/^x0_light_rev_pod_b[lr]$/.test(mesh.name) && matches("mat_3", 135, 366))
-        return lampHardware(mesh, m.name, "reflector");
-      return;
+      return wrxRallyOptic(mesh, m);
     case "review-wrangler-adventure-rubicon":
       // Keep the 390-vertex windshield on the owner tint.
       cover = m.name === "univ-glass" && (vertices === 22 && indices === 60 ||
@@ -85,10 +81,31 @@ export function reviewOptic(id: string, mesh: Mesh) {
         lens.userData.opticalCover = true;
         return lens;
       }
+      if (mesh.name === "Back_Up_Lights001" && matches("White Stained Glass.001", 511, 1920)) {
+        // Retain the prismatic texture across both amber and silver facets.
+        const insert = lampHardware(mesh, m.name, "reflector");
+        if (m.map && mesh.geometry.hasAttribute("uv")) {
+          insert.map = m.map;
+          insert.color.setHex(0xffffff);
+          insert.metalness = .32;
+        }
+        return insert;
+      }
       // The C-shaped stop and reverse optics sit in front of this backing.
       // Opacity here prevents the trunk showing through the reflector.
       if (matches("Rear light lens", 836, 4992)) {
-        return lampHardware(mesh, m.name, "backing");
+        const back = lampHardware(mesh, m.name, "backing");
+        const prepare = back.onBeforeCompile;
+        back.customProgramCacheKey = () => "sti-reflector-v1";
+        back.onBeforeCompile = function (shader, renderer) {
+          prepare.call(this, shader, renderer);
+          // Only the unpowered lower red lip returns incident headlight energy.
+          shader.vertexShader = "varying vec2 stiLip;\n" + shader.vertexShader.replace(
+            "#include <begin_vertex>", "#include <begin_vertex>\nstiLip = vec2(abs(position.x), position.y);");
+          shader.fragmentShader = "varying vec2 stiLip;\n" + withReflector(shader.fragmentShader,
+            "step(.55, stiLip.x) * step(stiLip.x, .705) * step(.097, stiLip.y) * step(stiLip.y, .125)");
+        };
+        return back;
       }
       if (matches("Front Light Backdrop", 2860, 16896)) {
         // Only the two circular projector bowls, never the black housing.

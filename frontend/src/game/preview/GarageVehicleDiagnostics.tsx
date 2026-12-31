@@ -26,6 +26,23 @@ function Choices<T extends string>({ label, modes, active, choose }: {
   </fieldset>;
 }
 
+export function GarageLampSwitches({ test, change, reverse }: {
+  test: GarageVehicleTest;
+  change: (patch: Partial<Pick<GarageVehicleTest, "lights" | "signal" | "brake" | "reverse">>) => void;
+  reverse: boolean;
+}) {
+  return <>
+    <Choices label="Headlights" modes={lightModes} active={test.lights} choose={lights => change({ lights })} />
+    <Choices label="Turn signals" modes={signalModes} active={test.signal} choose={signal => change({ signal })} />
+    <div className="garage-test-row">
+      <button type="button" className="menu-control" aria-pressed={test.brake}
+        onClick={() => change({ brake: !test.brake })}>Brake lights</button>
+      {reverse && <button type="button" className="menu-control" aria-pressed={test.reverse}
+        onClick={() => change({ reverse: !test.reverse })}>Reverse lights</button>}
+    </div>
+  </>;
+}
+
 function Mounts({ vehicle, kind, points }: { vehicle: string; kind: GarageMount; points: GaragePoint[] }) {
   const adjust = useGarageDiagnostics(state => state.adjust);
   const title = kind === "headlights" ? "Headlight" : "Nitrous";
@@ -88,14 +105,7 @@ export function GarageVehicleDiagnostics({ vehicle }: { vehicle: string }) {
   return <>
     <section className="vehicle-studio-card garage-diagnostics" aria-label="Garage lamp tests">
       <header><small>GARAGE TEST</small><h3>Lights</h3></header>
-      <Choices label="Headlights" modes={lightModes} active={test.lights} choose={lights => change({ lights })} />
-      <Choices label="Turn signals" modes={signalModes} active={test.signal} choose={signal => change({ signal })} />
-      <div className="garage-test-row">
-        <button type="button" className="menu-control" aria-pressed={test.brake}
-          onClick={() => change({ brake: !test.brake })}>Brake lights</button>
-        {vehicle === "ae86" && <button type="button" className="menu-control" aria-pressed={test.reverse}
-          onClick={() => change({ reverse: !test.reverse })}>Reverse lights</button>}
-      </div>
+      <GarageLampSwitches test={test} change={change} reverse={vehicle === "ae86"} />
       {lensCount ? <Choices label="Headlight glass" modes={lensStyles} active={test.lens}
         choose={lens => change({ lens })} /> : <p>{lensCount === null ? "Checking headlight glass…" : "No separate headlight covers in this model."}</p>}
     </section>
