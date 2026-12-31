@@ -19,6 +19,129 @@ const origin = "https://staging.avensky.com";
 const password = "a separate staging passphrase for QA";
 const newPassword = "a new separate staging passphrase for QA";
 
+test("three tab-selected portal grants share one browser cookie jar without selecting another account", async t => {
+  const accountsByEmail = new Map([
+    ["tab-a@example.test", "a".repeat(32)],
+    ["tab-b@example.test", "b".repeat(32)],
+    ["tab-c@example.test", "c".repeat(32)],
+    ["legacy@example.test", "d".repeat(32)],
+  ]);
+  const calls = [];
+  const game = {
+    async enroll(email, value) {
+      if (value !== password || !accountsByEmail.has(email)) throw Error(LOGIN_FAILED);
+      return accountsByEmail.get(email);
+    },
+    async authenticate(email, value) {
+      if (value !== password || !accountsByEmail.has(email)) throw Error(LOGIN_FAILED);
+      return accountsByEmail.get(email);
+    },
+    async sessionChanged(profile) { calls.push(["grant", profile]); },
+    async disconnect(profile) { calls.push(["disconnect", profile]); },
+  };
+  const accounts = testerAccounts(":memory:", randomBytes(32), game);
+  const portal = createPortal({ origin, accounts, game });
+  const gate = gameSocketGate({ origin, accounts, key: randomBytes(32).toString("hex") });
+  async function address(server) {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    return "http://127.0.0.1:" + server.address().port;
+  }
+  const portalUrl = await address(portal);
+  const gateUrl = await address(gate) + "/socket";
+  t.after(async () => {
+    await Promise.all([portal, gate].map(server => new Promise(resolve => server.close(resolve))));
+    accounts.close();
+  });
+  // One actual cookie jar, as a regular Chrome profile shares cookies across
+  // tabs. The selector alone cannot authenticate a user or recover a grant.
+  const jar = new Map();
+  const cookie = () => [...jar].map(([name, value]) => name + "=" + value).join("; ");
+  const request = (path, slot, fields) => fetch(portalUrl + path, {
+    method: fields ? "POST" : "GET", redirect: "manual",
+    headers: { origin, cookie: cookie(), Accept: "application/json",
+      ...(slot === undefined ? {} : { "x-avensky-tab-slot": slot }) },
+    ...(fields ? { body: new URLSearchParams(fields) } : {}),
+  });
+  function receiveCookie(response, expectedName) {
+    const header = response.headers.get("set-cookie");
+    assert.ok(header?.startsWith(expectedName + "="), "selected cookie name");
+    assert.match(header, /; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
+    const nameValue = header.split(";")[0];
+    const value = nameValue.slice(expectedName.length + 1);
+    if (value) jar.set(expectedName, value);
+    else jar.delete(expectedName);
+  }
+  const legacyName = "__Host-avensky-alpha";
+  const slots = ["1".repeat(32), "2".repeat(32), "3".repeat(32)];
+  const emails = [...accountsByEmail.keys()];
+  for (const [i, email] of emails.entries()) {
+    const invite = accounts.issueInvite(email);
+    const slot = slots[i];
+    const response = await request("/__alpha/enroll", slot, { email, password, invite: invite.code });
+    assert.equal(response.status, 303);
+    receiveCookie(response, slot === undefined ? legacyName : legacyName + "-" + slot);
+  }
+  async function assertIdentity(slot, email) {
+    const session = await request("/__alpha/session", slot);
+    assert.equal(session.status, 200);
+    assert.equal((await session.json()).email, email);
+    const admission = await fetch(gateUrl, { headers: { origin, cookie: cookie(),
+      ...(slot === undefined ? {} : { "sec-websocket-protocol": "avensky-tab-v1." + slot }) } });
+    assert.equal(admission.status, 204);
+    assert.equal(admission.headers.get("x-avensky-alpha-profile"), accountsByEmail.get(email));
+    assert.equal(admission.headers.has("set-cookie"), false);
+    if (slot !== undefined) {
+      const reconnect = await fetch(gateUrl, { headers: { origin, cookie: cookie(),
+        "sec-websocket-protocol": "avensky-tab-reconnect-v1." + slot } });
+      assert.equal(reconnect.status, 204);
+      assert.equal(reconnect.headers.get("x-avensky-alpha-profile"), accountsByEmail.get(email));
+      const verified = await fetch(portalUrl + "/__alpha/verify", { headers: { cookie: cookie(),
+        "x-avensky-tab-slot": slot, "x-forwarded-uri": "/__staging-assets/fixture/car.glb" } });
+      assert.equal(verified.status, 204);
+      assert.equal(verified.headers.has("x-avensky-alpha-proof"), false);
+    }
+  }
+  for (const [i, email] of emails.entries()) await assertIdentity(slots[i], email);
+  const missing = "4".repeat(32);
+  assert.equal((await request("/__alpha/session", missing)).status, 401);
+  assert.equal((await request("/__alpha/sign-out", missing, {})).status, 401);
+  assert.equal((await request("/__alpha/session", "not-a-slot")).status, 400);
+  assert.equal((await fetch(portalUrl + "/__alpha/verify", { headers: { cookie: cookie(),
+    "x-avensky-tab-slot": missing, "x-forwarded-uri": "/__staging-assets/fixture/car.glb" } })).status, 401);
+  const duplicate = legacyName + "-" + slots[0] + "=untrusted";
+  assert.equal((await fetch(gateUrl, { headers: { origin, cookie: cookie() + "; " + duplicate,
+    "sec-websocket-protocol": "avensky-tab-v1." + slots[0] } })).status, 401);
+  for (const protocol of ["avensky-tab-v1." + missing, "avensky-tab-reconnect-v1." + missing]) {
+    assert.equal((await fetch(gateUrl, { headers: { origin, cookie: cookie(),
+      "sec-websocket-protocol": protocol } })).status, 401);
+  }
+  for (const protocol of ["avensky-tab-v1.invalid", "avensky-tab-v1." + slots[0] + ", avensky-reconnect-v1"]) {
+    assert.equal((await fetch(gateUrl, { headers: { origin, cookie: cookie(),
+      "sec-websocket-protocol": protocol } })).status, 403);
+  }
+  // An explicit same-account login elsewhere replaces only that account's
+  // grant, not the other tabs or the legacy login.
+  const reauth = await request("/sign-in", missing, { email: emails[0], password });
+  assert.equal(reauth.status, 303);
+  receiveCookie(reauth, legacyName + "-" + missing);
+  assert.equal((await request("/__alpha/session", slots[0])).status, 401);
+  await assertIdentity(missing, emails[0]);
+  await assertIdentity(slots[1], emails[1]);
+  await assertIdentity(slots[2], emails[2]);
+  await assertIdentity(undefined, emails[3]);
+  const logout = await request("/__alpha/sign-out", slots[1], {});
+  assert.equal(logout.status, 303);
+  receiveCookie(logout, legacyName + "-" + slots[1]);
+  assert.deepEqual(calls.at(-1), ["disconnect", accountsByEmail.get(emails[1])]);
+  assert.equal((await request("/__alpha/session", slots[1])).status, 401);
+  assert.equal((await fetch(gateUrl, { headers: { origin, cookie: cookie(),
+    "sec-websocket-protocol": "avensky-tab-reconnect-v1." + slots[1] } })).status, 401);
+  await assertIdentity(missing, emails[0]);
+  await assertIdentity(slots[2], emails[2]);
+  await assertIdentity(undefined, emails[3]);
+});
+
 test("the installed standalone sign-in uses the palette shipped with the app", async t => {
   const dir = await mkdtemp(join(tmpdir(), "avensky-portal-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
