@@ -13,7 +13,7 @@ jobs:
         with:
           persist-credentials: false
           lfs: false
-          fetch-depth: 2
+          fetch-depth: 4
       - uses: dtolnay/rust-toolchain@stable
       - name: Compile locked server test executable without access to private data
         env:
