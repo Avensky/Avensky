@@ -101,6 +101,14 @@ impl Server {
                     entry["regional_garage_fleet"] = json!(true);
                     entry["regional_work_fleet"] = json!(true);
                     entry["regional_baja_trial"] = json!(true);
+                    // Only a server with the admitted service chassis and a
+                    // registered active career advertises the temporary loan.
+                    if self.player_accounts_enabled() && profile.account.is_some()
+                        && profile.active_character.as_ref().is_some_and(|id| profile.characters.contains_key(id))
+                        && crate::world::regional_mixed_room::palm_vehicle_config(crate::emergency_vehicle::AMBULANCE_ID).is_some()
+                    {
+                        entry["regional_ems_training"] = json!(true);
+                    }
                 }
                 if staging && world.regional_flight_practice() { entry["regional_flight"] = json!(true); }
                 entry

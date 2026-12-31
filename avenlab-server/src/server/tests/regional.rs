@@ -790,6 +790,8 @@ async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrid
     s.connections.lock().await.get_mut(&driver).unwrap().staging_session = Some("fixture".into());
     let original = tokio::fs::read(&s.path).await.unwrap();
     let runtime = s.runtime(&driver).await.unwrap();
+    assert_eq!(s.handle(&driver, request(crate::emergency_vehicle::AMBULANCE_ID)).await.unwrap_err(),
+        "Choose a signed-in EMS training character.");
     for id in ["stage-semi-truck-white-trailer", "stage-tatra-815", "review-w09-wrecker", "review-w09-trx-recovery", "review-tacoma-trd-pro-2024"] {
         assert_eq!(s.handle(&driver, request(id)).await.unwrap_err(), denied, "{id}");
     }
@@ -818,6 +820,58 @@ async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrid
     }
     assert!(runtime.lock().await.physics.vehicles.is_empty());
     assert_eq!(tokio::fs::read(&s.path).await.unwrap(), original);
+    cleanup(s).await;
+}
+
+#[tokio::test]
+async fn regional_work_fleet_ems_loan_respects_career_and_admission() {
+    let mut s = server(3, 8);
+    s.private_staging = true;
+    s.accounts = Some(AccountAccess::default());
+    let registered = s.staging_account(&json!({"action":"register","name":"EMS Pilot",
+        "login":"ems-training-pilot","password":"fixture-only service passphrase"})).await.unwrap();
+    let owner = registered["profile_id"].as_str().unwrap();
+    let db = portal_fixture(&s, owner);
+    let session = "e".repeat(64);
+    let expiry = timestamp() + 600;
+    db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)", rusqlite::params![session,expiry]).unwrap();
+    let (driver, _, _messages) = test_socket(&s).await;
+    s.attach_staging_profile(&driver, owner, crate::net::staging_now_ms(), expiry, Some(&session), false).await.unwrap();
+    s.handle(&driver, json!({"action":"character_create","name":"EMS Pilot",
+        "style":"street","body":"male"})).await.unwrap();
+    let entry = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        let id = data.regional_entry().unwrap();
+        data.authored.main_world = Some(id);
+        id
+    };
+    s.handle(&driver, json!({"action":"world_join","world_id":entry,"garage_departure":"ems-training-1"})).await.unwrap();
+    let model = crate::emergency_vehicle::AMBULANCE_ID;
+    let req = json!({"type":"social_request","action":"staging_fleet_select","request_id":"ems-test",
+        "world_id":entry,"vehicle":model,"garage_departure":"ems-training-1","garage_start":"home"});
+    let before = {
+        let data = s.data.lock().await;
+        let progress = &data.profile(owner).unwrap().progression;
+        (progress.garage_vehicles(), progress.cash, progress.garage_revision)
+    };
+    let mut stale = req.clone();
+    stale["garage_departure"] = json!("wrong-ticket");
+    assert!(s.handle(&driver, stale).await.unwrap_err().contains("signed-in Garage"));
+    let mut forge = req.clone();
+    forge["suspension"] = json!({});
+    assert!(s.handle(&driver, forge).await.unwrap_err().contains("signed-in Garage"));
+    let runtime = s.runtime(&driver).await.unwrap();
+    if runtime.lock().await.mixed_live.is_none() {
+        assert_eq!(s.handle(&driver, req).await.unwrap_err(), "Enter the current Free Drive installation first.");
+    }
+    {
+        let data = s.data.lock().await;
+        let progress = &data.profile(owner).unwrap().progression;
+        assert_eq!((progress.garage_vehicles(), progress.cash, progress.garage_revision), before);
+        assert!(!progress.garage_vehicles().contains(model));
+    }
+    drop(db);
     cleanup(s).await;
 }
 
