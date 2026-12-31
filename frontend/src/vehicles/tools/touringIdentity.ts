@@ -236,12 +236,14 @@ function cleanCamryPaint(mesh: Mesh, lid: boolean) {
   const source=mesh.material, base=mesh.geometry;
   if (!(source instanceof MeshStandardMaterial) || !source.map || !base.attributes.normal ||
       !base.attributes.uv || source.userData.camryPlainPaint) return;
-  const paint=source.clone();
+  // The garage later wraps the shared source for the doors. Capture the
+  // original hook now or this copy will compile that lighting pass twice.
+  const paint=source.clone(), prepare=source.onBeforeCompile, key=source.customProgramCacheKey();
   paint.userData.camryPlainPaint=true;
   const skin=lid ? levelCamryLid(base) : base;
-  paint.customProgramCacheKey=()=>source.customProgramCacheKey()+"-xv70-"+(lid?"lid":"sides");
-  paint.onBeforeCompile=(shader,renderer)=>{
-    source.onBeforeCompile(shader,renderer);
+  paint.customProgramCacheKey=()=>key+"-xv70-"+(lid?"lid":"sides");
+  paint.onBeforeCompile=function(shader,renderer){
+    prepare.call(this,shader,renderer);
     const varying="varying vec3 xvPanelMM;\n";
     shader.vertexShader=varying+shader.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\n xvPanelMM = position * 1000.;");
@@ -277,10 +279,53 @@ function cleanCamryPaint(mesh: Mesh, lid: boolean) {
   };
 }
 
+// Continue the upper grille across the recessed badge carrier. Five shallow
+// blades and a continuous backing share one draw, mounted on the original
+// grille so the assembly follows the front panel in both LODs.
+function camryGrille(mesh: Mesh) {
+  const restore = strip(mesh,[73,1463,13],420,[[6524,6788]]);
+  if (!restore) return;
+  const geo = new BufferGeometry(), vertices:number[]=[], colors:number[]=[], faces:number[]=[];
+  function edge(t:number, depth:number, tone:number) {
+    const halfWidth=.100+.036*t;
+    for (const side of [-1,0,1]) {
+      vertices.push(.030+.030*t+.015*Math.abs(side)-depth,1.349+.120*t,halfWidth*side);
+      colors.push(tone*.92,tone,tone*1.07);
+    }
+  }
+  function band(lo:number, hi:number, near:number, far:number, base:number, top:number) {
+    const first=vertices.length/3;
+    edge(lo,near,base);
+    edge(hi,far,top);
+    for (let v=first;v<first+2;v++) faces.push(v,v+1,v+3,v+3,v+1,v+4);
+  }
+  for (let i=0;i<5;i++) {
+    const t=i/5;
+    band(t,t+.11,0,0,.009,.019);
+    band(t+.11,t+.135,0,.007,.024,.07);
+    band(t+.135,t+.17,.007,.007,.09,.13);
+    band(t+.17,t+.2,.007,0,.21,.08);
+  }
+  geo.setAttribute("position",new BufferAttribute(new Float32Array(vertices),3));
+  geo.setAttribute("color",new BufferAttribute(new Float32Array(colors),3));
+  geo.setIndex(faces);
+  geo.computeVertexNormals();
+  const finish=new MeshStandardMaterial({name:"Graphite grille",vertexColors:true,metalness:.48,roughness:.37});
+  const insert=new Mesh(geo,finish);
+  insert.name="XV70 grille blades";
+  mesh.add(insert);
+  return () => {
+    insert.removeFromParent();
+    geo.dispose();
+    finish.dispose();
+    restore();
+  };
+}
+
 function camry(mesh: Mesh) {
   if (mesh.name === "Mesh085_4" && matches(mesh, "EX_CarPaint", 9196, 40173))
     return cleanCamryPaint(mesh, true);
-  if (mesh.name === "TOYOTO_CAMRY_EX_CARPAINT_BODY_MESH" && matches(mesh, "EX_CarPaint", 44445, 223512))
+  if (matches(mesh, "EX_CarPaint", 44445, 223512))
     return cleanCamryPaint(mesh, false);
   if (mesh.name === "Mesh069_2" && matches(mesh, "Ex_chrome", 9005, 44550))
     return stripInside(mesh, 0, 14850, (x,y,z) =>
@@ -288,7 +333,7 @@ function camry(mesh: Mesh) {
       x > 1265 && x < 1410 && y > 1538 && y < 1570 && Math.abs(z) > 883, 2978 + 2992 + 2986);
   if (mesh.name === "Mesh069_9" && matches(mesh, "Ex_blue", 316, 1656)) return hide(mesh);
   if (mesh.name === "Mesh069_11" && matches(mesh, "Ex_Plasatic_SH", 19754, 97890))
-    return strip(mesh, [73,1463,13], 420, [[6524,6788]]);
+    return camryGrille(mesh);
   if (mesh.name === "Mesh069_8" && matches(mesh, "Decals", 219, 1032))
     return strip(mesh, [52,1407,58], 81, [[223,343]]);
   // Leave the plate artwork at faces 120..163, and both plate supports.

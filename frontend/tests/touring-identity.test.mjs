@@ -159,7 +159,7 @@ test("XV70 loses the grille and trunk marks while the plates, grille bars and wh
 
 test("XV70 paint repair levels the oval on an owned lid and preserves the plate edge and fender shape", () => {
   const lid=draw("Mesh085_4","EX_CarPaint",9196,40173);
-  const sides=draw("TOYOTO_CAMRY_EX_CARPAINT_BODY_MESH","EX_CarPaint",44445,223512);
+  const sides=draw("Mesh001","EX_CarPaint",44445,223512);
   const originals=[lid,sides].map(mesh=>{
     const g=mesh.geometry, count=g.attributes.position.count;
     g.setAttribute("normal",new BufferAttribute(new Float32Array(count*3),3));
@@ -178,16 +178,39 @@ test("XV70 paint repair levels the oval on an owned lid and preserves the plate 
   assert.ok(Math.abs(lid.geometry.attributes.position.getX(0)-.49522)<.0001);
   assert.equal(lid.geometry.attributes.position.getX(1),.5);
   assert.ok(originals[0][0].attributes.position.getX(0)>.504);
+  // Simulate other panels sharing both source materials in the furnished bay.
+  const siblings = originals.map(([geometry,material])=>new Mesh(geometry,material));
+  const release=prepareGaragePointLights(new Group().add(root,...siblings),"vehicle");
   for (const mesh of [lid,sides]) {
-    const shader={vertexShader:"#include <begin_vertex>",fragmentShader:"#include <map_fragment>"};
+    const shader={vertexShader:"#include <begin_vertex>",fragmentShader:"#include <map_fragment>\n#include <lights_fragment_maps>"};
     mesh.material.onBeforeCompile(shader);
     assert.match(shader.vertexShader,/xvPanelMM = position/);
+    assert.equal(shader.fragmentShader.match(/vec3 vehicleNormal =/g)?.length,1);
     assert.match(shader.fragmentShader,/texture2D\(map,cleanUV\)/);
     assert.match(shader.fragmentShader,/#include <map_fragment>/);
   }
+  release();
   undo();
   root.children.forEach((mesh,i)=>{
     assert.equal(mesh.material,originals[i][1]);
     assert.equal(mesh.geometry,originals[i][0]);
   });
+});
+
+test("XV70 grille replaces only the detached surround with one centered, reversible insert", () => {
+  const mesh=draw("Mesh069_11","Ex_Plasatic_SH",19754,97890), original=mesh.geometry;
+  original.index.array.fill(0);
+  for(let i=6524*3;i<6788*3;i++) original.index.setX(i,1+((i-6524*3)%420));
+  original.attributes.position.setXYZ(1,.073,1.463,.013);
+  const undo=cleanTouringIdentity("review-camry-xv70-hybrid",mesh);
+  assert.equal(mesh.geometry.index.count,97890-264*3);
+  assert.equal(mesh.children.length,1);
+  const insert=mesh.children[0];
+  insert.geometry.computeBoundingBox();
+  const box=insert.geometry.boundingBox;
+  assert.ok(box.min.z<-.083 && box.max.z>.083 && box.min.y<1.354 && box.max.y>1.464);
+  assert.ok(insert.geometry.attributes.normal.getX(0)<-.85);
+  undo();
+  assert.equal(mesh.children.length,0);
+  assert.equal(mesh.geometry,original);
 });
