@@ -34,7 +34,7 @@ import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { useKits } from "../../vehicles/nitrousInventory.ts";
 import { usePatrolBar, steadyPatrolLights } from "../../vehicles/tools/usePatrolBar";
 import { useFrame, useThree } from "@react-three/fiber";
-import { capturePatrolPortrait } from "./patrolPortrait";
+import { capturePatrolPortrait, fleetPortraitReady } from "./patrolPortrait";
 import { patrolId, usePatrolPortrait } from "./patrolPortraitStore";
 import { useWorkPrint } from "../../vehicles/cosmetics/useWorkPrint";
 import { useCabinLayout } from "../heroes/cabinLayout";
@@ -245,8 +245,9 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   useStreetPickup(display.model, paintId, portraitKey);
   useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useEffect(()=>{
-    if(!inspecting || !painted || illustrated || view!=="Exterior" || (!road && !display.archiveSupra && !isElectraGlide(vehicle.id) && vehicle.id!==patrolId &&
-        !truckPreviews.some(truck => truck.id === vehicle.id && truck.url === vehicle.url))) return;
+    if(!fleetPortraitReady({id:vehicle.id,inspecting,painted,illustrated,view,
+      existing:!!road || display.archiveSupra || isElectraGlide(vehicle.id) || vehicle.id===patrolId ||
+        truckPreviews.some(truck => truck.id===vehicle.id && truck.url===vehicle.url)})) return;
     const capture=new AbortController();
     // The first read can coincide with a busy render target. Retry once
     // while still inspecting this exact model, never after leaving it.

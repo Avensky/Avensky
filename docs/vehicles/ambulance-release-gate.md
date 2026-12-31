@@ -61,3 +61,15 @@ Private local proof: the exact 2,270,028-byte A14 candidate matched the pin and
 passed the A17 check. CI runs a synthetic fixture and rejects missing door/lamp
 components; the real donor check runs only when the authorized private path
 `AVENSKY_PRIVATE_DRIVING_GLB` is provided. No model files are committed.
+
+
+## A21 catalog portrait
+
+The existing portrait readback now includes the selected, painted EMS model
+in the exterior catalog even before inspection. It uses the same loaded
+private asset and renderer, not a second request, and snapshots clean PBR
+materials with unpowered road/emergency lenses and a neutral registration surface. No source assets, player
+plates or portrait bytes are published; the portrait is cached only in the
+current browser session. The neutral illustration remains on cold load
+until the vehicle is selected or if readback fails. The actual browser
+render still needs staging verification.
