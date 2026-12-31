@@ -66,7 +66,7 @@ import { buildLabel, fleetFamilyId, fleetFamilyLabel } from "../../vehicles/flee
 import { currentOpenWorld } from "../social/openWorld";
 import {canDriveGarageHero,driveGarageHero} from "../preview/driveGarageHero";
 import { favoriteVehicleId, inSection, primarySection, workshopResults, type WorkshopCategory } from "./workshopGroups";
-import { garageCatalog, garageVehicles } from "./garageAccess";
+import { fittedTacoma, garageCatalog, garageVehicles } from "./garageAccess";
 import { entries as allEntries, workshopBuilds, WORKSHOP_TABS, initialCatalogPosition, hasFleetTrial, vehicleEntry } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
 import {HoldMainButton} from "./HoldMainButton";
@@ -176,7 +176,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const audit=!!reviewHero&&typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("camera-audit")==="1";
  const bay=useProjectedVehicle();
  const [requested]=useState(()=>stationEntry&&!reviewHero&&typeof window!=="undefined"
-  ?vehicleEntry(new URLSearchParams(window.location.search).get("garage-vehicle")??bay?.id):undefined);
+  ?vehicleEntry(new URLSearchParams(window.location.search).get("garage-vehicle")??(bay?.tacomaCopy ? tacomaBase : bay?.id)):undefined);
  useEffect(()=>{
   if(!requested)return;
   const url=new URL(window.location.href);
@@ -548,7 +548,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   <div className="look-palette" role="group" aria-label="Tacoma conversion" data-controller-row
     data-controller-columns={tacoma.choices.length} aria-busy={tacoma.pending}>
    {tacoma.choices.map(({id,label,claimed})=><GameButton variant="custom" key={id}
-    data-tacoma-fit={id} aria-pressed={trial.id===id} disabled={busy||streetPending||(!owner&&!reviewHero)}
+    data-tacoma-fit={id} aria-pressed={!tacoma.unavailable&&trial.id===id} disabled={busy||streetPending||(!owner&&!reviewHero)}
     style={{flexDirection:"column",gap:4}} onPress={()=>{setLaunchError("");tacoma.fit(id);}}>
     {label}{!claimed&&<small>Fit free</small>}
    </GameButton>)}
@@ -559,7 +559,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   <>{conversionOptions}{collectionOptions}{buildChoices}</>:null;
  const driveOut=async(project=false)=>{
   if(streetPending||!pickerReady||panelsHidden||launchPending.current||tacoma.pending||!owner||reviewHero||!connected||!selectedEntry||shopOpen||
-    (trial?referenceOnly||!trialWorld||!hasFleetTrial(trial.id):!heroDrive||!profileReady))return;
+    (trial?referenceOnly||!trialWorld||!hasFleetTrial(trial.id)||tacoma.unavailable:!heroDrive||!profileReady))return;
   launchPending.current=true;setLaunching(true);setLaunchError("");
   const profile=useSocialStore.getState().view?.profile;
   const generation=socialConnectionGeneration();
@@ -574,7 +574,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    if(conversion&&titles){
     const saved=active?.progression?.garage_collection;
     if((saved?.active[tacomaBase]??1)!==copyNumber ||
-       saved?.fitted?.[tacomaBase]!==collection?.fitted?.[tacomaBase])return false;
+       fittedTacoma(saved,titles)?.id!==trial?.id)return false;
    }
    const destination=trial?garageTrialWorld(social.view,trial.id):currentOpenWorld(social.view);
    if(!launchTarget||destination?.id!==launchTarget)return false;
@@ -771,8 +771,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  </button>;
  const customizationHeader=stationEntry||customizing?null:{onOpen:openCharacter,leadingAction:vehicleAction};
  const canLaunch=!!owner&&!reviewHero&&connected&&!busy&&!shopOpen&&!streetPending&&
-  (trial?!!trialWorld&&!referenceOnly:profileReady&&heroDrive);
- const launchText=referenceOnly?"Preview only":!trial||!trialWorld||trialWorld.regional_garage_fleet||trial.id==="review-tacoma-baja"?"Drive Out":
+  (trial?!!trialWorld&&!referenceOnly&&!tacoma.unavailable:profileReady&&heroDrive);
+ const launchText=referenceOnly||tacoma.unavailable?"Preview only":!trial||!trialWorld||trialWorld.regional_garage_fleet||trial.id==="review-tacoma-baja"?"Drive Out":
   trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina";
  const showShortcut=pickerReady&&!shopOpen;
  const primaryLabel=inspecting?"‹ Catalog":audit?"Inspect 3D":!trial||fleetOptions||reviewHero&&!referenceOnly?vehicleShortcuts.A:"View vehicle";
