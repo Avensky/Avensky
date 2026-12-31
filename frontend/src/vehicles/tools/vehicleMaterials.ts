@@ -1,3 +1,4 @@
+import { isBrzFactoryRim } from "./brzRimFinish.ts";
 import { fitVehicleMirrors } from "./vehicleMirrors.ts";
 import { fitAdventureSurfaces } from "./adventureSurfaces.ts";
 import { fitCx30Surfaces } from "./cx30Surfaces.ts";
@@ -11,7 +12,7 @@ import { WINDOW_TONES, DEFAULT_WINDOW_TONE, type WindowTone } from "../../game/p
 import { fitMarussiaSurfaces } from "./marussiaSurfaces.ts";
 import { fitWheelWells } from "./wheelWell.ts";
 import { fitFactoryWheels } from "./factoryWheelFit.ts";
-import { archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
+import { archiveLens, clearLamp, frontCover, finishBareRim, finishDarkAlloy, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { ae86DetailSlot, applyAe86Details } from "./ae86Details.ts";
 import {prepareLampLenses} from "./lampLenses.ts";
 import { repairArchiveSupra, repairAe86Material, repairSupraHighlights } from "./assetMaterialRepairs.ts";
@@ -159,6 +160,7 @@ export function createVehicleMaterial(source: Material, glass: boolean, model: M
       material.clearcoatRoughness = Math.max(material.clearcoatRoughness, 0.2);
     }
   }
+  if (model === "brz" && isBrzFactoryRim(material)) finishDarkAlloy(material);
   if (model === "supra") repairSupraHighlights(material);
   if (model === "supra-1998") repairArchiveSupra(material);
   material.needsUpdate = true;
@@ -201,7 +203,7 @@ export function prepareVehicleVisual(scene: Group, model: string) {
       const spoke=/^SPIN_(?:FL|FR|RL|RR)_GEO/i.test(object.name) &&
         ((model==="landcruiser" && source.name==="roof_secondary") ||
          (model==="sierra" && source.name==="BlackPaint"));
-      const wheel=spoke ? "alloy" : model==="ae86" ? undefined : missingWheelFinish(source,object.name);
+      const wheel=spoke ? "alloy" : model==="ae86" || model==="brz" && isBrzFactoryRim(source) ? undefined : missingWheelFinish(source,object.name);
       const glass = !lens && isVehicleWindowMaterial(source.name, object, model) || (model === "supra" && isSupraWindowMaterial(source.name));
       const opaqueCamaroSurface = model === "camaro" && !glass && isCamaroOpaqueSurface(source, object);
       const detail = model === "ae86" && !glass ? ae86DetailSlot(object, source) : undefined;

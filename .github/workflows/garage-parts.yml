@@ -69,6 +69,9 @@ on:
       - "frontend/src/vehicles/CoastExterior.tsx"
       - "frontend/src/vehicles/coastInstalled.ts"
       - "frontend/src/vehicles/tools/*.ts"
+      - "frontend/src/vehicles/Brz.tsx"
+      - "frontend/src/vehicles/cosmetics/garageRims.ts"
+      - "frontend/tests/brz-rim-finish.test.mjs"
       - "frontend/src/game/preview/garagePointLights.ts"
       - "frontend/src/game/preview/workshopFraming.ts"
       - "frontend/src/game/heroes/normalizedFleet.ts"
@@ -232,7 +235,7 @@ jobs:
         env:
           REQUIRE_GARAGE_GLB: "1"
         run: |
-          node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garage-rims.test.mjs \
+          node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garage-rims.test.mjs tests/brz-rim-finish.test.mjs \
             tests/garage-wheel-axes.test.mjs tests/garage-packed-wheels.test.mjs
       - name: Verify fleet, camera, clearance and rendering budgets
         working-directory: frontend
