@@ -82,9 +82,9 @@ for(const trail of [false,true])test("Arterial blocks retain Palm geometry and p
     for(const {geometry} of layers)geometry.dispose();
   }
   const original=baseline.summary(), instanced=replaced.summary();
-  // Whole-corridor baseline with the Green Bay and Nestor arms.
-  assert.equal(original.triangles,trail?184310:184302);
-  assert.equal(instanced.triangles,trail?75130:75122);
+  // Hollister adds six zebra bars and two flush sidewalk transitions (24 triangles).
+  assert.equal(original.triangles,trail?184334:184326);
+  assert.equal(instanced.triangles,trail?75154:75146);
   assert.deepEqual([original.signs.length,original.lamps.length,original.plants.length],[40,474,920]);
 
   const {blocks}=palmStreetBlocks(trail);
