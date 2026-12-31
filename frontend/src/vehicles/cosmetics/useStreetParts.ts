@@ -13,8 +13,6 @@ function rememberReview({view,profileOwner}:Account) {
   if (view) reviewer = view.full_garage || view.permissions?.game_master ? view.profile.id : undefined;
   else if (profileOwner !== reviewer) reviewer = undefined;
 }
-rememberReview(useSocialStore.getState());
-useSocialStore.subscribe(rememberReview);
 
 // The same selected-copy context as the other garage settings survives a reconnect.
 // Only a live title authorizes Apply. The full-fleet tester gets a separate memory slot.
@@ -27,7 +25,7 @@ function scope(id:string, state:Account) {
   if (!owner) return "";
   const key = garageCopyKey(id,"avensky.street.1."+JSON.stringify([owner,id]));
   const staff = "session."+key;
-  if (reviewer === owner) return staff;
+  if (view ? view.full_garage || view.permissions?.game_master : reviewer === owner) return staff;
   if (view && (!state.registeredProfile || !view.profile.active_character_id ||
       !view.profile.progression?.garage_vehicles?.includes(id))) return "";
   return key;
@@ -71,7 +69,10 @@ export function readStreetParts(id:string):StreetParts {
 }
 
 function subscribeContext(changed:()=>void) {
-  const career = useSocialStore.subscribe(changed);
+  // Only mounted editors and vehicles need a subscription. Audio samples
+  // the current driver synchronously and never mounts a garage listener.
+  rememberReview(useSocialStore.getState());
+  const career = useSocialStore.subscribe(state=>{ rememberReview(state); changed(); });
   const copies = subscribeGarageCopies(changed);
   return ()=>{ career(); copies(); };
 }
