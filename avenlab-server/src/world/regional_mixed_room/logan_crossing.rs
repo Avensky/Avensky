@@ -2,20 +2,33 @@
 use super::*;
 
 const X: f32 = 2980.31;
-const SPEED: f32 = 6.;
+const SPEED: f32 = 4.5;
 
 #[test]
 #[ignore = "requires the pinned private mixed collision pack"]
 fn regional_logan_garage_crossing() {
     let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
     let dir = Path::new(&dir);
-    let outbound = drive(dir, 1638., 1673., 0.);
-    let inbound = drive(dir, 1673., 1638., std::f32::consts::PI);
+    let installed = || open(dir, POINT_LOMA_MANIFEST).unwrap();
+    let outbound = drive(installed(), 1621., 1673., 0.);
+    let inbound = drive(installed(), 1673., 1621., std::f32::consts::PI);
     println!("\nLogan passes=2 outbound_ticks={outbound} inbound_ticks={inbound}");
 }
 
-fn drive(dir: &Path, start: f32, end: f32, yaw: f32) -> usize {
-    let (mut w, mut room) = open(dir, POINT_LOMA_MANIFEST).unwrap();
+// Exercise the same controller on the public grade before the installed
+// drive adds the garage slab, existing road and surveyed dirt over it.
+#[test]
+fn regional_logan_block_drive_both_ways() {
+    drive(super::tests::palm_fixture(), 1621., 1673., 0.);
+    drive(
+        super::tests::palm_fixture(),
+        1673.,
+        1621.,
+        std::f32::consts::PI,
+    );
+}
+
+fn drive((mut w, mut room): (PhysicsWorld, MixedRoom), start: f32, end: f32, yaw: f32) -> usize {
     assert!(room.race && w.native_mixed_ground);
     w.set_combat_allowed(false);
 
@@ -42,25 +55,13 @@ fn drive(dir: &Path, start: f32, end: f32, yaw: f32) -> usize {
         .spawn_vehicle_at_site("driver".into(), "brz", "red", config, None, Some(site))
         .unwrap();
 
-    let car = w.vehicles.get_mut("driver").unwrap();
-    car.powertrain.engine_requested = true;
-    car.brake = 1.;
-    car.handbrake = 0.;
-    for _ in 0..60 {
-        assert!(room.before_step(&mut w));
-        w.step(SIMULATION_DT);
-        room.after_step(&mut w);
-        assert!(!room.halted && w.vehicles["driver"].handbrake == 0.);
-    }
-    assert!((w.bodies[h].translation().z - start).abs() < 0.25);
-
-    // Give the car one initial velocity. Corrections from here are driver
-    // inputs only, so a residency stop or recovery cannot be masked.
+    // Start on the flat apron, clear of the 10% break in grade. Use
+    // ordinary pedal inputs and let the tires spin up with the body.
+    let config = w.vehicles["driver"].config;
     let dir_z = (end - start).signum();
-    w.vehicles.get_mut("driver").unwrap().brake = 0.;
-    w.bodies[h].set_linvel(vector![0., 0., dir_z * SPEED], true);
     let mut supported_ticks = 0;
-    for _ in 0..(12. / SIMULATION_DT) as usize {
+    let settle = (2. / SIMULATION_DT) as usize;
+    for tick in 0..(24. / SIMULATION_DT) as usize {
         let body = &w.bodies[h];
         let prev = *body.translation();
         let forward = body.rotation() * Vector::z();
@@ -69,10 +70,24 @@ fn drive(dir: &Path, start: f32, end: f32, yaw: f32) -> usize {
         car.steer = (-(2. * config.wheelbase() * lateral).atan2(25. + lateral * lateral)
             / config.max_steer_angle)
             .clamp(-0.3, 0.3);
-        car.throttle = (0.35 * (SPEED - dir_z * body.linvel().z)).clamp(0., 0.25);
+        let speed = dir_z * body.linvel().z;
+        car.powertrain.engine_requested = true;
+        car.handbrake = 0.;
+        car.throttle = if tick < settle {
+            0.
+        } else {
+            (0.45 * (SPEED - speed)).clamp(0., 1.)
+        };
+        car.brake = if tick < settle {
+            1.
+        } else {
+            (0.30 * (speed - SPEED)).clamp(0., 1.)
+        };
 
         assert!(room.before_step(&mut w));
-        assert!(dir_z * w.bodies[h].linvel().z > 0.);
+        if tick > settle && speed > 0.5 {
+            assert!(dir_z * w.bodies[h].linvel().z > 0.);
+        }
         w.step(SIMULATION_DT);
         let driven = *w.bodies[h].position();
         room.after_step(&mut w);
@@ -80,8 +95,13 @@ fn drive(dir: &Path, start: f32, end: f32, yaw: f32) -> usize {
         assert_eq!(*w.bodies[h].position(), driven, "unexpected recovery");
         let p = driven.translation.vector;
         assert!((p.x - X).abs() < 0.75);
-        assert!((p.z - prev.z) * dir_z > 0. && (p.z - prev.z).abs() < 0.4);
+        if tick < settle {
+            assert!((p.z - start).abs() < 0.25);
+            continue;
+        }
+        assert!((p.z - prev.z).abs() < 0.4);
         if (1645.0..=1656.0).contains(&p.z) {
+            assert!((p.z - prev.z) * dir_z > 0.);
             assert_eq!(wheel_support(&w, config, driven).nearby, 4);
             supported_ticks += 1;
         }

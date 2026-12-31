@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { coastHeight } from "../src/world/regionalRelief.ts";
 import { riverDistance } from "../src/world/regionalRivers.ts";
+import junction from "../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import streets from "../../avenlab-server/src/world/palmStreets.json" with { type: "json" };
 import plan from "../../avenlab-server/src/world/streetGround.json" with { type: "json" };
 import { streetGroundBlocks } from "../src/world/streetGround.ts";
@@ -125,6 +126,18 @@ test("infill stays on dry land and below existing street crowns and both edges",
     const [nw,ne]=rows[j].slice(i,i+2), [sw,se]=rows[j+1].slice(i,i+2);
     assert.ok(Math.min(nw,ne,sw,se)>0);
     return (t+q<=1 ? nw*(1-t-q)+ne*t+sw*q : se*(t+q-1)+sw*(1-t)+ne*(1-q))/100;
+  }
+  // The ramp diverges from the through lane. Test its outside wheel
+  // path as well as the guide, across the full overlapping road width.
+  const lastRampNode = rows[Math.floor((junction.stations[0][2]-z)/step)].findLastIndex(h=>h>0);
+  for (let i=1;i<junction.stations.length;i++) {
+    const a=junction.stations[i-1], b=junction.stations[i];
+    for (let u=a[0];u<b[0] && u<x+step*lastRampNode;u+=0.5) {
+      const [_,y,c,n,s,,,fall]=a.map((val,j)=>val+(b[j]-val)*(u-a[0])/(b[0]-a[0]));
+      for (let v=n;v<=s;v+=0.5) {
+        assert.ok(dirt(u,v) <= y-Math.abs(v-c)*fall-0.04, "Palm ramp dirt reaches pavement");
+      }
+    }
   }
   for (const [roads,east] of [[streets.roads,false],[streets.links,true]]) {
     for (const road of roads) for (const [s,c,y,w,g] of road.rows) {

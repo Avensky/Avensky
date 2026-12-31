@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const data = name => new URL("../../avenlab-server/src/world/"+name+".json", import.meta.url);
-const [plan,west,walks,baja] = ["palmStreets","palmWest","palmWalks","bajaTrail"]
+const [plan,west,walks,baja,junction] = ["palmStreets","palmWest","palmWalks","bajaTrail","palmCrossing"]
   .map(name => JSON.parse(readFileSync(data(name),"utf8")));
 const reducer = fileURLToPath(new URL("street-ground-controls.py",import.meta.url));
 const native = JSON.parse(execFileSync(process.env.PYTHON || "python3",[reducer,process.argv[2]],{
@@ -115,7 +115,11 @@ function streets(sample) {
       }));
     }
   }
-  strip(west.sections,([u,h,c,n,s,,,fall])=>[n,c,s].map(v=>[u,h-Math.abs(v-c)*fall,v]));
+  // Beyond Saturn the replacement grade owns the full turn lane, down
+  // to the southern curb. The old surface and eastbound guide run higher.
+  for(const sections of [west.sections,junction.stations]) {
+    strip(sections,([u,h,c,n,s,,,fall])=>[n,c,s].map(v=>[u,h-Math.abs(v-c)*fall,v]));
+  }
   for(const p of west.northSplits) sample(p);
   for(const {deck} of [west,...walks.lots]) {
     for(const face of deck) for(let i=0;i<3;i++) line(face[i],face[(i+1)%3]);
