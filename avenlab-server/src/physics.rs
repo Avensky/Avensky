@@ -2292,7 +2292,13 @@ impl PhysicsWorld {
             let mut impact_impulse = 0.0_f32;
             let mut impact_source = None;
             let mut impact_direction = Vector::zeros();
-            for collider in body.colliders() {
+            // A trailer impact belongs to the same rig. Measure its own local
+            // speed at contact and charge scrape work once against total mass.
+            let deck = self.semis.get(handle).and_then(|h| self.bodies.get(*h));
+            let rig_mass = body.mass() + deck.map_or(0., RigidBody::mass);
+            let mut struck_mass = body.mass();
+            for (body, collider) in std::iter::once(body).chain(deck)
+                .flat_map(|part| part.colliders().iter().map(move |collider| (part, collider))) {
                 for pair in self.narrow_phase.contact_pairs_with(*collider) {
                     if pair.has_any_active_contact { self.drafting.cancel(*handle); }
                     let impulse = pair.total_impulse_magnitude();
@@ -2321,6 +2327,7 @@ impl PhysicsWorld {
                     }
                     if impulse > impact_impulse {
                         impact_impulse = impulse;
+                        struck_mass = body.mass();
                         impact_source = other_body;
                         impact_direction = pair.manifolds.first().map(|m|if pair.collider1==*collider {m.data.normal}else{-m.data.normal}).unwrap_or(Vector::zeros());
                     }
@@ -2347,7 +2354,7 @@ impl PhysicsWorld {
             let frontal_shield=self.guard_boosts.get(victim_id).is_some_and(|g|g.active()&&g.shield_hp>0.0)
                 && toward.norm_squared()>0.0001 && forward.norm_squared()>0.0001
                 && toward.normalize().dot(&forward.normalize())>=crate::guard_boost::GUARD_FRONT_DOT;
-            let delta_v=(impact_impulse/body.mass().max(1.0)).max(scrape.landing(body.mass()));
+            let delta_v=(impact_impulse/struck_mass.max(1.0)).max(scrape.landing(rig_mass));
             let guarded_wear=frontal_shield&&self.guard_boosts.get(victim_id).is_some_and(|g|g.mobility_active());
             let dive=self.guard_boosts.get(victim_id).is_some_and(|g|g.dive_remaining>0.0);
             let damage = if dive {0.0} else {vehicle.powertrain.impact(if guarded_wear {crate::guard_boost::guarded_impact_delta_v(delta_v)}else{delta_v}, vehicle.config.resources, scale)};
@@ -2365,7 +2372,7 @@ impl PhysicsWorld {
             }
             if overturn && !dive {
                 let health = self.vehicle_health.get_mut(victim_id).unwrap();
-                let wear = scrape.wear(body.mass(), dt, scale * vehicle.config.resources.impact_damage_multiplier,
+                let wear = scrape.wear(rig_mass, dt, scale * vehicle.config.resources.impact_damage_multiplier,
                     &mut health.road_wear.scrape_pending);
                 if wear > 0.0 {
                     vehicle.powertrain.condition = (vehicle.powertrain.condition - wear).max(0.);

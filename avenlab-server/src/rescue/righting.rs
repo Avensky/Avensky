@@ -26,6 +26,7 @@ impl WorldRuntime {
         let Some(car) = self.physics.vehicles.get(id) else { return false };
         self.road_car_ready(id)
             && self.physics.bodies.get(car.body).is_some_and(stopped)
+            && self.physics.semis.get(&car.body).is_none_or(|&h| stopped(&self.physics.bodies[h]))
             && !self.yard_held(id)
             && !self.parking_tow_loaded(id)
             && !car.yard_custody

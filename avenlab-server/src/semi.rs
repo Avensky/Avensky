@@ -12,7 +12,7 @@ type Section = (SharedShape, Vector<f32>, MassProperties);
 fn section(c: VehicleConfig, lower: (f32, f32), upper: (f32, f32), z: f32, mass: f32) -> Section {
     let [x, y, _] = c.chassis_half_extents;
     let cy = c.chassis_com_offset[1];
-    let split_y = 1.20 - c.nominal_chassis_y(0.);
+    let split_y = c.kingpin().unwrap().y;
     let shell = |(lo, hi): (f32, f32), bottom: f32, top: f32| {
         let offset = Isometry::translation(0., (top + bottom) * 0.5, (hi + lo) * 0.5);
         (offset, SharedShape::cuboid(x, (top - bottom) * 0.5, (hi - lo) * 0.5))
@@ -64,7 +64,9 @@ impl PhysicsWorld {
             .additional_mass_properties(mass)
             .linear_damping(c.linear_damping)
             .angular_damping(c.angular_damping)
-            .additional_solver_iterations(6)
+            // One extra iteration holds the pin tight without introducing
+            // excessive sag bias in the 120 Hz impulse-based struts.
+            .additional_solver_iterations(1)
             .ccd_enabled(true)
             .build();
         let h = self.bodies.insert(trailer);
