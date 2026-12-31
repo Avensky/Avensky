@@ -322,6 +322,7 @@ impl PhysicsWorld {
             let mut compression = [None;4];
             let mut loads = [0.0;4];
             let thermal=self.tire_thermals && !vehicle.config.tracked;
+            let all_terrain = vehicle.config.tire_setup.all_terrain(vehicle.config.all_terrain_tires);
 
             let cfg = steering_config(vehicle);
             let guard_steering=if guarding {(1.0/(1.0+longitudinal_speed.abs()/120.0)).max(0.75)}else{1.0};
@@ -399,7 +400,7 @@ impl PhysicsWorld {
                     let surface = Surface::from_collider_tag(self.colliders[support].user_data);
                     if crate::soft_ground::soft(surface) {
                         let depth = self.soil.read(contact.hit_point.coords.into(), surface, self.simulation_time_s);
-                        let burden = crate::soft_ground::resistance(depth, vehicle.config.all_terrain_tires, vehicle.tires.aired_down);
+                        let burden = crate::soft_ground::resistance(depth, all_terrain, vehicle.tires.aired_down);
                         resistance[id.index()] = burden;
                         if contact.normal_force > 100. { vehicle.tires.depth = vehicle.tires.depth.max(depth); }
                         // Lower the effective spring support in an existing rut.
@@ -624,7 +625,7 @@ impl PhysicsWorld {
                     impulses.at_points.push((Vector::from(contact.forward) * drag, Point::from(contact.hit_point)));
                 }
                 if !matches!(surface, Surface::Firm) {
-                    let tire = surface.tire_response(vehicle.config.all_terrain_tires);
+                    let tire = surface.tire_response(all_terrain);
                     contact.mu_long *= tire.drive_grip;
                     contact.mu_lat *= tire.lateral_grip;
                     let rut = resistance[index];
@@ -837,7 +838,7 @@ impl PhysicsWorld {
                             } else { 0. };
                             let rate = crate::soft_ground::digging(surfaces[index], patch.v_long,
                                 assisted.throttle, excess, patch.normal_force, vehicle.tires.aired_down,
-                                vehicle.config.all_terrain_tires);
+                                all_terrain);
                             self.soil.cut(patch.hit_point, surfaces[index], self.simulation_time_s, rate * dt);
                         }
                         // Loose ground can trigger the slip lamp, but cannot take a rubber decal.

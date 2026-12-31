@@ -9,11 +9,19 @@ In Performance → Suspension, compare tire and suspension settings against the 
 | Factory | Original grip, zero additional camber | Factory rates, height and travel |
 | Wet road | Rain compound, zero additional camber | Stock ride settings for full travel |
 | Dry sport | Track compound, zero additional camber | Sport springs and damping with each car's safe drop |
+| Rally set | All-terrain, neutral camber | 20 mm lift, softer springs and compression damping |
+| Baja set | All-terrain, neutral camber | 20 mm lift, factory spring rate and firmer compression damping |
 | Custom | Individual compound, supported camber and tire upgrades | Separate ride adjustments, kits and suspension upgrades |
 
 Presets apply when selected. Weather never silently replaces a saved choice. Wet and dry presets retain installed upgrade stages and visual offsets. These remain marked Custom until the settings match a preset. Factory clears tire and suspension stages, kit selection and saved chassis preview adjustments. It preserves unrelated upgrades, paint, rim and tread art, test surface and gearbox. The BRZ/FR-S and Camaro support per-axle camber. Other measured cars use zero additional camber.
 
 The server starts with the chosen vehicle's own chassis on a fresh practice or supported fleet spawn. A retained car keeps its current setup. Switch vehicles and return to refit. Competitive loadouts stay separate.
+
+### Loose ground in Free Drive
+
+The BRZ, FR-S and GT86 body choices use the same admitted BRZ chassis. Fresh home departures accept the all-terrain compound and the exact Rally or Baja suspension settings independently. Both lifted settings retain the factory bump stop and provide 75 mm of compression travel. Other adjustments, including performance stages, camber, air, hydraulics, gearing and nitrous, stay outside regional admission. A retained car keeps its installed setup.
+
+The solver uses each wheel’s surface and supported load after the springs, dampers and anti-roll bars redistribute weight. The existing trail response increases longitudinal and lateral grip and reduces rolling resistance on dirt, sand, grass and mud. The same fit governs digging and sink on soft ground. Pavement retains the factory compound response. A tire change leaves drive layout and low-range eligibility intact.
 
 ## Checks
 

@@ -697,9 +697,9 @@ impl Server {
         }
         let initial=!room.physics.vehicles.contains_key(player);
         let practice = allow_ride && room.round.is_none();
-        // First private streamed trial certifies the stock chassis only.
-        // Saved appearance stays available, but tuning does not change the
-        // measured footprint or powertrain used by this diagnostic.
+        // Never apply a general practice build to a streamed room. The normal
+        // regional home departure filters its two running-gear choices below.
+        let home_ride = ride;
         let ride = ride.filter(|_| practice && !room.streamed_trial());
         let server_default = if room.streamed_trial() { None } else { server_default };
         // A completely stock garage sends no ride object. Treat this exactly
@@ -732,7 +732,7 @@ impl Server {
                     SpawnSite::Home(room.garage_departure_site(&data, actor))
                 } else { SpawnSite::Team }
             };
-            room.spawn_for_departure(player, vehicle, site)?;
+            room.spawn_with_home_ride(player, vehicle, site, home_ride)?;
         } else {
             room.spawn(player, vehicle)?;
         }

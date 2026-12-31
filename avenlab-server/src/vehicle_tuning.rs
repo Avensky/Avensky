@@ -163,6 +163,14 @@ struct Ride {
 }
 
 impl Ride {
+    // Conventional Rally and Baja presets. Match every detent so a lift,
+    // active kit or cosmetic package alone cannot select this travel.
+    fn trail_suspension(&self) -> bool {
+        self.air_preset.is_none() && self.hydraulic_preset.is_none()
+            && matches!([self.height, self.spring, self.compression, self.rebound, self.front, self.rear],
+                [2, -2, -1, 1, -1, -1] | [2, 0, 1, 1, -1, -1])
+    }
+
     fn road_height(&self, c: &VehicleConfig) -> Result<f32, String> {
         let Some(mode) = self.air_preset else {
             // Keep the six saved detents independent of the measured shell limit.
@@ -232,8 +240,35 @@ fn install_parts(mut c: VehicleConfig, stages: &Map<String, Value>) -> Result<Ve
     Ok(c)
 }
 
-pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig, String> {
+// The regional garage admits the 86 family as "brz". Only the two measured
+// suspension presets and the A/T compound cross this boundary, independently.
+// Rebuild from factory values before placement. Keep stages, camber, active
+// suspension, powertrain and bottle requests out of the streamed world.
+pub(crate) fn regional_brz_config(request: Option<&Value>) -> Result<VehicleConfig, String> {
+    let stock = crate::vehicle_setup::config_for_vehicle("brz").ok_or("Unknown vehicle.")?;
+    let mut fit = Ride::default();
+    if let Some(r) = request.and_then(|v| serde_json::from_value::<Ride>(v.clone()).ok()) {
+        if r.trail_suspension() {
+            fit.height = r.height;
+            fit.spring = r.spring;
+            fit.compression = r.compression;
+            fit.rebound = r.rebound;
+            fit.front = r.front;
+            fit.rear = r.rear;
+        }
+        if r.tire_setup.valid() && r.tire_setup.all_terrain(false) {
+            fit.tire_setup = TireSetup::ALL_TERRAIN;
+        }
+    }
+    apply_ride(stock, fit)
+}
+
+pub fn garage_ride(c: VehicleConfig, value: &Value) -> Result<VehicleConfig, String> {
     let r: Ride = serde_json::from_value(value.clone()).map_err(|_| "Invalid garage settings")?;
+    apply_ride(c, r)
+}
+
+fn apply_ride(mut c: VehicleConfig, r: Ride) -> Result<VehicleConfig, String> {
     if c.tracked || c.wheels != 4 || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear]
         .iter().any(|v| !(-2..=2).contains(v)) {
         return Err("Unsupported suspension setting".into());
@@ -312,7 +347,10 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
     // stop too. A stiffer spring must not push the tire further into the body.
     let low_springs = height < 0. && r.air_preset.is_none() && r.hydraulic_preset.is_none()
         && c.suspension_fit.is_some_and(|fit| fit.air_out_mm <= 20);
-    let travel = if compact || low_springs {
+    // Keep the 86's original hard stop. Otherwise the softer Rally spring
+    // uses up compression travel even as the car is raised 20 mm.
+    let trail = matches!(c.road_hull, Some(RoadHull::Brz)) && r.trail_suspension();
+    let travel = if compact || low_springs || trail {
         height + (sag - c.suspension_sag)
     } else if c.pickup.is_some() { height.max(0.) } else { 0. };
     c.suspension_max_length += travel;

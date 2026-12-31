@@ -8,6 +8,7 @@ import { compounds, stockTires, supportsCamber, tiresFor, type TireSetup } from 
 
 const notes = {
   road: "Balanced for mixed conditions.",
+  "all-terrain": "More grip and less rolling resistance on dirt, sand, mud and grass. Road grip stays at factory level.",
   rain: "More grip in rain, less on dry roads.",
   track: "More dry grip, less in rain and standing water.",
 };
@@ -59,12 +60,12 @@ export function TireControls({vehicle, stages = {}, onStagesChange}: Props) {
     </div>
     <small>Wet pairs rain tires with stock ride settings. Dry pairs track tires with Sport springs.
       {(!!stages.tires || !!stages.suspension || offsets) && " Factory also resets tire and suspension stages and chassis preview offsets."}</small>
-    <div className="ride-presets" data-controller-row>
+    <div className="ride-presets" data-controller-row data-controller-columns="2">
       {compounds.map(compound=><button type="button" key={compound}
         aria-pressed={tires.compound===compound} onClick={()=>change({...tires,compound})}>
-        {compound === "road" && spec?.at ? "All-terrain" : compound[0].toUpperCase()+compound.slice(1)}</button>)}
+        {compound === "road" && spec?.at ? "Factory A/T" : compound[0].toUpperCase()+compound.slice(1)}</button>)}
     </div>
-    <small>{notes[tires.compound]}</small>
+    <small>{notes[tires.compound === "road" && spec?.at ? "all-terrain" : tires.compound]}</small>
     {camber && (["front","rear"] as const).map(axle=>
       <div key={axle} className="ride-adjust" data-controller-row>
         <span>{axle==="front"?"Front":"Rear"} camber</span>
@@ -75,7 +76,9 @@ export function TireControls({vehicle, stages = {}, onStagesChange}: Props) {
           onClick={()=>change({...tires,[axle]:tires[axle]+1})}>+</button>
       </div>)}
     <small>{camber && "Negative camber helps in turns at a small cost to straight-line grip. "}
-      {trial ? "Switch vehicles and return for a fresh fleet spawn." : "Applies on your next fresh practice spawn."}
+      {trial ? "Switch vehicles and return for a fresh fleet spawn." : vehicle === "brz"
+        ? "Free Drive uses all-terrain tires and Rally or Baja suspension on a fresh departure. Other tuning applies in practice."
+        : "Applies on your next fresh practice spawn."}
       {temporary && " Saved for this session only."}</small>
     <button type="button" data-controller-row className="ride-adjust-toggle"
       onClick={()=>change(stockTires)}>Reset tires{camber && " & camber"}</button>
