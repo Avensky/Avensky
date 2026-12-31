@@ -18,7 +18,7 @@ fn platform(id: &str, bump: bool) -> (PhysicsWorld, RigidBodyHandle) {
     let h = w
         .spawn_vehicle_with_config("driver".into(), id, "red", c)
         .unwrap();
-    let surface = |x, y, z, width, length| {
+    let surface = |x: f32, y: f32, z: f32, width: f32, length: f32| {
         ColliderBuilder::cuboid(width, 0.25, length)
             .translation(vector![x, 29.75 + y, z])
             .user_data(crate::weather::pavement::PAVEMENT_TAG)
