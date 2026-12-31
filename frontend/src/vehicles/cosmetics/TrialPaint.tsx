@@ -132,7 +132,9 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
       <button type="button" className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
     </div>
   </details>
-  {(id === WRX_STI || id === "review-wrx-sti-spec-c") && <TrialLights key={JSON.stringify([id, owner, key])} id={id} color={tint}/>}
+  {(id === WRX_STI || id === "review-wrx-sti-spec-c" ||
+    id === "review-model-3-standard-source" || id === "review-model-3-realistic-graphics") &&
+    <TrialLights key={JSON.stringify([id, owner, key])} id={id} color={tint}/>}
   {editor && <StreetActions editor={editor}/>}
   </>;
 }

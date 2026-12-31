@@ -1,4 +1,5 @@
-import { DoubleSide, MeshStandardMaterial, type BufferGeometry, type Mesh } from "three";
+import { DoubleSide, FrontSide, MeshStandardMaterial, type BufferGeometry, type Mesh } from "three";
+import { indexFingerprint } from "../damage/roadPartSlices.ts";
 import { mirrorGlass } from "./fleetReflections.ts";
 
 const standard = "review-model-3-standard-source";
@@ -14,8 +15,34 @@ function mirrorFace(mesh: Mesh, base: boolean, vertices: number, indices: number
     mesh.name === "Object_305" || mesh.name === "Object_365";
 }
 
-// The standard export omits normals. Preserve GLTFLoader's derivative
-// shading for these meshes or the garage's HDR pass can receive NaNs.
+// Each released pane has separately wound inner and outer walls, about
+// 2 mm apart. Match their topology before enabling back-face culling.
+// The packed road files narrow the index type but preserve its values.
+const shells = new Map<string, [vertices: number, fingerprint: number]>([
+  ["AL_UNCLASSIFIED_00011", [950, 4203858123]], ["Object_403", [950, 4203858123]],
+  ["AL_UNCLASSIFIED_00128", [458, 4056768570]], ["Object_303", [458, 4056768570]],
+  ["AL_UNCLASSIFIED_00150", [458, 888475613]], ["Object_363", [458, 888475613]],
+  ["AL_UNCLASSIFIED_00139", [864, 469812097]], ["Object_334", [864, 469812097]],
+  ["AL_UNCLASSIFIED_00159", [864, 3264988544]], ["Object_392", [864, 3264988544]],
+  ["AL_UNCLASSIFIED_00099", [512, 3696907824]], ["AL_UNCLASSIFIED_00100", [512, 697455059]],
+  ["Object_237", [1024, 1453826999]],
+  ["AL_UNCLASSIFIED_00101", [1298, 2821531875]], ["AL_UNCLASSIFIED_00102", [950, 2277432481]],
+  ["Object_239", [2248, 1422033629]],
+]);
+
+// The standard export omits normals. The upgraded version averages the
+// narrow perimeter walls into the panes, drawing jagged highlights. Use
+// area-weighted normals so the broad faces control the reflections.
+function smoothPane(copy: BufferGeometry) {
+  copy.computeVertexNormals();
+  const n = copy.getAttribute("normal");
+  for (let i = 0; i < n.count; i++) {
+    const x = n.getX(i), y = n.getY(i), z = n.getZ(i);
+    if (!(x * x + y * y + z * z > .99)) return false;
+  }
+  return true;
+}
+
 function roofFinish(flatShading: boolean) {
   const material = new MeshStandardMaterial({
     name: "Model 3 panoramic roof", flatShading, color: "#19232e", metalness: .32, roughness: .17, side: DoubleSide,
@@ -61,21 +88,39 @@ export function fitModel3Glazing(id: string, mesh: Mesh) {
     mesh.material = face;
     return () => { face.dispose(); };
   }
-  if (!source.userData.cabinWindow || source.name !== (base ? "AL_MATERIAL_00027" : "glass.1")) return;
-  if (base && mesh.name === "AL_UNCLASSIFIED_00102" && vertices === 950 && indices === 5688) {
-    const roof = roofFinish(flatShading);
-    mesh.material = roof;
-    return () => { roof.dispose(); };
+  if (!source.userData.cabinWindow || geometry.groups.length) return;
+  const profile = shells.get(mesh.name);
+  if (!profile || profile[0] !== vertices || base !== mesh.name.startsWith("AL_")) return;
+  const frontRoof = base && mesh.name === "AL_UNCLASSIFIED_00102";
+  const mixed = mesh.name === (base ? "AL_UNCLASSIFIED_00101" : "Object_239");
+  const slot = frontRoof || mixed ? (base ? "AL_MATERIAL_00027" : "glass.1") :
+    (base ? "AL_MATERIAL_00005" : "glass.0");
+  if (source.name !== slot || (frontRoof && indices !== 5688)) return;
+  const paired = indexFingerprint(geometry) === profile[1];
+  // Preserve the existing roof partition on other matching exports without
+  // assuming their glass is closed.
+  if (!paired && !frontRoof && !mixed) return;
+
+  const copy = mixed ? partition(geometry, base) : geometry.clone();
+  if (!copy) return;
+  if (paired && !smoothPane(copy)) {
+    copy.dispose();
+    return;
   }
-  if (mesh.name !== (base ? "AL_UNCLASSIFIED_00101" : "Object_239")) return;
-  const split = partition(geometry, base);
-  if (!split) return;
-  const roof = roofFinish(flatShading);
-  mesh.geometry = split;
-  mesh.material = [roof, source];
+  const roof = frontRoof || mixed ? roofFinish(!copy.hasAttribute("normal")) : undefined;
+  const window = paired && !frontRoof ? source.clone() : undefined;
+  if (window) {
+    // From either seat or street the nearer surface carries the tint once.
+    window.side = FrontSide;
+    window.flatShading = false;
+  }
+  mesh.geometry = copy;
+  const glass = window ?? source;
+  mesh.material = roof && mixed ? [roof, glass] : roof ?? glass;
   return () => {
-    if (mesh.geometry === split) mesh.geometry = geometry;
-    split.dispose();
-    roof.dispose();
+    if (mesh.geometry === copy) mesh.geometry = geometry;
+    copy.dispose();
+    roof?.dispose();
+    window?.dispose();
   };
 }
