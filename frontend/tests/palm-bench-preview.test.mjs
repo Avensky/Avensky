@@ -39,9 +39,9 @@ test("the local station supports both heroes on each design and releases its geo
   assert.equal(scene.children.length, 0);
 });
 
-test("Palm bench preview coexists with a busy player session and survives a rejected road camera", async t => {
+test("Strand and Palm previews coexist with a busy player session and survive a rejected road camera", async t => {
   const dom = new JSDOM('<div id="root"></div>', {
-    url: "https://staging.avensky.com/?ib-loop-check#palm-benches",
+    url: "https://staging.avensky.com/?ib-loop-check#strand-north",
   });
   const { window } = dom;
   const { document, location, sessionStorage } = window;
@@ -92,9 +92,22 @@ test("Palm bench preview coexists with a busy player session and survives a reje
   const { default: StagingLapCheck } = await vite.ssrLoadModule("/src/game/qa/StagingLapCheck.tsx");
   await vite.ssrLoadModule("/src/game/qa/PalmBenchCheck.tsx");
   await vite.ssrLoadModule("/src/game/qa/PalmSignalCheck.tsx");
+  await vite.ssrLoadModule("/src/game/qa/StrandNorthCheck.tsx");
   root = createRoot(document.getElementById("root"));
   await act(async () => root.render(createElement(StagingLapCheck)));
   await act(async () => new Promise(resolve => window.setTimeout(resolve, 0)));
+  const strand = () => document.querySelector('[data-strand="local"]');
+  assert.ok(strand());
+  const nextStop = () => strand().querySelector('button[aria-label="Next stop"]');
+  for(let i=0;i<4;i++)await act(async()=>nextStop().click());
+  assert.equal(nextStop().disabled,true);
+  assert.equal(strand().querySelector("h2").textContent,"Orange Avenue");
+  assert.deepEqual(connections, [], "a direct Strand link must leave the active player alone");
+  assert.equal(sessionStorage.length, 0);
+  window.history.replaceState(null,"","#palm-benches");
+  await act(async () => root.render(createElement(StagingLapCheck,{key:"bench"})));
+  await act(async () => new Promise(resolve => window.setTimeout(resolve, 0)));
+  assert.equal(strand(),null);
   const local = () => document.querySelector('[data-bench="local"]');
   const cameras = document.querySelector('[aria-label="Palm Avenue cameras"]');
   const click = label => act(async () => {
@@ -126,6 +139,13 @@ test("Palm bench preview coexists with a busy player session and survives a reje
   assert.ok(local());
   assert.equal(cameras.querySelector('[role="alert"]'), null);
   assert.equal(connections.length, 3, "return to seating without reconnecting");
+  await act(async () => {
+    cameras.querySelector('a[href="#strand-north"]').click();
+    await new Promise(resolve => window.setTimeout(resolve, 10));
+  });
+  assert.ok(strand());
+  assert.equal(connections.length, 3, "the Strand preview must never retry a rejected room");
+  assert.equal(sessionStorage.length, 0);
   for(const hash of ["#palm-signals","#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts"]) {
     await act(async () => {
       location.hash = hash;

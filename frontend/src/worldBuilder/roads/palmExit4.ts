@@ -2,7 +2,7 @@ import {freewayMedian} from "./freewayMedian.ts";
 import {buildCoronadoOverpass,southLoopThroat} from "./coronadoOverpass.ts";
 import {buildCoronadoNorth} from "./coronadoNorth.ts";
 import trace from "./palmGridTrace.json" with {type:"json"};
-import { coronadoCenter } from "./centerTurnLane.ts";
+import { coronadoCenter, hollisterNorth } from "./centerTurnLane.ts";
 import { gradeStreet } from "./palmStreets.ts";
 import { samplePalm } from "../../world/palmAvenue.ts";
 import { coronadoExit, ease, exitApproach } from "./exitApproach.ts";
@@ -196,12 +196,13 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
     block(x,corner+.16,x+1.1,mid-2.5*w-.16,18);
   const northStop=edge+4;
   for(const z of [edge+.5,northStop-.8])block(westCurb,z,eastCurb,z+.14);
-  block(cx+.5,northStop,cx+7.3,northStop+.42);
+  const {inside,split:laneSplit,outside}=hollisterNorth;
+  block(cx+inside,northStop,cx+outside,northStop+.42);
   for(const d of [-.43,.43])block(cx+d-.07,northStop,cx+d+.07,south,4);
-  for(const d of [3.9,7.3])block(cx+d-.07,northStop+.42,cx+d+.07,south);
+  for(const d of [laneSplit,outside])block(cx+d-.07,northStop+.42,cx+d+.07,south);
   for(let z=northStop+5;z<south-.1;z+=6.5)
-    block(cx+7.37,z,eastCurb-.12,z+.1);
-  arrow((u,v)=>point(cx+2.2-u,grade+.044,northStop+7-v),"left");
+    block(cx+outside+.07,z,eastCurb-.12,z+.1);
+  arrow((u,v)=>point(cx+(inside+laneSplit)/2-u,grade+.044,northStop+7-v),"left");
 
   // Stamp in driver coordinates. Left points toward positive X and
   // forward follows the ramp tangent. Each corner lies on the local grade.
@@ -250,8 +251,8 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
   guide.push(...streets.routes.coronadoApproach);
   const bridge=buildCoronadoOverpass(quad,arrow,motor,streets.links.at(-1)!.rows,grade);
   northCrossing(quad,bridge.walks,exit.slice(finish),lip,eastStop);
-  // Keep the poles in the walk, between the bicycle edge and rail.
-  for(const [x,d] of [[7440,1],[7490,-1],[7550,1],[7590,-1],[7640,1],[7690,-1],[7750,1]]){
+  // Mount the two span poles on the eastbound walk, clear of both bike lanes.
+  for(const [x,d] of [[7440,1],[7490,1],[7550,1],[7590,1],[7640,1],[7690,-1],[7750,1]]){
     const [[,y,z]]=bridge.walks.find(([a,,c])=>a[0]===x && Math.sign(c[2]-a[2])===d)!;
     lamps.push([x,round(y-.12),round(z+d*1.3),0,-d]);
   }
@@ -265,7 +266,7 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
     {from:14624,to:14673.8,lead:38,x:z=>7073+.018*(z-14661.4)-.96*ease(14651,14626,z)},
     {from:mid-9,to:mid+9,lead:32,x:z=>7536.5+.87*(z-mid)},
   ],quad,bridge.walls);
-  return {road,soil,paint,lamps,arrowGroups,walls:bridge.walls,walks:bridge.walks,divider,
+  return {road,soil,paint,lamps,arrowGroups,walls:bridge.walls,walks:bridge.walks,curbs:bridge.curbs,divider,
     routes:{exit4West:guide,...bridge.routes,...north.routes}};
 }
 
@@ -303,7 +304,7 @@ function northCrossing(quad:(layer:number,a:P,b:P,c:P,d:P)=>void,walks:Face[],
     bars(rows[i](-1),rows[i](1),rows[i+1](-1),rows[i+1](1),5);
 
   // Carry the island around the flare, then follow the inside curb back
-  // to the bridge sidewalk. Split each landing at every ramp edge joint.
+  // to the north landing. Split each landing at every ramp edge joint.
   const landing=(side:number,a:P,b:P)=>{
     for(let i=near;i<far;i++){
       const from=mix(a,b,(i-near)/(far-near)),to=mix(a,b,(i+1-near)/(far-near));

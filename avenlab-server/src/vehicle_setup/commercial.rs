@@ -1,4 +1,4 @@
-//! Initial commercial road handling targets for the existing four-contact
+//! Commercial braking targets and fallback handling for the existing four-contact
 //! solver. These are conservative game estimates, not OEM or legal stopping
 //! specifications. Do not change wheel geometry, body bounds, drivetrain,
 //! registration, cargo eligibility, or emergency vehicle tuning here.
@@ -36,6 +36,10 @@ const ROAD: [(&str, RoadTune); 8] = [
 
 pub(super) fn apply(id: &str, c: &mut VehicleConfig) {
     let Some((_, p)) = ROAD.iter().find(|(name, _)| *name == id) else { return; };
+    c.brake_force = c.mass * p.brake_per_kg;
+    // The authoritative work-suspension catalog owns the load-aware chassis
+    // configuration where available; retain the fallback for the white semi.
+    if c.pickup.is_some_and(|axles| axles.work.is_some()) { return; }
     // The prior stock loaded strut length remains fixed. Change the spring
     // rate through sag and mechanical travel, never lift/drop the shell.
     let stock_loaded = c.suspension_rest_length + c.suspension_max_length - c.suspension_sag;
@@ -43,7 +47,6 @@ pub(super) fn apply(id: &str, c: &mut VehicleConfig) {
     c.suspension_max_length = p.travel;
     c.suspension_sag = p.sag;
     c.suspension_damping_ratio = p.damping;
-    c.brake_force = c.mass * p.brake_per_kg;
     c.center_of_mass_height = p.center_height;
     c.arb_front = p.arb[0];
     c.arb_rear = p.arb[1];
@@ -71,14 +74,18 @@ mod tests {
             assert!((c.nominal_chassis_y(0.)-row.origin_y).abs()<1e-5,"{id}");
             let loaded=c.suspension_rest_length+c.suspension_max_length-c.suspension_sag;
             let stock=SIERRA.suspension_rest_length+SIERRA.suspension_max_length-SIERRA.suspension_sag;
-            assert!((loaded-stock).abs()<1e-5,"{id}");
+            let axles=c.pickup.unwrap();
+            if axles.work.is_none() {
+                assert!((loaded-stock).abs()<1e-5,"{id}");
+                assert_eq!(c.suspension_damping_ratio,p.damping);
+                assert_eq!((c.arb_front,c.arb_rear),(p.arb[0],p.arb[1]));
+                assert_eq!((axles.empty_front,axles.helper_rate),(p.front_share,p.rear_helper));
+            }
+            assert_eq!(axles.work.is_some(), id != "stage-semi-truck-white-trailer", "{id}");
             assert!(c.suspension_max_length-c.suspension_sag>=0.06);
-            assert_eq!(c.suspension_damping_ratio,p.damping);
             assert_eq!(c.brake_force,c.mass*p.brake_per_kg);
             assert!(c.brake_force/c.mass>=6.8 && c.brake_force/c.mass<=8.);
-            assert_eq!((c.arb_front,c.arb_rear),(p.arb[0],p.arb[1]));
-            let axles=c.pickup.unwrap();
-            assert_eq!((axles.empty_front,axles.helper_rate),(p.front_share,p.rear_helper));
+
             assert!(c.resources.nos_seconds==0.);
             assert!(!c.all_terrain_tires);
         }

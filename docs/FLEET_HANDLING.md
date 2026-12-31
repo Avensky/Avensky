@@ -117,3 +117,25 @@ The detailed models use the factory wheel plane for body alignment. Wheel carrie
 Run the Sierra over the 30 mm joint at 45 MPH with the drainage pumps (705 lb), pallet (1,323 lb) and cable reel (1,676 lb). Use the game's freight centers and inertia. Record rear sag, minimum remaining travel and recovery relative to the loaded height. The cable reel exhausted travel on the original air setup. Progressive rear support engages past normal sag on the air kit. Repeat a single hop with each payload, verify rear contact throughout and check both leans, axle raises and the return to Level.
 
 Run the garage parts workflow for the native handling tests and garage save checks. Compare left and right turns, rain and storms on tagged pavement. Confirm device-local choices persist across a reload and a fresh practice spawn. Measure braking and cornering separately before tuning additional chassis. Keep the stock center and tire radius in the ray suspension model. Static camber is an approximation of the contact patch and wheel orientation.
+
+## Work vehicles in Free Drive
+
+The server and wheel renderer share `work-suspension.json`. These are gameplay estimates. They keep the fitted wheel centers, power and speed caps. The empty axle share and sag set each wheel's spring rate. The damping ratio controls compression and rebound before garage adjustments. Rear helpers engage progressively as the bed settles.
+
+| Vehicle | Front share | Sag / bump (mm) | Damping ratio | Test load (kg) |
+| --- | ---: | ---: | ---: | ---: |
+| City bus | 42% | 145 / 125 | 0.94 | 450 |
+| Refuse truck | 44.5% | 108 / 145 | 1.04 | 2,500 |
+| Dry van hauler | 39% | 132 / 150 | 0.96 | 3,500 |
+| Car transporter | 43% | 123 / 143 | 1.01 | 2,700 |
+| Bucket truck | 47.5% | 106 / 135 | 1.06 | 1,200 |
+| Box truck | 48.5% | 118 / 128 | 0.97 | 1,600 |
+| Van | 56.5% | 101 / 100 | 0.91 | 600 |
+
+The server adds 75 kg per online bus rider and rebuilds the mass when the manifest changes. Offline practice riders remain local. Existing freight job eligibility stays in place. The six other load cases use controlled ballast. The load center and length determine axle split and inertia. Damping and braking respond to supported mass. Run `regional_work_fleet` to check rear sag, unloading, stopping from 14 m/s and recovery over a 65 mm one-sided bump.
+
+## Baja No. 27
+
+The all-terrain setup with 20 mm lift uses 135 mm of droop and 175 mm of compression. Test the stock and raised truck with `bottomed_road_fleet_baja` and run `regional_work_fleet_baja` across both Donax jumps and back onto sand. The speed-limiter launches use a separate controlled landing surface. The installed Palm wheel-support run repeats the fitted route using the staged map.
+
+With the registered private derivative set in `AVENSKY_BAJA_DETAIL_GLB`, run `node --test frontend/tests/baja-wheels.test.mjs`. Check each millimetre of shock movement, sample tire intersections through steering and bank angles, and restore every corner to its loaded height. Review existing contacts separately from new mesh pairs beyond the original extension stop.

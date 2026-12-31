@@ -1,5 +1,7 @@
 pub(crate) mod electra_glide;
 mod commercial;
+#[path = "work_suspension.rs"]
+pub(crate) mod work_suspension;
 
 use rapier3d::prelude::*;
 
@@ -327,7 +329,7 @@ fn ambulance_road_config() -> VehicleConfig {
         front_wheel_drive: false,
         differential: Differential::LimitedSlip { preload_nm: 100., power_lock: 0.42 },
         pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.47, helper_rate: 0.75,
-            independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0. }),
+            independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
         all_terrain_tires: false,
         front_axle_z: 2.738,
         rear_axle_z: -1.693,
@@ -483,6 +485,7 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     } else {
         config.center_of_mass_height = entry.origin_y * if light { 0.8 } else { 0.85 };
     }
+    work_suspension::fit(id, &mut config);
     commercial::apply(id, &mut config);
     config.wheel_y = config.wheel_radius + config.suspension_rest_length
         + config.suspension_max_length - config.suspension_sag - entry.origin_y;
@@ -778,7 +781,7 @@ pub const SIERRA: VehicleConfig = VehicleConfig {
     // Gameplay targets for the empty bed. Preserve the nominal mount height
     // while giving the chassis another 40 mm of travel over sharp crests.
     pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.54, helper_rate: 0.65,
-        independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0. }),
+        independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
     suspension_rest_length: 0.140, suspension_max_length: 0.205,
     suspension_sag: 0.110, suspension_damping_ratio: 0.90,
     max_steer_angle: 0.66, ackermann: 0.92,
