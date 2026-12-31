@@ -18,6 +18,8 @@ import { regionalGarageWorld } from "./openWorld";
 import { stagingRoadViewRequested } from "../preview/garageBudget";
 import { preloadGarageDestination } from "../alpha/preloadGarageDestination";
 import { garageAdmission } from "./garageAdmission";
+import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses";
+import { emsTrialAllowed } from "../heroes/garageAccess";
 import { availableGarageFleet } from "./stagingFleet";
 
 export function enterStagingFleet(map: string) {
@@ -30,6 +32,7 @@ export function enterStagingFleet(map: string) {
 // Only a server that supports normal home departures can accept this command.
 // Never fall back to another room after a failed regional admission.
 export function garageTrialWorld(view: SocialView | null | undefined, id?: string) {
+  if(id === AMBULANCE_ID) return emsTrialAllowed(view) ? regionalGarageWorld(view) : undefined;
   const baja = id === "review-tacoma-baja";
   if (baja || isElectraGlide(id) || (id && roadFleet.includes(id)) || (id && workFleet.includes(id) && view?.regional_world_id != null)) {
     const main = regionalGarageWorld(view);
