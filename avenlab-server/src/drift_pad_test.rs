@@ -60,7 +60,7 @@ impl Reading {
     }
 }
 
-fn stock_pad(tcs: bool) -> PhysicsWorld {
+pub(super) fn stock_pad(tcs: bool) -> PhysicsWorld {
     let mut world = PhysicsWorld::new();
     world.select_map("road_precision").unwrap();
     world.simulation_time_s = 0.;

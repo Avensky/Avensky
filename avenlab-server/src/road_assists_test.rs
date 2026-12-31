@@ -230,6 +230,9 @@ fn drift_brake_frs_turn_in() {
         let mut half_lock = None;
         let mut rear_scrub = 0_f32;
         let follow_recovery = steer.abs() == 0.34 && matches!(pull_ticks, 3 | 4) && speed == 19.;
+        if follow_recovery && weather_start_s == 90. {
+            drift_surface_test::start();
+        }
         let trace = tagged_pad && follow_recovery && std::env::var_os("AVENSKY_SKID_TRACE").is_some();
         let mut frames = Vec::new();
         let mut last_contact_tick = [0; 4];
@@ -384,10 +387,15 @@ fn drift_brake_frs_turn_in() {
         assert!((a.slip - b.slip).abs() < 1.);
         assert!((a.rear_scrub - b.rear_scrub).abs() < 0.5);
     }
-    for steer in [0.34, -0.34] {
-        for ticks in [3, 4] {
-            run(steer, ticks, 19., 90., true);
-            run(steer, ticks, 19., 90., false);
+    for ticks in [3, 4] {
+        for tagged in [true, false] {
+            let [plus, minus] = [0.34, -0.34].map(|steer| {
+                let result = run(steer, ticks, 19., 90., tagged);
+                let trace = drift_surface_test::finish();
+                assert_eq!(trace.len(), 2 * result.recovery_confirmed_step.unwrap());
+                trace
+            });
+            drift_surface_test::compare(ticks, tagged, &plus, &minus);
         }
     }
 }
