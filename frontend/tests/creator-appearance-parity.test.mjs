@@ -560,3 +560,39 @@ test("a standalone Vesper picker loads Rook’s reference only when its card is 
     assert.deepEqual(controller.state.changes, [], "a preview failure does not mutate the saved type or pigment");
   });
 });
+
+test("selected creator hairstyles show the next color step without changing the approved detail navigation", async () => {
+  await appearanceUI(async ({ render, tap, option, creator, creatorChoice, style }) => {
+    const seed = creatorChoice(style, "female");
+    seed.appearance.hair = "Village_Braid_01";
+    seed.appearance.hair_color = "original";
+    delete seed.appearance.hair_palette;
+    const create = creator(seed, "female", "hair");
+    await render(create.element);
+    await tap(section("hairstyle"));
+    const cut = id => document.querySelector(`[data-creator-option="${id}"]`);
+    const guidance = () => document.querySelector(".hairstyle-detail .creator-preview-caption")?.textContent;
+    await tap(cut("Village_Braid_01"));
+    assert.equal(guidance(), "Includes the Village bonnet. Continue to Hair color.");
+    assert.equal(document.querySelector('[aria-label="Hairstyle options"]'), null);
+    await tap(document.querySelector("[data-creator-hair-back]"));
+    assert.equal(document.activeElement, cut("Village_Braid_01"));
+    await tap(cut("Space_Buns"));
+    assert.equal(guidance(), "Continue to Hair color.");
+    assert.equal(create.state.choice.appearance.hair, "Space_Buns");
+    assert.equal(document.querySelector("[data-hairstyle-portrait]"), null);
+    assert.equal(document.activeElement, document.querySelector("[data-creator-hair-back]"));
+    await tap(document.querySelector("[data-creator-continue]"));
+    assert.equal(activeField(), "hair_color");
+    const previous = create.state.choice;
+    await tap(option("base", "black"));
+    assert.equal(create.state.choice.appearance.hair_color, "black");
+    assert.deepEqual(create.state.choice, { ...previous, appearance: { ...previous.appearance, hair_color: "black" } });
+    await tap(document.querySelector('[data-creator-option="appearance-back"]'));
+    assert.equal(activeField(), undefined);
+    assert.equal(document.activeElement, section("hair_color"));
+    await tap(section("hairstyle"));
+    assert.equal(cut("Space_Buns").getAttribute("aria-pressed"), "true");
+    assert.equal(create.state.choice.appearance.hair_color, "black");
+  });
+});
