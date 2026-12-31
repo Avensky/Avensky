@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
+import { auditF150Bed } from "./helpers/f150-bed-clearance.mjs";
 import { checkRoadModel, reserveFleetPortrait } from "../src/game/preview/fleetCheck.ts";
 import { singleCabFordId, stagingTestVehicle, workshopMetadata, workshopTrucks } from "../src/vehicles/stagingTestVehicles.ts";
 import distance from "../scripts/staging-pickup-distance.json" with {type:"json"};
@@ -52,6 +53,10 @@ for (const [id, file, windows, paintedParts, headlights, brakes, far] of [
     const bytes = await readFile(file);
     assert.equal(createHash("sha256").update(bytes).digest("hex"), row.sha256);
     const {scene} = await loadVehicleGeometry(bytes);
+    if (id === singleCabFordId) {
+      const bed = auditF150Bed(scene);
+      assert.equal(bed.cases.length, 24);
+    }
     const vehicle = stagingTestVehicle(id);
     scene.position.x = .02;
     assert.throws(() => checkRoadModel(scene, vehicle), /dimensions differ/);
