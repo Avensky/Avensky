@@ -4,7 +4,7 @@ import { CARBON, installWeave } from "../../vehicles/cosmetics/carbonWeave.ts";
 import { ae86LensMaterial } from "../../vehicles/tools/ae86Lamps.ts";
 import { Color, DoubleSide, Material, Mesh, MeshStandardMaterial, type Group } from "three";
 import type { HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
-import { applyPaintFinish } from "./garageVehiclePaint";
+import { applyPaintFinish, setVeyrite, veyriteSkin } from "./garageVehiclePaint";
 import { garagePaintedFinish } from "./garagePaintedFinish";
 import { prepareGaragePointLights } from "./garagePointLights";
 import { brzFleetWindowGroups } from "./brzFleetWindowGroups";
@@ -96,10 +96,12 @@ export function prepareGarageFleetVehicle(source: Group, model?: string, tone: W
     root,
     paint(appearance: HeroAppearance) {
       weave.value = appearance.body?.toLowerCase() === CARBON;
+      const skin = veyriteSkin(appearance);
       for (const { material, factory } of finishes) {
         if (/^#[0-9a-f]{6}$/i.test(appearance.body)) material.color.set(appearance.body);
         else material.color.copy(factory);
         applyPaintFinish(material, .45, appearance.finish, appearance.metallic);
+        setVeyrite(material, skin);
       }
     },
     dispose() { panes?.dispose(); lens?.dispose(); for (const variants of materials.values()) for (const material of variants.values()) material.dispose(); },

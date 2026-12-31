@@ -15,6 +15,21 @@ export function advanceBusMotion(progress: number, standing: boolean, deltaSecon
   return standing ? Math.min(1, progress + step) : Math.max(0, progress - step);
 }
 
+/** On an open bench, lean forward with both soles planted. Take a
+ * staggered step straight away from the cushion, without an aisle sidestep. */
+export function benchStride(seat: BusSpot, t: number) {
+  const rise = ease(t, .12, .57), walk = ease(t, .47, .97);
+  const lean = .30 * ease(t, 0, .18) * (1 - ease(t, .18, .56));
+  const from = seat.position[2], step = from + .423;
+  function foot(sign: number) {
+    const shift = ease(t, sign > 0 ? .47 : .72, sign > 0 ? .72 : .97);
+    return { x: sign * .11, z: mix(step, -.04 + .055 * sign, shift), lift: .20 * shift * (1 - shift) };
+  }
+  const z = mix(from, step, ease(t, .05, .51)) - step * walk;
+  const dip = .015 * rise * (1 - walk) + .84 * step * step * walk * (1 - walk);
+  return { x: 0, z, left: foot(1), right: foot(-1), rise, lean, turn: 0, dip, reach: 0 };
+}
+
 /** Bus-local metres. Shift weight over the planted feet before lifting off
  * the cushion. Two pairs of steps clear the bench and settle under the strap.
  * Narrow seats reach the aisle in the first pair, then step along it. */

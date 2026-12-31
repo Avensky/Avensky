@@ -1,8 +1,9 @@
-import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
-import { AdditiveBlending, DoubleSide, type Group } from "three";
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { AdditiveBlending, DoubleSide, type Group, type MeshBasicMaterial } from "three";
 import { usePersonalGarage } from "../../store/social/personalGarage";
 import { fleetProjector } from "./garageMenuLandmarks";
+import { useGarageDeviceSession } from "./garageDeviceSession";
 import { garageFixture } from "./garageFixtureModels";
 
 // A small wireframe drawing above the trolley. One set of segments, with
@@ -40,8 +41,25 @@ export function GarageFleetHologram() {
   const y = (garageFixture("toolbox")?.model.size[1] ?? .99) + .018;
   const lines = useMemo(() => fleetOutline(), []);
   const car = useRef<Group>(null);
-  useFrame(({clock})=>{
-    if (car.current && document.documentElement.dataset.reduceMotion !== "true") {
+  const active = useGarageDeviceSession(s => Boolean(s.active?.presented));
+  const activity = useGarageDeviceSession(s => s.active?.activity);
+  const beam = useRef<MeshBasicMaterial>(null);
+  const pulse = useRef(0);
+  const invalidate = useThree(s => s.invalidate);
+  useLayoutEffect(() => {
+    const motion = document.documentElement.dataset.reduceMotion !== "true";
+    pulse.current = active && motion ? .38 : 0;
+    if (beam.current) beam.current.opacity = active ? .18 : .12;
+    invalidate();
+  }, [active, activity, invalidate]);
+  useFrame(({clock}, delta)=>{
+    const motion = document.documentElement.dataset.reduceMotion !== "true";
+    if (beam.current && pulse.current > 0) {
+      pulse.current = motion ? Math.max(0, pulse.current - Math.min(delta, .075)) : 0;
+      beam.current.opacity = .18 + .12 * pulse.current / .38;
+      if (pulse.current > 0) invalidate();
+    }
+    if (car.current && motion) {
       car.current.rotation.y = .34 * Math.sin(clock.elapsedTime * .65);
     }
   });
@@ -52,7 +70,7 @@ export function GarageFleetHologram() {
     </mesh>
     <mesh position-y={.14} scale={[1,1,.52]}>
       <cylinderGeometry args={[.415,.21,.27,48,1,true]}/>
-      <meshBasicMaterial color="#28d7ff" transparent opacity={.12} blending={AdditiveBlending}
+      <meshBasicMaterial ref={beam} color="#28d7ff" transparent opacity={.12} blending={AdditiveBlending}
         depthWrite={false} side={DoubleSide} toneMapped={false}/>
     </mesh>
     <group ref={car} position-y={.255}>

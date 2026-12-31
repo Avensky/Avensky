@@ -1,3 +1,5 @@
+import { clearGarageValue, readGarageValue } from "../../net/garageCopyContext.ts";
+import { useGarageCopyKey } from "./useGarageCopyKey";
 import { useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { Object3D } from "three";
@@ -15,7 +17,7 @@ const usePrints=create<{ choices:Record<string,Choice>; report?:Report }>(()=>({
 const blank={art:"",crop:"centerpiece"};
 function read(key:string) {
   try {
-    const value=JSON.parse(localStorage.getItem(key) ?? "null");
+    const value=JSON.parse(readGarageValue(key,true) ?? "null");
     if(garageWrap(value?.art) && printCrop(value.crop)!=="factory")return value as Choice;
   } catch { /* Storage may be disabled. */ }
   return blank;
@@ -25,7 +27,7 @@ function read(key:string) {
 // the current player and vehicle. Never send trial ids through hero saves.
 function useChoice(id:string){
   const owner=useSocialStore(s=>s.view?.profile.id??s.profileOwner);
-  const key=owner && supportsWorkPrint(id) ? "avensky.workPrint.1."+owner+"."+id : "";
+  const key=useGarageCopyKey(id,owner && supportsWorkPrint(id) ? "avensky.workPrint.1."+owner+"."+id : "");
   const stored=useMemo(()=>key ? read(key) : blank,[key]);
   const choice=usePrints(s=>s.choices[key]??stored);
   function change(next:Choice){
@@ -33,7 +35,7 @@ function useChoice(id:string){
     usePrints.setState(s=>({choices:{...s.choices,[key]:next}}));
     try {
       if(next.art)localStorage.setItem(key,JSON.stringify(next));
-      else localStorage.removeItem(key);
+      else clearGarageValue(key);
     } catch { /* Retain the session selection. */ }
   }
   return {choice, change};

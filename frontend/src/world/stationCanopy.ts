@@ -1,3 +1,4 @@
+import { platformSeat } from "../worldBuilder/roads/trolleyBenches.ts";
 import type { avenueBrush } from "./palmAvenue.ts";
 import { stationLayers } from "./bayColors.ts";
 
@@ -73,14 +74,14 @@ export function stationCanopy(g:Brush,[west,east,start,end,y]:number[],side:1|-1
     box(dark,3.5,3.31,v,.23,.19,19.2);
     box(warm,3.5,3.285,v,.145,.029,18.85);
     for(const k of [-1,1]) {
-      const seat=v+k*3.35;
-      for(const j of [-1,1]) box(steel,3.93,0,seat+1.27*j,.44,.4,.09);
-      box(dark,3.93,.38,seat,.55,.09,3.4);
+      const seat=v+k*platformSeat.pair;
+      for(const j of [-1,1]) box(steel,platformSeat.depth,0,seat+1.27*j,.44,.4,.09);
+      box(dark,platformSeat.depth,.38,seat,.55,.09,3.4);
       for(let i=-2;i<=2;i++) {
-        box(blue,3.93,.47,seat+.675*i,.52,.065,.644);
-        box(blue,4.191,.54,seat+.675*i,.067,.47,.644);
+        box(blue,platformSeat.depth,.47,seat+platformSeat.spacing*i,.52,.065,.644);
+        box(blue,4.191,.54,seat+platformSeat.spacing*i,.067,.47,.644);
       }
-      for(const j of [-1,0,1]) box(silver,3.93,.535,seat+1.675*j,.46,.144,.05);
+      for(const j of [-1,0,1]) box(silver,platformSeat.depth,platformSeat.top,seat+1.675*j,.46,.144,.05);
     }
     const name=side===1?"01":"02";
     box(dark,1.47,2.48,v,.12,.76,4.94);
@@ -89,7 +90,7 @@ export function stationCanopy(g:Brush,[west,east,start,end,y]:number[],side:1|-1
     for(const dir of [-1,1]) g.sign({kind:"street",text:name+"   PALM AVENUE",
       position:[x(1.47)+dir*.079,y+2.86,v],yaw:dir*Math.PI/2,width:4.81,height:.64});
   }
-  for(const k of [-1,0,1]) wing(mid+k*length*.32);
+  for(const k of [-1,0,1]) wing(mid+k*length*platformSeat.wing);
 
   // Backlit fare totems face the path. Keep the ramp and tactile band clear.
   for(const v of [mid+14.6,mid-14.6]) {

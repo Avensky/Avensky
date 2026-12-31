@@ -1,5 +1,5 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshPhysicalMaterial, Vector3, type Object3D } from "three";
-import { applyPaintFinish } from "../../game/preview/garageVehiclePaint.ts";
+import { applyPaintFinish, setVeyrite, veyriteSkin } from "../../game/preview/garageVehiclePaint.ts";
 import { staticVehicleBatchSources } from "../tools/staticVehicleBatches.ts";
 import { CARBON, installWeave } from "./carbonWeave.ts";
 import type { HeroAppearance } from "./heroLoadouts.ts";
@@ -98,6 +98,7 @@ export function mountCamaroRoof(root: Object3D) {
       coat.color.set(color);
       weave.value = color.toLowerCase() === CARBON;
       applyPaintFinish(coat, .45, style.finish, style.metallic);
+      setVeyrite(coat, style.roofColor?.startsWith("#") ? undefined : veyriteSkin(style));
       pane.geometry = insert;
       pane.material = coat;
       if (outerPane) outerPane.visible = false;

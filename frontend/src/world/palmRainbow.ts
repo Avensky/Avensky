@@ -1,3 +1,4 @@
+import { rainbowEnd, strandTaper } from "./strandAlignment.ts";
 import plan from "../../../avenlab-server/src/world/palmRainbow.json" with {type:"json"};
 import { rainbowPoint as at } from "../worldBuilder/roads/palmRainbow.ts";
 import { avenueBrush, glyphs } from "./palmAvenue.ts";
@@ -72,14 +73,24 @@ export function palmRainbow() {
       g.quad(white,at(a,-.22,.045),at(b,-.22,.045),at(b,-.08,.045),at(a,-.08,.045));
     }
     if(b[0]>=3916) {
-      const cycle=(r:Row,s:number,h:number)=>at(r,r[5]+r[8]+s,h+(r[8]<0?0:r[6]));
-      const stripe=(color:number,t:number,w:number,h=.055)=>
-        g.quad(color,cycle(a,t-w,h),cycle(b,t-w,h),cycle(b,t+w,h),cycle(a,t+w,h));
-      if(x<3982 || cross) stripe(green,0,.86,.045);
+      // The full Palm buffer narrows to a 1.8 m shoulder. Interpolate at
+      // each vertex so adjacent segments share both edges, then follow the
+      // existing flush ramp away from the bus bay onto the raised bypass.
+      const section=(r:Row)=>{
+        const taper=strandTaper(r[0]), bypass=(r[8]+1.76)/4.96;
+        const center=r[8]+.86*taper*(1-bypass);
+        const half=1.34-.62*taper+.22*bypass;
+        const point=(d:number,h=.055)=>at(r,r[5]+d,h+(r[8]<0?0:r[6]));
+        return {point,center,half,buffer:-3.65+1.85*taper};
+      };
+      const l=section(a), r=section(b);
+      const stripe=(color:number,lo:number,hi:number,w:number,end=w,h=.055)=>
+        g.quad(color,l.point(lo-w,h),r.point(hi-end,h),r.point(hi+end,h),l.point(lo+w,h));
+      if(cross) stripe(green,l.center,r.center,.86,.86,.045);
+      else if(x<3982) stripe(green,l.center,r.center,l.half-.08,r.half-.08,.045);
       if(!cross) {
-        const w=x>=3982?1.34:.94;
-        for(const sign of [-1,1]) stripe(white,w*sign,.05);
-        if(x>=3982) stripe(white,-1.89,.06);
+        for(const sign of [-1,1]) stripe(white,l.center+l.half*sign,r.center+r.half*sign,.05);
+        if(x>=3982) stripe(white,l.buffer,r.buffer,.06);
       }
     }
     if(!cross && (x>4195 || x<4172) && x>3924 && i%4===1) {
@@ -108,5 +119,7 @@ export function palmRainbow() {
       plants.agave([x,y-.14,z],.55+plants.random()*.4);
     }
   }
-  return [...g.finish(),...plants.finish()];
+  const layers=g.finish();
+  rainbowEnd.set(layers.find(l=>l.layer===2)!.geometry,lanes.at(-1)!);
+  return [...layers,...plants.finish()];
 }

@@ -1,3 +1,4 @@
+import { garageCopyKey, readGarageValue, subscribeGarageCopies } from "../net/garageCopyContext.ts";
 import { validPort, type PurgePort } from "./purgePorts.ts";
 import { create } from "zustand";
 import { cargoFits, hasNitrousFit } from "./nitrousFits.ts";
@@ -8,12 +9,12 @@ export const mounts = { Graphite: 0x292d33, Alloy: 0xb5bbc2, Bronze: 0xb47b45 };
 export type BottleStyle = { size: "Compact" | "Standard"; color: keyof typeof colors; mount: keyof typeof mounts };
 export const stockBottle: BottleStyle = { size: "Standard", color: "Blue", mount: "Graphite" };
 type Kit = { port: PurgePort; style: BottleStyle; Compact: number[]; Standard: number[] };
-const key = (id: string) => "avensky.nitrous.v1." + id;
+const key = (id: string) => garageCopyKey(id, "avensky.nitrous.v1." + id);
 
 export function readKit(id: string): Kit {
   const kit: Kit = { port:"Fenders", style: {...stockBottle}, Compact: [100,100,100], Standard: [100,100,100] };
   try {
-    const data = JSON.parse(localStorage.getItem(key(id)) || "{}");
+    const data = JSON.parse(readGarageValue(key(id)) || "{}");
     kit.port = validPort(data?.port);
     const style = data?.style;
     if (style?.size === "Compact") kit.style.size = style.size;
@@ -30,7 +31,9 @@ export function readKit(id: string): Kit {
 }
 export const useKits = create<Record<string,Kit>>(() =>
   Object.fromEntries([...Object.keys(cargoFits),"brz","mini"].map(id => [id, readKit(id)])));
+const saved = new Map<string, Kit>();
 function save(id: string, kit: Kit) {
+  saved.set(key(id), kit);
   useKits.setState({[id]:kit});
   try { localStorage.setItem(key(id), JSON.stringify(kit)); } catch { /* Session only. */ }
 }
@@ -58,6 +61,14 @@ export function refill(id: string, active: number[]) {
 }
 
 const deployed = new Map<string,{active:number[]; size:BottleStyle["size"]; last:number}>();
+subscribeGarageCopies(changed => {
+  const ids = Object.keys(useKits.getState()).filter(changed);
+  // A telemetry packet for the previous car cannot drain its replacement.
+  for (const id of ids) deployed.delete(id);
+  if (ids.length) useKits.setState(Object.fromEntries(
+    ids.map(id => [id, saved.get(key(id)) ?? readKit(id)]),
+  ));
+});
 export function bottleRequest(id: string, active: number[]) {
   if (!active.length) {
     deployed.delete(id);

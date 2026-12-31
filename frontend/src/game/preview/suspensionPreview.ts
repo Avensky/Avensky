@@ -1,14 +1,21 @@
-import { fittedSetting, rideFor, subscribeRide } from "../../net/rideSetup.ts";
-import { compactHydraulics, hydraulicPresetFor, roadHeightMM, stanceFor, suspensionSettings, type SettingId } from "../../net/suspensionKits.ts";
+import { subscribeGarageCopies } from "../../net/garageCopyContext.ts";
+import { fittedSetting, rideFor, subscribeRide, type Ride } from "../../net/rideSetup.ts";
+import { compactHydraulics, hydraulicPresetFor, roadHeightMM, sameRide, stanceFor, suspensionSettings, type SettingId } from "../../net/suspensionKits.ts";
 
 // One active showroom. Preview changes never write to rideFor, vehicle configs or inventory.
-type Preview = { vehicle: string; choice: SettingId | null; hop: number };
+type Preview = { vehicle: string; choice: SettingId | null; ride?: Ride; hop: number };
 let current: Preview | null = null;
 let pulse = 0;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((cb) => cb());
-export function previewSuspension(vehicle: string, choice: SettingId | null) {
-  const token = { vehicle, choice, hop: 0 };
+subscribeGarageCopies(changed => {
+  if (current && changed(current.vehicle)) {
+    current = null;
+    notify();
+  }
+});
+export function previewSuspension(vehicle: string, choice: SettingId | null, ride?: Ride) {
+  const token = { vehicle, choice, ride, hop: 0 };
   current = token;
   notify();
   return () => {
@@ -24,12 +31,13 @@ export function hopSuspension(vehicle: string) {
   notify();
 }
 export function suspensionDirty(vehicle: string) {
-  return current?.vehicle === vehicle && current.choice !== fittedSetting(vehicle);
+  return current?.vehicle === vehicle && (current.choice !== fittedSetting(vehicle) ||
+    (!current.choice && !!current.ride && !sameRide(current.ride, rideFor(vehicle))));
 }
 export function suspensionView(vehicle: string) {
   const draft = current?.vehicle === vehicle ? current : null;
   const setting = draft?.choice ? suspensionSettings[draft.choice] : null;
-  const road = setting?.ride ?? rideFor(vehicle);
+  const road = setting?.ride ?? draft?.ride ?? rideFor(vehicle);
   const id = draft ? draft.choice : fittedSetting(vehicle);
   const roadMM = roadHeightMM(vehicle, id, road);
   // Fitted hydraulics keep their resting pose in the garage. The scalar

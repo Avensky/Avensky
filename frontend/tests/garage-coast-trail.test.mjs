@@ -90,3 +90,51 @@ test("Rally and Baja use the ordinary ride protocol and revert without active su
     assert.deepEqual(ridePayload(model),{});
   }
 });
+test("the two 86 bodies share a chassis but keep independent tire and suspension choices per copy",async()=>{
+  const { commitGear, trailPackage, installedGear } = await import("../src/game/heroes/buildRecipe.ts");
+  const { setGarageCopyContext } = await import("../src/net/garageCopyContext.ts");
+  const { applyRoadSetup, saveTires, saveBuild } = await import("../src/net/rideSetup.ts");
+  const { stockTires } = await import("../src/net/tireSetup.ts");
+  const old = globalThis.localStorage;
+  const storage = new Map();
+  globalThis.localStorage = {
+    getItem:key=>storage.get(key) ?? null,
+    setItem:(key,value)=>storage.set(key,value),
+    removeItem:key=>storage.delete(key),
+  };
+  const choose = copy => setGarageCopyContext("racer","slot",{brz:copy});
+  const at = {compound:"all-terrain",front:0,rear:0};
+  try {
+    for (const [copy,base,kit,preset,tread] of [[1,"frs","rally","Rally","at"],[2,"gt86","baja","Baja","mud"]]) {
+      choose(copy);
+      saveBuild("brz",{stages:{tires:2,suspension:1},gearbox:"sport"});
+      const before = installedGear("brz");
+      const look = normalizeHeroAppearance({coast_base:base,coast_kit:"v1"},"brz");
+      const bundle = trailPackage("brz",look,kit);
+      assert.deepEqual(installedGear("brz"),before);
+      assert.equal(bundle.look.wheels.front.tread,tread);
+      assert.equal(bundle.look.wheels.rear.tread,tread);
+      assert.equal(commitGear("brz",bundle.gear,[]),true);
+      assert.deepEqual(ridePayload("brz").ride,{...ridePresets[preset],tire_setup:at,
+        stages:{tires:2,suspension:1},gearbox:"sport"});
+    }
+    choose(1);
+    assert.equal(ridePayload("brz").ride.spring,-2);
+    assert.equal(saveTires("brz",stockTires),true);
+    assert.equal(ridePayload("brz").ride.tire_setup,undefined);
+    assert.deepEqual(rideFor("brz"),ridePresets.Rally);
+    choose(2);
+    const reloaded = await import("../src/net/tireSetup.ts?trail-reload");
+    assert.deepEqual(reloaded.tiresFor("brz"),at);
+    assert.deepEqual(rideFor("brz"),ridePresets.Baja);
+    saveRide("brz",ridePresets.Stock);
+    assert.deepEqual(ridePayload("brz").ride.tire_setup,at);
+    assert.equal(applyRoadSetup("brz","factory"),true);
+    assert.equal(ridePayload("brz").ride.tire_setup,undefined);
+    assert.equal(ridePayload("brz").ride.gearbox,"sport");
+  } finally {
+    setGarageCopyContext(null,null,{});
+    if (old === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = old;
+  }
+});

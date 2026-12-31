@@ -1,5 +1,6 @@
 import dimensions from "./dimensions.json" with { type: "json" };
 import { factoryAxles } from "../tools/factoryWheelFit.ts";
+import { stagingModelScale } from "../stagingModelScale.ts";
 export type Axle = "front" | "rear";
 export type Adjustments = { travel: number; offset: number; width: number; height: number };
 export const limits = { travel: [-80, 80], offset: [-50, 65], width: [-30, 70], height: [-55, 75] } as const;
@@ -53,11 +54,15 @@ export function hasProfile(model: string) {
 export function profile(model: string) {
   if (!hasProfile(model)) throw Error("Unmeasured vehicle");
   const source = dimensions[shell(model) as keyof typeof dimensions];
-  if (shell(model) === "supra-1998") return {
-    ...source, height: source.height + .050,
-    front: { ...source.front, track: source.front.track + .034 },
-    rear: { ...source.rear, track: source.rear.track + .034 },
-  };
+  if (shell(model) === "supra-1998") {
+    const scale = stagingModelScale(model);
+    const axle = (a: {z:number;track:number;width:number}) => ({
+      z: a.z * scale, track: (a.track + .034) * scale,
+      width: a.width * scale,
+    });
+    return { ...source, width: source.width * scale, height: (source.height + .050) * scale,
+      front: axle(source.front), rear: axle(source.rear) };
+  }
   const mounts = factoryAxles.get(model);
   return mounts ? { ...source, front: { ...source.front, ...mounts.front },
     rear: { ...source.rear, ...mounts.rear } } : source;
@@ -74,7 +79,8 @@ export function axleFit(model: string, t: Tune, key: Axle) {
 }
 export function shift(model: string, t: Tune, key: Axle, side: number) {
   const q = t[key];
-  return { x: (Math.sign(side) * q.offset) / 1000, z: q.travel / 1000, width: axleFit(model, t, key).scale };
+  const scale = stagingModelScale(model);
+  return { x: (Math.sign(side) * q.offset) / (1000 * scale), z: q.travel / (1000 * scale), width: axleFit(model, t, key).scale };
 }
 // Offline chassis heights in metres from vehicle_setup.rs. The older Supra is a scale proxy.
 const heights: Record<string, number> = {
@@ -87,7 +93,7 @@ const heights: Record<string, number> = {
   camaro: 0.53,
   charger70: 0.53,
   "supra-1998": 0.39,
-  "stage-supra-1998": 0.408,
+  "stage-supra-1998": 0.408 * stagingModelScale("stage-supra-1998"),
 };
 export type TestInputs = {
   mass: number;

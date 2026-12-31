@@ -845,18 +845,24 @@ mod tests {
     fn emergency_signals_are_authoritative_and_visible_row_scoped() {
         use crate::emergency_vehicle::{Mode, AMBULANCE_ID};
         let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
-        for id in ["a", "b"] {
+        // The tall EMS chassis needs the clear supported red spawn. Reserve
+        // it first; the ordinary BRZ can use the opposing team spawn.
+        // Snapshots are sorted by entity ID, independent of join order.
+        for id in ["b", "a"] {
             let (tx, _rx) = crate::outbox::channel();
             let (frames, _fr) = watch::channel(None);
             let (_, input) = watch::channel(None);
             room.join(id, tx, frames, input, None, 10);
-            room.spawn(id, "brz").unwrap();
+            if id == "b" {
+                let config = crate::vehicle_setup::staging_fleet_config(AMBULANCE_ID).unwrap();
+                let body = room.physics.spawn_vehicle_with_config(id.into(), AMBULANCE_ID, "red", config).unwrap();
+                room.attach_spawned_vehicle(id, AMBULANCE_ID, body);
+            } else {
+                room.spawn(id, "brz").unwrap();
+            }
         }
         assert!(room.emergency_mode("a", 9, Mode::Wail).is_err());
         assert!(crate::vehicle_setup::config_for_vehicle(AMBULANCE_ID).is_none());
-        assert!(crate::vehicle_setup::staging_fleet_config(AMBULANCE_ID).is_none());
-        // Synthetic test identity only. Does not grant fleet admission.
-        room.game.set_vehicle_id("b", AMBULANCE_ID);
         room.game.tick = 60;
         assert!(room.emergency_mode("b", 8, Mode::Wail).is_err());
         assert!(room.emergency_mode("missing", 9, Mode::Wail).is_err());

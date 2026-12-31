@@ -1,7 +1,7 @@
 import { Group, Mesh, type BufferGeometry, type Object3D, type Vector3 } from "three";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
-import { partitionVehicleMesh } from "./ae86DriverDoor";
-import { GARAGE_STEERING_PARTS } from "./garageSteeringParts";
+import { partitionVehicleMesh } from "./ae86DriverDoor.ts";
+import { GARAGE_STEERING_PARTS } from "./garageSteeringParts.ts";
 
 /** Split the wheel along the export's existing seams. The shared GLB stays
  * intact, and range checks reject revised assets before changing geometry. */

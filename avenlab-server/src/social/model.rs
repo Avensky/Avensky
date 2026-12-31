@@ -285,8 +285,10 @@ impl Profile {
             }
         }
         if slots_enabled {
+            view["progression"]["garage_collection"] = self.progression.collection_view();
             view["progression"]["garage_vehicles"] = serde_json::json!(self.progression.garage_vehicles());
             view["progression"]["garage_suspension"] = serde_json::json!(self.progression.garage_suspension);
+            view["progression"]["garage_gear"] = serde_json::json!(self.progression.garage_gear);
             view["progression"]["garage_revision"] = serde_json::json!(self.progression.garage_revision);
             let characters: Vec<_> = self.characters.iter().map(|(id, slot)| {
                 let progression = slot.inactive.as_ref().unwrap_or(&self.progression);

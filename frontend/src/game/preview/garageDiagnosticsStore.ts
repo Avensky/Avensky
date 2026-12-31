@@ -11,6 +11,7 @@ export type GarageVehicleTest = {
   lights: HeadlightMode;
   signal: SignalMode;
   brake: boolean;
+  reverse: boolean;
   nitrous: boolean;
   markers: boolean;
   lens: GarageLensStyle;
@@ -18,7 +19,7 @@ export type GarageVehicleTest = {
 };
 
 export const EMPTY_GARAGE_TEST: GarageVehicleTest = {
-  lights: "off", signal: "off", brake: false, nitrous: false, markers: false, lens: "factory",
+  lights: "off", signal: "off", brake: false, reverse: false, nitrous: false, markers: false, lens: "factory",
   positions: { headlights: {}, exhaust: {} },
 };
 

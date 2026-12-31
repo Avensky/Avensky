@@ -124,6 +124,30 @@ fn station_key(x: f32, z: f32) -> super::super::Key {
 }
 
 #[test]
+fn regional_palm_bench_slots_are_supported_with_all_parked_cars() {
+    use crate::{hub::Hub, world::regional_mixed_room::tests::palm_fixture};
+    use rapier3d::prelude::*;
+
+    let (mut world, mut room) = palm_fixture();
+    super::structures(&mut world, InteractionGroups::new(Group::GROUP_1, Group::GROUP_2));
+    let mut hub = Hub::default();
+    for (slot, [x, y, z], yaw) in Hub::test_bench_slots() {
+        // Include the corners checked by the standing capsule on tile seams.
+        let pages = [-1., 1.].into_iter().flat_map(|dx| {
+            [-1., 1.].into_iter().map(move |dz| station_key(x + dx, z + dz))
+        }).collect();
+        room.swap(&mut world, &pages).unwrap();
+        let front = [x + 0.6 * yaw.sin(), y + 0.025, z + 0.6 * yaw.cos()];
+        hub.place_test_walker("rider", front, true);
+        hub.interact("rider", Some(&format!("bench:{slot}")), "brz", 1, &mut world)
+            .unwrap_or_else(|e| panic!("{slot} at {x} {z}: {e}"));
+        assert!((hub.feet("rider").unwrap()[1] - y).abs() < 0.005, "{slot}");
+        hub.interact("rider", Some("bench:stand"), "brz", 2, &mut world).unwrap();
+        assert!(hub.standing_still("rider"), "{slot}");
+    }
+}
+
+#[test]
 fn regional_palm_station_parked_cars_block_only_occupied_bays() {
     use crate::world::regional_mixed_room::{native_pavement, tests::palm_fixture};
     use rapier3d::prelude::*;

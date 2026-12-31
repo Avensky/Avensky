@@ -25,7 +25,8 @@ import { RotatingCamera } from "./RotatingCamera";
 import { HubCamera } from "../game/hub/HubCamera";
 import { useHubStore } from "../game/hub/hubStore";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { flushSync, useFrame } from "@react-three/fiber";
+import { supra98DriverFov } from "../vehicles/tools/supra98Eye";
+import { flushSync, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls as ThreeOrbitControls } from "three-stdlib";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useGameStore } from "../store/presentation/gameStore";
@@ -154,6 +155,7 @@ function cameraPresetForVehicle(
 export default function Cameras() {
   const scope=useCombatStore(s=>s.scope&&s.enabled);
   const fov = usePreferencesStore((s) => s.fov);
+  const aspect = useThree(s => s.size.width / s.size.height);
   const reducedMotion = usePreferencesStore((s) => s.reducedMotion);
   const overlay = useUIStore((s) => s.overlay);
   const screen = useUIStore((state) => state.screen);
@@ -267,6 +269,8 @@ export default function Cameras() {
     );
   }
 
+  const drivingFov = inDriverSeat && !profile && !rigActive && playerVehicleId === "stage-supra-1998"
+    ? supra98DriverFov(aspect, fov) : fov;
   const isGallery =
     camMode === "GALLERY" &&
     (screen === "sandbox_setup");
@@ -284,7 +288,7 @@ export default function Cameras() {
     <>
       <PerspectiveCamera
         makeDefault
-        fov={profile && (camMode === "FIRST_PERSON" || rigActive) ? profile.fov : fov}
+        fov={profile && (camMode === "FIRST_PERSON" || rigActive) ? profile.fov : drivingFov}
         near={0.05}
         position={[0, 7, 12]}
       />

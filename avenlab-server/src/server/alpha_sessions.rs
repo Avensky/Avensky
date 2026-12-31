@@ -392,7 +392,19 @@ impl Server {
                     && !profile.progression.garage_vehicles().contains(selected.vehicle) {
                     return Err("Earn this vehicle before saving a build.".into());
                 }
-                appearance.validate(selected.vehicle, &profile.progression.owned)?;
+                let collection = &profile.progression.collection;
+                if !collection.check_save(selected.vehicle, value.get("garage_copy")) {
+                    return Err("That car is no longer selected. Reopen the garage.".into());
+                }
+                let mut unlocked = profile.progression.owned.clone();
+                if matches!(appearance.skin.as_str(), "tideglass" | "nightfall") {
+                    if !collection.allows(selected.vehicle, &appearance.skin)
+                        || (selected.vehicle == "brz" && collection.active("brz") == 1) {
+                        return Err("Unlock this finish on an owned car first.".into());
+                    }
+                    unlocked.insert(appearance.skin.clone());
+                }
+                appearance.validate(selected.vehicle, &unlocked)?;
                 let previous = data.clone();
                 let p=&mut data.profiles.get_mut(&actor).ok_or("Profile unavailable.")?.progression;
                 p.preserve_garage();

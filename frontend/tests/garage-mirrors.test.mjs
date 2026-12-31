@@ -1,3 +1,5 @@
+import { Bone, BufferAttribute, BufferGeometry, Matrix4, MeshPhysicalMaterial, Skeleton, SkinnedMesh } from "three";
+import { auditMirrors } from "../scripts/audit-fleet-mirrors.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -96,3 +98,34 @@ for (const id of ["brz", "camaro"]) for (const level of ["near", "medium"]) {
     material.dispose();
   });
 }
+
+test("the W09 audit measures both panes in the bound pose of the cloned truck", () => {
+  const scene = new Group(), armature = new Group(), bone = new Bone();
+  armature.scale.setScalar(.01);
+  scene.add(armature, new Mesh(new BoxGeometry(2,1,4),new MeshStandardMaterial()));
+  const g = new BufferGeometry(), vertices = 6403;
+  const p = new BufferAttribute(new Float32Array(vertices*3),3);
+  const index = new Uint16Array(15648);
+  g.setAttribute("position",p);
+  g.setAttribute("skinIndex",new BufferAttribute(new Uint16Array(vertices*4),4));
+  const weights = new BufferAttribute(new Float32Array(vertices*4),4);
+  for (let v = 0; v < vertices; v++) weights.setX(v,1);
+  g.setAttribute("skinWeight",weights);
+  for (const [start,v,x,y,z] of [[3,103,-1.292826,1.567104,.737216],[4937,4795,1.332146,1.207337,.731966]]) {
+    for (let j=0; j<8; j++) {
+      const t = j*Math.PI/4, w = (1 - Math.cos(t))/2;
+      p.setXYZ(v+j, x - Math.sign(x)*.19*w, y + .184*Math.sin(t), z + .139*w);
+    }
+    for (let j=0;j<6;j++) index.set([v,v+j+1,v+j+2],3*(start+j));
+  }
+  g.setIndex(new BufferAttribute(index,1));
+  const truck = new SkinnedMesh(g,new MeshPhysicalMaterial({name:"Tow | body Material"}));
+  armature.add(truck,bone);
+  truck.bind(new Skeleton([bone],[new Matrix4().makeScale(100,100,100)]),new Matrix4());
+  scene.updateMatrixWorld(true);
+  const entry = { id:"review-w09-wrecker" };
+  assert.deepEqual(auditMirrors(entry,scene),{road:"+X -X",garage:"+X -X"});
+  assert.ok(!g.hasAttribute("mirrorPane"));
+  p.setX(103,0);
+  assert.deepEqual(auditMirrors(entry,scene),{road:"unconfirmed",garage:"unconfirmed"});
+});
