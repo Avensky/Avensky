@@ -1,3 +1,4 @@
+import { finishRegisteredAlloy } from "./fleetFinish.ts";
 import { Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
 
@@ -124,6 +125,7 @@ function finish(source: MeshStandardMaterial, role: Finish) {
         }
         #include <lights_physical_fragment>`);
   };
+  if (role === "rim") finishRegisteredAlloy(m);
   return m;
 }
 

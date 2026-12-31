@@ -2,10 +2,10 @@ import {ae86Edition} from "../../vehicles/ae86Installed";
 import {bajaDetail} from "../../vehicles/tacomaBaja";
 import {useEffect,useRef,useState} from "react";
 import {assetAvailable,assetReleaseId,assetUrl} from "../../assets/runtimeAssets";
-import {normalizedRoad,roadMetadata,workshopMetadata,workshopTrucks,stagingTestVehicles} from "../../vehicles/stagingTestVehicles";
+import {normalizedRoad,roadMetadata,usesPickupProfile,workshopMetadata,workshopTrucks,stagingTestVehicles} from "../../vehicles/stagingTestVehicles";
 import {loadTrialPreview} from "./loadTrialPreview";
 import {disposeVehicleAsset} from "./disposeVehicleAsset";
-import {checkRoadModel} from "./fleetCheck";
+import {checkRoadModel,reserveFleetPortrait} from "./fleetCheck";
 import {checkAmbulanceRelease} from "./ambulanceReleaseCheck";
 import {AMBULANCE_ID} from "../../vehicles/emergency/emergencyLenses";
 import ambulancePin from "../../../scripts/staging-ems-ambulance.json" with {type:"json"};
@@ -28,8 +28,8 @@ export default function FleetCheckPage(){
     setRunning(true);setResults([]);
     try{
       try {
-        const sheets = new Set(ambulance?[]:vehicles.map(v=>workshopMetadata.has(v.id)));
-        if(ambulance)setAtlas("Not applicable — separate neutral profile");
+        const sheets = new Set(ambulance ? [] : vehicles.filter(v=>!usesPickupProfile(v.id)).map(v=>workshopMetadata.has(v.id)));
+        if(!sheets.size && vehicles.length)setAtlas("Not applicable — separate neutral profile");
         for (const truck of sheets) {
           const image=new Image();
           image.src=assetUrl(truck ? "/textures/vehicles/workshop-trucks.webp" : "/textures/vehicles/normalized-portraits.webp");
@@ -52,11 +52,8 @@ export default function FleetCheckPage(){
             const model=await loadTrialPreview(vehicle.url,task.signal,pin.sha256);
             try{report=checkAmbulanceRelease(model,vehicle);}finally{disposeVehicleAsset(model);}
           }else{
-            const pickup=workshopMetadata.get(vehicle.id);
-            const row=pickup ?? roadMetadata.get(vehicle.id)!;
-            const slot=(pickup?"pickup":"road")+row.index;
-            if(!assetAvailable(vehicle.url)||slots.has(slot)||row.index<0||row.index>=(pickup?5:42))throw Error("Missing model or duplicate portrait");
-            slots.add(slot);
+            if (!assetAvailable(vehicle.url)) throw Error("Missing released model");
+            const row = reserveFleetPortrait(vehicle.id, slots);
             const selected=bajaDetail(vehicle) ?? row;
             const model=await loadTrialPreview(selected.url,task.signal,selected.sha256);
             try{report=checkRoadModel(model,vehicle);}finally{disposeVehicleAsset(model);}
@@ -79,6 +76,6 @@ export default function FleetCheckPage(){
     <p data-atlas={atlas}>Portrait sheet · {atlas}</p>
     <progress value={results.length} max={vehicles.length || 1}/>
     <p><small>Release {assetReleaseId}</small></p>
-    <ol>{results.map(r=><li data-fleet-report={JSON.stringify(r.report)} key={r.label} style={{color:r.error?"#ffab94":"#95efda"}}>{r.label}{r.report && "trophy" in r.report && r.report.trophy && " No. 27"} · {r.error??"Passed"} · {r.time} ms{r.report && ("doors" in r.report ? ` · ${r.report.wheels} wheels · ${r.report.doors} doors · ${r.report.plates} plate tags · ${r.report.roadLamps} road lamps · ${r.report.emergencyLamps} emergency lenses` : ` · ${r.report.wheels} wheels · ${r.report.windows} panes · ${r.report.paintedParts} paintable parts · ${r.report.finishes} finishes`)}</li>)}</ol>
+    <ol>{results.map(r=><li data-fleet-report={JSON.stringify(r.report)} key={r.label} style={{color:r.error?"#ffab94":"#95efda"}}>{r.label}{r.report && "trophy" in r.report && r.report.trophy && " No. 27"} · {r.error??"Passed"} · {r.time} ms{r.report && ("doors" in r.report ? ` · ${r.report.wheels} wheels · ${r.report.doors} doors · ${r.report.plates} plate tags · ${r.report.roadLamps} road lamps · ${r.report.emergencyLamps} emergency lenses` : ` · ${r.report.wheels} wheels · ${r.report.windows} glass group${r.report.windows===1?'':'s'} · ${r.report.paintedParts} paint group${r.report.paintedParts===1?'':'s'} · ${r.report.finishes} finishes${r.report.optics ? " · Headlights and brake lenses verified" : ""}`)}</li>)}</ol>
   </main>;
 }

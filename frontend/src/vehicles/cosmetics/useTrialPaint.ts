@@ -1,16 +1,23 @@
 import { clearGarageValue, readGarageValue } from "../../net/garageCopyContext.ts";
-import { useGarageCopyKey } from "./useGarageCopyKey";
+import { useFinishVehicle, useGarageCopyKey } from "./useGarageCopyKey";
 import { mountLicensePlate } from "./licensePlate";
 import { usePlayerPlate } from "./usePlayerPlate";
+import { hidePickupProps } from "./pickupEquipment";
+import { crewEquipment, needsCrewEquipment } from "./crewEquipment";
+import { loadTrialPreview } from "../../game/preview/loadTrialPreview";
+import { assetAvailable } from "../../assets/runtimeAssets";
+import { mountPickupPatrol } from "../tools/borderPatrol";
 import { mountPatrolKit } from "../tools/patrolKit";
 import { steadyPatrolLights } from "../tools/usePatrolBar";
 import { usePatrolChoice } from "./usePatrolChoice";
+import { editStreetFinish, useStreetLook } from "./useStreetParts";
+import { type StreetLook } from "./streetParts";
 import { Mesh } from "three";
 import { useWrxRallyChoice } from "./useWrxRally";
 import { rallyParts } from "./wrxRallyChoice";
 import {useWindowTint} from "./useWindowTint";
 import {WINDOW_TONES} from "../../game/preview/windowTones";
-import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { create } from "zustand";
 import type { Object3D } from "three";
@@ -20,7 +27,7 @@ import { applyTrialPaint, finishes, type TrialStyle } from "./trialFinish";
 
 export const factory: TrialStyle = {color:"",finish:"Gloss"};
 const usePaint = create<Record<string,TrialStyle>>(()=>({}));
-const paintable = (id: string) => roadMetadata.has(id) || workshopMetadata.has(id);
+export const paintable = (id: string) => id === "stage-supra-1998" || roadMetadata.has(id) || workshopMetadata.has(id);
 function read(key:string) {
   try {
     const value = JSON.parse(readGarageValue(key,true) ?? "null");
@@ -28,43 +35,67 @@ function read(key:string) {
   } catch { /* Session-only if storage is unavailable. */ }
   return factory;
 }
-export function useChoice(id:string) {
+export function useChoice(id:string, preview=false) {
   const owner = useSocialStore(s=>s.view?.profile.id ?? s.profileOwner);
   const review = typeof window!=="undefined" && new URLSearchParams(window.location.search).has("vehicle-review");
-  const key = useGarageCopyKey(review ? "" : id, !paintable(id) ? "" : review ? "avensky.trialPaint.preview."+id :
-    owner ? "avensky.trialPaint.1."+owner+"."+id : "");
+  const vehicle = useFinishVehicle(id,review);
+  const street = useStreetLook(vehicle,preview);
+  const key = useGarageCopyKey(review ? "" : vehicle, !paintable(id) ? "" : review ? "avensky.trialPaint.preview."+vehicle :
+    owner ? "avensky.trialPaint.1."+owner+"."+vehicle : "");
   const initial = useMemo(()=>key ? read(key) : factory,[key]);
   const choice = usePaint(s=>s[key] ?? initial);
   function change(next:TrialStyle) {
-    if (!key) return;
+    if (!key || editStreetFinish(vehicle,{paint:next})) return;
     usePaint.setState({[key]:next});
     try {
       if (next.color) localStorage.setItem(key,JSON.stringify(next));
       else clearGarageValue(key);
     } catch { /* Keep the session choice. */ }
   }
-  return {choice,change,key};
+  return {choice:street?.paint ?? choice,change,key,street};
 }
 
-function usePortraitKey(id:string, key:string, choice:TrialStyle, tone:string, patrol:boolean) {
+function usePortraitKey(id:string, key:string, choice:TrialStyle, tone:string, patrol:boolean, street?:StreetLook) {
   const rally = useWrxRallyChoice(id);
   const parts = rallyParts.filter(part => rally.choice[part]);
-  return JSON.stringify([key,choice.color,choice.finish,tone,...parts,...(patrol ? ["patrol"] : [])]);
+  return JSON.stringify([key,choice.color,choice.finish,tone,...parts,...(patrol ? ["patrol"] : []),...(street ? [street.parts] : [])]);
 }
 
 export function useTrialPortraitKey(id:string) {
-  const {choice,key}=useChoice(id);
+  const {choice,key,street}=useChoice(id);
   const {tone}=useWindowTint(id);
-  return usePortraitKey(id,key,choice,tone,usePatrolChoice(id).fitted);
+  return usePortraitKey(id,key,choice,street?.tone ?? tone,usePatrolChoice(id).fitted,street);
+}
+
+// The garage, parked rig and local driver can coexist. Decode this optional
+// pack once, and leave a failed request retryable on the next selection.
+let policeSource:Promise<Object3D> | undefined;
+function useCrewEquipment(selected:boolean) {
+  const [source,setSource]=useState<Object3D>();
+  useEffect(()=>{
+    if (!selected || source || !assetAvailable(crewEquipment.url)) return;
+    let current=true;
+    policeSource ??= loadTrialPreview(crewEquipment.url,AbortSignal.timeout(30000),crewEquipment.sha256)
+      .catch(error=>{ policeSource=undefined; throw error; });
+    void policeSource.then(scene=>{ if (current) setSource(scene); },
+      ()=>{ /* Other slots stay available if the optional pack fails. */ });
+    return ()=>{current=false;};
+  },[selected,source]);
+  return selected ? source : undefined;
 }
 
 export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>,
-  remote?: { model: string; entityId: string }) {
+  remote?: { model: string; entityId: string }, preview=false) {
   const {fitted}=usePatrolChoice(id);
   const kit=useRef<ReturnType<typeof mountPatrolKit>>(undefined);
   const invalidate=useThree(s=>s.invalidate);
-  const {choice,key}=useChoice(id);
-  const {tone}=useWindowTint(id);
+  const {choice,key,street}=useChoice(id,preview);
+  const {tone:savedTone}=useWindowTint(id);
+  const tone=street?.tone ?? savedTone;
+  const patrol=street?.parts.patrol;
+  const police=needsCrewEquipment(id,patrol);
+  const equipment=useCrewEquipment(police);
+  const removed=street?.parts.removed;
   const registration=usePlayerPlate(remote?.entityId);
   const model=remote?.model ?? id;
   const plate=useRef<ReturnType<typeof mountLicensePlate>>(undefined);
@@ -100,20 +131,26 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
   useLayoutEffect(()=>{
     if (!paintable(id)) return;
     const restore=choice.color ? applyTrialPaint(root,id,choice) : undefined;
-    const active=fitted ? mountPatrolKit(root,id,!!choice.color) : undefined;
+    const restoreProps=removed && hidePickupProps(root,id,removed);
+    const active=fitted ? mountPatrolKit(root,id,!!choice.color) :
+      patrol ? mountPickupPatrol(root,id,patrol,equipment) : undefined;
     kit.current=active;
     invalidate();
     return ()=>{
       kit.current=undefined;
       active?.dispose();
+      restoreProps?.();
       restore?.();
     };
-  },[root,id,choice,invalidate,fitted]);
+  },[root,id,choice,invalidate,fitted,patrol,removed,equipment]);
   useFrame(({clock})=>{
     plate.current?.setNight(lights?.current ?? true);
+    // Parked pickups stay idle. A driven truck also checks for detached guard mounts.
+    if (patrol && ((!patrol.lightbar && !patrol.guard) || (!preview && !lights))) return;
     if (kit.current?.update(clock.elapsedTime,lights?.current ?? true,steadyPatrolLights()) && !lights)
       invalidate();
   });
-  return usePortraitKey(id,key,choice,tone,fitted);
+  const portraitKey=usePortraitKey(id,key,choice,tone,fitted,street);
+  return police && !equipment ? "" : portraitKey;
 }
 

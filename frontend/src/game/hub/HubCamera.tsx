@@ -1,3 +1,5 @@
+import { advanceBusMotion } from "../../vehicles/bus/busMotion";
+import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { setback } from "../../worldBuilder/props/parkBench";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -41,6 +43,8 @@ export function HubCamera({ player }: { player: string }) {
   const { gl, camera, scene } = useThree();
   const aim = useRef(new Vector3()), eye = useRef(new Vector3()), targetPosition = useRef(new Vector3());
   const lookOffset = useRef(new Vector3());
+  const seated = useRef(0);
+  const systemMotion = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
   const passengerFocus = useMemo(() => createPassengerCameraFocus(), []);
   const readPose = useFleetPoseReader();
   const obstruction = useRef<HubCameraObstruction | null>(null);
@@ -152,9 +156,17 @@ export function HubCamera({ player }: { player: string }) {
     const focus = passenger?.position ?? targetPosition.current.fromArray(transitionFocus ?? actor.feet)
       .addScaledVector(camera.up, transitionFocus ? -.2 : 1.04);
     const heading = passenger?.yaw ?? actor.yaw;
-    if (actor.bench && !passenger && !transitionFocus)
-      focus.add(lookOffset.current.set(-Math.sin(heading) * setback, -.29, -Math.cos(heading) * setback));
-    if (world.current !== hub.world || hubPositionJump(lastFeet.current, actor.feet)) {
+    const jump = world.current !== hub.world || hubPositionJump(lastFeet.current, actor.feet);
+    const onBench = !!actor.bench && !passenger && !transitionFocus;
+    const still = usePreferencesStore.getState().reducedMotion || systemMotion?.matches;
+    // Mirror the reversible bench playhead. Keep the sight line above the
+    // backrest throughout the turn, including when standing up midway.
+    seated.current = jump || passenger || transitionFocus || still ? Number(onBench)
+      : advanceBusMotion(seated.current, onBench, delta * 1.5);
+    const phase = seated.current, blend = phase * phase * (3 - 2 * phase);
+    if (blend) focus.add(lookOffset.current.set(-Math.sin(heading) * setback * blend, 0,
+      -Math.cos(heading) * setback * blend));
+    if (jump) {
       setHubCameraYaw(heading);
       obstruction.current!.invalidate();
       world.current = hub.world;
@@ -170,7 +182,10 @@ export function HubCamera({ player }: { player: string }) {
     const follow = passenger ? 1 : 1 - Math.exp(-delta * 16);
     const distance = eye.current.distanceTo(aim.current);
     aim.current.lerp(focus, follow);
-    const arm = lookOffset.current.set(-Math.sin(yaw) * 4.8, 2, -Math.cos(yaw) * 4.8);
+    // Frame the lap and feet from the front quarter without steering the
+    // player, changing walking controls or bypassing the wall probe.
+    const bearing = yaw + blend * 2.53, radius = 4.8 - blend * 1.7;
+    const arm = lookOffset.current.set(-Math.sin(bearing) * radius, 2 - .95 * blend, -Math.cos(bearing) * radius);
     eye.current.copy(aim.current).addScaledVector(arm, Math.min(1, distance / arm.length()) * (1 - follow) + follow);
     obstruction.current!.constrain(aim.current, eye.current, scene.children, undefined, driver);
     camera.position.copy(eye.current);

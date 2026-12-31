@@ -3,6 +3,15 @@ import { cityElectra, sheriffElectra } from "./electraFleet.ts";
 // grants an unlock or implies that the shells have interchangeable mounts.
 // First entry is the preferred build when present in the current world.
 type Family = readonly [name: string, builds: readonly (readonly [id: string, label: string])[]];
+// The street truck owns the save. The fitted rig still identifies its
+// own body, wheel sockets, suspension profile and drive admission.
+export const tacomaBase = "review-tacoma-single-cab";
+export const tacomaTrophy = "review-tacoma-baja";
+const tacomaSprint = "review-tacoma-baja-sprint";
+export const tacomaConversions: readonly string[] = [tacomaBase, tacomaSprint, tacomaTrophy];
+export function isTacomaConversion(id?: string | null) {
+  return !!id && tacomaConversions.includes(id);
+}
 const families: readonly Family[] = [
   ["Electra Glide Police", [[sheriffElectra, "Sheriff"], [cityElectra, "City Police"]]],
   ["GMC Sierra", [
@@ -12,15 +21,15 @@ const families: readonly Family[] = [
   // One card, distinct measured chassis. Never substitute the road pickup's
   // suspension or boarding identity for the No. 27 long-travel rig.
   ["Toyota Tacoma", [
-    ["review-tacoma-single-cab", "Single Cab"],
+    [tacomaBase, "Single Cab"],
     ["review-tacoma-trd-pro-2024", "TRD Pro"],
-    ["review-tacoma-baja-sprint", "Baja Sprint"],
-    ["review-tacoma-baja", "Baja No. 27"],
+    [tacomaSprint, "Baja Sprint"],
+    [tacomaTrophy, "Baja No. 27"],
     ["review-strand-rescue-08", "Strand Rescue 08"],
   ]],
   ["Mazda MX-5 Miata", [
-    ["review-miata-mx5-mx5", "Modified"],
     ["review-miata-mx5-base", "Base"],
+    ["review-miata-mx5-mx5", "Modified"],
   ]],
   ["Tesla Model 3", [
     ["review-model-3-standard-source", "Standard"],

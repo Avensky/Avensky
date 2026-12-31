@@ -31,6 +31,10 @@ pub(crate) struct Collection {
     active: BTreeMap<String, u32>,
     parked: BTreeMap<String, BTreeMap<u32, HeroAppearance>>,
     finishes: BTreeMap<String, BTreeSet<String>>,
+    // Each numbered copy can wear a different unlocked rig. An absent
+    // entry is the base truck, including saves from before fitment.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) fitted: BTreeMap<String, BTreeMap<u32, String>>,
     spent: u64,
     last: Option<Order>,
 }
@@ -53,6 +57,7 @@ impl Progression {
     pub(crate) fn collection_view(&self) -> Value {
         let c = &self.collection;
         json!({"counts":c.counts, "active":c.active, "finishes":c.finishes,
+            "fitted":self.fitted_builds(),
             "veyrite":veyrite_earned(self).saturating_sub(c.spent)})
     }
 
@@ -69,6 +74,10 @@ impl Progression {
         let hero = HEROES.iter().any(|h| h.vehicle == id);
         let stock = MARKET.get(id).copied();
         let new_car = matches!(order.kind,Kind::Buy | Kind::Nightfall);
+        // Existing separately owned variants may still be selected.
+        if new_car && super::progression::tacoma_upgrade(id) {
+            return Err("Buy another Single Cab and fit the Baja upgrade to it.".into());
+        }
         if !known && (stock.is_none() || id == "ae86") {
             return Err("Earn this vehicle first.".into());
         }
@@ -138,6 +147,37 @@ mod tests {
     fn order(p:&Progression, kind:Kind, number:u32, avb:u64, veyrite:u64) -> Order {
         Order { kind, vehicle:"supra".into(), number, avb, veyrite,
             revision:p.garage_revision, cosmetics:p.cosmetics_revision }
+    }
+
+    #[test]
+    fn regional_work_fleet_purchases_are_separate_base_titles() {
+        let mut p = Progression::default();
+        let trucks = [
+            ("review-f450-platinum", 16_000),
+            ("review-cars3-2021-ram-1500-trx", 28_000),
+            ("review-colorado-z71", 8_000),
+            ("review-silverado-centennial", 16_000),
+            ("review-f150-raptor-crew", 28_000),
+        ];
+        p.cash = trucks.iter().map(|(_, price)| *price).sum();
+        for (id, price) in trucks {
+            assert!(!p.garage_vehicles().contains(id));
+            let mut buy = order(&p, Kind::Buy, 1, price, 0);
+            buy.vehicle = id.into();
+            let mut free = buy.clone();
+            free.avb = 0;
+            assert!(p.garage_order(&free).is_err());
+            assert!(p.garage_order(&buy).unwrap());
+            p = serde_json::from_value(json!(p)).unwrap();
+            assert!(!p.garage_order(&buy).unwrap());
+            assert_eq!(p.collection.counts[id], 1);
+            assert!(p.garage_vehicles().contains(id));
+        }
+        assert_eq!(p.cash, 0);
+        assert_eq!(p.collection.counts.len(), trucks.len());
+        assert!(!p.garage_vehicles().contains("review-w09-trx-recovery"));
+        assert!(!p.garage_vehicles().contains("review-cars3-ford-f-150-raptor"));
+        assert!(!p.garage_vehicles().contains(crate::emergency_vehicle::AMBULANCE_ID));
     }
 
     #[test]

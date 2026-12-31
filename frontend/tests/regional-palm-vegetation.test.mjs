@@ -24,13 +24,20 @@ function scene(t) {
     render(batch,camera){
       assert.ok(camera.isOrthographicCamera);
       assert.equal(this.autoClear,false);
-      assert.equal(this.target.width,2*this.target.height);
+      assert.equal(this.target.width,this.target.height);
       for (const item of batch.children) {
         assert.equal(item.geometry,shape);
         assert.equal(item.material.map,mat.map);
         assert.equal(item.material.alphaTest,mat.alphaTest);
       }
       assert.equal(new Set(batch.children.map(b=>b.rotation.y)).size,8);
+      const overhead=batch.children.filter(b=>b.rotation.x===Math.PI/2);
+      assert.equal(overhead.length,batch.children.length/9);
+      for(const mesh of overhead) {
+        assert.ok(mesh.position.x>0 && mesh.position.y>0);
+        assert.equal(mesh.scale.z,mesh.position.y/mesh.position.x);
+        assert.equal(mesh.position.z,-1);
+      }
       views.push({target:this.target,draws:batch.children.length});
     },
   };
@@ -93,10 +100,14 @@ test("One root keeps its private species while streaming, moving out of sight an
   for (const i of [0,2,8,10,12,13,14]) assert.equal(axis(mesh)[i],axis(far)[i]);
   assert.equal(far.geometry.index.count,6);
   assert.equal(far.material.map,s.gl.views.at(-1).target.texture);
-  const shader={...ShaderLib.standard};
+  const shader={...ShaderLib.standard,uniforms:{}};
   far.material.onBeforeCompile(shader);
   assert.match(shader.vertexShader,/instanceMatrix\[2\].xz/);
   assert.match(shader.vertexShader,/vMapUv = /);
+  assert.match(shader.vertexShader,/isOrthographic/);
+  assert.match(shader.vertexShader,/overhead \? 8\./);
+  assert.equal(shader.uniforms.crownPlane.value.y,1);
+  assert.ok(shader.uniforms.crownPlane.value.x>0);
   assert.match(shader.fragmentShader,/diffuseColor.rgb \/=/);
   s.tick(305,4,600);
   assert.equal(far.count,1);
@@ -134,7 +145,7 @@ test("The nearest sycamores retain each primitive, and the rest use their own ex
   s.requests[0].load("sycamore",2);
   s.tick(0,0,100);
   assert.deepEqual(s.root.children.map(m=>m.count),[9,9,3]);
-  assert.equal(s.gl.views[0].draws,16);
+  assert.equal(s.gl.views[0].draws,18);
   assert.deepEqual(s.root.children[1].instanceMatrix.array,s.root.children[0].instanceMatrix.array);
   assert.equal(visible(layers),0);
   const start=Array.from({length:9},(_,i)=>axis(s.find("sycamore"),i));
@@ -166,7 +177,9 @@ test("Every visible crossing plant has the same species, root and heading on bot
   s.replace(key,layers);
   const plants=plantPlacements(layers);
   assert.ok(plants.length>900);
-  const ranges={helios:650,datePalm:650,sycamore:650,laurel:225,oleander:225,rose:225,agave:210};
+  const ranges={helios:650,datePalm:650,sycamore:650,laurel:225,oleander:225,rose:225};
+  assert.ok(plants.some(p=>p.kind==="agave"));
+  for(const p of plants) if(p.kind==="agave") assert.equal(gardenSpecies(p),undefined);
   for(const id in ranges)s.requests[0].load(id);
   for(let i=0;i<6;i++)s.tick(6900,14690,i*16);
   assert.equal(s.gl.views.length,6);

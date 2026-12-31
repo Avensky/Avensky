@@ -359,6 +359,18 @@ html[data-ui-scheme="light"] .garage-notices[data-recovery] {
   text-wrap: pretty;
 }
 .garage-notices[data-recovery] [role="status"] { max-width: 29em; }
+.recovery-signal {
+  height: max(3px, .24em);
+  margin-top: 1.55em;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--garage-menu-accent) 18%, transparent);
+}
+.recovery-signal::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: linear-gradient(110deg, transparent 25%, var(--garage-menu-accent) 50%, transparent 75%);
+}
 .welcome-connection-actions {
   display: flex;
   flex-wrap: wrap;
@@ -372,6 +384,8 @@ html[data-ui-scheme="light"] .garage-notices[data-recovery] {
   --frame-cut-br: .65em;
   --frame-line-color: color-mix(in srgb, var(--garage-menu-ink) 43%, transparent);
   flex: 1 1 auto;
+  /* The moving highlight must never widen the scrollable phone menu. */
+  overflow: clip;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -395,6 +409,7 @@ html[data-ui-scheme="light"] .garage-notices[data-recovery] {
   --frame-line-color: #fff7;
   color: #151316;
   background: linear-gradient(110deg, var(--garage-menu-accent), var(--recovery-accent));
+  box-shadow: inset 0 2px 0 #fff5, inset 0 -3px 0 #22140526;
   outline: none;
 }
 .welcome-connection-actions .chamfered-frame:focus .menu-icon,
@@ -415,7 +430,9 @@ html[data-ui-scheme="light"] .garage-notices[data-recovery] {
   .garage-entry-body:has(> .garage-notices[data-recovery]) {
     place-items: end center;
     padding-bottom: max(9svh, env(safe-area-inset-bottom));
-    background: linear-gradient(0deg, var(--recovery-shade) 10%, #08090cef 44%, #08090c85 69%, transparent);
+    /* On shorter phones the title sits over the illuminated garage numerals. */
+    background: linear-gradient(0deg, var(--recovery-shade) 10%, #08090cef clamp(44%, 23rem, 68%),
+      #08090c85 clamp(69%, 28rem, 83%), transparent);
   }
 }
 @media (max-height: 460px) {
@@ -431,8 +448,23 @@ html[data-ui-scheme="light"] .garage-notices[data-recovery] {
   .garage-notices[data-recovery] h1 { font-size: min(2.25em, 8vw); }
   .welcome-connection-actions, .garage-notices[data-recovery] .recovery-hint { margin-top: .6em; }
 }
-@media (prefers-reduced-motion: no-preference) {
+@keyframes recovery-sweep {
+  from { transform: translateX(-80%); }
+  to { transform: translateX(80%); }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html:not([data-reduce-motion="true"]) .garage-notices[data-recovery] { animation: garage-entry-reveal 220ms ease-out both; }
+  html:not([data-reduce-motion="true"]) .recovery-signal::before {
+    animation: recovery-sweep 1.35s ease-in-out infinite;
+  }
+  html:not([data-reduce-motion="true"]) .welcome-connection-actions .chamfered-frame:focus::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 35%, #fff5 48%, #fff2 51%, transparent 65%);
+    animation: recovery-sweep 420ms ease-out both;
+  }
 }
 @media (forced-colors: active) {
   .welcome-connection-actions .chamfered-frame { --frame-line-color: ButtonText; }

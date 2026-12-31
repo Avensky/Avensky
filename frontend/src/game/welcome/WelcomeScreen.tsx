@@ -202,6 +202,10 @@ export function WelcomeScreen({ onGarageCharacter }: {
   const signInReason = entryIssue?.kind === "session-replaced" || entryIssue?.kind === "session-expired" ? entryIssue.kind : undefined;
   const otherTab = stagingAccountPortal && entryIssue?.kind === "other-tab";
   const showRecovery = sessionPending && Boolean(entryIssue || connectionSlow || unconfirmedSignIn || restoreError);
+  // Only a deliberate retry carries the title treatment into the wait. Normal
+  // sign-in and roster handoffs already have their own presentation.
+  const reconnecting = sessionPending && attempt > 0 && !showRecovery;
+  const recoveryView = showRecovery ? "options" : reconnecting ? "connecting" : undefined;
 
   const fromPortal = useRef(document.documentElement.hasAttribute("data-entry-handoff"));
   useLayoutEffect(() => {
@@ -242,6 +246,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
       void returnToStagingSignIn(false, signInReason).catch(() => notify("Couldn’t open sign-in. Check your connection and try again.", "alert"));
       return;
     }
+    setConnectionSlow(false);
     setAttempt(previous => previous + 1);
     retryEntryConnection();
   }
@@ -298,7 +303,10 @@ export function WelcomeScreen({ onGarageCharacter }: {
 
   useEffect(() => {
     setConnectionSlow(false);
-    if (!sessionPending) return;
+    if (!sessionPending) {
+      setAttempt(0);
+      return;
+    }
     const timeout = window.setTimeout(() => setConnectionSlow(true), 6000);
     return () => window.clearTimeout(timeout);
   }, [sessionPending, attempt]);
@@ -548,7 +556,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
         navigateFormRows(root.current!, (root.current!.contains(document.activeElement) ? document.activeElement : root.current!.querySelector(".garage-field[data-selected=true] input")) as HTMLElement, event.key.slice(5).toLowerCase() as MenuAction, remembered.current);
       }
     }}>
-      <GarageEntryHeader showBrand={showBrand || showRecovery} account={accountRoot && player ? {
+      <GarageEntryHeader showBrand={showBrand || Boolean(recoveryView)} account={accountRoot && player ? {
         profileOpen: accountOpen, busy: busy || managing, onBack: () => back(), onLogOut: () => void run(logOut, { kind: "logout", player }),
         onProfile: () => { if (accountOpen) leaveProfile(); else setShowSettings(true); },
       } : undefined} />
@@ -620,17 +628,18 @@ export function WelcomeScreen({ onGarageCharacter }: {
         </>}
       </section>}
       <aside className={screen === "welcome" ? "garage-notices" : "welcome-notices"}
-        aria-label={showRecovery ? "Session recovery" : "Announcements and issues"}
-        data-recovery={showRecovery || undefined} data-other-tab={otherTab || undefined}>
+        aria-label={recoveryView ? "Session recovery" : "Announcements and issues"}
+        data-recovery={recoveryView} data-other-tab={otherTab || undefined}>
         {sessionPending ? <>
-          {showRecovery && <>
+          {recoveryView && <>
             <div className="recovery-kicker">
               <span aria-hidden="true" />
-              {entryIssue?.kind === "other-tab" ? "Active in another tab" : signInReason ? "Account" : "Connection"}
+              {reconnecting ? "Session recovery" : entryIssue?.kind === "other-tab" ? "Active in another tab" : signInReason ? "Account" : "Connection"}
             </div>
-            <h1>{otherTab ? <>Play here<span>?</span></> : signInReason ? "Sign in again" : "Reconnect?"}</h1>
+            <h1>{reconnecting ? "Rejoining" : otherTab ? <>Play here<span>?</span></> : signInReason ? "Sign in again" : "Reconnect?"}</h1>
           </>}
           <p role="status" id="garage-connection-status">{entryNotice()}</p>
+          {reconnecting && <div className="recovery-signal" aria-hidden="true" />}
           {showRecovery && <div data-controller-row data-controller-columns="auto" className="welcome-connection-actions">
             <GameButton variant="custom" pressFeedback className="chamfered-frame" disabled={working}
               aria-describedby="garage-connection-status" onPress={recoverEntry}>

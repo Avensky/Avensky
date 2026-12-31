@@ -1,22 +1,24 @@
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
-  palmExit4Installations, palmStationInstallations, palmRainbowInstallations, bajaTrailInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
+  streetGroundInstallations, palmExit4Installations, palmStationInstallations, palmRainbowInstallations, bajaTrailInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
 } from "./regionalSurface";
 import { coastalScene } from "./coastalScene.ts";
 import { palmStation } from "./palmStation.ts";
 import { onPalmStation } from "./palmStationSurface.ts";
+import { interchangeInfill } from "./palmSurface.ts";
 import { onPalmDeck, palmCrossing } from "./palmCrossing.ts";
 import { onPalmWest, palmWest } from "./palmWest.ts";
 import { palmMain, nearPalmMain } from "./palmMain.ts";
 import { onPalmMain } from "./palmMainSurface.ts";
 import { streetBlockWindow, streetBlockSize, streetBlockReach, type StreetBlock } from "../worldBuilder/roads/streetBlockStream.ts";
+import { streetGroundBlocks } from "./streetGround.ts";
 import { exit4Blocks } from "./palmExit4.ts";
 import { exit4KeyAt, nearExit4 } from "./palmExit4Surface.ts";
 import { palmStreetBlocks } from "./palmStreets.ts";
 import { bajaTrail, onBajaTrail } from "./bajaTrail.ts";
 import { palmMedians } from "./palmMedians.ts";
-import { palmSidewalk } from "./palmSidewalk.ts";
+import { onPalmApproach, palmSidewalk } from "./palmSidewalk.ts";
 import { palmRainbow, onPalmRainbow } from "./palmRainbow.ts";
 import { nearPalmStreetBlocks, palmStreetKeyAt } from "./palmWestSurface.ts";
 import { roadProcessor } from "./regionalRoadProcessor";
@@ -80,7 +82,7 @@ export function streamRoadSectors(
   const pending = new Map<string, AbortController>();
   const retryAt = new Map<string, number>();
   const dispose = (layers: Layer[]) => layers.forEach(({ geometry }) => geometry.dispose());
-  const scene = usesCoastalFrame(manifest) ? coastalScene(signal, loaded, display) : undefined;
+  const scene = usesCoastalFrame(manifest) ? coastalScene(signal, loaded, display, undefined, exit4 ? interchangeInfill : undefined) : undefined;
   const clear = (key: string) => {
     const old = loaded.get(key);
     if (!old) return;
@@ -100,6 +102,7 @@ export function streamRoadSectors(
   }
   type Window=ReturnType<typeof streetStream>|undefined;
   let streets:Window,ramp:Window;
+  let ground = streetGroundInstallations.has(manifest) ? streetStream(streetGroundBlocks()) : undefined;
   let wanted = new Set<string>();
   async function compose(key: string) {
     const base = raw.get(key);
@@ -124,7 +127,7 @@ export function streamRoadSectors(
   signal.addEventListener("abort", () => {
     for (const request of pending.values()) request.abort();
     for (const key of loaded.keys()) clear(key);
-    streets=ramp=undefined;
+    streets=ramp=ground=undefined;
     raw.clear();
     pending.clear();
     retryAt.clear();
@@ -160,8 +163,10 @@ export function streamRoadSectors(
           scene?.invalidate();
         }
       }
+      // Dirt follows its own block owners and never marks a road ready.
+      ground?.update(x,z);
       if (crossing) {
-        stream("palm-crossing",x>=6230 && x<=7640 && z>=13860 && z<=15290,palmCrossing);
+        stream("palm-crossing",x>=6230 && x<=7640 && z>=13860 && z<=15290,()=>palmCrossing(exit4));
         stream("palm-main",nearPalmMain(x,z),palmMain);
       }
       if (station) stream("palm-station",x>=6820 && x<=7980 && z>=14100 && z<=15200,palmStation);
@@ -223,6 +228,7 @@ export function streamRoadSectors(
         const owner=palmStreetKeyAt(x,z) ?? (exit4 ? exit4KeyAt(x,z) : null);
         if(owner)return !!loaded.get(owner)?.length;
       }
+      if (rainbow && loaded.has("palm-walks") && onPalmApproach(x,z)) return true;
       if (rainbow && loaded.has("palm-rainbow") && onPalmRainbow(x,z)) return true;
       if (trail && loaded.has("baja-trail") && onBajaTrail(x,z)) return true;
       if (crossing && loaded.has("palm-main") && onPalmMain(x,z)) return true;

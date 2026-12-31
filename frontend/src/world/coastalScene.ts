@@ -9,6 +9,7 @@ export function coastalScene(
   signal: AbortSignal, sectors: ReadonlyMap<string, Layer[]>,
   display?: (key: string, layers: Layer[]) => void,
   load = async (): Promise<Builder> => (await import("./baySurroundings.ts")).baySurroundings,
+  lower?: Parameters<Builder>[5],
 ) {
   let build: Builder | undefined, current: Layer[] = [];
   let lastX = NaN, lastZ = NaN, lastUpdate = -Infinity, dirty = true;
@@ -37,7 +38,7 @@ export function coastalScene(
       const cx = 64 * Math.round(x / 64), cz = 64 * Math.round(z / 64);
       const moved = cx !== lastX || cz !== lastZ;
       if (!moved && (!dirty || now - lastUpdate < 160)) return;
-      replace(build(cx, cz, sectors.values(), !!display));
+      replace(build(cx, cz, sectors.values(), !!display, false, lower));
       lastX = cx;
       lastZ = cz;
       lastUpdate = now;

@@ -14,11 +14,16 @@ export function palmStreetSites() {
   const sequence = gardenSequence(131675);
   const {random} = sequence;
   const sites: Site[] = [];
-  function schedule({name, rows, lanes, openings}: typeof plan.roads[number], east: boolean) {
+  function schedule(street: typeof plan.links[number], east: boolean) {
+    const {name, rows, lanes, openings,centerLane}=street;
     const first = rows[0][0], last = rows[rows.length-1][0];
     let panel=1;
     for (let i=0, s=first+14; s<last-11; s+=22+random()*9, i++) {
-      if (openings.some(([center,half]) => Math.abs(s-center)<half+9)) continue;
+      const blocked=openings.some(([center,half]) => Math.abs(s-center)<half+9);
+      // Consume a displaced fixture's draws so adding local curb cuts
+      // cannot move lights and trees on the rest of the avenue.
+      const added=centerLane && s>centerLane.start;
+      if (blocked && !added) continue;
       const r = samplePalm(rows,s), d = i%2 ? 1 : -1;
       const edge = ([u,c,y,w,fall]: number[], offset: number, h: number): Point => {
         const v = c+d*(w+offset), level = y+(h-fall*w);
@@ -34,6 +39,7 @@ export function palmStreetSites() {
       // three heights and three mound rotations.
       const draws = (palm ? 3+11*2+13 : 4+5) + 3*2;
       for (let k=0; k<draws; ++k) random();
+      if(blocked)continue;
       // The placement record needs its road geometry even where the lamp
       // itself falls across an otherwise empty cell boundary.
       while(panel<rows.length-1 && rows[panel][0]<s)panel++;
@@ -57,9 +63,14 @@ export function palmStreetSites() {
   // the other cross streets or restart the boulevard at a different seed.
   for (const road of plan.roads) {
     schedule(road,false);
-    if(road.name==="Saturn" && road.lanes===3) sequence.reset(2197409405);
+    if(road.name==="Saturn")sequence.reset(road.lanes===4?4064627826:2197409405);
+    if(road.name==="13th" && road.rows[0][0]<14600)sequence.reset(1056705570);
   }
   sequence.reset(781088612);
-  for (const link of plan.links) schedule(link,true);
+  for (const link of plan.links) {
+    if(link.name==="Donax")sequence.reset(3618777586);
+    if(link.name==="Imperial Beach / Coronado")sequence.reset(19531);
+    schedule(link,true);
+  }
   return sites;
 }

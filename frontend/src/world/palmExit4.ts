@@ -1,13 +1,18 @@
+import {coronadoPlanting} from "./coronadoPlanting.ts";
+import {gardenBrush} from "./palmGarden.ts";
+import {bridgeFixtures, bridgeEdge} from "./coronadoBridgeFixtures.ts";
 import details from "../../../avenlab-server/src/world/palmExit4Paint.json" with {type:"json"};
 import plan from "../../../avenlab-server/src/world/palmExit4.json" with {type:"json"};
 import {streetBlockIndex} from "../worldBuilder/roads/streetBlockStream.ts";
 import {avenueBrush} from "./palmAvenue.ts";
-import {exit4Center} from "./palmExit4Surface.ts";
+import {exit4Center,exit4PlantHeight} from "./palmExit4Surface.ts";
 import {elevation} from "./palmNorthGarden.ts";
-import {southboundMast} from "./palmSignals.ts";
+import {terminalLighting} from "./coronadoLighting.ts";
+import {coronadoCenter,coronadoLanes} from "../worldBuilder/roads/centerTurnLane.ts";
+import {freewayDivider} from "./freewayDivider.ts";
 
 type Brush=ReturnType<typeof avenueBrush>;
-type Part=(g:Brush,full:boolean)=>void;
+type Part=(g:Brush,full:boolean,plants:ReturnType<typeof gardenBrush>,instances:boolean)=>void;
 const paint=details.paint as [number,number[],number[],number[]][];
 
 // Turn the board toward approaching drivers and keep both steel rails
@@ -41,25 +46,14 @@ function exitSign(add:(x:number,z:number,draw:Part)=>void) {
   });
 }
 
-function terminal(g:Brush) {
-  // Face the three pockets at the north stop bar. A green right arrow
-  // leads to the installed westbound route, with other exits held red.
-  const {centers,movements}=details.arrowGroups.at(-1)!;
-  const x=centers[movements.indexOf("through")][0],z=15486.975;
-  const ground=elevation(plan.soil,x+8,z)-.06;
-  const heads=(open:boolean)=>centers.filter((_,i)=>(movements[i]==="right")===open).map(p=>p[0]);
-  southboundMast(g,x+8,ground,z,heads(true),heads(false));
-  g.sign({kind:"street",text:"CORONADO AVE",yaw:Math.PI,
-    position:[x,ground+7.48,z-.12],width:4.35,height:.81});
-}
-
 // Registration is separate from the earlier Palm grid. An older signed
 // room must retain its original end of pavement and untouched terrain.
 export function exit4Blocks() {
-  const {blocks,add}=streetBlockIndex("palm-exit4",(parts:Part[],full)=>{
-    const g=avenueBrush();
-    for(const emit of parts)emit(g,full);
-    return g.finish();
+  const {blocks,add}=streetBlockIndex("palm-exit4",(parts:Part[],full,instances)=>{
+    const g=avenueBrush(),plants=gardenBrush(5154,true);
+    for(const emit of parts)emit(g,full,plants,instances);
+    const layers=g.finish();
+    return [...layers,...plants.finish(layers[0]?.geometry)];
   });
   for(const faces of [plan.road,plan.soil])for(const face of faces) {
     const [a,b,c]=face,layer=faces===plan.road ? 2 : 5;
@@ -69,7 +63,18 @@ export function exit4Blocks() {
     add(...exit4Center([a,b,c]),(g,full)=>{if(full)g.tri(layer,a,b,c);});
   for(const [x,y,z,dx,dz] of details.lamps)
     add(x,z,(g,full)=>{if(full)g.lamp(x,y,z,dx,dz);});
+  for(const panels of [details.walks,details.curbs])for(const edge of panels)
+    add(...exit4Center(edge),(g,full)=>bridgeEdge(g,edge,full));
+  freewayDivider(add);
+  bridgeFixtures(add);
+  for(const site of coronadoPlanting())add(site.x,site.z,(g,full,plants,instances)=>{
+    if(full||instances)site.draw(g,plants,instances);
+  });
   exitSign(add);
-  add(7379.97,15475.615,(g,full)=>{if(full)terminal(g);});
+  const ramp=details.arrowGroups.at(-1)!;
+  const x=ramp.centers[ramp.movements.indexOf("through")][0],z=15475.615;
+  add(x,z,(g,full)=>{
+    if(full)terminalLighting(g,x,z,coronadoCenter().width,coronadoLanes,ramp,exit4PlantHeight);
+  });
   return blocks;
 }

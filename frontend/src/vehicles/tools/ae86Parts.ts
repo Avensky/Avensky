@@ -18,6 +18,8 @@ export function assembleAe86Parts(donors: Donors) {
   const installed = new Map<Ae86Slot, Donor>();
   const surfaces: Mesh<BufferGeometry,MeshStandardMaterial>[] = [];
   const paintable: { slot: Ae86Slot; material: MeshStandardMaterial; original: MeshStandardMaterial["color"] }[] = [];
+  let reflector: MeshStandardMaterial | undefined;
+  let glass: MeshStandardMaterial | undefined;
   function dispose() {
     for (const m of surfaces.splice(0)) {
       m.geometry.dispose();
@@ -40,6 +42,10 @@ export function assembleAe86Parts(donors: Donors) {
       if (!source || !(source.material instanceof MeshStandardMaterial)) throw Error("Missing AE86 " + part.slot);
       const geometry = fitAe86Surface(source, part);
       const material = ae86PartFinish(source.material, sources[donor]);
+      if (part.slot === "fogs") {
+        if (part.material === 6) reflector = material;
+        if (part.material === 15) glass = material;
+      }
       // Slot 7 is the painted arch and skirt shell. The hood is carbon.
       if (part.material === 7) material.onBeforeCompile = shader => shadeVeyrite(shader);
       const m = new Mesh(geometry,material);
@@ -66,6 +72,7 @@ export function assembleAe86Parts(donors: Donors) {
     dispose();
     throw error;
   }
+  const setFogPower = reflector && glass ? mesaFogPower(reflector, glass) : undefined;
   function choose(style: Partial<HeroAppearance>, damage = 0, paint?: MeshStandardMaterial) {
     const parts = style.ae86_parts;
     const skin = veyriteSkin(style);
@@ -74,6 +81,7 @@ export function assembleAe86Parts(donors: Donors) {
         !(slot === "hood" && (damage >> 12 & 3) === 3) &&
         !(slot === "fogs" && (damage >> 4 & 3) === 3);
     }
+    if (!groups.fogs.visible) setFogPower?.(false);
     for (const {slot,material,original} of paintable) {
       const wing = slot === "wing";
       if (!wing) setVeyrite(material,skin);
@@ -86,5 +94,18 @@ export function assembleAe86Parts(donors: Donors) {
       }
     }
   }
-  return {root,wing:groups.wing,hood:groups.hood,choose,dispose};
+  return {root,wing:groups.wing,hood:groups.hood,choose,setFogPower,dispose};
+}
+
+// Only the isolated cup and glass receive power. Keep the reflector pattern,
+// tinted glass and mounting hardware intact, with no extra light or draw.
+function mesaFogPower(cup: MeshStandardMaterial, glass: MeshStandardMaterial) {
+  cup.emissiveMap = cup.map;
+  cup.emissive.setHex(0xffda72);
+  glass.emissive.setHex(0xffc438);
+  cup.emissiveIntensity = glass.emissiveIntensity = 0;
+  return (powered: boolean) => {
+    cup.emissiveIntensity = powered ? 3.2 : 0;
+    glass.emissiveIntensity = powered ? .38 : 0;
+  };
 }

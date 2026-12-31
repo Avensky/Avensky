@@ -8,9 +8,10 @@ import { HubCharacter } from "../hub/HubCharacter";
 import { benchById } from "../hub/hubBenches";
 import type { HubActor } from "../hub/hubStore";
 import { daylight, openPalmView, staticView, surfaceMaterials } from "./palmViewScene";
+import { mountBenchPreview } from "./palmBenchPreview";
 import { palmVistas } from "./palmVistas";
 
-type Receipt = Record<string, unknown>;
+type Receipt = Record<string, unknown> | null;
 type Seat = NonNullable<ReturnType<typeof benchById>>;
 type Report = (message: string) => void;
 type Check = { receipt: Receipt; seats: Seat[]; side: boolean; sit: boolean; report: Report };
@@ -56,7 +57,7 @@ function Riders({ seats, sit, report }: Pick<Check,"seats"|"sit"|"report">) {
 function GardenCourt({ receipt, seats, side, sit, report }: Check) {
   const scene = useThree(state => state.scene);
   const tick = useRef<((now: number, dt: number) => void) | undefined>(undefined);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(receipt === null);
   const center = useMemo(() => new Vector3(), []);
   const camera = useThree(state => state.camera), gl = useThree(state => state.gl);
   useEffect(() => {
@@ -74,6 +75,11 @@ function GardenCourt({ receipt, seats, side, sit, report }: Check) {
       sky.dispose();
       materials.forEach(material => material.dispose());
     }, { once: true });
+    if (!receipt) {
+      const dispose = mountBenchPreview(scene, materials);
+      tick.current = (_, dt) => sky.update(camera.position, center, dt);
+      return () => { dispose(); life.abort(); };
+    }
     openPalmView(scene, materials, signal, receipt, () => {}).then(road => {
       if (signal.aborted) return;
       const { view, loaded, sync, lamps, fleet, planting } = road;
@@ -116,9 +122,18 @@ function GardenCourt({ receipt, seats, side, sit, report }: Check) {
 export default function PalmBenchCheck({ receipt }: { receipt: Receipt }) {
   const [choice, choose] = useState(2), [sit, setSit] = useState(false), [side, setSide] = useState(false);
   const [status, report] = useState("Loading Palm Station…");
+  const [slow, setSlow] = useState(false);
+  const loading = /loading|hidden/i.test(status);
+  useEffect(() => {
+    if (!loading) return;
+    const timer = window.setTimeout(() => setSlow(true), 30000);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
   const { seats, label } = choices[choice];
   if (!seats.length) return <p role="alert">Missing {label} seats in the station manifest.</p>;
   return <section aria-label="Garden court seating">
+    <small>{receipt ? "Installed Palm Station map · Your player stays in place."
+      : "Animation preview · Uses the Palm Station benches without joining Free Drive. You can keep your game open."}</small>
     <div style={{ width:"100%",aspectRatio:"16/9",margin:"12px 0",borderRadius:8,overflow:"hidden" }}>
       <Canvas flat shadows dpr={[1,1.5]} camera={{near:.08,far:3900,fov:39}}
         gl={{antialias:true,alpha:false,preserveDrawingBuffer:true}}>
@@ -132,6 +147,7 @@ export default function PalmBenchCheck({ receipt }: { receipt: Receipt }) {
       <button type="button" onClick={() => setSit(!sit)}>{sit ? "Stand up" : "Sit down"}</button>
     </div>
     <p role="status">{label} · {status}</p>
-    <small>Local animation check on the installed Palm Station map. Your player stays in place.</small>
+    {slow && loading && <p role="alert">The scene is taking longer than usual. Check your staging sign-in or{" "}
+      <button type="button" onClick={() => location.reload()}>Reload preview</button></p>}
   </section>;
 }

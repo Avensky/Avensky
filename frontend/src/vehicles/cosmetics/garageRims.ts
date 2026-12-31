@@ -1,3 +1,4 @@
+import { finishDarkAlloy } from "../tools/fleetFinish.ts";
 import {
   CylinderGeometry, ExtrudeGeometry, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial,
   Shape, Vector2, Vector3, BufferGeometry, type Material, type Object3D,
@@ -172,6 +173,7 @@ export function applyGarageRims(root: Object3D, model: string, rimStyle = "facto
   if (anchors.length !== 4) return noop;
   const originals = slots.map(mesh => mesh.material);
   const metal = new MeshStandardMaterial({color: tint ? rimColor : "#c7cdd7", roughness: .27, metalness: .68});
+  if (tint && Math.max(metal.color.r, metal.color.g, metal.color.b) < .10) finishDarkAlloy(metal);
   const owned = [metal], wheels: Mesh[] = [];
   const geometry = replace ? rimGeometry(rimStyle) : undefined;
   if (geometry) {
@@ -227,6 +229,7 @@ function tintSkylineRims(root: Object3D, color: string) {
       local.color.set(color);
       local.onBeforeCompile = source.onBeforeCompile;
       local.customProgramCacheKey = source.customProgramCacheKey;
+      if (Math.max(local.color.r, local.color.g, local.color.b) < .10) finishDarkAlloy(local);
       tinted.set(source, local);
     }
     mesh.material = local;

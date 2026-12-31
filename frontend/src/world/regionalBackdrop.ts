@@ -127,7 +127,8 @@ function surface(layer: number, points: Float32Array, indices: Uint16Array) {
 }
 
 /** Visual infill only. Inputs are borrowed and never mutated. The caller owns the returned geometry. */
-export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, distant: boolean, skyline = false): Layer[] {
+export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, distant: boolean, skyline = false,
+    lower?: (x:number,y:number,z:number)=>number): Layer[] {
   const xs = axis(x, distant, skyline), zs = axis(z, distant, skyline), n = xs.length;
   const heights = new Float32Array(n * n);
   const caps = new Float32Array(n * n).fill(Infinity);
@@ -141,6 +142,14 @@ export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, 
     if (heights[i] < 0) marine[i] = 1;
   }
   blend(xs, zs, heights, caps, anchors);
+  // The road mesh can extend beyond the last signed terrain patch. Apply
+  // the same rounded cuts to visual infill there. Keep measured anchors,
+  // water and the conservative triangle caps established above.
+  if(lower)for(let i=0;i<heights.length;i++){
+    if(anchors[i]!==Infinity || marine[i])continue;
+    const y=heights[i];
+    heights[i]=Math.min(y,lower(xs[i%n],y,zs[Math.floor(i/n)]));
+  }
   const rivers = carveChannels(xs, zs, heights, caps, anchors, marine);
 
   const points = new Float32Array(n * n * 3);

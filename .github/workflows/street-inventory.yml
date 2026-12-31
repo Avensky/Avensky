@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'scripts/gis/logan-census.py'
+      - 'frontend/src/worldBuilder/roads/strandNorth.json'
       - 'scripts/gis/verify-street-index.py'
       - 'scripts/gis/test_street_index.py'
       - 'scripts/gis/south-bay-ground.mjs'
@@ -23,6 +24,7 @@ jobs:
             scripts/gis
             frontend/src/world
             frontend/src/worldBuilder/generation
+            frontend/src/worldBuilder/roads
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
@@ -44,6 +46,8 @@ jobs:
           test "$(wc -l < "$out/south-bay.ndjson")" = 17099
           python3 scripts/gis/logan-census.py "$input" > "$out/loganGuides.json"
           python3 scripts/gis/logan-census.py "$input" --strand > "$out/strandTrace.json"
+          python3 scripts/gis/logan-census.py "$input" --strand-north > "$out/strandNorth.json"
+          cmp "$out/strandNorth.json" frontend/src/worldBuilder/roads/strandNorth.json
           python3 scripts/gis/logan-census.py "$input" --rivers > "$out/southBayChannels.json"
           cp scripts/gis/street-inventory.md "$out/README.md"
       - uses: actions/upload-artifact@v4

@@ -87,13 +87,15 @@ test('vehicle picker shortcuts work directly while the studio and pointer retain
   assert.equal(shot(),'arch');
   assert.equal(ridePayload('camaro').ride.height,-1);
   assert.equal(document.activeElement,document.querySelector('[data-ride-open]'));
-  // Tire camber shares the adjustment classes. Target the suspension disclosure.
+  assert.equal(document.querySelector('[data-ride-preset]'),null);
+  await shopClick('[data-gear-layer=ride]');
+  assert.ok(document.querySelector('[data-ride-preset=Rally] .vehicle-choice-art svg'));
   const tune = document.querySelector('.ride-adjust-toggle[aria-expanded]');
   assert.equal(tune.getAttribute('aria-expanded'),'false');
   assert.equal(tune.closest('fieldset').querySelector('.ride-adjust'),null);
   await act(async()=>tune.click());
   assert.equal(tune.getAttribute('aria-expanded'),'true');
-  const rideButton=title=>[...document.querySelectorAll('.ride-presets button')].find(b=>b.textContent===title);
+  const rideButton=title=>document.querySelector('[data-ride-preset="'+title+'"]');
   await act(async()=>rideButton("Rally").click());
   assert.equal(ridePayload("camaro").ride.height,2);
   assert.deepEqual(ridePayload("brz"),{});
@@ -110,6 +112,8 @@ test('vehicle picker shortcuts work directly while the studio and pointer retain
   await act(async()=>rideButton("Stock").click());
   assert.deepEqual(ridePayload("camaro"),{});
   assert.match(details(),/6\.97 in/);
+  await shopClick('[data-gear-back]');
+  assert.equal(document.activeElement,document.querySelector('[data-gear-layer=ride]'));
   await act(async()=>installGarageSpecs({camaro:{...spec,mu:NaN}}));
   assert.equal(grip(),undefined);
   const chooseTab=async id=>act(async()=>(document.getElementById(`vehicle-studio-tab-${id}`) ?? document.getElementById(`vehicle-appearance-tab-${id}`)).click());

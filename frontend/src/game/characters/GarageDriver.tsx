@@ -8,11 +8,13 @@ import { HairstylePreviewTurn } from "./HairstylePreviewTurn";
 import { useHairstylePreviewTurn } from "./useHairstylePreviewTurn";
 import { usesFittedAnimation } from "./animationFit";
 import { clothingColors } from "./clothingPieces";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { useFrame, useThree } from "@react-three/fiber";
 import { AnimationMixer, type Group, type Object3D } from "three";
 import { buildEmoteClips, type CreatorEmoteMode } from "./garageEmotes";
+import { GarageDevicePerformance } from "./GarageDevicePerformance";
+import { GarageDeviceCue } from "./garageDeviceCue";
 import { useRosterEmoteCycle } from "../preview/useRosterEmoteCycle";
 import { DriverBag } from "./DriverBag";
 import { SELECTION_POSES, holdCharacterPose } from "./selectionPoses";
@@ -281,6 +283,7 @@ function PreparedVillager({ dressing, model, look, bag, previewPacks, leanFit, m
   VillagerPlayback & { dressing: DressingClock; model: ReturnType<typeof prepareVillager>; look: CharacterLook }) {
   const invalidate = useThree(s => s.invalidate);
   const departing = useGarageParking(s => Boolean(rosterPreview && s.departurePhase));
+  const device = useContext(GarageDeviceCue);
   const stage = useRef<Group>(null);
   useLayoutEffect(() => {
     applyVillagerLook(model, look);
@@ -305,7 +308,7 @@ function PreparedVillager({ dressing, model, look, bag, previewPacks, leanFit, m
   return <group name="garage-driver" ref={stage} rotation={upright ? [0, 0, 0] : DRIVER_TILT}>
     {look.appearance.eye_effect === "soft-glow" && <LiveIrisMist sample={model.applyFaceColors.sampleEyeEffect} paused={Boolean(paused)} />}
     {model.detachedCorset?.updateShoulders && <HighCollarMotion update={model.detachedCorset.updateShoulders} />}
-    {departing ? <primitive object={model.root} dispose={null} /> : rosterPreview ? <RosterEmotePlayer root={model.root} look={look} bag={bag} paused={paused} creatorEmotes={creatorEmotes} />
+    {departing ? <primitive object={model.root} dispose={null} /> : device ? <GarageDevicePerformance root={model.root} cue={device} /> : rosterPreview ? <RosterEmotePlayer root={model.root} look={look} bag={bag} paused={paused} creatorEmotes={creatorEmotes} />
       : <GarageEmotePlayer dressing={dressing} root={model.root} bag={bag} personality={look.appearance.personality} bagColors={clothingColors(look, "bag")} previewPacks={previewPacks} leanFit={leanFit} mirrorFit={mirrorFit} victory={victory} cockpit={cockpit} paused={paused} />}
   </group>;
 }

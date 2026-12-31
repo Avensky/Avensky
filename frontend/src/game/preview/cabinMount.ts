@@ -1,6 +1,7 @@
 import { stockBottle, mounts } from "../../vehicles/nitrousInventory.ts";
 import { cargoFits, hasCargoFit, interceptorRise } from "../../vehicles/nitrousFits.ts";
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from "three";
+import { stagingModelScale } from "../../vehicles/stagingModelScale.ts";
 import { bottleProp } from "../../vehicles/cosmetics/garageCargo";
 
 export type CabinLayout = "seat" | "empty" | "bottle" | "pair";
@@ -28,6 +29,8 @@ export function cabinSeatMeshes(root: Object3D, model: string): Mesh[] {
 // Scene-space metres. Keep both cylinders and their straps under one removable parent.
 export function fitCabin(root: Object3D, model: string, seats: Mesh[], layout: CabinLayout, style = stockBottle) {
   const cargo = hasCargoFit(model);
+  // Keep the physical bottle and tray sizes when the donor shell is registered.
+  const modelScale = stagingModelScale(model);
   if (cargo ? layout !== "bottle" : !seats.length || layout === "seat") return;
   const previous = seats.map(mesh => mesh.visible);
   const rack = new Group();
@@ -53,12 +56,13 @@ export function fitCabin(root: Object3D, model: string, seats: Mesh[], layout: C
     if (cargo) {
       const [z, base] = cargoFits[model];
       const floor = base + (model === "interceptor" ? interceptorRise : 0);
-      support(.48, .048, .18, 0, floor + .006, z);
+      support(.48 / modelScale, .048 / modelScale, .18 / modelScale, 0, floor + .006 / modelScale, z);
       if (model === "interceptor") {
         const bottom = base - .008, top = floor - .018;
         for (const x of [-.14, .14]) support(.04, top - bottom, .08, x, (top + bottom) / 2, z);
       }
-      bottle.position.set(0, floor + .111, z);
+      bottle.position.set(0, floor + .111 / modelScale, z);
+      bottle.scale.multiplyScalar(1 / modelScale);
     } else if (model === "brz") {
       bottle.rotation.y = Math.PI / 2;
       bottle.position.set(-.36 + offset * .21, .274, -.14);

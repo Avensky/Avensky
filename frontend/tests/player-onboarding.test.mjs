@@ -955,7 +955,8 @@ test("duplicate staging tab offers a manual account switch without signing out t
   assert.ok(document.activeElement === button("Reconnect"));
   assert.ok(button("Use another account"));
   assert.equal(document.querySelectorAll(".garage-entry-brand").length, 1);
-  const recovery = document.querySelector(".garage-notices[data-recovery]");
+  const recovery = document.querySelector('.garage-notices[data-recovery="options"]');
+  const brand = document.querySelector(".garage-entry-brand");
   assert.equal(recovery.querySelector("h1").textContent, "Play here?");
   const description = label => document.getElementById(button(label).getAttribute("aria-describedby"))?.textContent;
   assert.match(description("Reconnect"), /pause the other tab/i);
@@ -971,13 +972,22 @@ test("duplicate staging tab offers a manual account switch without signing out t
   assert.equal(requests.length, 0);
   assert.match(document.querySelector('.garage-notices [role="status"]').textContent, /pause the other tab/i);
   await act(async () => button("Reconnect").click());
-  assert.equal(document.querySelector(".garage-notices[data-recovery]"), null);
+  assert.ok(brand.isConnected, "keep the original header through the retry");
+  assert.ok(recovery.isConnected && recovery.dataset.recovery === "connecting");
+  assert.equal(recovery.querySelector("h1").textContent, "Rejoining");
+  assert.match(recovery.querySelector('[role="status"]').textContent, /contacting the game server/i);
+  assert.ok(recovery.querySelector('.recovery-signal[aria-hidden="true"]'));
+  assert.equal(recovery.querySelector('[role="button"]'), null);
+  await action("activate");
   assert.equal(sockets.length, 2);
   assert.equal(sockets[0].protocols, undefined);
   assert.equal(sockets[1].url, "wss://staging.avensky.com/ws/");
   assert.equal(sockets[1].protocols, "avensky-reconnect-v1");
   await act(async () => sockets[1].close(4002));
   assert.deepEqual(requests, [], "the conflicting socket never starts an account change");
+  assert.equal(recovery.dataset.recovery, "options");
+  assert.equal(recovery.querySelector(".recovery-signal"), null);
+  assert.ok(document.activeElement === button("Reconnect"));
   await act(async () => document.activeElement.dispatchEvent(
     new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
   assert.ok(document.activeElement === button("Use another account"));

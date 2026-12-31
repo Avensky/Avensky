@@ -1,4 +1,4 @@
-//! Run the authored route with the stock truck and the live page manager.
+//! Run the authored route with stock and fitted trucks and the live page manager.
 //! After admission the driver can change only ignition, pedals and steering.
 use super::*;
 use crate::physics::{PhysicsWorld, SIMULATION_DT as DT};
@@ -47,9 +47,18 @@ struct Jump {
     contact: usize,
     recovery: usize,
     compression_mm: f32,
+    peak_lb: f32,
 }
 
-fn drive(mut w: PhysicsWorld, mut room: MixedRoom, from_palm: bool) {
+enum Start {
+    StockPalm,
+    StockTrail,
+    FittedTrail,
+}
+
+fn drive(mut w: PhysicsWorld, mut room: MixedRoom, start: Start) {
+    let from_palm = matches!(start, Start::StockPalm);
+    let fitted = matches!(start, Start::FittedTrail);
     let route: Route = serde_json::from_str(include_str!("../../../bajaTrail.json")).unwrap();
     let mut points = if from_palm { approach() } else { Vec::new() };
     let entry = points.len();
@@ -92,7 +101,16 @@ fn drive(mut w: PhysicsWorld, mut room: MixedRoom, from_palm: bool) {
     } else {
         index = stations.iter().position(|&s| s >= 4.).unwrap();
         let [x, y, z] = path[index];
-        let config = regional::palm_vehicle_config(BAJA).unwrap();
+        let base = regional::palm_vehicle_config(BAJA).unwrap();
+        let config = if fitted {
+            let ride = serde_json::json!({
+                "height":2, "spring":0, "compression":1, "rebound":1, "front":-1, "rear":-1,
+                "tire_setup":{"compound":"all-terrain"}
+            });
+            crate::vehicle_tuning::regional_ride(base, Some(&ride)).unwrap()
+        } else {
+            base
+        };
         let mut keys = room.pins.clone();
         keys.extend(
             regional::race_window(x, z, 0., 0., true, regional::footprint(&config)).unwrap(),
@@ -109,6 +127,13 @@ fn drive(mut w: PhysicsWorld, mut room: MixedRoom, from_palm: bool) {
         .unwrap()
     };
     let c = w.vehicles["pilot"].config;
+    if fitted {
+        assert_eq!(c.tire_setup, crate::vehicle_tuning::TireSetup::ALL_TERRAIN);
+        assert!((c.suspension_max_length - c.suspension_sag - 0.175).abs() < 1e-6);
+        assert!((c.suspension_sag - 0.135).abs() < 1e-6);
+    }
+    let mut sand_samples = 0;
+    let mut sand_mph = 0_f32;
     let mut stats = [Jump::default(); 2];
     let (mut air, mut longest, mut stopped, mut progress_tick) = (0, 0, 0, 0);
     let mut max_error = 0_f32;
@@ -198,6 +223,22 @@ fn drive(mut w: PhysicsWorld, mut room: MixedRoom, from_palm: bool) {
         let wheels = &w.wheels[&h];
         assert_eq!(wheels.len(), 4);
         let grounded = wheels.iter().filter(|v| v.grounded).count();
+        let loaded = wheels.iter().all(|v| v.grounded && v.normal_force > 100.);
+        // Verify the streamed material under a loaded wheel beyond the turn.
+        // The guide alone cannot distinguish a dune from its backing terrain.
+        if fitted && s > dunes && tick % 10 == 0 && loaded {
+            let [x, y, z] = wheels[0].world_center;
+            let ray = Ray::new(point![x, y, z], -Vector::y());
+            if let Some((hit, _)) = w.query_pipeline.cast_ray(
+                &w.bodies, &w.colliders, &ray, c.wheel_radius + 0.12, true,
+                QueryFilter::only_fixed().exclude_sensors(),
+            ) {
+                if w.colliders[hit].user_data == crate::loose_surface::Surface::Sand as u128 {
+                    sand_samples += 1;
+                    sand_mph = sand_mph.max(speed / MPH);
+                }
+            }
+        }
         air = if grounded == 0 { air + 1 } else { 0 };
         longest = longest.max(air);
         let mut peak = 0_f32;
@@ -215,7 +256,7 @@ fn drive(mut w: PhysicsWorld, mut room: MixedRoom, from_palm: bool) {
                 jump.mph = speed / MPH;
             }
             jump.flight = jump.flight.max(air);
-            jump.contact = if jump.flight > 0 && grounded == 4 {
+            jump.contact = if jump.flight > 0 && loaded {
                 jump.contact + 1
             } else {
                 0
@@ -223,6 +264,9 @@ fn drive(mut w: PhysicsWorld, mut room: MixedRoom, from_palm: bool) {
             jump.recovery = jump.recovery.max(jump.contact);
             if jump.flight > 0 && grounded > 0 {
                 jump.compression_mm = jump.compression_mm.max((peak - c.suspension_sag) * 1000.);
+                for wheel in wheels {
+                    jump.peak_lb = jump.peak_lb.max(wheel.normal_force / 4.44822);
+                }
             }
         }
         stopped = if stop && speed < 0.15 && grounded == 4 {
@@ -239,10 +283,16 @@ fn drive(mut w: PhysicsWorld, mut room: MixedRoom, from_palm: bool) {
         "Baja from_palm={from_palm} traveled_m={traveled:.1} remaining_m={remaining:.1} error_m={max_error:.2} longest_air_ticks={longest} up={min_up:.3} reserve_mm={:.1} jumps={stats:?}",
         reserve * 1000.
     );
+    if fitted {
+        println!("Baja fitted sand_samples={sand_samples} sand_mph={sand_mph:.1}");
+        assert!(sand_samples >= 20 && sand_mph >= 27.);
+        assert!(reserve >= 0.005);
+    }
     assert!(stopped >= (1. / DT) as usize && remaining <= 6. && traveled > end - 12.);
     assert!(longest as f32 * DT < 0.8 && min_up > 0.90 && reserve > 0.003);
     for jump in stats {
         assert!((35.0..=42.0).contains(&jump.mph), "takeoff {jump:?}");
+        assert!(jump.peak_lb > 0. && jump.peak_lb <= 8500., "landing {jump:?}");
         assert!(
             jump.flight >= 3 && jump.recovery >= 12 && jump.compression_mm > 15.,
             "{jump:?}"
@@ -254,7 +304,17 @@ fn drive(mut w: PhysicsWorld, mut room: MixedRoom, from_palm: bool) {
 fn baja_trail_powers_over_both_jumps() {
     // Same authored triangles and streaming limits as the installed road.
     let (w, room) = regional::tests::palm_fixture();
-    drive(w, room, false);
+    drive(w, room, Start::StockTrail);
+}
+
+#[test]
+fn regional_work_fleet_baja_fitted_trail_jumps_and_dunes() {
+    let (w, room) = regional::tests::palm_fixture();
+    fitted_trail(w, room);
+}
+
+pub(super) fn fitted_trail(w: PhysicsWorld, room: MixedRoom) {
+    drive(w, room, Start::FittedTrail);
 }
 
 #[test]
@@ -263,5 +323,5 @@ fn baja_palm_to_trail() {
     let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
     let (w, room) = open(std::path::Path::new(&dir), POINT_LOMA_MANIFEST).unwrap();
     assert!(room.race && !room.halted);
-    drive(w, room, true);
+    drive(w, room, Start::StockPalm);
 }

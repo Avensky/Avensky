@@ -1,3 +1,4 @@
+import { receiveGearProfile } from "../../net/garageGearSync.ts";
 import { setGarageCopyContext } from "../../net/garageCopyContext.ts";
 import type { CharacterVoiceId, VoicePace } from "../../game/dialogue/characterVoices";
 import type { AlphaView, Progression, GameMode } from "../alpha/alphaStore";
@@ -30,7 +31,7 @@ export type SocialWorld = {
   regional_flight?: boolean;
   regional_work_fleet?: boolean;
   regional_garage_fleet?: boolean;
-  regional_ems_training?: boolean;
+  regional_ems_trial?: boolean;
   regional_baja_trial?: boolean;
   can_edit?: boolean;
   walkable?: boolean;
@@ -382,7 +383,10 @@ export const useSocialStore = create<{
 useSocialStore.subscribe((state,previous)=>{
   const profile=state.view?.profile;
   if (profile && profile !== previous.view?.profile)
-    setGarageCopyContext(profile.id,profile.active_character_id ?? null,profile.progression?.garage_collection?.active ?? {});
+    setGarageCopyContext(profile.id,profile.active_character_id ?? null,profile.progression?.garage_collection?.active ?? {},
+      profile.progression?.garage_collection?.fitted);
   else if (!profile && (!state.profileOwner || state.profileOwner !== previous.profileOwner))
     setGarageCopyContext(null,null,{});
+  if (profile !== previous.view?.profile || state.registeredProfile !== previous.registeredProfile)
+    receiveGearProfile(state.registeredProfile ? profile : undefined);
 });

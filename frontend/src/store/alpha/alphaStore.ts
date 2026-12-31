@@ -147,9 +147,11 @@ export type Progression = {
   cash?: number;
   garage_vehicles?: string[];
   garage_revision?: number;
+  garage_gear?: Record<string, import("../../net/garageGearSync").GearSave>;
   garage_collection?: {
     counts: Record<string, number>;
     active: Record<string, number>;
+    fitted?: Record<string, string>;
     finishes: Record<string, string[]>;
     veyrite: number;
   };

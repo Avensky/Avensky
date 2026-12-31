@@ -1,5 +1,10 @@
 import { useRef, useState } from "react";
-import { GameButton } from "../../components/GameButton";
+import { KitCard, KitFace, KitGrid, kitCardClass } from "./KitCard";
+import { KitProfile } from "./KitProfile";
+import { Ae86Profile } from "./Ae86PartsControls";
+import { RimIcon } from "./WheelStudioPanel";
+import partsSheet from "./performanceParts.webp";
+import { upgradeArt } from "./upgradeGroups";
 import { requestSocial } from "../../net/socialClient";
 import { selectCharacterSlot, useSocialStore } from "../../store/social/socialStore";
 import { normalizeHeroAppearance, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
@@ -43,11 +48,25 @@ function readBuilds(key:string, vehicle:string):Build[] {
   } catch { return []; }
 }
 
-function description(look:HeroAppearance) {
-  const parts = Object.keys(look.ae86_parts ?? {}).length;
-  const kit = parts ? parts+" AE86 parts" : look.coast_base && look.coast_base!=="brz"
-    ? look.coast_base.toUpperCase()+" · "+look.coast_kit : look.wheels ? "Custom wheels" : look.rimStyle;
-  return [look.finish, kit==="factory" ? "" : kit].filter(Boolean).join(" · ");
+function BuildPicture({style,part}: {style:Required<HeroAppearance>; part?:string}) {
+  if (part==="rims" || part==="wheels") return <RimIcon id={style.wheels?.front.rim ?? style.rimStyle}
+    color={style.rimColor.startsWith("#")?style.rimColor:"#b6c9de"}/>;
+  if (part==="suspension" || part==="tires" || part==="rubber") {
+    const index=part==="suspension"?upgradeArt.suspension:upgradeArt.wheels;
+    return <svg viewBox="0 0 160 90" aria-hidden="true">
+      <image href={partsSheet} x={-(index%3)*160} y={-Math.floor(index/3)*90} width="480" height="270"/>
+    </svg>;
+  }
+  if (part?.startsWith("ae86-") || (!part && Object.keys(style.ae86_parts).length))
+    return <Ae86Profile parts={style.ae86_parts}/>;
+  if (part==="coast" || (!part && style.coast_kit!=="stock"))
+    return <KitProfile kind="wide" value={style.coast_kit} color={style.body}/>;
+  if (part==="trail" || (!part && style.trailKit!=="factory")) return <KitProfile kind="trail" value={style.trailKit}/>;
+  if (part==="cab" || style.roofStyle==="single-cab" && !part) return <KitProfile kind="cab" value={style.roofStyle} color={style.body}/>;
+  if (part==="hood" || part==="vents") return <KitProfile kind={part} value={part==="hood"?style.hoodShell:style.hoodVents}/>;
+  if (part==="frontBumper" || part==="rearBumper" || part==="spoiler" || part==="exhaust")
+    return <KitProfile kind={part} value={style[part]}/>;
+  return <KitProfile kind="preset" color={style.body}/>;
 }
 
 // Named snapshots stay on this device. Only Apply submits a vehicle loadout.
@@ -96,7 +115,7 @@ export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glas
       const parts = open ? recipePieces(vehicle,style,look) : [];
       return <div key={build.name}>
       <div className="build-entry" data-controller-row>
-        <button type="button" aria-pressed={active} disabled={disabled||locked||!!missing||!!issue}
+        <button type="button" className={kitCardClass} aria-pressed={active} disabled={disabled||locked||!!missing||!!issue}
           data-load-preset={build.name} onClick={()=>{
             onTint(build.tint);
             onGear(build.gear ?? null);
@@ -104,8 +123,8 @@ export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glas
             setNotice(""); setRemove(null);
             useVehicleStudioStore.getState().focusDetail(null,true);
           }}>
-          <i aria-hidden="true" style={{background:style.body.startsWith("#")?style.body:"#9da8b5"}}/>
-          <span>{build.name}<small>{locked?"Unlock skin first":missing?"Kit unavailable":issue || ((build.gear?"Full set":"Appearance only")+" · "+description(style))}</small></span>
+          <KitFace label={build.name} picture={<BuildPicture style={style}/>}
+            badge={locked?"Unlock skin first":missing?"Kit unavailable":issue || (build.gear?"Full set":"Appearance only")}/>
         </button>
         {hasKit && remove!==build.name && <button type="button" data-preset-parts={build.name}
           aria-label={"Use parts only from "+build.name} disabled={disabled||!!missing}
@@ -127,26 +146,23 @@ export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glas
             <span>{open?"Hide parts":"Choose parts"}{build.gear && <small>{gearLabel(build.gear)}</small>}</span>
           </button>
         </div>
-        {open && <div className="look-palette" data-controller-row data-controller-columns="2" role="group"
-          aria-label={build.name+" parts"}>
+        {open && <KitGrid label={build.name+" parts"}>
           {parts.map(({id,label,patch})=>{
             const unavailable = (ae86Donors(patch.ae86_parts) && !ae86Installed) ||
               (id==="coast" && style.coast_base!=="brz" && !coastInstalled);
-            return <GameButton variant="custom" key={id} data-recipe-piece={id}
+            return <KitCard label={label} picture={<BuildPicture style={style} part={id}/>} key={id} data-recipe-piece={id}
               disabled={disabled || !!unavailable || (locked && id==="paint")}
               aria-pressed={Object.entries(patch).every(([key,value])=>JSON.stringify(look[key as keyof HeroAppearance])===JSON.stringify(value))}
-              onPress={()=>preview(patch)}>{label}</GameButton>;
+              onPress={()=>preview(patch)}/>;
           })}
-          <GameButton variant="custom" aria-pressed={tint===build.tint} disabled={disabled}
-            onPress={()=>onTint(build.tint)}>Window tint</GameButton>
+          <KitCard label="Window tint" picture={<KitProfile kind="preset" color={WINDOW_TONES[build.tint].color}/>} aria-pressed={tint===build.tint} disabled={disabled}
+            onPress={()=>onTint(build.tint)}/>
           {build.gear && (["suspension","tires"] as const).map(id=>
-            <GameButton variant="custom" key={id} data-recipe-piece={id}
+            <KitCard label={id==="suspension"?"Suspension":"Tire setup"} picture={<BuildPicture style={style} part={id}/>} key={id} data-recipe-piece={id}
               aria-pressed={JSON.stringify(gear?.[id])===JSON.stringify(build.gear?.[id])}
               disabled={disabled || !profile || (id==="suspension" && !!issue)}
-              onPress={()=>onGear({...pendingGear,[id]:build.gear?.[id]})}>
-              {id==="suspension"?"Suspension":"Tire setup"}
-            </GameButton>)}
-        </div>}
+              onPress={()=>onGear({...pendingGear,[id]:build.gear?.[id]})}/>)}
+        </KitGrid>}
       </>}
       </div>;
     })}
@@ -175,13 +191,13 @@ export function SkinCollection({profile,current,preview,disabled}:Options) {
   }
   return <section className="saved-builds" aria-label="Skin collection">
     <div className="panel-color-title">Skins <small>{progression.credits} milestone credits</small></div>
-    {skins.map(skin=>{
+    <KitGrid label="Skins">{skins.map(skin=>{
       const owned = skin.id==="factory" || progression.owned.includes(skin.id);
       const approval = JSON.stringify([profile,view?.profile.active_character_id,skin.id,skin.cost,progression.credits]);
       const confirming = !owned && confirm===approval;
       const canRedeem = Number.isFinite(skin.cost) && skin.cost>=0 && progression.credits>=skin.cost;
-      return <div key={skin.id} className="build-entry" data-controller-row>
-        <button type="button" data-skin={skin.id} disabled={disabled||(!owned && !canRedeem)}
+      return <div key={skin.id}>
+        <button type="button" className={kitCardClass} data-skin={skin.id} disabled={disabled||(!owned && !canRedeem)}
           aria-pressed={current.skin===skin.id} onClick={()=>{
             if (owned) {
               setConfirm(null);
@@ -189,12 +205,12 @@ export function SkinCollection({profile,current,preview,disabled}:Options) {
             } else if (confirming) void redeem(skin.id);
             else setConfirm(approval);
           }}>
-          <i aria-hidden="true" style={{background:skin.color}}/>
-          <span>{skin.name}<small>{owned?"Unlocked":!Number.isFinite(skin.cost)?"Locked":(confirming?"Confirm unlock · ":"Rare · Unlock · ")+skin.cost+" credits"}</small></span>
+          <KitFace label={skin.name} picture={<KitProfile kind="preset" color={skin.color}/>}
+            badge={owned?undefined:!Number.isFinite(skin.cost)?"Locked":(confirming?"Confirm · ":"")+skin.cost+" credits"}/>
         </button>
         {confirming && <button type="button" onClick={()=>setConfirm(null)}>Cancel</button>}
       </div>;
-    })}
+    })}</KitGrid>
     {notice && <p role="status">{notice}</p>}
   </section>;
 }

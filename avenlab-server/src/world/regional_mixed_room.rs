@@ -19,6 +19,9 @@ use std::{
 mod palm;
 mod crossing;
 mod teleport;
+mod street_ground;
+#[cfg(test)]
+mod logan_crossing;
 pub(crate) use teleport::drop_pose;
 mod work_fleet;
 pub(crate) use work_fleet::{palm_vehicle, palm_vehicle_config, work_fleet_configured};
@@ -345,6 +348,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
     if race && approved == POINT_LOMA_MANIFEST {
         palm::install(&mut catalog)?;
         crossing::install(&mut catalog, groups)?;
+        street_ground::install(&mut catalog, groups)?;
     }
     let tiles = catalog.tile_count();
     let mut world = PhysicsWorld::from_editor_document(file).map_err(|e| e.to_string())?;
@@ -445,6 +449,7 @@ impl MixedRoom {
             receipt["civic_stops"] = json!(self.stops);
             if self.manifest == POINT_LOMA_MANIFEST {
                 receipt["exit_5a"] = json!(true);
+                receipt["street_ground"] = json!(1);
                 receipt["palm_crossing"] = json!(1);
                 receipt["palm_avenue"] = json!(2);
                 receipt["palm_north"] = json!(1);
@@ -468,7 +473,7 @@ impl MixedRoom {
     }
     pub(crate) fn admit_vehicle(&self, model: &str, count: usize) -> Result<()> {
         if self.halted || model != "brz" || count >= 2 {
-            return Err("Regional mixed trial supports two stock BRZ drivers.".into());
+            return Err("Regional mixed trial supports two BRZ drivers.".into());
         }
         Ok(())
     }
@@ -477,6 +482,7 @@ impl MixedRoom {
     // No entitlement to the private bay or a caller-provided pose is needed.
     pub(crate) fn logan_street(
         &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str,
+        config: crate::vehicle_state::VehicleConfig,
     ) -> Option<RigidBodyHandle> {
         if !self.race || self.manifest != POINT_LOMA_MANIFEST || self.halted
             || model != "brz" || w.active_map_id() != Some("binational_practice")
@@ -484,10 +490,11 @@ impl MixedRoom {
         {
             return None;
         }
-        self.street_departure(w, id, model, team, LOGAN_STREET)
+        self.street_departure(w, id, model, team, LOGAN_STREET, config)
     }
     fn street_departure(
         &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str, street: [f32; 4],
+        config: crate::vehicle_state::VehicleConfig,
     ) -> Option<RigidBodyHandle> {
         for car in w.vehicles.values() {
             let body = w.bodies.get(car.body)?;
@@ -501,7 +508,6 @@ impl MixedRoom {
         wanted.extend(race_pages(street[0], street[2], 0., 0.)?);
         if !self.ring.room_fits(&wanted, self.reserve) { return None; }
         self.swap(w, &wanted).ok()?;
-        let config = crate::vehicle_setup::config_for_vehicle(model)?;
         w.spawn_vehicle_at_site(id.into(), model, team, config, None, Some(street)).ok()
     }
 
@@ -1004,6 +1010,7 @@ mod tests {
             crate::weather::pavement::PAVEMENT_TAG,
         ).unwrap();
         crossing::install(&mut catalog, groups).unwrap();
+        street_ground::install(&mut catalog, groups).unwrap();
         room.swap(&mut w, &Keys::new()).unwrap();
         room.ring = MixedRing::new(catalog);
         room.ring.enable_free_drive();
@@ -1091,6 +1098,10 @@ mod tests {
         (dir, hex(&manifest), keys)
     }
 
+    fn stock_brz() -> crate::vehicle_state::VehicleConfig {
+        crate::vehicle_setup::config_for_vehicle("brz").unwrap()
+    }
+
     pub(crate) fn shoulder_room() -> (PhysicsWorld, MixedRoom) {
         let (dir, pin, _) = fixture_road(true, true);
         let (mut w, mut room) = open(&dir, &pin).unwrap();
@@ -1133,7 +1144,7 @@ mod tests {
     #[test]
     fn regional_low_speed_tread_meets_the_lip_before_the_ray() {
         let (mut w, mut room) = shoulder_room();
-        let h = room.street_departure(&mut w, "a", "brz", "red", [0., 1., 11.7, 0.]).unwrap();
+        let h = room.street_departure(&mut w, "a", "brz", "red", [0., 1., 11.7, 0.], stock_brz()).unwrap();
         let c = w.vehicles["a"].config;
         let gap = 0.1;
         let edge_z = (-3619800. - FRAME[1]) as f32;
@@ -1155,8 +1166,22 @@ mod tests {
 
     #[test]
     fn regional_brz_rolls_from_dirt_onto_a_raised_paved_edge() {
+        drive_onto_pavement(stock_brz());
+    }
+
+    #[test]
+    fn coast_trail_builds_cross_the_65_mm_dirt_to_pavement_step() {
+        for (spring, compression) in [(-2, -1), (0, 1)] {
+            let ride = json!({"height":2,"spring":spring,"compression":compression,
+                "rebound":1,"front":-1,"rear":-1,"tire_setup":{"compound":"all-terrain"}});
+            let config = crate::vehicle_tuning::regional_brz_config(Some(&ride)).unwrap();
+            drive_onto_pavement(config);
+        }
+    }
+
+    fn drive_onto_pavement(fit: crate::vehicle_state::VehicleConfig) {
         let (mut w, mut room) = shoulder_room();
-        let h = room.street_departure(&mut w, "a", "brz", "red", [0., 1., 11.7, 0.]).unwrap();
+        let h = room.street_departure(&mut w, "a", "brz", "red", [0., 1., 11.7, 0.], fit).unwrap();
         let config = w.vehicles["a"].config;
         assert_eq!(paved_wheels(&w, config, *w.bodies[h].position()), 0);
         let mut split = false;
@@ -1184,7 +1209,7 @@ mod tests {
     #[test]
     fn regional_corner_keeps_input_but_a_missing_axle_stays_guarded() {
         let (mut w, mut room) = shoulder_room();
-        let h = room.street_departure(&mut w, "a", "brz", "red", [5.5, 1.065, 23.8, 0.]).unwrap();
+        let h = room.street_departure(&mut w, "a", "brz", "red", [5.5, 1.065, 23.8, 0.], stock_brz()).unwrap();
         let c = w.vehicles["a"].config;
         let safe = *w.bodies[h].position();
         assert_eq!(paved_wheels(&w, c, safe), 4);
@@ -1218,13 +1243,13 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
         room.race = true;
         room.ring.enable_free_drive();
-        assert!(room.logan_street(&mut w, "a", "brz", "red").is_none(), "unrelated revision");
-        assert!(room.street_departure(&mut w, "a", "brz", "red", [4., 12., 250., 0.]).is_none());
+        assert!(room.logan_street(&mut w, "a", "brz", "red", stock_brz()).is_none(), "unrelated revision");
+        assert!(room.street_departure(&mut w, "a", "brz", "red", [4., 12., 250., 0.], stock_brz()).is_none());
         let street = [4., 1., 250., -std::f32::consts::FRAC_PI_2];
-        let a = room.street_departure(&mut w, "a", "brz", "red", street).unwrap();
+        let a = room.street_departure(&mut w, "a", "brz", "red", street, stock_brz()).unwrap();
         let before = *w.bodies[a].translation();
-        assert!(room.street_departure(&mut w, "b", "brz", "blue", street).is_none());
-        let b = room.street_departure(&mut w, "b", "brz", "blue", [4., 1., 325., 0.]).unwrap();
+        assert!(room.street_departure(&mut w, "b", "brz", "blue", street, stock_brz()).is_none());
+        let b = room.street_departure(&mut w, "b", "brz", "blue", [4., 1., 325., 0.], stock_brz()).unwrap();
         assert_eq!(*w.bodies[a].translation(), before);
         assert_ne!(a, b);
         assert!((w.bodies[a].rotation() * Vector::z()).x < -0.99);

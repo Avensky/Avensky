@@ -39,3 +39,19 @@ test("a higher road covers lower markings only across its own deck, regardless o
     assert.ok(red(300,120)>210);
   }
 });
+
+test("The software road camera skips hidden plant faces in mixed batches",async()=>{
+  const {plantRecorder}=await import("../src/world/palmPlacements.ts");
+  const base=band(2,-30,30,-25,60,0);
+  const points=[],plants=plantRecorder(new Map([[4,points]]));
+  const rect=x=>points.push(x-2,.03,-25,x+2,.03,-25,x+2,.03,60,x-2,.03,-25,x+2,.03,60,x-2,.03,60);
+  plants.draw("palm",[0,0,0],()=>rect(0));
+  rect(10);
+  const geometry=new BufferGeometry();
+  geometry.setAttribute("position",new Float32BufferAttribute(points,3));
+  plants.tag(4,geometry);
+  const red=raster([base,{geometry,layer:4}]);
+  assert.ok(red(300,245)<100);
+  assert.equal(geometry.drawRange.count,6);
+  assert.ok(Array.from({length:600},(_,x)=>red(x,245)).some(v=>v>210));
+});

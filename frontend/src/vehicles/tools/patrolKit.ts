@@ -71,7 +71,7 @@ function doorPrint(unit: string) {
   return map;
 }
 
-function fitBar(root: Object3D, feet: number, roof: number, z: number) {
+export function fitPatrolLightbar(root: Object3D, feet: number, roof: number, z: number) {
   const frame = new Group();
   frame.name = "Patrol lightbar";
   const deck = roof + .054;
@@ -127,7 +127,7 @@ export function mountPatrolKit(root:Object3D, id:string, customPaint=false) {
   if (!print) return;
   // In game the player registration is owned by the vehicle, independent of kit swaps.
   const plate=root.getObjectByName("custom-rear-plate") ? undefined : mountLicensePlate(root,id,{});
-  const bar=fitBar(root,fit.feet,fit.roof,fit.z);
+  const bar=fitPatrolLightbar(root,fit.feet,fit.roof,fit.z);
   const reset: (()=>void)[] = [];
   for(const panel of panels){
     const door=fit.doors.includes(panel.name);

@@ -1,3 +1,4 @@
+import { createAe86Lighting } from "../../vehicles/tools/ae86Lighting";
 import { Ae86Exterior } from "../../vehicles/Ae86Exterior";
 import { CoastExterior } from "../../vehicles/CoastExterior";
 import { useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
@@ -131,6 +132,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   diagnostics?: boolean;
 }) {
   const station = GARAGE_STATIONS[model];
+  const ae86Lights = useMemo(() => model === "ae86" && diagnostics && garageOpen
+    ? createAe86Lighting() : undefined, [model, diagnostics, garageOpen]);
   const revealRoot = useRef<Group>(null);
   const revealProgress = useRef(0);
   const [materializing, setMaterializing] = useState(summon);
@@ -355,6 +358,16 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     }
   }, [rimPreview, prepared, rig, model, invalidate]);
 
+  // Install the base coat before a temporary wrap captures its shader callbacks.
+  // A rig can remount with the stripe preview already active.
+  useLayoutEffect(() => {
+    if (!rig) return;
+    const appearance = savedAppearance ?? FACTORY_APPEARANCE;
+    applyShowroomPaint(prepared.root, model, "factory", appearance.body === "factory" ? undefined : appearance.body);
+    applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);
+    invalidate();
+  }, [prepared, model, savedAppearance, invalidate, rig]);
+
   const wrapBinding = useRef<ReturnType<typeof bindGarageWrap>>(null);
   useLayoutEffect(()=>{
     if (!showWrap || !rig) return;
@@ -418,13 +431,6 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     prepared.headlightGlass.apply(garageOpen ? lensStyle : "factory");
     invalidate();
   }, [prepared, garageOpen, lensStyle, invalidate]);
-  useLayoutEffect(() => {
-    if (!rig) return;
-    const appearance = savedAppearance ?? FACTORY_APPEARANCE;
-    applyShowroomPaint(prepared.root, model, "factory", appearance.body === "factory" ? undefined : appearance.body);
-    applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);
-    invalidate();
-  }, [prepared, model, savedAppearance, invalidate, rig]);
   useLayoutEffect(() => useVehicleStudioStore.subscribe((next, prev) => {
     if (next.parts !== prev.parts || next.marineLights !== prev.marineLights) invalidate();
   }), [invalidate]);
@@ -612,7 +618,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
             <pointLight color={inspectEngine||inspectView==="Rims"?"#f5f8ff":"#fff0dc"} {...inspectionLamp} decay={2}/>}
           {/* Keep the prepared car alive while omitting its meshes from scene traversal. */}
           {active && <primitive object={prepared.root} dispose={null} />}
-          {active && model === "ae86" && !showroomPath && <Ae86Exterior studio={garageOpen || garageCameraAnchors} stock={prepared.root} style={studioAppearance}/>}
+          {active && model === "ae86" && !showroomPath && <Ae86Exterior lighting={ae86Lights} studio={garageOpen || garageCameraAnchors} stock={prepared.root} style={studioAppearance}/>}
           {active && model === "brz" && !showroomPath &&
             <CoastExterior garage studio={garageOpen} stock={prepared.root} style={studioAppearance} hinges={partRig}
               floor={measurements.support.min.y} inside={() => {
@@ -624,7 +630,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
 
           {active && <VehicleDragVolume bounds={measurements.bounds} />}
           {showPatrolLights && <PatrolRunningLights model={model} />}
-          {active && diagnostics && garageOpen && vehicleSystems(model) === "road" && <GarageVehicleDiagnosticsScene vehicle={model} popup={popup} trunk={lampTrunk} />}
+          {active && diagnostics && garageOpen && vehicleSystems(model) === "road" && <GarageVehicleDiagnosticsScene vehicle={model} ae86Lights={ae86Lights} popup={popup} trunk={lampTrunk} />}
         </group>
       </group>
       {active && revealActive && <GarageMaterialization subject="vehicle" progress={revealProgress}

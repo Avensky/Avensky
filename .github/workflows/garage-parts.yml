@@ -13,6 +13,18 @@ on:
       - "frontend/src/controls/GameController.ts"
       - "frontend/src/game/preview/PreviewTurntable.tsx"
       - "frontend/src/game/preview/VehiclePreview.tsx"
+      - "frontend/src/game/preview/GarageDeviceActor.tsx"
+      - "frontend/src/game/preview/GarageFleetHologram.tsx"
+      - "frontend/src/game/preview/RosterGaragePreview.tsx"
+      - "frontend/src/game/preview/garageDeviceSession.ts"
+      - "frontend/src/game/characters/GarageDevicePerformance.tsx"
+      - "frontend/src/game/characters/GarageDriver.tsx"
+      - "frontend/src/game/characters/garageDevice*.ts"
+      - "frontend/tests/garage-device-motion.test.mjs"
+      - "frontend/tests/garage-parking-drive.test.mjs"
+      - "frontend/src/game/preview/garageParking*.ts"
+      - "frontend/src/game/preview/garageProjection.ts"
+      - "frontend/src/game/alpha/worldEntryLoading.ts"
       - "frontend/src/game/preview/rosterStickControls.ts"
       - "frontend/src/game/heroes/HoldMainButton.tsx"
       - "frontend/tests/team-controller-navigation.test.mjs"
@@ -38,6 +50,7 @@ on:
       - "frontend/tests/fixtures/headlight-toggle.html"
       - "frontend/tests/normalized-fleet.test.mjs"
       - "frontend/tests/workshop-wheels.test.mjs"
+      - "frontend/tests/workshop-families.test.mjs"
       - "frontend/tests/sierra-geometry.test.mjs"
       - "frontend/tests/sierra-fleet-cab.test.mjs"
       - "frontend/src/vehicles/cosmetics/sierraCab.ts"
@@ -61,6 +74,11 @@ on:
       - "frontend/src/vehicles/CoastExterior.tsx"
       - "frontend/src/vehicles/coastInstalled.ts"
       - "frontend/src/vehicles/tools/*.ts"
+      - "frontend/src/vehicles/Brz.tsx"
+      - "frontend/src/vehicles/cosmetics/garageRims.ts"
+      - "frontend/tests/brz-rim-finish.test.mjs"
+      - "frontend/tests/factory-alloy-finish.test.mjs"
+      - "frontend/tests/utility-alloy-finish.test.mjs"
       - "frontend/src/game/preview/garagePointLights.ts"
       - "frontend/src/game/preview/workshopFraming.ts"
       - "frontend/src/game/heroes/normalizedFleet.ts"
@@ -170,7 +188,11 @@ jobs:
           node --test --test-concurrency=2 tests/vehicle-browse-ui.test.mjs tests/vehicle-preview-zoom.test.mjs \
             tests/garage-drive-admission.test.mjs tests/garage-save-routing.test.mjs tests/workshop-families.test.mjs \
             tests/hero-hold-ui.test.mjs tests/hero-abilities.test.mjs \
-            tests/team-controller-navigation.test.mjs tests/fitting-orbit-pointer.test.mjs
+            tests/team-controller-navigation.test.mjs tests/fitting-orbit-pointer.test.mjs \
+            tests/garage-device-motion.test.mjs
+      - name: Verify physical garage exit and walking
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/garage-parking-drive.test.mjs
   verify-parts:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -223,7 +245,7 @@ jobs:
         env:
           REQUIRE_GARAGE_GLB: "1"
         run: |
-          node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garage-rims.test.mjs \
+          node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garage-rims.test.mjs tests/brz-rim-finish.test.mjs tests/factory-alloy-finish.test.mjs tests/utility-alloy-finish.test.mjs \
             tests/garage-wheel-axes.test.mjs tests/garage-packed-wheels.test.mjs
       - name: Verify fleet, camera, clearance and rendering budgets
         working-directory: frontend
@@ -232,7 +254,7 @@ jobs:
         run: |
           set -o pipefail
           node --test --test-concurrency=1 tests/normalized-fleet.test.mjs tests/trial-surfaces.test.mjs tests/garage-bay-travel.test.mjs tests/naval-marina-fleet.test.mjs
-          node --test --test-concurrency=1 tests/workshop-wheels.test.mjs tests/work-truck-hubs.test.mjs tests/palm-fleet-practice.test.mjs tests/pickup-*.test.mjs
+          node --test --test-concurrency=1 tests/workshop-wheels.test.mjs tests/work-truck-hubs.test.mjs tests/baja-wheels.test.mjs tests/palm-fleet-practice.test.mjs tests/pickup-*.test.mjs
           node --test tests/road-hub-marks.test.mjs tests/fleet-sidewalls.test.mjs tests/palomar-rims.test.mjs tests/rally-finish.test.mjs tests/model3-wheel-marks.test.mjs tests/granvia-marks.test.mjs tests/fortuner-marks.test.mjs
           node scripts/audit-wheel-clearance.mjs
           node scripts/benchmark-fitted-wheels.mjs --check | tee wheel-cost.txt
@@ -304,7 +326,7 @@ jobs:
       - name: Verify road damage, panel paint and account round trips
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml -- \
-            regional_work_fleet trucks_stay_upright_over_one_sided_bumps \
+            regional_work_fleet regional_bus_riders_change_pose_in_motion_and_return_to_parked_car trucks_stay_upright_over_one_sided_bumps \
             coast_ vehicle_tuning:: powertrain::thermal_recovery_tests:: staging_test_vehicles_accelerate marina_accepts_ground_fleet road_hulls:: road_damage:: roadside:: rollover:: rescue::tests::righting a_scraping_chassis actual_front_guard_survives drift_pad_streamed_sr905 road_hull_recovery road_part authored_bays_service sandbox_service rapier_wall_impact \
             bottomed_road_fleet road_trial_floors garage_matches_resolved_chassis marina_forklift impact_guard_still_settles vehicle_changes_keep_owner every_config_spawns \
             staging_shelter_island_rib_casts_off_and_returns_to_supported_road staging_regional_road_trials \
