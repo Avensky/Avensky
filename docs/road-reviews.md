@@ -21,7 +21,32 @@ Run `node frontend/build-palm-blocks.mjs --check` from the repository root with 
 
 Use `intersectionMedians` in `worldBuilder/roads/intersectionMedian.ts` for a divided approach with enough room for a raised bed. Supply longitudinal bounds, junction openings with crosswalk clearance, a pair of lateral limits and a pavement height sampler in metres. Use `pocketFactor` for the approaching paint and the bed edge together. The tool merges overlapping openings and rounds the remaining ends. `plantingSites` reserves sight lines and keeps trunks in wide sections. Palm is the first adapter. A painted centre line on a narrow street needs no bed.
 
-Compare [the left-turn divider at 11th](https://staging.avensky.com/?ib-loop-check#palm-pocket) with [the wider planted median](https://staging.avensky.com/?ib-loop-check#palm-median). On the regular 3+3 section the 6.08 m bed curves down to a bare 0.75 m concrete divider, taken from Saturn. The 3.55 m auxiliary lane opens 47 m from the center with a 13 m taper. At 11th this leaves 21.5 m of queue before the stop line. The entire taper stays free of planting. A panel flag drives both the visible concrete and native firm surface. At Thermal and 16th only westbound has a receiving street for a left turn. The crossing remains open, with no eastbound left or U-turn arrow inferred. Preserve Saturn’s separately fitted double left and the beach fork.
+Compare [the left-turn divider at 11th](https://staging.avensky.com/?ib-loop-check#palm-pocket) with [the wider planted median](https://staging.avensky.com/?ib-loop-check#palm-median). On the regular 3+3 section the 6.08 m bed curves down to a bare 0.75 m concrete divider, taken from Saturn. The ordinary 3.55 m auxiliary lane opens 47 m from the center with a 13 m taper. Westbound at 11th this leaves 21.5 m of queue before the stop line. The entire taper stays free of planting. A panel flag drives both the visible concrete and native firm surface. At 16th only westbound has a left pocket. Preserve Saturn’s separately fitted double left and the beach fork.
+
+### Early left turns between 13th and 9th
+
+[Inspect the three early lefts](https://staging.avensky.com/?ib-loop-check#palm-early-lefts)
+from above or select **Approach** to look along the turn lane. Portrait puts
+the direction of travel up. Landscape keeps north up in the overhead view.
+The preview uses the game road after sign-in without connecting a player.
+
+| Palm approach | Turn onto | Start before junction center | Taper |
+| --- | --- | ---: | ---: |
+| Westbound | 12th St south | 76 m | 32 m |
+| Eastbound | 11th St north | 58.5 m | 26 m |
+| Westbound | 10th St south | 58.5 m | 26 m |
+
+The aerials identify the approaches. Lengths are gameplay estimates.
+Set the approach direction, reach and taper with `earlyLeft` in the
+intersection builder. Use `palmAccess.ts` for Palm's street list. The
+builder checks the receiving arm and limits opposing pockets to their
+share of a block. Between 10th and 11th the two tapers meet at the
+full-width center of one raised island. Dashed white entries become
+solid beside each queue. Keep the ordinary westbound bay at 11th.
+
+The three BRZ guides begin 10 m ahead of the entry in the inside through
+lane. Regenerate the median and turn guides together. Check both tire
+tracks on the open pavement and the rounded nose alongside them.
 
 ### Palm from 16th to Saturn
 

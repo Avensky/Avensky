@@ -395,11 +395,44 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
             probes.push((p, material));
         }
     }
-    // Both turn dividers, the new departure and the return to planting.
+    // Use the actual crowned Palm deck beneath these islands. A missing
+    // median alone cannot prove there is drivable pavement in the pocket.
+    let sections = &super::west::plan().sections;
+    // Westbound to 12th and 10th, eastbound to 11th. Probe the wide
+    // end, midpoint and narrow end of each taper, then the queue.
+    for (junction, dir, reach, taper) in [
+        (5126., -1., 76., 32.),
+        (4895., 1., 58.5, 26.),
+        (4778., -1., 58.5, 26.),
+    ] {
+        for (distance, width) in [
+            (reach - 0.5, 6.08),
+            (reach - taper * 0.5, 3.415),
+            (reach - taper, 0.75),
+            (24., 0.75),
+        ] {
+            let x = junction - dir * distance;
+            let [_, h, center, .., fall] = at(sections, x).unwrap();
+            let [_, a, n, b, s] = access.medians.beds.iter().find_map(|bed| at(bed, x)).unwrap();
+            assert!((s - n - width).abs() < 0.02, "divider width at {x}");
+            let y = (a + b) * 0.5;
+            assert!(y > h + 0.09, "missing raised curb at {x}");
+            probes.push(([x, y, (n + s) * 0.5], Surface::Firm as u128));
+            if width == 0.75 {
+                // The full lane is 3.55 m wide inside the 3.30 m
+                // through-lane boundary. Check both wheel tracks.
+                for track in [-0.85, 0.85] {
+                    let z = center + dir * (3.30 - 3.55 / 2. + track);
+                    probes.push(([x, h - (z - center).abs() * fall, z], PAVEMENT_TAG));
+                }
+            }
+        }
+    }
+    // The ordinary 11th westbound bay and planted returns stay intact.
     for (x, surface) in [
         (4919., Surface::Firm),
-        (4871., Surface::Firm),
         (4955., Surface::Dirt),
+        (5208., Surface::Dirt),
         (5420., Surface::Firm),
         (5918., Surface::Firm),
         (5790., Surface::Dirt),
@@ -427,8 +460,15 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
     }
     access.install(&mut catalog, groups, PAVEMENT_TAG).unwrap();
     for &(point, _) in &probes[..4] {
-        assert!(catalog.street_stop(point).is_none());
+        assert!(catalog.street_stop(point).is_none(), "unexpected street stop near {point:?}");
     }
+    // The sidewalk access check above requires an isolated street index.
+    // Add the crowned wheel surface only for the contact queries below,
+    // clipped as pavement without registering a second road or trail.
+    let mut road = Faces::new();
+    let block = sections.partition_point(|r| r[0] < 4778.)..sections.partition_point(|r| r[0] > 5220.);
+    super::avenue(&mut road, &sections[block], None, &[]);
+    catalog.add_trail_surface(&road, groups, PAVEMENT_TAG, false).unwrap();
     let mut ring = MixedRing::new(catalog);
     let mut scene = Scene {
         colliders: &mut ColliderSet::new(),
@@ -455,7 +495,7 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
             )
             .unwrap();
         assert!((t - 0.5).abs() < 0.003, "height mismatch at {x} {z}");
-        assert_eq!(scene.colliders[h].user_data, material);
+        assert_eq!(scene.colliders[h].user_data, material, "wrong material at {x} {z}");
         assert!(!ring.trail_hit(h));
     }
 }
