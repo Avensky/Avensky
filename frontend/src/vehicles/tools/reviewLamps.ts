@@ -1,3 +1,4 @@
+import { measurePalomarLamps } from "./palomarLamps.ts";
 import { hasPickupOptics, measurePickupOptics } from "./pickupRoadOptics.ts";
 import { miataFitId } from "../miataBase.ts";
 import { streetPickup } from "../cosmetics/streetParts.ts";
@@ -17,6 +18,8 @@ type Part = [slot: string, vertices: number, indices: number, role: 1 | 4 | 5,
 // Projector centers in the same tire-floor frame as the measured overlays.
 // Keep these separate from the baked fleet profiles to avoid double lenses.
 export const reviewBeamMounts = new Map<string, number[][]>([
+  // The low beams sit behind the front covers and outside the high pair.
+  ["review-bmw-m3-e46-gtr-2005", [[-.577, .596, 1.944], [.577, .596, 1.944]]],
   ["stage-nissan-gt-r-black-edition", [[-.739, .725, 1.921], [.739, .725, 1.921]]],
   // The centre projector, 10 mm ahead of the exterior lens at its axis.
   ["stage-supra-1998", [[-.430, .463, 1.711], [.444, .463, 1.711]]],
@@ -313,6 +316,7 @@ function fordStopCells(mesh: Mesh, matrix: Matrix4) {
 
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
+  if (id === "review-bmw-m3-e46-gtr-2005") return measurePalomarLamps(root);
   if (hasPickupOptics(id)) return measurePickupOptics(id, root);
   if (isGrKit(id)) return measureGrKit(id, root);
   if (hasStockProjectors(id)) return measureStockProjectors(id, root);
@@ -463,7 +467,7 @@ export function hasLampPlan(id: string, root: Object3D) {
     });
     return recognized;
   }
-  return hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
+  return id === "review-bmw-m3-e46-gtr-2005" || hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
 }
 
 // Return only aggregate counts to the signed-in staging comparison.
