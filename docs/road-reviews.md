@@ -204,6 +204,17 @@ three arrows at the terminal. From the driver's left, the movements are left acr
 straight to Hollister and right onto westbound Coronado Avenue. The bridge carries the eastbound movement to Outer Road. Signals are static.
 At the [north crossing](https://staging.avensky.com/?ib-loop-check#palm-hollisterwalk)
 check the separate ramp crossings and refuge. The west zebra meets both sidewalk ramps.
+At [Hollister](https://staging.avensky.com/?ib-loop-check#palm-coronadoterminal)
+check that both south corners follow the pavement, end before the signal bases
+and leave the south arm open. The northwest walk turns beside the ramp.
+The northeast refuge keeps the two marked crossings connected.
+
+For a branch that ends in open ground, set `roundWalkAt` to its first or
+last station in metres. The builder rounds only the exposed tips, preserving
+the original boundary. An adjoining sidewalk takes precedence at a shared
+corner. Check the four branch ends at [Green Bay](https://staging.avensky.com/?ib-loop-check#palm-greenbay)
+and [Nestor](https://staging.avensky.com/?ib-loop-check#palm-nestor).
+Keep driveway cuts and crosswalk landings clear of end caps.
 
 Review the [bridge](https://staging.avensky.com/?ib-loop-check#palm-coronadoover),
 [westbound entrance](https://staging.avensky.com/?ib-loop-check#palm-coronadowest)

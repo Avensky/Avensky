@@ -70,13 +70,13 @@ if(arg==="--turns") {
   const folder=check?fileURLToPath(new URL("../avenlab-server/src/world/",import.meta.url)):resolve(arg);
   const west=buildPalmWest(crossing.stations[0]);
   const streets=buildPalmStreets(west);
-  const {paint,lamps,arrowGroups,walks,curbs,...palmExit4}=buildPalmExit4(crossing,streets);
+  const {paint,lamps,arrowGroups,walks,walkEnds,curbs,...palmExit4}=buildPalmExit4(crossing,streets);
   const blocks={
     palmStation:buildPalmStation(crossing),
     palmBenches:buildTrolleyStop().benches,
     palmStreets:streets,
     palmExit4,
-    palmExit4Paint:{paint,lamps,arrowGroups,walks,curbs},
+    palmExit4Paint:{paint,lamps,arrowGroups,walks,walkEnds,curbs},
     palmWest:west,
     palmMedians:buildPalmMedians(west),
     palmWalks:buildPalmWalks(west,crossing,loop,streets),

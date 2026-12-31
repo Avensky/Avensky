@@ -20,6 +20,7 @@ type Street = {
   openings:Row[];
   centerLane?:CenterLane;
   queue?:typeof saturnQueue;
+  roundWalkAt?:number;
 };
 const round=(n:number)=>Math.round(n*10000)/10000;
 const point=(s:number,c:number,y:number,w:number,fall=.013)=>[s,c,y,w,fall];
@@ -241,8 +242,11 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
       const a=(8-i)*Math.PI/24;
       return point(z-w-10-17*Math.sin(a),north-17*(1-Math.cos(a)),h,northHalf/Math.cos(a),.002);
     });
-    street(roads,name+" access",2,signal?[...curve,point(z-w-10,north,h,northHalf,0),entry]:
+    const approach=street(roads,name+" access",2,signal?[...curve,point(z-w-10,north,h,northHalf,0),entry]:
       [point(z-w-33,north,h-.07,4.25),point(z-w-9,north,h,4.25,0),entry]);
+    // Only the remote ends of these two branches terminate in open land.
+    side.roundWalkAt=endZ;
+    approach.roundWalkAt=approach.rows[0][0];
     return side;
   }
   const [greenBay,nestor]=band.sites.map(access);
