@@ -67,3 +67,24 @@ live gameplay admission are part of E01.
 
 Focused local command: `node --test frontend/tests/emergency-equipment.test.mjs`.
 The separate CI workflow also runs the existing siren and patrol-kit tests.
+
+## E02 — Pinned roof contact checks
+The headless geometry gate decodes the exact private catalog donor vertex/index
+buffers and raycasts the actual preview component footprint (9 samples per pad,
+65 across the lower housing). A missing hit, pad floating more than 2 mm, pad
+embed greater than 25 mm or housing clearance under 8 mm fails the gate.
+It does not assess texture quality, material appearance, unsampled surfaces,
+dynamic collisions, or door/camera clearance.
+
+| Private donor | Anchor height | Pad embed range | Minimum sampled housing clearance |
+| --- | --- | --- | --- |
+| Camry XV70 | 1.405 m (unchanged) | 1.53–14.28 mm | 17.11 mm |
+| Fortuner Sigma4 | 1.740 m (7 mm below legacy) | 0.50–12.28 mm | 25.56 mm |
+
+Both have 18/18 pad hits and 65/65 housing hits. Only the preview's Fortuner
+socket changes; active patrol kits and the ambulance stay unchanged.
+Run privately with `AVENSKY_CAMRY_GLB=/private/camry.glb AVENSKY_SIGMA4_GLB=/private/fortuner.glb node --test frontend/tests/emergency-equipment-roof-fit.test.mjs`.
+Without private assets the synthetic seated/floating/penetrating cases still
+run in CI; donor-specific tests explicitly skip. Donor files never enter Git.
+Visual/day-night and dynamic clearance, server ownership and live installation
+remain release gates.

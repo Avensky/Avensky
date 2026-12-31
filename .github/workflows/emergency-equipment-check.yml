@@ -4,6 +4,9 @@ on:
     paths:
       - 'frontend/src/vehicles/equipment/**'
       - 'frontend/tests/emergency-equipment.test.mjs'
+      - 'frontend/tests/emergency-equipment-roof-fit.test.mjs'
+      - 'frontend/scripts/measure-emergency-roof-fit.mjs'
+      - 'frontend/scripts/load-vehicle-geometry.mjs'
       - 'frontend/src/vehicles/emergency/emergencySignals.ts'
       - 'frontend/src/vehicles/tools/patrolKit.ts'
       - 'frontend/scripts/pending-fleet.json'
@@ -27,4 +30,4 @@ jobs:
       - run: npm ci --prefix frontend --no-audit --no-fund
       - working-directory: frontend
         run: npx --no-install tsc --noEmit --allowImportingTsExtensions --module nodenext --moduleResolution nodenext --target es2022 --strict --skipLibCheck src/vehicles/equipment/*.ts
-      - run: node --test frontend/tests/emergency-equipment.test.mjs frontend/tests/emergency-siren.test.mjs frontend/tests/patrol-kit.test.mjs
+      - run: node --test frontend/tests/emergency-equipment.test.mjs frontend/tests/emergency-equipment-roof-fit.test.mjs frontend/tests/emergency-siren.test.mjs frontend/tests/patrol-kit.test.mjs

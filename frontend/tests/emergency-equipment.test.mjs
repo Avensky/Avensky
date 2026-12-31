@@ -36,7 +36,8 @@ test("the two preview pilots are pinned to existing catalog bytes and surveyed p
   for(const survey of patrolEquipmentPilots){
     const row=source.find(r=>r.id===survey.vehicleId), legacy=patrolKits.get(survey.vehicleId);
     assert.equal(survey.assetSha256,row.sha256);
-    assert.deepEqual(survey.sockets[0].origin,[0,legacy.roof,legacy.z]);
+    const reviewedRoof=survey.vehicleId==="review-fortuner-sigma4"?1.740:legacy.roof;
+    assert.deepEqual(survey.sockets[0].origin,[0,reviewedRoof,legacy.z]);
     assert.equal(survey.sockets[0].feet,legacy.feet);
     const root=new Group(), result=mounted(root,survey,[select("led-patrol-bar","roof-main")]);
     assert.ok(result.ok);verifyBounds(result.group.children[0],emergencyEquipment["led-patrol-bar"],survey.sockets[0]);
