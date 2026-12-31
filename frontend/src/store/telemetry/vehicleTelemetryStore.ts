@@ -1,3 +1,4 @@
+import { recordReserve } from "../../vehicles/nitrousInventory.ts";
 import { create } from "zustand";
 import { VehicleFlags, hasFlag } from "../input/protocol/inputMasks";
 import {
@@ -231,6 +232,7 @@ export function updateVehicleTelemetry(now = performance.now()) {
     now,
     config,
   );
+  if (data.signal === "live") recordReserve(data.vehicleId, data.boostFraction);
   const session = network.connected && me ? `${network.playerId}:${me.room_id}:${me.vehicle_id}` : '';
   const instrumentPower = instrumentContinuity(session, data, network.snapshot?.received_at_ms, now);
   // Keep the key present so the primitive-diff sampler also notices expiry.

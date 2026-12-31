@@ -10,6 +10,15 @@ These are implementation instructions for future work, not a claim that the desc
 
 ## Continuous geographic world
 
+The [December 13 owner checkpoint](world-builder/single-world-staging.md) binds
+current production-directed work to the existing San Diego–Baja world with
+Barrio Logan. Local authoring copies are proposed updates. Final acceptance
+must identify the actual staging room and effective saved document as well as
+the deployed source; a compiled map or model inspector alone cannot establish
+what an existing saved room is running. Freeway connectivity and elevation
+continuity precede new railroad expansion. The proposed Logan house/garage is
+part of this same geography, not a new world or an assigned spawn.
+
 The [Infinite City streaming contract](world-builder/infinite-world-streaming.md),
 reaffirmed by the owner on December 13, governs the single San Diego–Baja world.
 Total authored content is separate from per-sector admission and the active

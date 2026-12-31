@@ -1,6 +1,9 @@
+import { validEmergencyReading } from "../vehicles/emergency/emergencySnapshot";
+import { validWorkPose } from "./workSnapshot";
 import { readRegionalSignals } from "../worldBuilder/roads/regionalSignals";
 import { applyRegionalLand, validRegionalAdmission } from "./regionalLand";
 import { validSmallCraftFields } from "./smallCraftSnapshot";
+import { validBusFields } from "./busSnapshot";
 import { receiveGround } from "../world/softGround";
 import { ridePayload } from "./rideSetup";
 import { installGarageSpecs } from "./garageSpecs";
@@ -13,6 +16,7 @@ import { resetUri } from "../game/hub/uriPrologueStore";
 import { receiveCareerTrial } from "../game/hub/careerJobsModel";
 import { receiveTeamRace } from "../game/hub/teamRaceModel";
 import {SnapshotDecoder} from './snapshotDecoder';
+import {isHoodReading, isRoadPartMask} from './compactSnapshot';
 import {isDriverAppearance} from '../game/characters/driverAppearance';
 import {SnapshotDelivery, type SnapshotReceipt} from './snapshotDelivery';
 import { clearPendingDashboardReceipt, rememberPendingDashboardReceipt } from "../store/telemetry/pendingDashboardReceipt";
@@ -63,6 +67,11 @@ const snapshotDelivery = new SnapshotDelivery<PhysicsSnapshot>(publishSnapshot, 
   request: callback => window.requestAnimationFrame(callback),
   cancel: handle => window.cancelAnimationFrame(handle),
 });
+
+/** The socket's own rAF remains the fallback for paused or absent canvases. */
+export function publishSnapshotForRender() {
+  snapshotDelivery.flush();
+}
 
 // Preserve only an already-deployed session; authentication and world permissions
 // are rechecked by the server. Explicit leave/menu navigation cancels recovery.
@@ -441,8 +450,11 @@ function pauseEntry(issue: EntryIssue) {
 
 /** Explicit retry also releases a live transport stuck waiting for its profile. */
 export function retryEntryConnection() {
+  // Capture the reason before teardown resets social state. This intent belongs
+  // to one user gesture, never to a background retry or a later tab load.
+  const takeOver = useSocialStore.getState().entryIssue?.kind === "other-tab";
   disconnectRustServer();
-  connectRustServer();
+  openRustConnection(takeOver);
 }
 
 function finiteTuple(value: unknown, length: number): boolean {
@@ -460,7 +472,7 @@ function finiteTuple(value: unknown, length: number): boolean {
 function isSnapshot(value: unknown): value is PhysicsSnapshot {
   if (!value || typeof value !== "object") return false;
   const snap = value as PhysicsSnapshot;
-  const kayakGuests = new Set<string>();
+  const passengerIds = new Set<string>();
   return (
     Number.isSafeInteger(snap.tick) &&
     snap.tick >= 0 &&
@@ -472,7 +484,9 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
         finiteTuple(entity.position, 3) &&
         finiteTuple(entity.rotation, 4) &&
         (entity.driver == null || isDriverAppearance(entity.driver)) &&
-        validSmallCraftFields(entity, kayakGuests) &&
+        (entity.health?.road_parts === undefined || isRoadPartMask(entity.health.road_parts)) &&
+        (entity.health?.hood === undefined || isHoodReading(entity.health.hood, entity.health.road_parts)) &&
+        validEmergencyReading(entity,snap.tick) && validWorkPose(entity) && validSmallCraftFields(entity, passengerIds) && validBusFields(entity, passengerIds) &&
         (entity.wheels === undefined ||
           (Array.isArray(entity.wheels) &&
             entity.wheels.every(
@@ -492,6 +506,10 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
 }
 
 export function connectRustServer(): WebSocket {
+  return openRustConnection(false);
+}
+
+function openRustConnection(takeOver: boolean): WebSocket {
   reconnectEnabled = true;
   if (
     socket &&
@@ -505,7 +523,11 @@ export function connectRustServer(): WebSocket {
   const decoder = new SnapshotDecoder();
   const url = getRustWsUrl();
   const usesStagingPortal = url === STAGING_PORTAL_SOCKET && window.location.origin === STAGING_PORTAL_ORIGIN;
-  const connection = new WebSocket(url);
+  // Keep the staging verifier's route unchanged. Only the explicit handoff
+  // negotiates a subprotocol and requires the game to acknowledge it.
+  const connection = usesStagingPortal && takeOver
+    ? new WebSocket(url, "avensky-reconnect-v1")
+    : new WebSocket(url);
   socket = connection;
   let pendingResult: unknown;
   // Old callbacks cannot clear or close the replacement session.

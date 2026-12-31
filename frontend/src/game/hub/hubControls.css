@@ -98,10 +98,14 @@
   right: 0;
   bottom: calc(100% + .4rem);
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: .4rem;
   min-height: 44px;
   pointer-events: none;
 }
+.hub-hood-actions { display: flex; gap: .4rem; width: max-content; max-width: min(15rem, 100vw - 2rem); }
+.hub-hood-actions button:first-child { border-color: #ecc27a; }
 .hub-comms-slot [data-comms-launcher] { min-width: 96px; }
 .hub-actions button:focus-visible { outline: 2px solid #ecc27a; outline-offset: 3px; }
 .hub-actions .hub-interact-action { max-width: 14.5rem; }

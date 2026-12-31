@@ -31,6 +31,11 @@ existing pipelines.
 Track implementation in [issue #622](https://github.com/Avensky/Avensky/issues/622)
 and the [current checkpoint](infinite-world-streaming-checkpoint.json).
 The initial World Core successor to merged #520 is `pipeline/world-core-streaming`.
+The [single-world staging checkpoint](single-world-staging.md) adds the owner's
+road-first geography order and review workflow. IW0 shipped in #624; consult
+current main and the current IW1 PR (#626 at that checkpoint) rather than
+repeating the historical IW0 claim or interpreting its pre-integration receipt
+as a new blocker. Native fixtures remain separate from installed-world acceptance.
 
 ## Verified starting point and the limits we are measuring
 

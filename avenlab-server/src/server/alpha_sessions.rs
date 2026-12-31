@@ -8,6 +8,8 @@ use crate::alpha::{
 };
 use std::collections::HashSet;
 
+const HAIRCUT_AVB: u64 = 50;
+
 impl Server {
     pub(super) async fn check_alpha_admission(
         &self,
@@ -370,10 +372,42 @@ impl Server {
                 let hero=value["hero"].as_str().ok_or("Choose a hero.")?;
                 let selected=policy::hero(hero)?;
                 let appearance: crate::alpha::appearance::HeroAppearance=serde_json::from_value(value["appearance"].clone()).map_err(|_|"Invalid appearance payload.")?;
-                let previous=self.data.lock().await.clone();
                 let mut data=self.data.lock().await;
+                let profile = data.profile(&actor)?;
+                // Old clients can still save a single unambiguous career. Never
+                // let a delayed request follow a switch to another character.
+                match value.get("character_slot_id") {
+                    Some(slot) if slot.as_str().is_none() || slot.as_str() != profile.active_character.as_deref() =>
+                        return Err("Reopen this character's garage before saving.".into()),
+                    None if profile.characters.len() > 1 || profile.next_character_id.is_some()
+                        || profile.active_character.as_ref().is_some_and(|slot| slot != &profile.id) =>
+                        return Err("Update your garage to select a character before saving.".into()),
+                    _ => {}
+                }
+                if value.get("cosmetics_revision").is_some_and(|v| v.as_u64() != Some(profile.progression.cosmetics_revision)) {
+                    return Err("Your appearance changed. Review this build again.".into());
+                }
+                if (self.player_accounts_enabled() || profile.account.is_some())
+                    && !self.full_garage(player, profile)
+                    && !profile.progression.garage_vehicles().contains(selected.vehicle) {
+                    return Err("Earn this vehicle before saving a build.".into());
+                }
+                let collection = &profile.progression.collection;
+                if !collection.check_save(selected.vehicle, value.get("garage_copy")) {
+                    return Err("That car is no longer selected. Reopen the garage.".into());
+                }
+                let mut unlocked = profile.progression.owned.clone();
+                if matches!(appearance.skin.as_str(), "tideglass" | "nightfall") {
+                    if !collection.allows(selected.vehicle, &appearance.skin)
+                        || (selected.vehicle == "brz" && collection.active("brz") == 1) {
+                        return Err("Unlock this finish on an owned car first.".into());
+                    }
+                    unlocked.insert(appearance.skin.clone());
+                }
+                appearance.validate(selected.vehicle, &unlocked)?;
+                let previous = data.clone();
                 let p=&mut data.profiles.get_mut(&actor).ok_or("Profile unavailable.")?.progression;
-                appearance.validate(&p.owned)?;
+                p.preserve_garage();
                 p.hero_loadouts.insert(selected.vehicle.into(),appearance.clone());
                 if value["make_default"].as_bool()==Some(true) { p.default_hero=hero.into(); }
                 p.cosmetics_revision = p.cosmetics_revision.saturating_add(1);
@@ -387,7 +421,8 @@ impl Server {
                 }
                 Ok(confirmed)
             }
-            "character_equip" => {
+            "character_equip" | "character_haircut" => {
+                let haircut = value["action"] == "character_haircut";
                 let actor = self.actor(player).await?;
                 let mut choice: crate::alpha::character::CharacterChoice = serde_json::from_value(value["character"].clone())
                     .map_err(|_| "Choose a character and outfit.")?;
@@ -398,6 +433,8 @@ impl Server {
                     if profile.active_character.as_deref() != Some(slot) {
                         return Err("Return to this character's wardrobe to equip the outfit.".into());
                     }
+                } else if haircut {
+                    return Err("Select the character getting the haircut.".into());
                 }
                 let progression = &profile.progression;
                 if choice.driver_id.is_none() {
@@ -415,11 +452,35 @@ impl Server {
                         choice.identity = current.identity;
                     }
                 }
+                let receipt = |p: &crate::alpha::progression::Progression| {
+                    let mut view = p.cosmetics_view();
+                    if haircut { view["cash"] = json!(p.cash); }
+                    view
+                };
+                // A retried save can recover its receipt without paying twice.
                 if progression.character.as_ref() == Some(&choice) {
-                    return Ok(progression.cosmetics_view());
+                    return Ok(receipt(progression));
                 }
+                // Check the normalized choice, including styles from saved outfits.
+                // Creation and the slotless sandbox do not spend career AVB.
+                let changed_cut = profile.active_character.is_some() && progression.character.as_ref()
+                    .is_some_and(|current| current.hairstyle() != choice.hairstyle());
+                if changed_cut && !haircut {
+                    return Err(format!("Confirm the {HAIRCUT_AVB} AVB haircut in the wardrobe."));
+                }
+                let balance = if haircut {
+                    if !changed_cut || value["haircut_fee"].as_u64() != Some(HAIRCUT_AVB)
+                        || value["haircut_revision"].as_u64() != Some(progression.cosmetics_revision) {
+                        return Err("Reopen the wardrobe and confirm the current haircut price.".into());
+                    }
+                    progression.cash.checked_sub(HAIRCUT_AVB)
+                        .ok_or_else(|| format!("A haircut costs {HAIRCUT_AVB} AVB. Insufficient balance."))?
+                } else {
+                    progression.cash
+                };
                 let previous = data.clone();
                 let progression = &mut data.profiles.get_mut(&actor).ok_or("Profile unavailable.")?.progression;
+                progression.cash = balance;
                 progression.character_presets.remove(&choice.id);
                 let active_id = choice.id.clone();
                 let driver = choice.driver_appearance();
@@ -428,7 +489,7 @@ impl Server {
                     progression.character_presets.insert(last.id.clone(), last);
                 }
                 progression.cosmetics_revision = progression.cosmetics_revision.saturating_add(1);
-                let confirmed = progression.cosmetics_view();
+                let confirmed = receipt(progression);
                 drop(data);
                 self.commit(previous).await?;
                 if let Ok(runtime) = self.runtime(player).await {
@@ -678,6 +739,11 @@ impl Server {
             Some(id)
         } else { None };
         let resolved = super::editor_documents::resolve(value)?;
+        let strand = super::editor_documents::strand_pilot(&resolved.document);
+        if strand {
+            let owner = self.staff.permissions(self.data.lock().await.profile(&actor)?).game_master;
+            super::editor_documents::check_strand(value, &resolved.document, self.private_staging, owner)?;
+        }
         let uses_installed_base = resolved.uses_installed_base;
         let mut saved_document = resolved.document;
         migrate_fleet_document(&mut saved_document);
@@ -760,6 +826,9 @@ impl Server {
             .cloned()
             .ok_or("Editor world closed.")?;
         if !map_available(&file.map_id, self.private_staging) { return Err("Unknown editor environment.".into()); }
+        if strand && world.map != file.map_id {
+            return Err("Start the San Diego–Baja editor session before testing Silver Strand.".into());
+        }
         let mut world = world;
         world.map = file.map_id.clone();
         let vehicle = test_vehicle.map_or(policy::hero(&member.hero)?.vehicle, |(id, _)| id);
@@ -829,7 +898,7 @@ impl Server {
         // A preview changes only the editor slot. An explicit save targets one authorized world.
         // Commit before swapping the runtime; a failed disk write keeps both
         // the previous live world and the previous saved map intact.
-        {
+        if !strand {
             let mut data=self.data.lock().await;
             let previous=data.clone();
             if let Some(id) = target {

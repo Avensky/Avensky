@@ -53,6 +53,11 @@ on:
       - "frontend/tests/garage-parked-vehicle.test.mjs"
       - "frontend/tests/garage-board-driver.test.mjs"
       - "frontend/tests/garage-parking-drive.test.mjs"
+      - "frontend/tests/garage-boarding-shutter.test.mjs"
+      - "frontend/tests/garage-room-placement.test.mjs"
+      - "frontend/tests/personal-garage-save.test.mjs"
+      - "frontend/tests/menu-preview-lifecycle.test.mjs"
+      - "frontend/tests/vehicle-browse-ui.test.mjs"
       - "frontend/tests/vehicle-identity.test.mjs"
       - "frontend/src/game/GameUI.tsx"
       - "frontend/src/game/ModeLoadingScreen.tsx"
@@ -257,7 +262,7 @@ jobs:
           node scripts/build-harbor-gate.mjs --check
           node scripts/sync-world-builder-map.mjs
           cd frontend
-          node --test --test-concurrency=1 tests/garage-world-preload.test.mjs tests/garage-destination-readiness.test.mjs tests/garage-drive-admission.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-world-reveal.test.mjs tests/world-entry-readiness.test.mjs tests/world-entry-recovery.test.mjs tests/garage-parked-vehicle.test.mjs tests/vehicle-identity.test.mjs tests/garage-board-driver.test.mjs tests/garage-departure-route.test.mjs tests/garage-angled-clearance.test.mjs tests/garage-parking-drive.test.mjs tests/garage-structure.test.mjs
+          node --test --test-concurrency=1 tests/garage-world-preload.test.mjs tests/garage-destination-readiness.test.mjs tests/garage-drive-admission.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-world-reveal.test.mjs tests/world-entry-readiness.test.mjs tests/world-entry-recovery.test.mjs tests/garage-parked-vehicle.test.mjs tests/vehicle-identity.test.mjs tests/garage-board-driver.test.mjs tests/garage-departure-route.test.mjs tests/garage-angled-clearance.test.mjs tests/garage-parking-drive.test.mjs tests/garage-structure.test.mjs tests/garage-boarding-shutter.test.mjs tests/garage-room-placement.test.mjs tests/personal-garage-save.test.mjs tests/menu-preview-lifecycle.test.mjs tests/vehicle-browse-ui.test.mjs
       - name: Verify the editable transport maps and first circuit
         run: |
           node scripts/build-harbor-loop.mjs --check
@@ -277,11 +282,16 @@ jobs:
           tests/world-project-create.test.mjs
           tests/world-project-async-ui.test.mjs
           tests/world-project-inspection-flow.test.mjs
+          tests/world-inspector-export.test.mjs
           tests/world-item-inspection-catalog.test.mjs
           tests/world-item-inspection-ui.test.mjs
           tests/world-workspace.test.mjs
           tests/world-editor-mobile.test.mjs
           tests/world-editor-viewport.test.mjs
+          tests/world-view-camera.test.mjs
+          tests/world-view-controls.test.mjs
+          tests/world-plan-gestures.test.mjs
+          tests/world-editor-overview.test.mjs
           tests/harbor-rib-model.test.mjs
           tests/staging-city-backdrop.test.mjs
           tests/times-square-*.test.mjs
@@ -295,7 +305,7 @@ jobs:
         run: node --test --test-concurrency=1 tests/uri-character-motion.test.mjs tests/uri-character-renderer.test.mjs tests/hub-character-renderer.test.mjs tests/hub-character-identity.test.mjs
         working-directory: frontend
       - name: Verify game recovery after reconnect and fresh sign-in
-        run: node --test tests/session-recovery.test.mjs tests/staging-session-close.test.mjs tests/garage-session-navigation.test.mjs
+        run: node --test tests/session-recovery.test.mjs tests/staging-session-close.test.mjs tests/garage-session-navigation.test.mjs tests/garage-profile-panel.test.mjs
         working-directory: frontend
 
   server-environment:
@@ -368,7 +378,7 @@ jobs:
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avensky-public-fixture-server
           AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
-        run: node --test deploy/staging-access/session-handoff.test.mjs
+        run: node --test deploy/staging-access/portal.test.mjs deploy/staging-access/session-handoff.test.mjs
       - name: Test two drivers in the shared yard and across a broken rail
         if: steps.scope.outputs.server != 'false'
         env:

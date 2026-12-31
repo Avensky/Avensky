@@ -1,5 +1,6 @@
 import { Float32BufferAttribute, Mesh, Vector3, type Object3D } from "three";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
+import { auxiliaryHub, dials, dialStretch, mainHub } from "./brzInstrumentNeedles";
 import { prepareBrzInstrumentLayers } from "./brzInstrumentLayers";
 import { fillReadouts, paintDialWell, paintLcdHousing, paintPivot, tachometerEnamel } from "./brzDialFinish";
 import { createBrzLampAtlas } from "./brzLampAtlas";
@@ -20,15 +21,9 @@ export const instrumentFraction = (value: number | null, min: number, max: numbe
 
 // The original SVG artwork uses a separate 200×200 viewBox for each dial.
 // Give the side dials room under the two shoulders of the actual BRZ face.
-// Compensate for its 265 × 117 mm proportions in the 2:1 texture.
-const dials = {
-  speed: [170, 300, 1.64],
-  rpm: [512, 234, 2.03],
-  auxiliary: [854, 300, 1.64],
-} as const;
 type Context = CanvasRenderingContext2D;
 function view(ctx: Context, name: keyof typeof dials) {
-  const [x, y, scale] = dials[name], sy = scale * 1.131;
+  const [x, y, scale] = dials[name], sy = scale * dialStretch;
   const density = ctx.canvas.width / WIDTH;
   ctx.setTransform(scale * density, 0, 0, sy * density,
     (x - 100 * scale) * density, (y - 100 * sy) * density);
@@ -36,7 +31,15 @@ function view(ctx: Context, name: keyof typeof dials) {
 function text(ctx: Context, value: string, x: number, y: number, size: number, color = "#eef1f4", italic = false, maxWidth?: number) {
   ctx.fillStyle = color;
   ctx.font = italic ? `italic 700 ${size}px Arial, sans-serif` : `700 ${size}px ui-monospace, monospace`;
-  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(value, x, y, maxWidth);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  // A narrow outline in the same ink keeps condensed figures clear after
+  // minification on the seated dial, especially three-digit metric speeds.
+  if (italic && size >= 14) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = .55;
+    ctx.strokeText(value, x, y, maxWidth);
+  }
+  ctx.fillText(value, x, y, maxWidth);
 }
 function arc(ctx: Context, x: number, y: number, radius: number, start: number, end: number, width: number, color: string | CanvasGradient) {
   ctx.beginPath(); ctx.arc(x, y, radius, start, end);
@@ -53,42 +56,34 @@ function scale(ctx: Context, ticks: readonly DialTick[], radius: number, label: 
   // between three-digit labels at the top of the arc without shrinking their height.
   const next = ticks.find(tick => tick.major && tick.value > 0);
   const spacing = next && 2 * label * Math.sin((next.angle - ticks[0].angle) / 2);
-  const maxWidth = spacing === undefined ? undefined : spacing * .78;
-  const speed = redline === undefined && radius > 70;
+  // Keep three-digit speeds clear of the inward ends of the long marks.
+  const maxWidth = spacing === undefined ? undefined : Math.min(spacing * .88, 23);
+  const inner = radius < 70;
+  const speed = redline === undefined && !inner;
   for (const { value, angle, major, medium } of ticks) {
     const hot = redline !== undefined && value >= redline;
     const color = hot ? "#b51b20" : ink;
     mark(ctx, 100, 100, angle, radius - (speed ? (major ? 13 : medium ? 9 : 5) : (major ? 9 : medium ? 6 : 3.7)), radius,
-      major ? 2.65 : medium ? 1.7 : 1.05, hot ? "#fff5e7" : color);
-    if (major) text(ctx, String(value), 100 + label * Math.cos(angle), 100 + label * Math.sin(angle), size, color, true, maxWidth);
+      inner ? (major ? 1.8 : medium ? 1.1 : .75) : major ? 2.65 : medium ? 1.7 : 1.05, hot ? "#fff5e7" : color);
+    if (!major) continue;
+    const x = label * Math.cos(angle), y = label * Math.sin(angle);
+    let allowed = maxWidth;
+    if (allowed !== undefined && speed) {
+      for (const other of ticks) {
+        if (!other.major || other.value === value || Math.abs(y - label * Math.sin(other.angle)) >= 13) continue;
+        allowed = Math.min(allowed, Math.abs(x - label * Math.cos(other.angle)) - 1.4);
+      }
+    }
+    text(ctx, String(value), 100 + x, 100 + y, size, color, true, allowed);
   }
 }
-const mainHub = 10.5, auxiliaryHub = 7.5;
-function needle(ctx: Context, x: number, y: number, angle: number | null, length: number) {
-  if (angle === null) return;
-  const small = length < 70;
-  const hub = small ? auxiliaryHub : mainHub;
-  const dx = Math.cos(angle), dy = Math.sin(angle);
-  const half = small ? 1.65 : 2.4;
-  // A dark edge keeps the illuminated blade distinct on white enamel.
-  ctx.beginPath();
-  ctx.moveTo(x + length * dx - .7 * dy, y + length * dy + .7 * dx);
-  ctx.lineTo(x + length * dx + .7 * dy, y + length * dy - .7 * dx);
-  ctx.lineTo(x + hub * dx + half * dy, y + hub * dy - half * dx);
-  ctx.lineTo(x + hub * dx - half * dy, y + hub * dy + half * dx);
-  ctx.closePath();
-  ctx.strokeStyle = "#5a100d"; ctx.lineWidth = 1.4; ctx.stroke();
-  ctx.fillStyle = "#ff4423"; ctx.fill();
-  mark(ctx, x, y, angle, hub, length - 1, small ? .8 : 1.2, "#ffb25e");
-}
-
 function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: number, heat: number,
   units: "mph" | "kmh", speedScale: "single" | "dual") {
   ctx.resetTransform();
-  ctx.fillStyle = "#080b10"; ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillStyle = "#080b10"; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   for (const name of ["speed", "auxiliary", "rpm"] as const) {
     view(ctx, name);
-    paintDialWell(ctx, name !== "auxiliary");
+    paintDialWell(ctx, name !== "auxiliary", name === "speed");
     if (name !== "auxiliary") paintPivot(ctx, 100, 100, mainHub);
   }
 
@@ -96,14 +91,14 @@ function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: nu
   const [mph, kmh] = speedTicks(maxSpeed);
   if (speedScale === "dual") {
     // Original showroom option retains both physically calibrated scales.
-    scale(ctx, mph, 93, 73, 14);
-    arc(ctx, 100, 100, 60, SPEED_START, SPEED_START + SPEED_SWEEP, .5, "#8f9aa6");
-    scale(ctx, kmh, 60, 49, 8);
-    text(ctx, "MPH", 95, 58, 8); text(ctx, "km/h", 95, 70, 7, "#d4dbe2");
+    scale(ctx, mph, 93, 68.5, 14);
+    arc(ctx, 100, 100, 54, SPEED_START, SPEED_START + SPEED_SWEEP, .5, "#8f9aa6");
+    scale(ctx, kmh, 54, 39, 8);
+    text(ctx, "MPH", 100, 73, 8); text(ctx, "km/h", 100, 83, 7, "#d4dbe2");
   } else {
     // Reuse the full outer ring for the selected physical UNIT setting.
-    scale(ctx, units === "mph" ? mph : kmh, 93, 71.5, 18);
-    text(ctx, units === "mph" ? "MPH" : "KM/H", 95, 67, 12, "#eef1f4");
+    scale(ctx, units === "mph" ? mph : kmh, 93, 66.5, 18);
+    text(ctx, units === "mph" ? "MPH" : "KM/H", 100, 67, 12, "#eef1f4");
   }
 
   view(ctx, "rpm");
@@ -191,15 +186,19 @@ export function prepareBrzInstruments(root: Object3D) {
   const bounds = geometry.boundingBox!.clone().applyMatrix4(toModel).expandByScalar(.001);
   const layers = prepareBrzInstrumentLayers(WIDTH, HEIGHT);
   if (!layers) { geometry.dispose(); return; }
-  const { material, liveContext: ctx, staticContext: backing } = layers;
+  const { material, liveContext: ctx, staticContext: backing, needles } = layers;
   mesh.geometry = geometry; mesh.material = material;
   mesh.userData.dynamic = true;
   let previousScales = "", previous = "", disposed = false;
   const icons = createBrzLampAtlas(() => { previous = ""; });
   const lamp = (label: string, color: string, x: number, y: number) => icons.draw(ctx, label, color, x, y);
 
+  let largePlate = false;
   return {
-    face: { get canvas() { return layers.detailCanvas; }, corners, material, bounds },
+    face: {
+      get canvas() { return layers.detailCanvas; }, corners, material, bounds,
+      projectWidth(pixels: number) { largePlate = pixels >= 800; },
+    },
     update(data: VehicleTelemetry, options: {
       compact?: boolean; reducedMotion?: boolean;
       units: "mph" | "kmh"; speedScale?: "single" | "dual";
@@ -236,10 +235,8 @@ export function prepareBrzInstruments(root: Object3D) {
       if (options.door === "open") flags |= ClusterFlags.DOOR_OPEN;
       const door = options.door ?? (flags & ClusterFlags.DOOR_OPEN ? "open" : undefined);
       const trip = on ? options.trip : undefined;
-      // The compact speed readout is digital. Only the close-up speed needle
-      // moves between integer readings. All other analog inputs stay precise.
-      // Skip subpixel changes at a normal driving distance; no change to
-      // actual telemetry, network updates, or the vehicle's physical state.
+      // Keep the seated subpixel deadband, but transmit close-up pointer motion
+      // to the GPU at the full telemetry precision without any texture uploads.
       const speedPaint = speed === null ? null : compact ? Math.round(speed * 2) / 2 : speed;
       const rpmPaint = rpm === null ? null : compact ? Math.round(rpm / 32) * 32 : rpm;
       const fuelPaint = fuel === null ? null : compact ? Math.round(fuel * 128) / 128 : fuel;
@@ -247,18 +244,20 @@ export function prepareBrzInstruments(root: Object3D) {
       const alerts = live ? gaugeAlerts(fuel, data.tempC, config.minTempC, config.overheatC, config.criticalC,
         flags, data.resourceMask) : 0;
       const bright = alerts && (options.reducedMotion || Date.now() % 1000 < 500);
-      const key = [scales, alerts, bright, compact, on, live, value, speedPaint, rpmPaint, gear, sport, door,
-        door ? undefined : trip, fuelPaint, tempPaint, flags, turn, absOff, tracOff, on ? options.units : undefined].join("/");
-      if (key === previous) return;
-      previous = key;
-
-      // The printed face is static. Telemetry only repaints the moving parts
-      // and readouts, using the live texture and the existing mesh draw.
-      if (scales !== previousScales) {
+      needles.set(0, speedPaint === null ? null : speedAngle(Math.max(0, Math.min(maxSpeed, speedPaint)), maxSpeed));
+      needles.set(1, rpmPaint === null ? null : rpmAngle(rpmPaint, maxRpm));
+      needles.set(2, fuelPaint === null ? null : -fuelPaint * Math.PI / 2);
+      needles.set(3, tempPaint === null ? null : (1 - tempPaint) * Math.PI / 2);
+      if ((largePlate && layers.promotePrint()) || scales !== previousScales) {
         paintScales(backing, maxSpeed, maxRpm, redline, heat, options.units, scaleMode);
         layers.markStatic();
         previousScales = scales;
       }
+      const key = [scales, alerts, bright, compact, on, live, value, gear, sport, door,
+        door ? undefined : trip, flags, turn, absOff, tracOff, on ? options.units : undefined].join("/");
+      if (key === previous) return;
+      previous = key;
+
       layers.resizeLive(compact);
       layers.beginLive();
       const unit = options.units === "mph" ? "MPH" : "KM/H";
@@ -267,7 +266,6 @@ export function prepareBrzInstruments(root: Object3D) {
         : trip;
       {
         view(ctx, "speed");
-        needle(ctx, 100, 100, speedPaint === null ? null : speedAngle(Math.max(0, Math.min(maxSpeed, speedPaint)), maxSpeed), 90);
         // Each telltale stays put when another warning switches on or off.
         speedLamps.forEach(([label, bit, color], i) => {
           if (flags & bit && !lamp(label, color, 151, 73 + i * 18))
@@ -280,8 +278,6 @@ export function prepareBrzInstruments(root: Object3D) {
           arc(ctx, 121, 121, 43, 0, Math.PI / 2, 5, bright ? "#ff5036" : "#a63729");
         else if (alerts & GaugeAlert.cold)
           arc(ctx, 121, 121, 43, 0, Math.PI / 2, 5, bright ? "#58cbff" : "#337aab");
-        needle(ctx, 121, 79, fuelPaint === null ? null : -fuelPaint * Math.PI / 2, 60);
-        needle(ctx, 121, 121, tempPaint === null ? null : (1 - tempPaint) * Math.PI / 2, 60);
         auxiliaryLamps.forEach(([label, bit, color], i) => {
           if (flags & bit && !lamp(label, color, 47 + (i % 2) * 37, 59 + Math.floor(i / 2) * 14))
             text(ctx, label, 47 + (i % 2) * 37, 59 + Math.floor(i / 2) * 14, 9, color);
@@ -299,8 +295,6 @@ export function prepareBrzInstruments(root: Object3D) {
         if (sport) text(ctx, "VSC SPORT", 49, 171, 10, sportGreen, false, 75);
 
         view(ctx, "rpm");
-        const tachAngle = rpmPaint === null ? null : rpmAngle(rpmPaint, maxRpm);
-        needle(ctx, 100, 100, tachAngle, 90);
         if (!on) {
           ctx.fillStyle = "#120c08";
           fillReadouts(ctx);
@@ -311,7 +305,11 @@ export function prepareBrzInstruments(root: Object3D) {
             text(ctx, unit, 131, 162, 9, "#ffbc56", false, 20);
           } else text(ctx, value, 103, 160, 33, "#ffbc56", false, 71);
         }
-        if (message) text(ctx, message, 16, 184, door ? 10 : 9, alert ? "#ff9279" : "#ffca77", false, 67);
+        if (message) {
+          ctx.fillStyle = "#080a0d";
+          ctx.fillRect(-19, 177, 70, 13);
+          text(ctx, message, 16, 184, door ? 10 : 9, alert ? "#ff9279" : "#ffca77", false, 65);
+        }
       }
       view(ctx, "rpm");
       if (turn & VehicleFlags.BLINKER_LEFT) text(ctx, "◀", 6, 33, 19, "#76e892");

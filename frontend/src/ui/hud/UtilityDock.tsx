@@ -10,7 +10,6 @@ import { CabinPerformance } from "./CabinPerformance";
 import { HazardButton } from "../Cockpit/HazardButton";
 import { useDriverCockpit } from "../../vehicles/cockpit/cockpitProjection";
 import { readCockpitKeepouts, subscribeCockpitKeepouts } from "../../vehicles/cockpit/cockpitKeepouts";
-import { useCockpitView } from "../Cockpit/cockpitView";
 
 import { observeHudLayout, setHudStyle } from "./observeHudLayout";
 import { placeNativeUtility, type UtilityObstacle } from "./utilityPlacement";
@@ -35,8 +34,9 @@ export const UtilityDock = memo(function UtilityDock({ walking = false, cockpitP
   const liveConsoleReady = useDriverCockpit(state => state.console);
   const integrated = cockpitPresentation?.active ?? liveIntegrated;
   const consoleReady = cockpitPresentation?.console ?? liveConsoleReady;
-  const consoleEnabled = useCockpitView(state => state.centerConsole);
-  const inConsole = !walking && consoleReady && consoleEnabled;
+  // Projection size and visibility change on every turn. The fitted console
+  // owns the widgets for the whole driving session, including a look away.
+  const inConsole = !walking && integrated && consoleReady;
   const toggle = useHudPanelsStore.getState().toggle;
   const showMap = !walking && groups.minimap && !inConsole;
   const mapOpen = showMap && map;
@@ -45,7 +45,8 @@ export const UtilityDock = memo(function UtilityDock({ walking = false, cockpitP
     showDisplay = showRadio || showMissions,
     showClimate = !walking && groups.climate && !integrated;
   const inlinePerformance = !walking && groups.performance && showClimate && climate && climateSize === "compact";
-  const separatePerformance = !walking && groups.performance && (!showClimate || (climate && climateSize === "full"));
+  const separatePerformance = !walking && !inConsole && groups.performance && (!showClimate || (climate && climateSize === "full"));
+  const separateHazards = !walking && !inConsole && groups.hazards && !showClimate;
   const missionsOpen = showMissions && radio && (!showRadio || displayTab === "missions");
   useLayoutEffect(() => {
     const element = root.current, hud = element?.closest('.driving-hud,.hub-controls');
@@ -127,8 +128,8 @@ export const UtilityDock = memo(function UtilityDock({ walking = false, cockpitP
     const stop = observeHudLayout(hud, readTargets, measure, hud.parentElement ?? hud);
     const stopKeepouts = subscribeCockpitKeepouts(place);
     return () => {stopKeepouts();stop();};
-  }, [groups, radio, climate, climateSize, match, walking, missionsOpen, integrated, inConsole]);
-  if (!showMap && !showDisplay && !showClimate && !separatePerformance && (walking || !groups.hazards)) return null;
+  }, [groups, radio, climate, climateSize, match, walking, showDisplay, missionsOpen, integrated, inConsole]);
+  if (!showMap && !showDisplay && !showClimate && !separatePerformance && !separateHazards) return null;
   return (
     <aside
       ref={root}
@@ -190,10 +191,10 @@ export const UtilityDock = memo(function UtilityDock({ walking = false, cockpitP
           />
         </section>
       )}
-      {(separatePerformance || (!walking && groups.hazards && !showClimate)) && (
+      {(separatePerformance || separateHazards) && (
         <section className="utility-readouts" aria-label="Independent HUD readouts">
           {separatePerformance && <div data-hud-group="performance"><CabinPerformance /></div>}
-          {groups.hazards && !showClimate && <div data-hud-group="hazards"><HazardButton round /></div>}
+          {separateHazards && <div data-hud-group="hazards"><HazardButton round /></div>}
         </section>
       )}
     </aside>

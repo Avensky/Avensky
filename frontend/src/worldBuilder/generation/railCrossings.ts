@@ -25,12 +25,28 @@ export function atGradeCrossings(rail:V3[],roads:Street[],trackOffset=0){
         const dx=(b[0]-a[0])/length,dz=(b[2]-a[2])/length,det=dx*rz-dz*rx;
         if(Math.abs(det)<.5)continue;
         const x=c[0]-a[0],z=c[2]-a[2],s=(x*rz-z*rx)/det,t=(x*dz-z*dx)/det;
-        if(t<0||t>span)continue;
+        if(t<0||t>span||s<0||s>length)continue;
         const side=road.width/2+1.3;
         const offset=(3.45+trackOffset+side*Math.abs(dx*rx+dz*rz))/Math.abs(det);
-        if(Math.min(s,length-s)<offset+1)continue;
         const point=lerp(a,b,s/length);
         if(Math.abs(point[1]-lerp(c,d,t/span)[1])>.12||hits.some(h=>lengthXZ(h.point,point)<1))continue;
+        // Sampling a through street at the rails must not turn the sample
+        // into a dead end. Follow the tangent across contiguous pieces,
+        // stopping at a bend that would put a gate outside the approach.
+        const clears=(dir:number)=>{
+          let previous=0;
+          for(let k=dir<0?j-1:j;k>=0 && k<road.points.length;k+=dir){
+            const [u,,v]=road.points[k],east=u-point[0],south=v-point[2];
+            const along=dir*(east*dx+south*dz);
+            if(along<previous-1e-6)return false;
+            const transverse=Math.abs(east*dz-south*dx);
+            if(transverse*Math.min(1,(offset+1)/Math.max(along,1e-6))>.25)return false;
+            if(along>=offset+1)return true;
+            previous=along;
+          }
+          return false;
+        };
+        if(!clears(-1)||!clears(1))continue;
         hits.push({road:road.id,point,along:distance+t,dx,dz,offset,side});
       }
     }

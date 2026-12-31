@@ -1,6 +1,167 @@
 # Staging Open World
 
-Start on the staging site, select your character, then choose **Enter World** and **Continue** in the garage. Your selected character boards the parked car in the same personal menu garage. The camera settles into the driver’s seat as the car passes the shutter. With reduced motion enabled, the garage shot stays fixed; gameplay still starts in first person. Manual garage departure also enters first person. You arrive outside the three shared bays at **AVENSKY TECH Yard** in Harbor Gate. The crane and amber start gantry mark the avenue beyond the business lot. Choose Vehicle in the Garage first if you want a different road car. Stop on clear, level ground before getting out. The same car stays in the room under its parking brake. Walk, run, or jump nearby, select your parked road car, and approach either side to get back in. Other players can see you on foot.
+## Current shared-world review
+
+The shared world uses Barrio Logan as its departure area. The private
+regional installation loads its own geometry and leaves the compressed
+editor scene out. An uploaded package, an active listener and a completed
+local lap cannot establish that the selected world contains the reviewed
+road sections. Keep [#730](https://github.com/Avensky/Avensky/issues/730)
+open until both directions are checked through the normal garage.
+
+The Point Loma client can add estimated relief and water to the confirmed
+one-to-one frame. The visible horizon is cosmetic. Ground samples constrain
+the blend and lower surfaces cap its height. This does not add driving
+collision, buildings, road width, piers or the public underwater connection.
+
+### Palm Avenue bus and truck practice
+
+In **Garage → Vehicle → Utility**, choose the City Bus, Garbage Truck, Dry Van Semi,
+Auto Transporter, Bucket Truck, Box Truck or Van. **Work pickups** adds three
+stock trials on private staging. The Single Cab carries parcels, Baja Sprint
+carries parts and Strand Rescue 08 restocks rescue kits. The Red Wrecker
+and TRX Recovery remain inspection models. Select **Drive Out** to depart
+from home in the shared San Diego–Baja world. Vehicles too large for the
+garage start on the street in Logan.
+
+Drive to Palm Avenue or, while stopped and alone on private staging, open
+**Map → Test travel → Palm Avenue · Fleet start → Travel here**. This
+moves the current vehicle. A second player disables test travel.
+
+The run begins near 18th Street. Follow Palm west through 18th, 16th,
+13th, 11th and 9th. Stop by the **green BUS** signs in the City Bus or
+the **amber LOAD** signs in a work vehicle. Stay in the outside traffic
+lane beside the bike lane. Hold still for three seconds with all four
+tires grounded. The next street and count appear in the driving display.
+Select **End** to resume free driving. **Phone → Travel & Recovery** lets
+you start another run in either direction. Drive to its first stop.
+
+The five stops in each direction are game placements on the full-scale
+Palm West deck. Each completed bus stop changes the driver's visible practice
+passengers to 4, 7, 5, 6 and finally 0. They occupy separate seats from
+players. They have no independent street behavior and disappear when the
+run ends. Truck work also stays local. No cargo, AVB or career progress changes.
+
+In the City Bus customization view, check the driver, three seated passengers
+and one standing passenger through the tinted windows. These are dressed
+Vesper and Dorian variants. Seats stay empty until their assets are ready.
+Use **Sit down** and **Stand up** to watch the front passenger take the
+window seat or step out and catch the strap. The preview uses the same
+movement as Free Drive and leaves player occupancy and practice runs alone.
+
+### Riding another player's City Bus
+
+In shared San Diego–Baja Free Drive, pull up alongside the bus within 7.5 m
+of its center. Both vehicles need to be stationary, upright and supported
+on the road with a clear path between them. Select **Board City Bus**.
+The server parks your vehicle, and the camera follows your seat inside
+the bus. Use **Stand up** to hold an aisle strap or **Sit down** to return
+to your seat, even in motion. Once the server confirms your choice, the
+first-person camera follows the 1.8-second movement. Choosing the opposite
+pose partway through reverses the movement. Reduced motion switches poses
+immediately. Drag to look around. When the driver stops,
+**Return to vehicle** takes you back to your parked vehicle.
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Board, stand or sit | F | A / Cross |
+| Return while stopped | G | B / Circle |
+| Change camera | C or F6 | View |
+
+The current two-vehicle limit permits one driver and one player passenger.
+Drivers stay at the wheel. The rider moves between an assigned seat and
+handhold. Boarding on foot, free walking along the aisle and stepping onto
+a platform remain outside this trial.
+
+For staging acceptance, record the room and surface revision, then repeat
+both directions with an occupied departure lane, missed stop, interrupted
+countdown and reconnect. The geometry, simulated telemetry and UI tests
+do not verify live staging, multiplayer driving or phone performance.
+
+### Logan trolley
+
+Stop in the normal 3D Free Drive room and open **Phone → Travel & Recovery**.
+Select **Send to Harbor North** or **Send to Barrio Logan** to dispatch the
+shared trolley. In chase view, **Ride camera** follows the same trip from
+outside or at the leading cab. **Return to car** releases the camera. Your
+vehicle and character stay in place. Moving, closing Travel or leaving the
+room ends the camera view.
+
+The 500 m elevated section follows the straight part of the existing Blue
+Line trace over surveyed terrain. The short-turn stops and rail deck are
+game additions. A departure takes 50 seconds, then the server holds the
+car for eight seconds before another player can send it back. Check late
+join and competing requests with two drivers. The viaduct is visual only.
+
+At close range the fitted 39T front car seats dressed Vesper and Dorian
+variants beside the windows near the hinge. These local passengers appear
+within 45 m and leave the scene beyond 60 m. Seats stay empty while assets
+load or if a complete outfit is unavailable. The distant shell stays empty.
+The two sampled panes each had alpha 140/255. The front car scales their
+opacity by 0.48, retaining roughly 54% combined transmission before lighting.
+
+Check both cushions at `[0.948, 0.980, 0.80]` and `[0.948, 0.977, 1.53]`
+in section-local metres. The current fit assumes both face positive Z.
+Confirm seat direction, foot clearance above the 0.455 m floor and visibility
+through the glass on the installed car. The aisle pole at x 0.388, z 3.105
+is reserved for a later grip check. Player boarding, standing, walkable
+platforms, rail collision and destination transfers remain open.
+
+### Road section review
+
+Use the named freeway sections in the atlas to check the directional road
+pieces before export. The atlas is a study on a compressed horizontal survey.
+For the full-scale authoring path, supply one ordered metre guide per
+carriageway to `generateBayRoad` along with its reviewed profile. Supply the
+two shoulder series for the Palm link. The same cuts produce the solid lanes,
+non-driving shoulders, navigation guides and grade-following paint. Preserve
+manual custom sections as studies until their lane inventory is confirmed.
+
+Use `buildBaySector` in `frontend/src/worldBuilder/roads/baySector.ts`
+to export registered pieces. Give each section its source, profile, structure
+and guide. Check the available width at every station for retained pavement.
+The output pairs the AVSURF01 visual road mesh with AVMARK01 paint, the
+matching triangle list for collision authoring and directed lane paths.
+The preflight samples the ground every two metres along each lane and shoulder,
+allowing 35 cm below the road and 2 mm above for numerical tolerance. A deck
+with earth within 1 m fails the initial fill check. These are provisional
+game tolerances. Clearances for vehicles underneath still need a separate
+check with the lower road and the full bridge structure.
+
+The private installed package predates this generator. It contains sparse
+pavement and optional marking layers. Its width-based display estimates cannot
+prove lane count. Compare the native pavement and collision with the generated
+cuts at each change in lane count and at each landing before replacing it.
+The 3+3 I-5 link and the 4+4 South Bay mainline have sections with identical
+outside width. The 2+2 Strand and the 3+2 bridge also differ on a common
+width. Keep the Sweetwater 4+2 auxiliary approach per direction separate
+from the two-lane feeds and the lower eastbound connector.
+
+Palm R4c was a local review. At Saturn, follow the gradual rise along Palm.
+Confirm that the eastbound northbound entrance diverges from the middle-right
+lane, rises on a bank, crosses above Palm, then curves and descends beside I-5.
+Inspect the other level from below and verify that the bank ends at the
+abutment. Keep the westbound bike crossing, yield line, shoulder and merge
+clear. Verify all eight directional ramp movements, both I-5 South to Palm West
+lanes, all four through approaches and northbound terminal clearance. Require
+matching wheel data at the crest. Record the room revision and driver view,
+including the Logan garage exit, surface streets, bridge and freeway markings.
+
+To inspect an item, open staging **Garage → World Editor → World updates →
+Inspect items** and select it. **Inspect shopping mall** is the direct mall
+shortcut. This needs no new draft or placement. For final walking, driving and
+interaction checks, return to the staging Garage and choose **Enter World**
+(then **Continue** when using station selection). **Test & Save** is an
+authoring-session check, not final acceptance of the shared deployed world.
+
+The current departure prefers the server's valid shared regional room on
+`binational_practice`. Record the actual room ID and effective saved document
+before acceptance; neither is established merely by publishing a source map.
+The geographic reference is Barrio Logan / Logan Avenue beside Chicano Park.
+Confirm the Logan home and departure in the selected package. Earlier Harbor
+Gate and standalone generator instructions below document their own pilots.
+
+Your selected character boards the parked car in the same personal menu garage. The camera settles into the driver’s seat as the car passes the shutter. With reduced motion enabled, the garage shot stays fixed; gameplay still starts in first person. Manual garage departure also enters first person. Choose Vehicle in the Garage first if you want a different road car. Stop on clear, level ground before getting out. The same car stays in the room under its parking brake. Walk, run, or jump nearby, select your parked road car, and approach either side to get back in. Other players can see you on foot. Earlier Harbor Gate pilots arrive outside the three shared bays at **AVENSKY TECH Yard**, with a crane and amber start gantry beyond the business lot; do not infer that the current regional room has those same arrival coordinates.
 
 A fresh-tab recovery of an open-world drive also starts in first person and
 holds its loading cover until the detailed local vehicle, seated eye and active
@@ -237,7 +398,7 @@ combinations still need their own walking and interaction fit review.
 
 ## Scope and release
 
-On staging the server provisions one listed Harbor Gate room and identifies it to the garage. Three primary arrivals sit outside the Tech Yard bays, with seven overflow positions farther along the apron. The red/blue allocation pools refer to the same physical spaces; the server checks actual chassis clearance and wheel support across occupants before choosing one. Admission and spawn confirmation are required before the garage releases the player. A full room or occupied arrival area leaves the departure available to retry.
+Current regional departure is described in [Current shared-world review](#current-shared-world-review). The earlier Harbor Gate implementation provisions one listed room with three primary arrivals outside the Tech Yard bays and seven overflow positions farther along the apron. Its red/blue allocation pools refer to the same physical spaces; the server checks actual chassis clearance and wheel support across occupants before choosing one. Admission and spawn confirmation are required before the garage releases the player. A full room or occupied arrival area leaves the departure available to retry. Preserve this compatibility path and its saved identities without treating it as the new Logan home or an additional final regional world.
 
 The optional `dock-facades.glb` bake is not required for entry. Both the arrival
 preloader and building renderer respect the staging asset manifest and retain

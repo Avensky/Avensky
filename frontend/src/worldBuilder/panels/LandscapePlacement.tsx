@@ -42,8 +42,9 @@ export function CityChunk({base,enter,importPlan=false}:{base:WorldLayout;enter:
   </LandscapePlacement>;
 }
 
-export function LandscapePlacement({base,name,recipe,enter,children,disabled=false,initial}:{
-  base:WorldLayout;name:string;recipe:ChunkRecipe;initial?:ChunkPlan|null;enter:(id:string)=>void;children:ReactNode;disabled?:boolean;
+export function LandscapePlacement({base,name,recipe,enter,children,disabled=false,initial,childrenBeforeAction=false}:{
+  base:WorldLayout;name:string;recipe:ChunkRecipe;initial?:ChunkPlan|null;enter:(id:string)=>void;children:ReactNode;
+  disabled?:boolean;childrenBeforeAction?:boolean;
 }) {
   const [review,set]=useState<Review|null>(null), [error,fail]=useState("");
   const current=useWorldEditorNavigation(s=>s.scopeId);
@@ -90,6 +91,7 @@ export function LandscapePlacement({base,name,recipe,enter,children,disabled=fal
     reset();enter(review.id);
   };
   return <div className="ww-landscape" ref={panel}>
+    {childrenBeforeAction && <div hidden={!!review}>{children}</div>}
     {review ? <>
       <strong>{name} → {base.title}</strong>
       <RoadPlan doc={review.doc} highlight={review.link?.id}/>
@@ -119,7 +121,7 @@ export function LandscapePlacement({base,name,recipe,enter,children,disabled=fal
     {!review && error && <div className="ww-card-grid">{sides.map(s=>
       <WorldButton key={s} disabled={disabled} onPress={()=>preview(s)}>{s}</WorldButton>)}</div>}
     {review && <details><summary>Reusable chunk plan</summary><textarea readOnly rows={6} aria-label="Reusable chunk plan" value={JSON.stringify(plan,null,2)} onFocus={e=>e.target.select()}/></details>}
-    <div hidden={!!review}>{children}</div>
+    {!childrenBeforeAction && <div hidden={!!review}>{children}</div>}
   </div>;
 }
 

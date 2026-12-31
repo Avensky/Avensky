@@ -36,3 +36,18 @@ dist-staging/
 # Generated from installed full-detail vehicle assets before dev/build.
 /public/models/heroes-generated/
 /public/models/characters/portraits-generated/
+
+# Temporary private fleet downloads, even if a process is interrupted.
+/public/models/vehicles/**/.fleet-hydration-*/
+
+# Locally hydrated vehicles pinned in scripts/fleet-cloud-only.json.
+/public/models/vehicles/flying/drones/hornet-quadcopter/model.glb
+/public/models/vehicles/flying/helicopters/military-helicopter-highpoly/lod-far.glb
+/public/models/vehicles/flying/helicopters/military-helicopter-highpoly/lod-medium.glb
+/public/models/vehicles/flying/helicopters/military-helicopter-highpoly/model.glb
+/public/models/vehicles/flying/jets/f16/lod-far.glb
+/public/models/vehicles/flying/jets/f16/lod-medium.glb
+/public/models/vehicles/flying/jets/f16/model.glb
+/public/models/vehicles/flying/jets/rafale/lod-far.glb
+/public/models/vehicles/flying/jets/rafale/lod-medium.glb
+/public/models/vehicles/flying/jets/rafale/model.glb

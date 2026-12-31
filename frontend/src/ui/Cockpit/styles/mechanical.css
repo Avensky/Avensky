@@ -259,6 +259,21 @@
   pointer-events: auto;
   touch-action: none;
 }
+/* The metal tip belongs to the pull target until there is a latch to release. */
+:is(.cockpit-panel, .drive-dock) .mechanical-handbrake .parking-release:disabled {
+  pointer-events: none;
+}
+@media (orientation: landscape) {
+  /* The lowered cap extends just over 2 px into the 5 px gap before Comms. */
+  .drive-dock[data-futuristic="true"] [data-parking-style="lever"] .handbrake-lever::before {
+    position: absolute;
+    content: "";
+    right: 100%;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+  }
+}
 .parking-release::after {
   content: "";
   position: absolute;

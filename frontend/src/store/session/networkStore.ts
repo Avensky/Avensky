@@ -39,6 +39,7 @@ export interface PhysicsSnapshot {
   asset_health?: Readonly<Record<string,number>>;
   storm_works?: import("../../world/stormWorks").WorkSite;
   construction?: import("../../vehicles/construction").ConstructionView;
+  logan_trolley?: { start: number; outbound: boolean };
   drawbridge?: {start_tick:number;start_angle:number;target_angle:number;next_available_tick?:number;broken:string|null};
   match_clock?: {
     remaining_s: number;
@@ -134,8 +135,17 @@ export interface GuardSnapshot {
 
 export type TankBarrage = { ticks_left:number; pulse:number; traces:{from:[number,number,number];to:[number,number,number];cannon:boolean}[] };
 export interface PhysicsEntitySnapshot {
+  /** Normalized wake strength and charge, armed pass window and cumulative clean-pass points. */
+  drafting?: {
+    strength: number; progress: number; ready: boolean; points: number;
+    skills?: { drift: number; slipstream: number; tenths: number; pending: number };
+  };
   paddle_stroke?: import("../../net/smallCraftSnapshot").PaddleStroke;
   paddle_crew?: import("../../net/smallCraftSnapshot").PaddleCrew;
+  /** Server-confirmed equipment position, 0 (stowed) to 255 (fully deployed). */
+  work_pose?: number;
+  emergency?: import("../../vehicles/emergency/emergencySnapshot").EmergencyReading;
+  bus_riders?: import("../../net/busSnapshot").BusSeat[];
   sail_trim?: import("../../net/smallCraftSnapshot").SailTrim;
   /** Relative hitch yaw, pitch and roll in degrees, YXZ. Only on towing trucks. */
   trailer?: [number,number,number];
@@ -156,6 +166,10 @@ export interface PhysicsEntitySnapshot {
     respawn_remaining_s: number;
     spawn_protection_s: number;
     damage_seq: number;
+    /** Two bits each, low to high: left and right mirrors, front and rear covers, left and right doors, hood. Absent means intact. */
+    road_parts?: number;
+    /** Loose hood angle (1–80°), tied down (81) or manually tossed (82). Absent means no lift or ordinary loss. */
+    hood?: number;
     last_attacker: string | null;
     last_damage: number;
     last_damage_kind: string;

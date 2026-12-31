@@ -53,7 +53,6 @@ export function BrightnessPage() {
   const level = usePreferencesStore((s) => s.dashboardBrightness);
   const gaugeDisplay = useCockpitView(s => s.gaugeDisplay);
   const integrated = useCockpitView(s => s.integrated);
-  const centerConsole = useCockpitView(s => s.centerConsole);
   const vehicle = useMotionView(s => s.getMe()?.vehicle_id ?? null);
   const savedView = useVehicleEditorStore(s => vehicle ? Boolean(s.cameras[vehicle]) : false);
   const editorSession = useSocialStore(s => s.view?.alpha?.active?.mode === "editor");
@@ -144,10 +143,7 @@ export function BrightnessPage() {
           Integrated dashboard instruments
         </button>
         <p>Touch the wheel to steer, hold its hub for the horn, or select a stalk for its controls.</p>
-        <button type="button" aria-pressed={centerConsole} onClick={() => useCockpitView.setState({ centerConsole: !centerConsole })}>
-          CENTER CONSOLE DISPLAY
-        </button>
-        <p>The vehicle’s center screen has NAV, RADIO and CAR pages. Tap the screen for full controls; selecting GPS, Console or Drive there also selects the screen’s page. Turn this display off to use floating navigation and radio widgets.</p>
+        <p>Tap the center screen to zoom in on navigation, radio or vehicle controls. Turn off integrated dashboard instruments to use the floating controls.</p>
         <p>Three racing gauges sit directly above the center vents: NOS, HP and ULT. HP shows car condition in an unarmed room and vehicle health in combat. ULT stays unavailable until the room allows combat. The Car page also shows engine temperature.</p>
       </fieldset>
     </div>

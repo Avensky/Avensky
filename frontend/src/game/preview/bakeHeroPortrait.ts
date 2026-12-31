@@ -1,3 +1,5 @@
+import { mountLicensePlate } from "../../vehicles/cosmetics/licensePlate";
+import { mountWorkshopPaint } from "../../vehicles/cosmetics/panelFinish";
 import { assetUrl } from "../../assets/runtimeAssets";
 /** One-shot personalized portrait using the same materials as the showroom.
  * Requests are serialized/cached by heroPortraitCache; no per-card canvases. */
@@ -26,6 +28,11 @@ import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { prepareVehicleVisual } from "../../vehicles/tools/vehicleMaterials";
 import { vehicleSystems } from "../../vehicles/vehicleSystems";
 import { applyWindowTone, DEFAULT_WINDOW_TONE, type WindowTone } from "./windowTones";
+import { applyGarageRims } from "../../vehicles/cosmetics/garageRims";
+import { mountGarageWrap } from "../../vehicles/cosmetics/garageWrap";
+import { ae86Installed, ae86Donors } from "../../vehicles/ae86Installed";
+import { loadAe86Parts, heroPaint } from "../../vehicles/loadAe86Parts";
+import { assembleAe86Parts } from "../../vehicles/tools/ae86Parts";
 import {
   VEHICLE_MODEL_PATHS,
   type VehicleModelId,
@@ -42,7 +49,12 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
   const loader = new GLTFLoader().setDRACOLoader(decoder);
   let gltf: Awaited<ReturnType<GLTFLoader["loadAsync"]>> | undefined;
   let renderer: WebGLRenderer | undefined;
+  let plate: ReturnType<typeof mountLicensePlate>;
+  let panels: ReturnType<typeof mountWorkshopPaint>;
+  let wrap: ReturnType<typeof mountGarageWrap>;
+  let releaseRims: (() => void) | undefined;
   let prepared: ReturnType<typeof prepareVehicleVisual> | undefined;
+  let fitted: ReturnType<typeof assembleAe86Parts> | undefined;
   let pmrem: PMREMGenerator | undefined;
   let room: RoomEnvironment | undefined;
   let environment: ReturnType<PMREMGenerator["fromScene"]> | undefined;
@@ -52,6 +64,12 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     // it without creating a second renderer, compiling shaders or baking PMREM.
     requireMenu();
     signal?.throwIfAborted();
+    if (model === "ae86" && ae86Installed && ae86Donors(appearance.ae86_parts)) {
+      const donors = await loadAe86Parts(appearance.ae86_parts);
+      requireMenu();
+      signal?.throwIfAborted();
+      fitted = assembleAe86Parts(donors);
+    }
     renderer = new WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
     renderer.setSize(320, 216);
     renderer.setPixelRatio(1);
@@ -61,10 +79,25 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     renderer.setClearColor(new Color(0x06111d), 0);
     prepared = prepareVehicleVisual(gltf.scene, model);
     prepareGarageVehiclePaint(prepared.root, model);
+    panels = mountWorkshopPaint(prepared.root, model);
+    if (panels && !await panels.update(appearance)) throw Error("Panel artwork unavailable for portrait");
     applyShowroomPaint(prepared.root, model, "factory", appearance.body === "factory" ? undefined : appearance.body);
     applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);
+    wrap = mountGarageWrap(prepared.root, model, appearance.wrap, { studio: true, crop: appearance.wrapCrop });
+    if (wrap && !await wrap.ready) throw Error("Wrap unavailable for portrait");
+    requireMenu();
+    signal?.throwIfAborted();
+    plate = mountLicensePlate(prepared.root, model, appearance);
+    releaseRims = applyGarageRims(prepared.root, model, appearance.rimStyle, appearance.rimColor, prepared.root, appearance.wheels);
     const marine = vehicleSystems(model) === "marine";
     if (!marine) applyWindowTone(prepared.glassMaterials, tone);
+    if (fitted) {
+      fitted.choose(appearance, 0, heroPaint(prepared.root));
+      // Box3 includes hidden meshes. A wing in an unused slot must not
+      // shrink a portrait of the same car fitted with only side skirts.
+      for (const group of [...fitted.root.children]) if (!group.visible) group.removeFromParent();
+      prepared.root.add(fitted.root);
+    }
     const scene = new Scene();
     pmrem = new PMREMGenerator(renderer);
     room = new RoomEnvironment();
@@ -93,6 +126,11 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL("image/webp", 0.88);
   } finally {
+    fitted?.dispose();
+    releaseRims?.();
+    plate?.dispose();
+    wrap?.dispose();
+    panels?.dispose();
     prepared?.dispose();
     if (gltf) disposeVehicleAsset(gltf.scene);
     room?.dispose();

@@ -3,7 +3,9 @@ import { smoothAudioParam, unlockVehicleAudio } from "../../audio/sharedAudio";
 import { useVehicleAudioSettings } from "../../audio/vehicleAudioSettings";
 import { createGarageRecordedEngine } from "../../audio/recordedVehicleEngine";
 import type { createVehicleAudioEngine } from "../../audio/vehicleAudioEngine";
-import { hasVehicleAudioProfile, vehicleAudioProfile } from "../../audio/audioProfiles";
+import { readStreetParts } from "../../vehicles/cosmetics/useStreetParts";
+import { pickupVoice } from "../../audio/pickupVoice";
+import { hasVehicleAudioProfile } from "../../audio/audioProfiles";
 import { freshVehicleAudioReceipt } from "../../audio/vehicleAudioTiming";
 import { projectVehicleSound } from "../../audio/vehicleSoundModel";
 import { useGameStore } from "../../store/presentation/gameStore";
@@ -23,7 +25,7 @@ export function startGarageDepartureAudio(signal: AbortSignal, vehicleId: string
   const ready = new Map<GarageAudioClip, AudioBuffer>();
   const voices = new Set<Voice>();
   const recorded = createGarageRecordedEngine(vehicleId, runtime);
-  const family = vehicleAudioProfile(vehicleId);
+  const { profile: family, engineSetup } = pickupVoice(vehicleId, readStreetParts(vehicleId));
   const needsFallback = !recorded && hasVehicleAudioProfile(vehicleId) && !family.marine && !family.tracks;
   let fallback: ReturnType<typeof createVehicleAudioEngine> | undefined, loadingFallback = false;
   let buckled = false, moved = false, outside = false;
@@ -46,7 +48,7 @@ export function startGarageDepartureAudio(signal: AbortSignal, vehicleId: string
       }).catch(() => { /* Optional engine audio never blocks entering the world. */ });
     }
     fallback?.update([{
-      id: "garage-local", profile: family, position: [0, 0, 0], running: true,
+      id: "garage-local", vehicleId, engineSetup, profile: family, position: [0, 0, 0], running: true,
       rpm, speed: 0, load, slip: 0, rolling: 0, boost: false, gear: 1, respawns: 0,
     }], { position: [0, 0, 0], forward: [0, 0, -1], up: [0, 1, 0] }, settings);
   };
@@ -108,7 +110,7 @@ export function startGarageDepartureAudio(signal: AbortSignal, vehicleId: string
     move(speed: number) {
       if (!moved && Math.abs(speed) > .45) {
         moved = true;
-        // This accelerating recording remains a departure-only one-shot.
+        // Departure uses the full take. Driving only borrows a brief slice per pedal press.
         if (recorded) pull = play("engine-pull", .88 * useVehicleAudioSettings.getState().engines);
         if (pull) pull.source.addEventListener("ended", () => { pull = undefined; if (!signal.aborted) updateEngine(); }, { once: true });
       }

@@ -4,7 +4,7 @@ let sequence = 0;
 
 /** A ticket owns only the seat acquired for this boarding attempt. The server
  * compares it under its room-operation lock before releasing the car and slot. */
-export function garageAdmission(signal?: AbortSignal) {
+export function garageAdmission(signal?: AbortSignal, admissionMs?: number) {
   const token = "garage-" + (++sequence).toString(36);
   const connection = socialConnectionGeneration();
   let world: number | undefined;
@@ -40,7 +40,7 @@ export function garageAdmission(signal?: AbortSignal) {
       signal?.throwIfAborted();
       world = worldId;
       try {
-        const reply = await requestSocial("world_join", {world_id:worldId, garage_departure:token});
+        const reply = await requestSocial("world_join", {world_id:worldId, garage_departure:token}, admissionMs);
         provisioned = reply.garage_departure === token;
         return reply;
       } catch (error) {

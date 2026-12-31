@@ -41,11 +41,20 @@ export const rideShareSeatNames = {
 } as const;
 export type RideShareSeat = keyof typeof rideShareSeatNames;
 type RideShareStop = { label: string; position: Point };
+export type NpcPassengerPhase = "waiting" | "approaching" | "boarding" | "onboard" | "exiting";
+export type NpcPartyState = {
+  phase: NpcPassengerPhase; elapsed: number; boarded: number; exit_origin?: Point | null;
+};
+export type NpcWorldParty = {
+  driver: string; trip: string; phase: Exclude<NpcPassengerPhase,"onboard">;
+  elapsed: number; boarded: number; party_size: number; pickup: Point; exit_origin: Point | null;
+};
 export type RideShareOffer = { id: string; live: boolean; party_size: number; pickup: RideShareStop; dropoff: RideShareStop; fare: number };
 type RideShare = {
   eligible: boolean; capacity: number; on_shift: boolean; shift_id: string | null; offers: RideShareOffer[];
   active: null | {
-    id: string; offer: RideShareOffer; phase: "pickup" | "onboard"; boarded: number; seats: RideShareSeat[];
+    id: string; offer: RideShareOffer; phase: "pickup" | "onboard" | "exiting"; boarded: number; seats: RideShareSeat[];
+    npc?: NpcPartyState | null;
     at_pickup: boolean; can_depart: boolean; can_pickup: boolean; can_dropoff: boolean; can_cancel: boolean;
   };
   receipt: null | { id: string; fare: number };
@@ -61,6 +70,7 @@ export type DispatchBoard = {
     can_tow: boolean; abandon_in: number | null;
   };
   rideshare_cars?: { player: string; seats: RideShareSeat[] }[];
+  npc_parties?: NpcWorldParty[];
   freight: Freight; taxi?: Taxi; rideshare?: RideShare; transport?: Transport; parking_tow?: ParkingTow; message?: string;
 };
 export type DispatchTarget = { kind: "rescue" | "freight" | "yard" | "vehicle" | "rideshare"; label: string; position: Point };
@@ -145,6 +155,26 @@ function isSeatList(v: unknown): v is RideShareSeat[] {
     new Set(v).size === v.length;
 }
 
+const npcPhase = (v:unknown):v is NpcPassengerPhase =>
+  ["waiting","approaching","boarding","onboard","exiting"].includes(String(v));
+function isNpcParty(v:unknown):v is NpcPartyState {
+  return record(v) && npcPhase(v.phase) && amount(v.elapsed) && v.elapsed<=30 &&
+    amount(v.boarded) && Number.isSafeInteger(v.boarded) && v.boarded<=6 &&
+    (v.exit_origin===undefined || v.exit_origin===null || point(v.exit_origin)) &&
+    (v.phase!=="exiting" || point(v.exit_origin));
+}
+function isNpcWorldParty(v:unknown):v is NpcWorldParty {
+  if (!record(v)) return false;
+  // Preserve the public envelope before narrowing v to the smaller NPC
+  // phase-state type; the latter deliberately lacks dispatch identity fields.
+  const {driver,trip,party_size,pickup} = v;
+  if (!isNpcParty(v)) return false;
+  return text(driver) && text(trip) && v.phase!=="onboard" &&
+    amount(party_size) && Number.isSafeInteger(party_size) &&
+    party_size>=1 && party_size<=6 && v.boarded<=party_size &&
+    point(pickup) && (v.exit_origin===null || point(v.exit_origin));
+}
+
 function isRideShare(v: unknown): v is RideShare {
   if (!record(v) || typeof v.eligible !== "boolean" || typeof v.on_shift !== "boolean" ||
       !amount(v.capacity) || !Number.isSafeInteger(v.capacity) || !(v.on_shift ? text(v.shift_id) : v.shift_id === null) ||
@@ -155,13 +185,19 @@ function isRideShare(v: unknown): v is RideShare {
   if (!v.on_shift || !record(active) || !text(active.id) || !isRideShareOffer(active.offer) || !isSeatList(active.seats) ||
       typeof active.at_pickup !== "boolean" || typeof active.can_depart !== "boolean" || typeof active.can_pickup !== "boolean" ||
       typeof active.can_dropoff !== "boolean" || typeof active.can_cancel !== "boolean" ||
-      active.boarded !== active.seats.length || active.boarded > active.offer.party_size) return false;
+      active.boarded !== active.seats.length || active.boarded > active.offer.party_size ||
+      (active.npc != null && (!isNpcParty(active.npc) || active.offer.live ||
+        active.npc.boarded>active.offer.party_size))) return false;
   if (active.phase === "pickup") {
     if (active.can_dropoff) return false;
     return active.offer.live ? !active.can_pickup && (!active.can_depart || active.boarded > 0)
       : active.boarded === 0 && !active.can_depart;
   }
-  return active.phase === "onboard" && !active.can_pickup && !active.can_depart && active.boarded > 0;
+  if (active.phase === "exiting") return active.npc?.phase==="exiting" &&
+    active.boarded===0 && active.seats.length===0 &&
+    !active.can_pickup && !active.can_dropoff && !active.can_cancel;
+  return active.phase === "onboard" && !active.can_pickup && !active.can_depart &&
+    active.boarded > 0 && (!active.npc || active.npc.phase==="onboard");
 }
 
 export function decodeDispatch(v: unknown): DispatchBoard | null {
@@ -171,6 +207,9 @@ export function decodeDispatch(v: unknown): DispatchBoard | null {
       (v.rideshare !== undefined && !isRideShare(v.rideshare)) ||
       (v.rideshare_cars !== undefined && !(Array.isArray(v.rideshare_cars) &&
         v.rideshare_cars.every(car => record(car) && text(car.player) && isSeatList(car.seats)))) ||
+      (v.npc_parties !== undefined && !(Array.isArray(v.npc_parties) && v.npc_parties.length<=24 &&
+        v.npc_parties.every(isNpcWorldParty) &&
+        new Set(v.npc_parties.map(p=>(p as NpcWorldParty).trip)).size===v.npc_parties.length)) ||
       (v.transport !== undefined && !isTransport(v.transport)) ||
       !(v.dispatch === null || isPatrol(v.dispatch)) || typeof v.can_rescue !== "boolean" ||
       !(v.helper === null || text(v.helper)) || !(v.message == null || text(v.message))) return null;
@@ -195,7 +234,7 @@ export function dispatchTarget(board: DispatchBoard): DispatchTarget | null {
     position: [impound.x, impound.y, impound.z] };
   if (impound) return { kind: "yard", label: "City tow · Harbor Tow Yard", position: [impound.x, 0, impound.z] };
   const ride = board.rideshare?.active;
-  if (ride) {
+  if (ride && ride.phase!=="exiting") {
     const pickup = ride.phase === "pickup";
     const stop = pickup ? ride.offer.pickup : ride.offer.dropoff;
     return { kind: "rideshare", label: `${pickup ? "Pickup" : "Drop-off"} · ${stop.label}`, position: stop.position };

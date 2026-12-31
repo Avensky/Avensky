@@ -1,3 +1,6 @@
+import { cityFreeDrive } from "./cityChart";
+import { Minimap } from "./Minimap";
+import { MapRecovery } from "./MapRecovery";
 import { liveDrivingMap, roadClosures } from "../../navigation/lanes/liveDrivingMap";
 import { useEffect, useId, useMemo } from "react";
 import { CharacterHeaderProfile } from "../../game/characters/CharacterHeaderProfile";
@@ -25,6 +28,24 @@ function drawBox(b: DebugAabbBox, i: number) {
   );
 }
 export function SurveyMap() {
+  const id = useWorldStore(s => s.map?.map_id);
+  const match = useMotionView(s => !!s.snapshot?.match_state);
+  if (!cityFreeDrive(id, match)) return <ExplorationMap />;
+  return (
+    <section className="survey-map city-streets" role="dialog" aria-modal="true" aria-label="San Diego–Baja city map">
+      <header>
+        <strong>San Diego–Baja</strong>
+        <span>Free Drive · GPS</span>
+        <MapRecovery />
+        <button autoFocus onClick={() => useUIStore.getState().closeOverlay()}>CLOSE · M</button>
+        <CharacterHeaderProfile compact />
+      </header>
+      <Minimap forceExpanded phoneMap />
+    </section>
+  );
+}
+
+function ExplorationMap() {
   const map = useWorldStore((s) => s.map),
     bits = useWorldStore((s) => s.sectorChart),
     stored = useSurvey((s) => s.cells);

@@ -10,6 +10,21 @@ const data = value => value && [...new Uint8Array(value)];
 test("persistent regional bytes enforce one count/size budget with LRU refresh across cache instances", async () => {
   const database = createProjectIndexedDB();
   let now = 10;
+  const options = { database: database.factory, maxBytes: 8, maxEntries: 2, now: () => now };
+  const first = createRegionalPayloadCache(options), next = createRegionalPayloadCache(options);
+  await first.write(key("a"), bytes(1));
+  // The second owner's write and the first owner's refresh share a clock tick.
+  now++;
+  await next.write(key("b"), bytes(2));
+  await first.read(key("a"));
+  await next.write(key("c"), bytes(3));
+  assert.equal(await first.read(key("b")), undefined);
+  assert.deepEqual(data(await next.read(key("a"))), [1, 1, 1, 1]);
+});
+
+test("concurrent writes and LRU refresh share one persistent byte budget", async () => {
+  const database = createProjectIndexedDB();
+  let now = 10;
   const options = { database: database.factory, maxBytes: 8, maxEntries: 2, now: () => now++ };
   const first = createRegionalPayloadCache(options), next = createRegionalPayloadCache(options);
   await Promise.all([first.write(key("a"), bytes(1)), next.write(key("b"), bytes(2))]);

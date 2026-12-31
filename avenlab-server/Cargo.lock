@@ -50,7 +50,7 @@ checksum = "c08606f8c3cbf4ce6ec8e28fb0014a2c086708fe954eaa885384a6165172e7e8"
 [[package]]
 name = "avenlab-physics"
 version = "0.1.7"
-source = "git+https://github.com/Avensky/avenlab-physics.git?rev=b958c9fafc91c768b91046ff25e49097e599897b#b958c9fafc91c768b91046ff25e49097e599897b"
+source = "git+https://github.com/Avensky/avenlab-physics.git?rev=40084bef3f90b003492c6a450758cec46495d8ea#40084bef3f90b003492c6a450758cec46495d8ea"
 dependencies = [
  "rapier3d",
 ]

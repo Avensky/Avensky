@@ -58,6 +58,27 @@ jobs:
           test -z "$(find frontend/dist-staging -type f -iname '*.glb' -print -quit)"
           test -s frontend/dist-staging/images/purple-sunflare-loop.mp4
           test -z "$(find frontend/dist-staging -type f \( -iname '*.mp4' -o -iname '*.webm' \) ! -path 'frontend/dist-staging/images/purple-sunflare-loop.mp4' -print -quit)"
+      - name: Check the built fleet diagnostic against its sealed staging manifest
+        run: |
+          test -s frontend/dist-staging/fleet-delivery.html
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          import { readRelease, approvedPrivateAssets } from "./frontend/scripts/staging-release.mjs";
+          import { deliveryModels } from "./frontend/src/assets/fleetDeliveryCheck.ts";
+          const json = path => JSON.parse(readFileSync(path, "utf8"));
+          const release = readRelease("frontend/.asset-release/staging.json");
+          const receipt = json("frontend/scripts/staging-mini-receipt.json");
+          assert.deepEqual(approvedPrivateAssets()[receipt.url], receipt.source);
+          assert.deepEqual(release.assets[receipt.url], receipt.derived);
+          assert.equal(json("frontend/dist-staging/review-build.json").commit, process.env.GITHUB_SHA);
+          assert.ok(json("frontend/dist-staging/images/garage-runtime.json").model.startsWith("/__staging-assets/" + release.id + "/"));
+          console.log("Built staging asset release", release.id);
+          for (const { label, url, sha256, size } of deliveryModels) {
+            assert.deepEqual(release.assets[url], { sha256, size });
+            console.log(label, sha256, size);
+          }
+          JS
       - name: Check current staging release against the receiver budget
         run: |
           diff --recursive frontend/public/world-builder frontend/dist-staging/world-builder
@@ -105,6 +126,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
       - run: node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/rook-model-paths.test.mjs
+      - name: Check registered vehicle paths and the browser catalog
+        run: node --test frontend/tests/vehicle-asset-catalog.test.mjs frontend/tests/vehicle-catalog-mirror.test.mjs frontend/tests/aircraft-transfer.test.mjs frontend/tests/world-item-inspection-catalog.test.mjs frontend/tests/world-item-inspection-ui.test.mjs
+      - run: node --test frontend/tests/vehicle-wheel-studio.test.mjs frontend/tests/garage-vehicle-paint.test.mjs frontend/tests/fleet-material-library.test.mjs
       - run: node --test deploy/staging-access/portal.test.mjs
       - name: Check which suites apply to this change
         id: scope

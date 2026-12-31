@@ -21,7 +21,7 @@ test = false
 bench = false
 
 [dependencies]
-avenlab-physics = { git = "https://github.com/Avensky/avenlab-physics.git", rev = "b958c9fafc91c768b91046ff25e49097e599897b", version = "0.1.7" }
+avenlab-physics = { git = "https://github.com/Avensky/avenlab-physics.git", rev = "40084bef3f90b003492c6a450758cec46495d8ea", version = "0.1.7" }
 anyhow = "1"
 rand = "0.8"
 nalgebra = "0.32"

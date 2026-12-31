@@ -3,6 +3,7 @@ import { rookDorianRoot } from "../../game/characters/driverFaceRig";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../../game/characters/garageEmotes";
 import type { GarageStation } from "../../game/preview/garageStations";
 import { applyBrzWheelCenter, brzWheelScale } from "../cockpit/brzWheelPosition";
+import { prepareDriverIgnition } from "./driverIgnition";
 import { brzLeverGrip } from "./brzLeverGrip";
 import { driverPalmGrip, driverSteeringAngle } from "./driverSteering";
 
@@ -71,6 +72,7 @@ export function driverWheelGrip(steer: number, side: "l" | "r") {
 export function prepareDriverSteeringPose(root: Object3D, source: Object3D, station: GarageStation) {
   if (station.kind !== "wheel") return;
   const rook = Boolean(rookDorianRoot(root));
+  const coupeGrip = rook && station.lowCoupe;
   const knobFingers = rook ? ROOK_KNOB_FINGERS : KNOB_FINGERS;
   const { rotation: gripRotation, clearance, brake } = rook ? brzLeverGrip.rook : brzLeverGrip.vesper;
   const tiltAxis = SHIFT_DIRECTION.clone().applyQuaternion(gripRotation).cross(new Vector3(0, -1, 0)).normalize();
@@ -84,6 +86,7 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
       palmReach: rig.middle.getWorldPosition(new Vector3()).distanceTo(arm.hand.getWorldPosition(new Vector3())) / scale }];
   });
   if (arms.length !== 2) return;
+  const ignition = prepareDriverIgnition(root, source, arms[1], arms[1].palmReach);
   const center = new Vector3(...station.rim), up = new Vector3(0, 1, station.tilt).normalize();
   const axis = up.clone().cross(new Vector3(1, 0, 0));
   const turn = new Quaternion(), sourceRotation = new Quaternion();
@@ -96,7 +99,8 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
   let lastSteer = NaN, lastReach = 0, lastLift = 0, lastPeek = 0, lastWindow = 0, lastStyle = 0, lastBrakeGrip = 0;
   let lastSingle = false, lastLeft = 0, lastForward = 0, lastPull = 0;
   return {
-    update(steer: number, hands?: HandPose, knob?: Vector3, lift = 0, peek = 0) {
+    update(steer: number, hands?: HandPose, knob?: Vector3, lift = 0, peek = 0, ignitionDelta?: number) {
+      const ignitionChanged = ignition.advance(ignitionDelta);
       const reach = knob && hands ? hands.reach : 0, windowRest = hands?.windowRest ?? 0;
       const single = Boolean((hands && knob) || windowRest);
       const knobStyle = reach && hands ? hands.knobStyle : 0, brakeGrip = reach && hands ? hands.brakeGrip : 0;
@@ -107,7 +111,7 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
       const sameLever = left === lastLeft && forward === lastForward && pull === lastPull &&
         knobStyle === lastStyle && brakeGrip === lastBrakeGrip && reach === lastReach &&
         (!reach || knob?.equals(lastKnob));
-      if (sameLever && windowRest === lastWindow && steer === lastSteer &&
+      if (!ignitionChanged && sameLever && windowRest === lastWindow && steer === lastSteer &&
         single === lastSingle && peek === lastPeek && lift === lastLift) return;
       lastSingle = single; lastLeft = left; lastForward = forward; lastPull = pull;
       lastStyle = knobStyle; lastBrakeGrip = brakeGrip;
@@ -120,14 +124,25 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
       const palm = single ? driverPalmGrip(steer) : undefined;
       for (const { shoulder, elbow, hand, rig, side, handSide, rest, palmReach, fingers } of arms) {
         // Steering alone only needs the left arm while the right holds a lever.
-        if (side < 0 && sameLever && reach === 1) continue;
+        if (side < 0 && !ignitionChanged && sameLever && reach === 1) continue;
+        const key = side < 0 ? ignition.weight : 0;
+        if (side < 0) ignition.restore();
         shoulder.quaternion.copy(rest[0]); elbow.quaternion.copy(rest[1]); hand.quaternion.copy(rest[2]);
         fingers.forEach(({ joint, rest }) => joint.quaternion.copy(rest));
         const pose = palm ?? driverWheelGrip(steer, handSide);
         const lowered = side * peek > 0 ? peek * (side < 0 ? 1 - reach : 1) : 0;
-        turn.setFromAxisAngle(axis, pose.angle + lowered);
-        // Nine-and-three keeps both forearms below the central instruments at
-        // rest. Shuffling avoids stretching a wide upper sleeve across the
+        // Rook's knees rise close to the lower rim, especially between pedals.
+        // Carry the stroke higher, then roll on the same side of the wheel.
+        let angle = pose.angle + lowered;
+        if (coupeGrip) {
+          // The larger cockpit rim already sits higher. Keep the left
+          // hand below the sightline to the analog speedometer.
+          const height = lift > 0 ? (side > 0 ? .19 : .32) : (side > 0 ? .67 : .49);
+          const travel = lift > 0 ? (side > 0 ? .34 : .48) : (side > 0 ? .48 : .53);
+          angle = travel * Math.tanh(angle / travel) - side * height;
+        }
+        turn.setFromAxisAngle(axis, angle);
+        // Shuffling avoids stretching a wide upper sleeve across the
         // measured eye when a fixed grip would cross through 135 degrees.
         radial.set(side, 0, 0).applyQuaternion(turn);
         // Keep the left hand on the rim while the right clears it. Follow
@@ -146,7 +161,8 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
         // Roll around the rim, keeping a constant knuckle stand-off. Push
         // with the palm on the upstroke and hook just under the lip on the
         // downstroke so the wrist stays in line with the lower arm.
-        const roll = (palm?.roll ?? 0) * (1 - shift) * (1 - lean) * (side * pose.angle > 0 ? -.20 : 1);
+        const roll = (palm?.roll ?? 0) * (coupeGrip ? .54 : 1) * (1 - shift) * (1 - lean)
+          * (side * pose.angle > 0 ? -.20 : 1);
         if (roll) {
           turn.setFromAxisAngle(offset.crossVectors(radial, axis), roll);
           direction.applyQuaternion(turn);
@@ -169,19 +185,30 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
           // down beside the narrower lever.
           grip.x -= (.009 + .007 * Math.max(0, -left)) * transfer * (1 - brakeGrip);
           grip.z -= .065 * arc + .077 * transfer * brakeGrip;
-          grip.y += .035 * arc + .090 * transfer;
+          // Clear the higher rim before reaching across to the lever.
+          if (coupeGrip) grip.z -= .21 * arc * (1 - shift) ** 4;
+          grip.y += (.035 + (coupeGrip ? .035 * brakeGrip : 0)) * arc + .090 * transfer;
           grip.addScaledVector(clearance.offset, clear);
           direction.lerp(leverDirection, shift).normalize();
           normal.lerp(leverNormal, shift).normalize();
         }
         wrist.copy(grip).addScaledVector(direction, -palmReach);
-        pole.set(side * .19, -1, .39);
+        // Widen the elbow on the wheel, keeping the calibrated lever,
+        // window and ignition poses at the ends of their reaches.
+        // Draw the left elbow in as the open hand crosses the rim by the door.
+        const crossing = steer > 0 ? pose.release : 0;
+        const wheelSpread = side > 0 ? .89 - .30 * crossing ** 3 : .81;
+        const spread = coupeGrip ? MathUtils.lerp(wheelSpread, .19, Math.max(shift, key, lean)) : .19;
+        pole.set(side * spread, -1, .39);
         if (shift) {
           // Lead the reach with the upper arm. Draw the elbow back toward
           // the seat for the brake and let it follow the H laterally.
-          pole.x += shift * ((.10 * left + .08 * knobStyle) * (1 - brakeGrip) + .12 * brakeGrip);
+          // Keep Rook's cuff beside the raised knee without shifting the grip.
+          const brakeElbow = coupeGrip ? -.36 : .12;
+          pole.x += shift * ((.10 * left + .08 * knobStyle) * (1 - brakeGrip) + brakeElbow * brakeGrip);
           pole.z += shift * (.08 * forward * (1 - brakeGrip) - .20 * brakeGrip);
         }
+        if (key) ignition.reach(wrist, direction, normal, sourceRotation);
         source.localToWorld(wrist);
         pole.applyQuaternion(sourceRotation);
         aimLimb(shoulder, elbow, hand, wrist, pole, shoulder instanceof Bone ? ELBOW_HINGE : undefined);
@@ -215,7 +242,7 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
         }
         // At maximum extension the IK solver clamps the wrist. Keep the
         // requested palm orientation even if the wrist falls short.
-        if (shift === 1) direction.applyQuaternion(sourceRotation);
+        if (shift === 1 || key) direction.applyQuaternion(sourceRotation);
         else {
           source.localToWorld(grip);
           direction.copy(grip).sub(hand.getWorldPosition(wrist)).normalize();
@@ -233,16 +260,17 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
           const leverCurl = segment ? MathUtils.lerp(low[name].curl[segment - 1], high[name].curl[segment - 1], blend) : 0;
           const open = shift * MathUtils.lerp(knobCurl, leverCurl, brakeGrip)
             + transfer * bend * .6 + clear * clearance[name].curl[segment];
-          if (clear && !segment) joint.quaternion.multiply(turn.identity().slerp(clearance[name].base, clear));
-          joint.rotateOnAxis(axis, -(Math.max(release, 1.9 * lean, 1.5 * Math.abs(roll)) * bend + open));
+          if (clear && !segment) joint.quaternion.multiply(turn.identity().slerp(clearance[name].base, clear * (1 - key)));
+          const curl = Math.max(release, 1.9 * lean, 1.5 * Math.abs(roll)) * bend + open;
+          joint.rotateOnAxis(axis, -(key ? MathUtils.lerp(curl, ignition.curl(name, segment), key) : curl));
           if (shift && brakeGrip && !segment) {
             fingerTurn.slerpQuaternions(low[name].base, high[name].base, blend);
-            joint.quaternion.multiply(turn.identity().slerp(fingerTurn, shift * brakeGrip));
+            joint.quaternion.multiply(turn.identity().slerp(fingerTurn, shift * brakeGrip * (1 - key)));
           }
         }
         // Oppose the fingers on the driver's side of the cap. Release the
         // thumb first so it cannot hook the knob on the way to the brake.
-        const hold = MathUtils.smoothstep(shift * (1 - brakeGrip), .84, 1);
+        const hold = MathUtils.smoothstep(shift * (1 - brakeGrip), .84, 1) * (1 - key);
         if (hold && rig.thumb) {
           const [base, , tip] = rig.thumb;
           thumbRest.copy(base.quaternion);
@@ -250,11 +278,13 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
           aimDriverJoint(base, tip, thumbTarget.sub(base.getWorldPosition(origin)));
           base.quaternion.slerp(thumbRest, 1 - hold);
         }
+        if (key) ignition.contact(rig);
       }
       root.updateWorldMatrix(true, true);
       return true;
     },
     dispose() {
+      ignition.restore();
       for (const { shoulder, elbow, hand, rest, fingers } of arms) {
         shoulder.quaternion.copy(rest[0]); elbow.quaternion.copy(rest[1]); hand.quaternion.copy(rest[2]);
         fingers.forEach(({ joint, rest }) => joint.quaternion.copy(rest));

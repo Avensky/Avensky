@@ -48,6 +48,13 @@ html[data-high-contrast="true"] .dialogue-subtitle {
     bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 154px);
   }
 }
+/* Keep the walking pad visible during speech, including at large text sizes.
+   Its left edge follows the garage gutter, with 76px for the pad and 12px clear. */
+@media (any-pointer: coarse), (max-width: 640px), (orientation: portrait) {
+  body:has(.garage-walk-pad) .dialogue-subtitle-region[data-dialogue-context="garage"] {
+    left: calc(max(clamp(12px, 2.2vw, 36px), env(safe-area-inset-left, 0px)) + 88px);
+  }
+}
 @media (max-height: 480px) and (orientation: landscape) {
   .dialogue-subtitle-region { bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + 44px); }
   .dialogue-subtitle { padding: .3rem .7rem; }

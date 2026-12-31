@@ -1,3 +1,5 @@
+import { GarageTurbineDeck } from "./GarageTurbineDeck";
+import { GarageFleetHologram } from "./GarageFleetHologram";
 import { GarageCatalogObject, GarageShopObjects } from "./GarageShopObjects";
 import { GaragePropSelection } from "../../worldBuilder/garage/GaragePropSelection";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
@@ -68,6 +70,17 @@ function EvaluationWorkshopProp({ name, ...placement }: PropPlacement & { name: 
 }
 
 const replaced = new Set(GARAGE_PROP_IDS.filter(garageFixture));
+
+// Stable sibling of preview contents in the existing LiveGarage canvas.
+export function GarageRoom({ mode }: { mode: "parked" | "workshop" | "visit" }) {
+  return <>
+    <GarageMenuFurnishings />
+    {mode !== "visit" && <>
+      <GarageFleetHologram />
+      <GarageTurbineDeck parked={mode === "parked"} workshop={mode === "workshop"} />
+    </>}
+  </>;
+}
 
 export function GarageMenuFurnishings() {
   const editing = useGarageEditor(s => s.page === "room");
