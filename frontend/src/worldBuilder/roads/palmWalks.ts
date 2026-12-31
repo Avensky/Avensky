@@ -15,7 +15,7 @@ const round=(v:number)=>Math.round(v*10000)/10000;
 export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Table},
     streets?:{roads:Parameters<typeof joinPalmWalks>[3];links:Parameters<typeof streetLinks>[1]}) {
   const rows:Table[]=[];
-  const lots:ReturnType<typeof fitLotExit>["lot"][]=[];
+  const lots:(ReturnType<typeof fitLotExit>["lot"] & {crossing:number|null})[]=[];
   const corners:(ReturnType<typeof curbReturn> & {seam:number[]|null})[]=[];
   function turn(line:Table,x:number,dir:number,north:boolean) {
     const i=line.findIndex(p=>p[0]===x);
@@ -58,7 +58,9 @@ export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Ta
       const landing=northExits.some(e=>e===exit)?northLanding(west.sections,exit):undefined;
       const fit=fitLotExit(run,exit,rise,landing);
       run=fit.walk;
-      lots.push(fit.lot);
+      // Only a connected street gets a paved crossing on this walk run.
+      // Keep parcel drives, the opposing walk and the raised sides firm.
+      lots.push({...fit.lot,crossing:landing?rows.length:null});
     }
     rows.push(run);
   }

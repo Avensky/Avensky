@@ -121,7 +121,8 @@ test("All BRZ turn guides keep four tires on the rendered deck and the body clea
       const [x,y,z]=route[i],a=route[Math.max(i-1,0)],b=route[Math.min(i+1,route.length-1)];
       const d=Math.hypot(b[0]-a[0],b[2]-a[2]),dx=(b[0]-a[0])/d,dz=(b[2]-a[2])/d;
       const hit=(why,u,v)=>failures.push([id(turn),why,u,v].join(" "));
-      for(const f of [-1.3,1.3])for(const w of [-.83,.83]) {
+      // BRZ rear/front axle Z and half track widths from vehicle_setup.rs.
+      for(const [f,h] of [[-1.22,.89],[1.38,.84]])for(const w of [-h,h]) {
         const u=x+f*dx-w*dz,v=z+f*dz+w*dx;
         if(!supported(u,y,v))hit("unsupported",u,v);
       }

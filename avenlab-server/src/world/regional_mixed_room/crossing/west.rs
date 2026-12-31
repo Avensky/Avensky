@@ -7,6 +7,8 @@ use std::sync::OnceLock;
 #[derive(Deserialize)]
 pub(super) struct West {
     pub(super) sections: Vec<[f32; 8]>,
+    #[serde(rename = "northSplits")]
+    north_splits: Vec<super::Vertex>,
     // The fork and cross streets use the same triangles as the renderer.
     deck: Faces,
     soil: Faces,
@@ -71,7 +73,7 @@ pub(super) fn install(
 ) -> Result<()> {
     let p = plan();
     let mut faces = p.deck.clone();
-    avenue(&mut faces, &p.sections, None);
+    avenue(&mut faces, &p.sections, None, &p.north_splits);
     catalog.fill_crossing(&earth(p), groups, dirt, true).map_err(str::to_owned)?;
     catalog.add_deck(&faces, groups, pavement).map_err(str::to_owned)
 }

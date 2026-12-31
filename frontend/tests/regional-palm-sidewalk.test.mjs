@@ -220,6 +220,34 @@ test("Car wash flares leave a flush walk and a clear westbound bike crossing",t=
   }
 });
 
+test("All six north street crossings share complete Float32 edges with westbound Palm",t=>{
+  const road=palmWest();
+  t.after(()=>road.forEach(({geometry})=>geometry.dispose()));
+  const pos=road.find(m=>m.layer===2).geometry.attributes.position;
+  const edges=new Map();
+  // The road winds east to west along its north edge. Matching just the
+  // endpoints of the full opening can leave gaps between rounded stations.
+  for(let i=0;i<pos.count;i+=3) for(let j=0;j<3;j++) {
+    const a=i+j,b=i+(j+1)%3;
+    if(pos.getX(a)<=pos.getX(b))continue;
+    edges.set([pos.getX(b),pos.getZ(b),pos.getX(a),pos.getZ(a)].join(),[pos.getY(b),pos.getY(a)]);
+  }
+  assert.equal(walks.lots[0].crossing,null);
+  const publicStreets=walks.lots.filter(lot=>lot.crossing!==null);
+  assert.equal(publicStreets.length,6);
+  for(const {crossing,cuts} of publicStreets) {
+    const rows=walks.rows[crossing].filter(([x])=>x>=cuts[0][0] && x<=cuts.at(-1)[1]);
+    assert.equal(rows[0][0],cuts[0][0]);
+    assert.equal(rows.at(-1)[0],cuts.at(-1)[1]);
+    for(let i=1;i<rows.length;i++) {
+      const [x,h,,z]=rows[i-1],[u,y,,v]=rows[i];
+      const heights=edges.get([x,z,u,v].map(Math.fround).join());
+      assert.ok(heights,"missing road edge at "+x+" to "+u);
+      assert.ok(Math.abs(heights[0]-h)<.00015 && Math.abs(heights[1]-y)<.00015);
+    }
+  }
+});
+
 test("Lot returns fit either frontage and reject a footprint outside its walk",()=>{
   for(const side of [-1,1]){
     const {walk,lot}=fitLotExit([[0,1,2,4],[40,2,2,4]],{...palmExits[0],x:20,side},.13);

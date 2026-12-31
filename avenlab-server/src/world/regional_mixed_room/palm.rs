@@ -278,12 +278,16 @@ mod tests {
             car.handbrake = if ending && speed < 0.5 { 1. } else { 0. };
             // Finish a short turn with the usual automatic Park request
             // after braking. Drive can creep on the graded approaches.
-            if local && ending && speed < 0.15 && parked_at.is_none() {
+            if local && ending && speed < 0.25 && parked_at.is_none() {
                 let park = (2 << 24) | (1 << 6) | (8 << 7);
                 car.cockpit.receive(Some(park), speed, true);
                 parked_at = Some((p.x, p.z));
             }
             if let Some((x, z)) = parked_at {
+                // Let the transmission hold the car, as on the grade
+                // replay. Neither brake input stays on in Park.
+                car.brake = 0.;
+                car.handbrake = 0.;
                 if car.cockpit.gear != 8 || (p.x - x).hypot(p.z - z) > 0.20 { break; }
             }
             car.steer = if ending { 0. } else {
@@ -299,6 +303,10 @@ mod tests {
             if !settle {
                 let tires = &w.wheels[&h];
                 if tires.len()!=4 || tires.iter().any(|v| !v.grounded || !v.normal_force.is_finite() || v.normal_force<=0.) {
+                    if local && airborne == 0 {
+                        let loads: Vec<_> = tires.iter().map(|v| (v.grounded, v.normal_force)).collect();
+                        println!("First lost contact {lane} at tick {tick} near {:.4}, {:.4}: {loads:?}", p.x, p.z);
+                    }
                     airborne += 1;
                 }
                 if paved_wheels(&w, w.vehicles["pilot"].config, *w.bodies[h].position()) != 4 {

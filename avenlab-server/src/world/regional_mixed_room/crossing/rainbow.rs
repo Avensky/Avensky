@@ -15,6 +15,8 @@ struct Walks {
 
 #[derive(Deserialize)]
 struct LotExit {
+    // Index of the walk lowered for a public street, absent for a parcel.
+    crossing: Option<usize>,
     deck: Faces,
     cuts: Vec<[f32; 5]>,
 }
@@ -72,7 +74,10 @@ impl Access {
         if walks.rows.is_empty()
             || walks.corners.is_empty()
             || walks.lots.is_empty()
-            || walks.lots.iter().any(|l| l.deck.is_empty() || l.cuts.is_empty())
+            || walks.lots.iter().any(|l| {
+                l.deck.is_empty() || l.cuts.is_empty()
+                    || l.crossing.is_some_and(|i| i >= walks.rows.len())
+            })
             || walks.side.runs.is_empty()
             || walks.side.runs.iter().any(|run| run.len() < 2)
             || walks.side.corners.iter().any(|corner| corner.arc.len() < 2)
@@ -172,14 +177,26 @@ impl Access {
                 quad(&mut deck, [x, y, z], [u, h, v], [d, e, f], [a, b, c]);
             }
         }
-        catalog.add_trail_surface(&aprons, groups, pavement, false)?;
-        // Driveway aprons support wheels but never grant road spawns.
+        // An offset side street includes its approach and the lowered
+        // crossing. Keep the raised walk and parcel drives off pavement.
+        // Use the actual run and both tangent stations, never the opposite
+        // curb at the same X. Emit each panel exactly once.
+        for (index, run) in self.walks.rows.iter().enumerate() {
+            for panel in run.windows(2) {
+                let paved = self.walks.lots.iter().any(|lot| {
+                    lot.crossing == Some(index)
+                        && panel[0][0] >= lot.cuts[0][0]
+                        && panel[1][0] <= lot.cuts.last().unwrap()[1]
+                });
+                let faces = if paved { &mut aprons } else { &mut deck };
+                ribbon(faces, panel, |[x, y, n, s]| [[x, y, n], [x, y, s]]);
+            }
+        }
         for lot in self.walks.lots {
-            deck.extend(lot.deck);
+            let faces = if lot.crossing.is_some() { &mut aprons } else { &mut deck };
+            faces.extend(lot.deck);
         }
-        for run in self.walks.rows {
-            ribbon(&mut deck, &run, |[x, y, n, s]| [[x, y, n], [x, y, s]]);
-        }
+        catalog.add_trail_surface(&aprons, groups, pavement, false)?;
         // The connector walks and the two Donax driveway gaps use the
         // same diagonal and graded edge pairs as the active street mesh.
         for run in &self.walks.side.runs {
@@ -326,11 +343,24 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
     let bed = access.medians.beds.iter().max_by_key(|b| b.len()).unwrap();
     let [x, a, n, b, s] = bed[bed.len() / 2];
     probes.push(([x, (a + b) * 0.5, (n + s) * 0.5], Surface::Dirt as u128));
-    // Follow the flared driveway from the lowered walk into the lot.
+    // Follow each flared landing through its own walk. Preserve the
+    // car wash driveway as firm and probe the raised edge independently.
+    assert_eq!(access.walks.lots.iter().filter(|l| l.crossing.is_some()).count(), 6);
     for lot in &access.walks.lots {
+        let mut material = Surface::Firm as u128;
+        if let Some(index) = lot.crossing {
+            material = PAVEMENT_TAG;
+            let run = &access.walks.rows[index];
+            let left = lot.cuts[0][0];
+            let right = lot.cuts.last().unwrap()[1];
+            for (x, tag) in [((left + right) * 0.5, material), (left - 1., Surface::Firm as u128)] {
+                let [_, h, n, s] = at(run, x).unwrap();
+                probes.push(([x, h, (n + s) * 0.5], tag));
+            }
+        }
         for &[a, b, c] in &lot.deck {
             let p = std::array::from_fn(|i| (a[i] + b[i] + c[i]) / 3.);
-            probes.push((p, Surface::Firm as u128));
+            probes.push((p, material));
         }
     }
     // Both turn dividers, the new departure and the return to planting.

@@ -41,7 +41,15 @@ function pavement(g:Brush) {
   for(const [a,b,c] of west.soil) g.tri(5,a,b,c);
   for(let i=1;i<sections.length;i++) {
     const a=sections[i-1],b=sections[i];
-    for(const [l,r] of [[3,2],[2,4]]) g.quad(2,at(a,a[l]),at(a,a[r]),at(b,b[r]),at(b,b[l]));
+    const center=at(b,b[2]);
+    g.tri(2,at(a,a[3]),at(a,a[2]),center);
+    let curb=at(a,a[3]);
+    for(const p of west.northSplits) if(p[0]>a[0] && p[0]<b[0]) {
+      g.tri(2,curb,center,p);
+      curb=p;
+    }
+    g.tri(2,curb,center,at(b,b[3]));
+    g.quad(2,at(a,a[2]),at(a,a[4]),at(b,b[4]),center);
     const bed=(r:P,k:number)=>[r[0],r[1]-.65,r[k]];
     g.quad(5,bed(a,3),bed(a,4),bed(b,4),bed(b,3));
     for(const d of [-1,1]) {

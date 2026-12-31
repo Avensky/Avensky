@@ -34,16 +34,26 @@ export function reserveExit(exit:LotExit):[number,number] {
 }
 const round=(n:number)=>Math.round(n*10000)/10000;
 
+// Use these exact stations on both sides of a public curb seam. A
+// longer opposing triangle can leave a gap after float32 conversion.
+export function throatStations({x,width,radius}:LotExit) {
+  const half=width/2,mouth=half+radius;
+  const stations:number[]=[];
+  for(const d of [-1,1]) {
+    for(let i=0;i<8;i++) stations.push(round(x+d*(mouth-radius*Math.sin(i*Math.PI/16))));
+    stations.push(round(x+d*half));
+  }
+  return stations;
+}
+
 export function fitLotExit(run:number[][],exit:LotExit,rise:number,landing?:number[]) {
   const {x,side,width,radius,depth,blend}=exit;
   const half=width/2, mouth=half+radius,[start,end]=reserveExit(exit);
   if(!Number.isFinite(start+end+rise+depth) || !(width>0 && radius>0 && depth>radius &&
     blend>0 && rise>0 && run.length>=2 && run[0][0]<start && run[run.length-1][0]>end))
     throw Error("Lot exit must fit on a continuous raised sidewalk");
-  const positions=new Set(run.map(r=>r[0]));
+  const positions=new Set([...run.map(r=>r[0]),...throatStations(exit)]);
   for(const d of [-1,1]) {
-    for(let i=0;i<8;i++) positions.add(round(x+d*(mouth-radius*Math.sin(i*Math.PI/16))));
-    positions.add(round(x+d*half));
     for(let i=1;i<=6;i++) positions.add(round(x+d*(mouth+blend*i/6)));
   }
   const walk=[...positions].sort((a,b)=>a-b).map(u=>{
