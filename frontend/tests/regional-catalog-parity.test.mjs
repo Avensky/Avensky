@@ -83,3 +83,7 @@ test("Exit 4 road, guides and paint round-trip exactly and save over 200 kB on s
 test("Palm horizon surveys keep every elevation and save over 350 kB on staging", async t => {
   await verifySurfaces(t, ["miniSanDiegoSurvey", "binationalSurvey"], 350000, "../src/worldBuilder/generation");
 });
+
+test("South Bay road sections retain every coordinate in the staging bundle",async t=>{
+  await verifySurfaces(t,["southBayRoadSections"],80000,"../src/worldBuilder/roads");
+});

@@ -37,7 +37,7 @@ test("Both Exit 4 detail levels use the native lane and bank triangles exactly o
     }
     const lamps=palmLampSites(layers),signs=roadSigns(layers);
     assert.equal(lamps.filter(l=>l.mastGround===undefined).length,details.lamps.length);
-    assert.equal(lamps.filter(l=>l.mastGround!==undefined).length,4);
+    assert.equal(lamps.filter(l=>l.mastGround!==undefined).length,5);
     for(const l of lamps) {
       assert.equal(exit4KeyAt(l.x,l.z),null);
       if(l.mastGround!==undefined) {

@@ -27,8 +27,16 @@ impl Exit {
     // This short-lived index is needed only while lowering the original
     // ground. Never move existing pavement or flatten the whole interchange.
     pub(super) fn terrain(&self) -> impl Fn(f32, f32, f32) -> f32 + '_ {
+        const RUN: f32 = 20.;
+        #[derive(Default)]
+        struct Bin<'a> {
+            faces: Vec<&'a [Vertex;3]>,
+            banks: Vec<(Vertex,Vertex)>,
+        }
         let bin = |p: f32| (p / 20.).floor() as i32;
-        let mut bins: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        let mut bins: BTreeMap<_, Bin<'_>> = BTreeMap::new();
+        let key = |p: Vertex| [p[0].to_bits(), p[2].to_bits()];
+        let mut edges = BTreeMap::new();
         for face in self.road.iter().chain(&self.soil) {
             let extent = |axis: usize| {
                 let [a,b,c] = face.map(|p| p[axis]);
@@ -36,16 +44,50 @@ impl Exit {
             };
             for i in extent(0) {
                 for j in extent(2) {
-                    bins.entry((i,j)).or_default().push(face);
+                    bins.entry((i,j)).or_default().faces.push(face);
+                }
+            }
+            for k in 0..3 {
+                let (a,b) = (face[k],face[(k+1)%3]);
+                let edge = edges.entry((key(a),key(b))).or_insert((a,b));
+                if a[1]+b[1] < edge.0[1]+edge.1[1] { *edge = (a,b); }
+            }
+        }
+        // The perimeter is the set of projected edges with no reverse.
+        // Co-located asphalt and soil edges use the lower backing.
+        for (&(u,v), &(a,b)) in &edges {
+            if edges.contains_key(&(v,u)) { continue; }
+            let extent = |k: usize| bin(a[k].min(b[k])-RUN)..=bin(a[k].max(b[k])+RUN);
+            for i in extent(0) {
+                for j in extent(2) {
+                    bins.entry((i,j)).or_default().banks.push((a,b));
                 }
             }
         }
-        move |x, y, z| {
-            let Some(faces) = bins.get(&(bin(x),bin(z))) else { return y };
+        move |x: f32, y: f32, z: f32| {
+            let Some(cell) = bins.get(&(bin(x),bin(z))) else { return y };
             // At a shared edge the lowest layer governs the cut, including
             // the soil backing beneath the running surface.
-            faces.iter().filter_map(|f| face_height(f,x,z))
-                .fold(y, |height, h| height.min(h-0.40))
+            if let Some(h) = cell.faces.iter().filter_map(|f| face_height(f,x,z)).reduce(f32::min) {
+                return y.min(h-0.40);
+            }
+            // Match palmExit4Surface.ts. Weight adjacent banks by inverse
+            // distance, then fade once to the original ground over RUN.
+            let (mut nearest, mut total, mut drop) = (RUN*RUN, 0., 0.);
+            for &(a,b) in &cell.banks {
+                let (dx,dz,u,v) = (b[0]-a[0],b[2]-a[2],x-a[0],z-a[2]);
+                let t = ((dx*u+dz*v)/(dx*dx+dz*dz)).clamp(0.,1.);
+                let d2 = (u-dx*t).powi(2)+(v-dz*t).powi(2);
+                if d2 >= RUN*RUN { continue; }
+                let h = a[1]+(b[1]-a[1])*t-0.40;
+                let w = ((1.-d2/(RUN*RUN))/d2.max(1e-6)).powi(2);
+                nearest = nearest.min(d2);
+                total += w;
+                drop += w*(y-h).max(0.);
+            }
+            if total == 0. { return y; }
+            let r = nearest.sqrt()/RUN;
+            y - drop/total*(1.-r*r*(3.-2.*r))
         }
     }
 
@@ -70,7 +112,25 @@ fn regional_palm_exit4_preserves_ground_outside_the_ramp() {
     let trim = test.terrain();
     assert!((trim(20.,12.,20.)-5.85).abs()<0.001);
     assert_eq!(trim(20.,3.,20.), 3.);
-    assert_eq!(trim(22.,12.,22.), 12.);
+    assert!(trim(22.,12.,22.) < 6.3);
+    assert_eq!(trim(22.,3.,22.), 3.);
+    for d in [0.,5.,10.,15.,20.,25.] {
+        let r = (d/20_f32).min(1.);
+        let expected = 5.6 + (12.-5.6)*r*r*(3.-2.*r);
+        assert!((trim(19.-d,12.,21.) - expected).abs() < 0.001);
+    }
+}
+
+#[test]
+fn regional_palm_exit4_blends_the_east_shoulder_into_native_ground() {
+    // Same cross section as the client, from the east pavement to the
+    // unaffected ground. The central sample includes neighboring banks.
+    let exit = load();
+    let trim = exit.terrain();
+    for (x, y) in [(7778.,9.93), (7783.,10.65), (7788.,12.226), (7793.,13.734), (7798.,14.43)] {
+        assert!((trim(x,14.43,15475.)-y).abs() < 0.005, "east verge at {x}");
+        assert_eq!(trim(x,3.,15475.), 3.);
+    }
 }
 
 #[test]

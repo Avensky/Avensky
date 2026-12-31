@@ -412,8 +412,8 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
         {
             floor = floor.min(soil-0.35);
         }
-        floor = lower_ground(x, floor, z);
-        station::bank(x.into(), access.bank(x, floor, z).into(), z.into())
+        let yard = station::bank(x.into(), access.bank(x, floor, z).into(), z.into());
+        lower_ground(x, yard as f32, z).into()
     }, replace_road).map_err(str::to_owned)?;
     let dirt = crate::loose_surface::Surface::Dirt as u128;
     catalog.fill_crossing(&layout.banks, groups, dirt, false).map_err(str::to_owned)?;

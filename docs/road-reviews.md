@@ -106,19 +106,44 @@ In the grid, select **I-5 exits → I-5 SB → Coronado**. The entry count is on
 The owner's overhead reference shows two intervening lanes and two groups of
 three arrows at the terminal. From the driver's left, the movements are left across I-5,
 straight to Hollister and right onto westbound Coronado Avenue. The bridge carries the eastbound movement to Outer Road. Signals are static.
-The northbound exit and Outer Road arms end locally. Neither represents the
-entire route back to Palm.
+At the [north crossing](https://staging.avensky.com/?ib-loop-check#palm-hollisterwalk)
+check the separate ramp crossings and refuge. The west zebra meets both sidewalk ramps.
 
 Review the [bridge](https://staging.avensky.com/?ib-loop-check#palm-coronadoover),
 [westbound entrance](https://staging.avensky.com/?ib-loop-check#palm-coronadowest)
 and [Outer Road](https://staging.avensky.com/?ib-loop-check#palm-outerroad).
-On the west approach to Hollister, look for one left, two through and one
+Heading west toward Hollister, look for one left, two through and one
 right into the I-5 South return. The right splits off before the other three
 reach the light. The reverse approach adds turn storage toward Outer Road.
 The crest carries two motor lanes and one bike lane each way. Each bike
 lane crosses the turning path in green. Entry radii, widths, tapers and elevations
-are fitted estimates. Check the six overpass and freeway guides with
+are fitted estimates. Check the seven overpass and freeway guides with
 `regional_palm_exit4_bridge_loop_and_both_mainlines`.
+
+#### Outer Road and the I-5 North ramps
+
+Face [south from Outer Road](https://staging.avensky.com/?ib-loop-check#palm-outerapproach).
+The two lanes on the right enter I-5 North. The island separates them from the
+two exit queues on the left. One entrance lane takes the right turn from Coronado,
+the other takes the offset through movement from Outer Road. Check the
+[exit taper](https://staging.avensky.com/?ib-loop-check#palm-exit4north)
+and [frontage bend](https://staging.avensky.com/?ib-loop-check#palm-outerbend).
+The frontage street continues to Palm Station. The separate I-5 North mainline
+between the interchanges is still incomplete.
+
+Use `splitRampIntersection` with an exit center, entrance and exit lane counts,
+approaching and receiving counts, lane and shoulder widths, island width and
+a signed offset from the island to the opposing double yellow. Looking across
+the avenue toward the ramps, positive offsets move left. The builder derives
+lane centers, both mouths and crossing stripe centers in metres. Inspect the
+result in the grid on **Hollister / Outer Rd**. The entry and queue counts
+follow the July 2026 photos. The island width, flare, upstream tapers, grade
+and turn assignments still need an on-site check.
+
+Run `regional_palm_exit4_northbound_turns_and_outer_road` to drive both exit
+turns and the frontage connection. Run `regional_palm_exit4_outer_hill_both_directions`
+to check tire contact across the dirt crest. The terrain pass eases the cut
+back into existing ground over 20 m beyond the surface edges.
 
 In the [north-up terminal view](https://staging.avensky.com/?ib-loop-check#palm-coronadoterminal),
 each Coronado approach has two through lanes and one left. Two lanes receive traffic

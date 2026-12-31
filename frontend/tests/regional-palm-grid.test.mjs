@@ -34,7 +34,7 @@ test("Unknown, impossible and reversed ramp counts fail before export",()=>{
     assert.throws(()=>buildPalmGrid(bad));
   const g=grid({exitCoronadoSB:{...choice,center:false,backward:0}});
   assert.equal(g.exitCoronadoSB.section.backward.length,0);
-  assert.equal(g.exitCoronadoNB.lanes,null);
+  assert.deepEqual(g.exitCoronadoNB.lanes,{forward:1,backward:0,center:false});
   assert.equal(g.exitPalmSB.lanes,null);
   assert.deepEqual(grid({"palm-13th":choice,"palm-11th":{...choice,forward:1}})["palm-12th"],grid()["palm-12th"]);
 });
@@ -100,8 +100,8 @@ test("Exit 4 retains independent highway and ramp counts across both bridge appr
   for(const r of ["Palm","Coronado"])for(const d of ["NB","SB"]) {
     const id="exit"+r+d;
     assert.deepEqual(g[id].points,trace[id]);
-    assert.equal(g[id].installed,r==="Palm" || d==="SB");
-    if(id!=="exitCoronadoSB")assert.equal(g[id].lanes,null);
+    assert.equal(g[id].installed,true);
+    if(r==="Palm")assert.equal(g[id].lanes,null);
   }
   const [x,z]=road.rows.at(-1);
   assert.equal(x,trace.exitCoronadoSB.at(-1)[0]-10);
@@ -113,7 +113,11 @@ test("Exit 4 retains independent highway and ramp counts across both bridge appr
   assert.equal(g.exitCoronadoSB.lanes.forward,1);
   assert.equal(g.exitCoronadoSB.source,"photo");
   assert.deepEqual(g.exitCoronadoSB.approach.turns,["left","through","right"]);
-  assert.equal(g.outer.installed,false);
+  assert.equal(g.outer.installed,true);
+  assert.equal(g.exitCoronadoNB.source,"estimate");
+  assert.deepEqual(g.exitCoronadoNB.approach.turns,["left","right"]);
+  assert.equal(g.i5CoronadoApproachNB.lanes.forward,4);
+  assert.ok(g.i5CoronadoApproachNB.points.some(p=>p[0]===trace.exitCoronadoNB[0][0] && p[1]===trace.exitCoronadoNB[0][1]));
   const bridge=g["south-outer-rd"];
   assert.ok(bridge.installed && bridge.bikes);
   assert.deepEqual(bridge.lanes,{forward:2,backward:2,center:false});
