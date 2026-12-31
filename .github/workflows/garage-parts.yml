@@ -13,6 +13,14 @@ on:
       - "frontend/src/controls/GameController.ts"
       - "frontend/src/game/preview/PreviewTurntable.tsx"
       - "frontend/src/game/preview/VehiclePreview.tsx"
+      - "frontend/src/game/preview/GarageDeviceActor.tsx"
+      - "frontend/src/game/preview/GarageFleetHologram.tsx"
+      - "frontend/src/game/preview/RosterGaragePreview.tsx"
+      - "frontend/src/game/preview/garageDeviceSession.ts"
+      - "frontend/src/game/characters/GarageDevicePerformance.tsx"
+      - "frontend/src/game/characters/GarageDriver.tsx"
+      - "frontend/src/game/characters/garageDevice*.ts"
+      - "frontend/tests/garage-device-motion.test.mjs"
       - "frontend/src/game/preview/rosterStickControls.ts"
       - "frontend/src/game/heroes/HoldMainButton.tsx"
       - "frontend/tests/team-controller-navigation.test.mjs"
@@ -170,7 +178,8 @@ jobs:
           node --test --test-concurrency=2 tests/vehicle-browse-ui.test.mjs tests/vehicle-preview-zoom.test.mjs \
             tests/garage-drive-admission.test.mjs tests/garage-save-routing.test.mjs tests/workshop-families.test.mjs \
             tests/hero-hold-ui.test.mjs tests/hero-abilities.test.mjs \
-            tests/team-controller-navigation.test.mjs tests/fitting-orbit-pointer.test.mjs
+            tests/team-controller-navigation.test.mjs tests/fitting-orbit-pointer.test.mjs \
+            tests/garage-device-motion.test.mjs
   verify-parts:
     runs-on: ubuntu-latest
     timeout-minutes: 10
