@@ -165,7 +165,8 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
     add(last,rows.at(-1)![1],(g,full)=>{if(full)paint.terminal(g);});
     band.sites.forEach((site,index)=>{
       const {x,z,north,northHalf,southHalf,name}=site;
-      const controls=approachPlan({north:1,south:1},lanes,site.signal?"signal":"minor-stop",true);
+      const through={forward:lanes/2,backward:lanes/2};
+      const controls=approachPlan({north:1,south:1},through,site.signal?"signal":"minor-stop",true);
       const {west,east}=turnsAt(site);
       add(x,z,(g,full)=>{
         if(!full)return;
@@ -179,7 +180,7 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
           const arm=fromNorth?north:x,half=fromNorth?northHalf:southHalf;
           const radius=samplePalm(rows,x)[3];
           const road=plan.roads.find(r=>r.name===name+(fromNorth?" access":""))!;
-          const line=(v:number,t:number)=>{
+          const line=(v:number,t:number):Point=>{
             const [s,c,h,,fall]=samplePalm(road.rows,z+side*(radius+v));
             return [c+side*t,h-Math.abs(t)*fall+.05,s];
           };
