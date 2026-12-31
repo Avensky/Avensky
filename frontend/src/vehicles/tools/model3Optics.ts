@@ -1,5 +1,5 @@
 import { Mesh, MeshStandardMaterial, type Object3D } from "three";
-import { clearLamp } from "./fleetFinish.ts";
+import { lampHardware } from "./lampHardware.ts";
 
 const realistic = "review-model-3-realistic-graphics";
 type Role = "clear" | "rear" | "reflector" | "projector" | "tail" | "signal";
@@ -12,6 +12,8 @@ const parts = new Map<string, Part>([
   ["Object_441", ["tembus_red.0", 1574, 8976, "rear"]],
   ["Object_279", ["tembus_red.0", 1438, 8184, "rear"]],
   ["Object_98", ["tembus_red.0", 427, 2304, "rear"]],
+  // Lower passive bumper reflectors, distinct from the powered stop.
+  ["Object_438", ["light_pantulan.0", 338, 1776, "tail"]],
   ["Object_95", ["aluminium_light.0", 2644, 14508, "reflector"]],
   ["Object_66", ["back_chrome_light.0", 3078, 17604, "reflector"]],
   ["Object_267", ["back_chrome_light.0", 2710, 15552, "reflector"]],
@@ -45,23 +47,5 @@ export function model3Optic(id: string, mesh: Mesh) {
   if (id !== realistic) return;
   const role = roleOf(mesh);
   if (!role || !(mesh.material instanceof MeshStandardMaterial)) return;
-  const lens = mesh.material.clone();
-  // The donor emits on just the left projector and right tail even when
-  // parked. Only the existing measured lamp overlay should power the lights.
-  lens.emissive.set(0);
-  lens.emissiveMap = null;
-  lens.map = null;
-  if (role === "clear" || role === "rear") {
-    clearLamp(lens);
-    if (role === "rear") {
-      lens.color.set("#bb1730");
-      lens.opacity = .22;
-    }
-  } else {
-    lens.color.set(role === "tail" ? "#b80d20" : role === "signal" ? "#ed9228" :
-      role === "reflector" ? "#b9c5d1" : "#d9e9ff");
-    lens.roughness = role === "reflector" ? .18 : .12;
-    lens.metalness = role === "reflector" ? .81 : role === "projector" ? .56 : .22;
-  }
-  return lens;
+  return lampHardware(mesh, mesh.material.name, role);
 }

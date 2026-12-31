@@ -1,4 +1,6 @@
 import { FrontSide, Mesh, MeshStandardMaterial } from "three";
+import { lampHardware } from "./lampHardware.ts";
+import { reviewLampRole } from "./reviewLamps.ts";
 import { clearLamp } from "./fleetFinish.ts";
 
 // Match individual draws. Several exports share a glass material across
@@ -11,6 +13,45 @@ export function reviewOptic(id: string, mesh: Mesh) {
     m.name === name && vertices === v && indices === i;
   let cover = false, insert = false;
   switch (id) {
+    case "review-civic-ek9-spoon": {
+      // A clear shell covers a red pane, two clear inserts and a chrome
+      // chamber. Use one wall per pane over depth-writing reflectors.
+      if (matches("glass_lights", 3148, 18096) || matches("glass_lights", 6066, 35520) ||
+          matches("reverse_glass", 466, 2544) || matches("reverse_glass", 286, 1536))
+        return lampHardware(mesh, m.name, "clear");
+      if (matches("glass_taillight", 2538, 13728)) return lampHardware(mesh, m.name, "rear");
+      const role = reviewLampRole(id, mesh, m.name);
+      if (role === 4 || matches("reflector_taillights", 480, 2448)) return lampHardware(mesh, m.name, "tail");
+      if (role === 1 || matches("chrome_lights", 4476, 25548)) return lampHardware(mesh, m.name, "reflector");
+      return;
+    }
+    case "review-camry-xv70-hybrid": {
+      const role = reviewLampRole(id, mesh, m.name);
+      if (role === 1 || matches("Glass_Light", 19767, 54780) || matches("Glass_Light", 3092, 10596))
+        return lampHardware(mesh, m.name, "clear");
+      if (matches("Red_glass", 3568, 15522)) return lampHardware(mesh, m.name, "rear");
+      if (matches("Light_Detail", 542, 2568)) return lampHardware(mesh, m.name, "reflector");
+      if (role === 4 || matches("Light_Reflector", 96, 276) || matches("Light_Emiss", 96, 276))
+        return lampHardware(mesh, m.name, "tail");
+      return;
+    }
+    case "review-model-3-standard-source": {
+      const role = reviewLampRole(id, mesh, m.name);
+      if (role === 4 || role === 5 || matches("AL_MATERIAL_00001", 1162, 6432) ||
+          matches("AL_MATERIAL_00001", 327, 1776)) return lampHardware(mesh, m.name, "tail");
+      if (matches("AL_MATERIAL_00007", 3078, 17604) || matches("AL_MATERIAL_00007", 2710, 15552))
+        return lampHardware(mesh, m.name, "reflector");
+      if (role === 1) return lampHardware(mesh, m.name, "projector");
+      return;
+    }
+    case "review-wrx-sti-spec-c":
+      if (/^x0_light_glass_b[lr]$/.test(mesh.name) && matches("mat_9", 211, 696))
+        return lampHardware(mesh, m.name, "clear");
+      if (/^x0_light_combi_pod_b[lr]$/.test(mesh.name) && matches("mat_3", 94, 276))
+        return lampHardware(mesh, m.name, "tail");
+      if (/^x0_light_rev_pod_b[lr]$/.test(mesh.name) && matches("mat_3", 135, 366))
+        return lampHardware(mesh, m.name, "reflector");
+      return;
     case "review-wrangler-adventure-rubicon":
       // Keep the 390-vertex windshield on the owner tint.
       cover = m.name === "univ-glass" && (vertices === 22 && indices === 60 ||
@@ -40,10 +81,7 @@ export function reviewOptic(id: string, mesh: Mesh) {
       // The C-shaped stop and reverse optics sit in front of this backing.
       // Opacity here prevents the trunk showing through the reflector.
       if (matches("Rear light lens", 836, 4992)) {
-        const backing = new MeshStandardMaterial({ name: m.name, side: FrontSide,
-          color: 0x760b0d, roughness: .20, metalness: .30 });
-        backing.userData.opticalInsert = true;
-        return backing;
+        return lampHardware(mesh, m.name, "backing");
       }
       if (matches("Front Light Backdrop", 2860, 16896)) {
         // Only the two circular projector bowls, never the black housing.
@@ -52,8 +90,9 @@ export function reviewOptic(id: string, mesh: Mesh) {
         reflector.userData.opticalInsert = true;
         return reflector;
       }
-      insert = matches("Light Bulb", 140, 576) || matches("Bright Lights", 308, 1824) ||
-        matches("Bright Lights.001", 812, 3072) || matches("Rear Window Lights.001", 5576, 24576);
+      if (matches("Bright Lights.001", 812, 3072) || matches("Rear Window Lights.001", 5576, 24576))
+        return lampHardware(mesh, m.name, "tail");
+      insert = matches("Light Bulb", 140, 576) || matches("Bright Lights", 308, 1824);
       break;
     case "review-granvia-hybrid":
       cover = matches("glass_light", 2238, 4584) || matches("glass_light", 3245, 6546) ||
@@ -77,11 +116,10 @@ export function reviewOptic(id: string, mesh: Mesh) {
     if (id === "review-wrx-sti-sti") {
       // Neutral reflectors retain structure when the separate road light
       // overlay is off. The service brake overlay controls illumination.
-      const rear = m.name === "Bright Lights.001" || m.name === "Rear Window Lights.001";
       const projector = m.name === "Light Bulb";
-      diode.color.set(rear ? 0x991213 : projector ? 0x486688 : 0x84929f);
+      diode.color.set(projector ? 0x486688 : 0x84929f);
       diode.roughness = projector ? .1 : .23;
-      diode.metalness = rear ? .22 : .62;
+      diode.metalness = .62;
     }
     diode.userData.opticalInsert = true;
     return diode;

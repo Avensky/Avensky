@@ -62,6 +62,18 @@ on:
       - "frontend/src/vehicles/SocketCar.tsx"
       - "frontend/src/vehicles/tools/vehicleVisualRig.ts"
       - "frontend/src/vehicles/tools/supraVisualRig.ts"
+      - "frontend/src/vehicles/tools/badgeRepairs.ts"
+      - "frontend/src/vehicles/tools/touringIdentity.ts"
+      - "frontend/scripts/audit-fleet-mirrors.mjs"
+      - "frontend/tests/fleet-optics.test.mjs"
+      - "frontend/tests/model3-optics.test.mjs"
+      - "frontend/tests/fleet-mirror-inlays.test.mjs"
+      - "frontend/tests/civic-palomar.test.mjs"
+      - "frontend/tests/patrol-road-lamps.test.mjs"
+      - "frontend/tests/review-lamps.mjs"
+      - "frontend/tests/review-optics.mjs"
+      - "frontend/tests/badge-repairs.test.mjs"
+      - "frontend/tests/touring-identity.test.mjs"
       - "frontend/src/vehicles/tools/wheelAxis.ts"
       - "frontend/src/vehicles/tools/packedRoadWheels.ts"
       - "frontend/src/vehicles/tools/workshopHubs.ts"
@@ -236,6 +248,9 @@ jobs:
           node scripts/check-pilot-hulls.mjs
           node --test --test-concurrency=1 tests/road-parts.test.mjs tests/pilot-road-parts.test.mjs \
             tests/supra1998-road-parts.test.mjs tests/gr-supra-road-parts.test.mjs \
+            tests/fleet-optics.test.mjs tests/model3-optics.test.mjs tests/fleet-mirror-inlays.test.mjs \
+            tests/civic-palomar.test.mjs tests/patrol-road-lamps.test.mjs tests/review-lamps.mjs tests/review-optics.mjs \
+            tests/badge-repairs.test.mjs tests/touring-identity.test.mjs \
             tests/road-breakaway-audit.test.mjs tests/utility-collision-fits.test.mjs \
             tests/remote-road-detail.test.mjs tests/notice-queue.test.mjs tests/compact-snapshot.test.mjs
       - name: Check panel topology and measure donor fits
