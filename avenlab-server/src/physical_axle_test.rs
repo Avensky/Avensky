@@ -3,11 +3,12 @@ use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use crate::vehicle_setup::staging_fleet_config;
 use rapier3d::prelude::*;
 
-const RIGS: [(&str, usize); 4] = [
+const RIGS: [(&str, usize); 5] = [
     ("stage-garbage-truck", 6),
     ("stage-heavy-truck-01", 10),
     ("stage-heavy-truck-03", 6),
     ("stage-tatra-815", 6),
+    ("stage-semi-truck-white-trailer", 10),
 ];
 const FLOOR: f32 = 30.;
 const IDS: [&str; 10] = [

@@ -26,7 +26,7 @@ test("work rigs retain every authored hub offset from full droop to the compress
       }
     }
   }
-  for (const id of ["stage-semi-truck-white-trailer", "review-w09-wrecker", "review-w09-trx-recovery", "stage-supra-1998", "review-tacoma-baja"]) {
+  for (const id of ["review-w09-wrecker", "review-w09-trx-recovery", "stage-supra-1998", "review-tacoma-baja"]) {
     assert.ok(!hasWorkHubs(id));
   }
 });
@@ -74,5 +74,21 @@ test("only measured workshop pickups get travel, limited to clear their wheel ar
       const y = workHubHeight(wheelRadius, wheelRadius-originY+delta, originY, wheelRadius, id);
       assert.ok(Math.abs(y - wheelRadius - expected) < 1e-6, id);
     }
+  }
+});
+
+test("packed semi follows ten struts and keeps spares outside the rolling groups", () => {
+  const rig = trucks.find(t => t.id === "stage-semi-truck-white-trailer");
+  assert.ok(hasWorkHubs(rig.id));
+  assert.equal(rig.wheels.length, 0); // splitRoadWheels supplies the hubs
+  const vehicle = { ...rig, motion: "ground" };
+  const samples = [rig.frontAxle, 2.8, -2.8, -4, -5.3].flatMap(z => [true, false].map(left => ({ z, left })));
+  const legacy = [rig.frontAxle, rig.rearAxle].flatMap(z => [true, false].map(left => ({ z, left })));
+  for (const [i, { z, left }] of samples.entries()) {
+    const hub = { center: [left ? -1 : 1, .5, z + .09], left, steers: i < 2 };
+    assert.equal(hubSampleIndex(samples, hub, vehicle, 1), i);
+    assert.equal(hubSampleIndex(legacy, hub, vehicle, 1), (i < 2 ? 0 : 2) + i % 2);
+    const height = workHubHeight(.5, rig.wheelRadius - rig.originY + .06, rig.originY, rig.wheelRadius, rig.id);
+    assert.ok(Math.abs(height - .56) < 1e-6);
   }
 });

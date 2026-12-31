@@ -3,8 +3,9 @@ use super::{STAGING_TEST_VEHICLES, StagingTestVehicle, WORKSHOP_TRUCKS};
 use crate::vehicle_state::VehicleConfig;
 use std::{collections::BTreeMap, sync::LazyLock};
 
-/// Largest registered rig is the five-axle dry van. Never truncate a new fit.
+/// The two five-axle semis are the largest registered rigs.
 pub(crate) const MAX_WHEELS: usize = 10;
+const PACKED_SEMI: &str = "stage-semi-truck-white-trailer";
 
 #[derive(serde::Deserialize)]
 pub(super) struct Hub {
@@ -26,7 +27,7 @@ static LAYOUTS: LazyLock<BTreeMap<&'static str, Vec<Axle>>> = LazyLock::new(|| {
     STAGING_TEST_VEHICLES
         .iter()
         .chain(WORKSHOP_TRUCKS.iter())
-        .filter(|entry| entry.wheels.len() > 4)
+        .filter(|entry| entry.wheels.len() > 4 || entry.id == PACKED_SEMI)
         .map(|entry| (entry.id.as_str(), stations(entry)))
         .filter(|(_, axles)| axles.len() > 2)
         .collect()
@@ -35,6 +36,33 @@ static LAYOUTS: LazyLock<BTreeMap<&'static str, Vec<Axle>>> = LazyLock::new(|| {
 fn stations(entry: &StagingTestVehicle) -> Vec<Axle> {
     let id = &entry.id;
     let scale = entry.model_scale.unwrap_or(1.);
+    // The packed semi has no separate nodes in the catalog. Keep the
+    // calibrated steering station and tracks. Use the road bands verified
+    // by garage-packed-wheels.test.mjs, excluding the horizontal spares.
+    let mut axles = if id == PACKED_SEMI && entry.wheels.is_empty() {
+        [entry.front_axle, 2.8, -2.8, -4., -5.3]
+            .into_iter()
+            .enumerate()
+            .map(|(i, z)| Axle {
+                half_track: 0.5
+                    * if i == 0 {
+                        entry.front_track
+                    } else {
+                        entry.rear_track
+                    },
+                z,
+                share: 1.,
+            })
+            .collect::<Vec<_>>()
+    } else {
+        measured_stations(entry, scale)
+    };
+    balance(entry, &mut axles);
+    axles
+}
+
+fn measured_stations(entry: &StagingTestVehicle, scale: f32) -> Vec<Axle> {
+    let id = &entry.id;
     let mut hubs: Vec<_> = entry.wheels.iter().collect();
     hubs.sort_by(|a, b| b.center[2].total_cmp(&a.center[2]));
     let mut axles = Vec::new();
@@ -63,12 +91,17 @@ fn stations(entry: &StagingTestVehicle) -> Vec<Axle> {
             share: 1.,
         });
     }
+    axles
+}
+
+fn balance(entry: &StagingTestVehicle, axles: &mut [Axle]) {
+    let id = &entry.id;
     assert!(
         axles.len() * 2 <= MAX_WHEELS,
         "{id}: increase physical wheel capacity"
     );
     if axles.len() <= 2 {
-        return axles;
+        return;
     }
     // Keep the calibrated front station (rounded to the nearest millimetre).
     assert!(
@@ -87,7 +120,6 @@ fn stations(entry: &StagingTestVehicle) -> Vec<Axle> {
         axle.share = 1. / n + correction * (axle.z - mean);
         assert!(axle.share > 0., "{id}: invalid rear load split");
     }
-    axles
 }
 
 pub(super) fn fit(id: &str, config: &mut VehicleConfig) {
@@ -154,12 +186,23 @@ mod tests {
     }
 
     #[test]
-    fn two_axles_and_unsplit_assets_keep_their_existing_supports() {
-        for id in [
-            "stage-city-bus",
-            "stage-heavy-truck-02",
-            "stage-semi-truck-white-trailer",
-        ] {
+    fn packed_semi_has_five_road_axles_and_no_spare_contact() {
+        let config = staging_fleet_config(PACKED_SEMI).unwrap();
+        let axles = config.axles.unwrap();
+        assert_eq!(config.wheels, 10);
+        for (a, target) in axles.iter().zip([6.2, 2.8, -2.8, -4., -5.3]) {
+            assert!((a.z - target).abs() < 0.1);
+        }
+        let rear = &axles[1..];
+        assert!((rear.iter().map(|a| a.share).sum::<f32>() - 1.).abs() < 1e-6);
+        assert!(
+            (rear.iter().map(|a| a.share * a.z).sum::<f32>() - config.rear_axle_z).abs() < 1e-5
+        );
+    }
+
+    #[test]
+    fn two_axles_keep_their_existing_supports() {
+        for id in ["stage-city-bus", "stage-heavy-truck-02", "stage-forklift"] {
             let config = staging_fleet_config(id).unwrap();
             assert!(config.axles.is_none());
             assert_eq!(config.wheels, 4);
