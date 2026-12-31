@@ -2,6 +2,7 @@ import { clearGarageValue, readGarageValue } from "../../net/garageCopyContext.t
 import { useFinishVehicle, useGarageCopyKey } from "./useGarageCopyKey";
 import { mountLicensePlate } from "./licensePlate";
 import { usePlayerPlate } from "./usePlayerPlate";
+import { hidePickupProps } from "./pickupEquipment";
 import { mountPickupPatrol } from "../tools/borderPatrol";
 import { mountPatrolKit } from "../tools/patrolKit";
 import { steadyPatrolLights } from "../tools/usePatrolBar";
@@ -72,6 +73,7 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
   const {tone:savedTone}=useWindowTint(id);
   const tone=street?.tone ?? savedTone;
   const patrol=street?.parts.patrol;
+  const removed=street?.parts.removed;
   const registration=usePlayerPlate(remote?.entityId);
   const model=remote?.model ?? id;
   const plate=useRef<ReturnType<typeof mountLicensePlate>>(undefined);
@@ -107,6 +109,7 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
   useLayoutEffect(()=>{
     if (!paintable(id)) return;
     const restore=choice.color ? applyTrialPaint(root,id,choice) : undefined;
+    const restoreProps=removed && hidePickupProps(root,id,removed);
     const active=fitted ? mountPatrolKit(root,id,!!choice.color) :
       patrol ? mountPickupPatrol(root,id,patrol) : undefined;
     kit.current=active;
@@ -114,9 +117,10 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
     return ()=>{
       kit.current=undefined;
       active?.dispose();
+      restoreProps?.();
       restore?.();
     };
-  },[root,id,choice,invalidate,fitted,patrol]);
+  },[root,id,choice,invalidate,fitted,patrol,removed]);
   useFrame(({clock})=>{
     plate.current?.setNight(lights?.current ?? true);
     // Parked pickups stay idle. A driven truck also checks for detached guard mounts.

@@ -24,8 +24,11 @@ flowchart TD
   Kits -->|My cars| Collection["Select or buy a copy, spend Veyrite"]
   Visual -->|My cars · fleet| Collection
   Kits -->|Saved presets| Learned["Learn a build · preview parts or the set · apply"]
-  Visual -->|Single cab| Street["Mexican GTR or Border Patrol · preview kit or individual parts"]
-  Street -->|Apply or discard| Visual
+  Visual -->|Compatible pickup| Patrol["Border Patrol"]
+  Visual -->|Single cab| Street["Mexican GTR"]
+  Visual -->|Chevrolet crew cab| Trail["Off-road equipment"]
+  Street & Patrol & Trail --> PickupParts["Preview kit or individual parts"]
+  PickupParts -->|Apply or discard| Visual
   Performance --> Setup["Stock specifications and compatible upgrades"]
   Studio -->|Back| Cards
   Preview -->|View or eye| Hidden["Preview without interface"]

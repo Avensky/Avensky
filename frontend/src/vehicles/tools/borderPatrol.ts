@@ -6,6 +6,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mountF450Patrol } from "./sierra45.ts";
 import { mountTrxPatrol } from "./mesa38.ts";
 import { f450PatrolId, trxPatrolId, pickupPatrol, type PickupPatrol } from "../cosmetics/pickupPatrol.ts";
+import { crewFits, crewMounts, type CrewFit, type GuardFit, type RoofFit } from "../cosmetics/crewPatrolFit.ts";
 import { fitPatrolLightbar } from "./patrolKit.ts";
 
 // Paired artwork covers 4.2 m by 1.05 m on each flank. Draw the stripes in
@@ -60,25 +61,33 @@ function sidePrint(tacoma:boolean, unit:string) {
   return map;
 }
 
-function bodyPanel(node:Object3D,tacoma:boolean):node is Mesh & {material:MeshStandardMaterial} {
+function bodyPanel(node:Object3D,tacoma:boolean,crew?:CrewFit):node is Mesh & {material:MeshStandardMaterial} {
   if (!(node instanceof Mesh) || !(node.material instanceof MeshStandardMaterial)) return false;
+  if (crew) return Object.hasOwn(crew.panels,node.name) && node.material.name===crew.paint;
   return tacoma ? node.material.name==="Deep Ocean Blue | Metallic flake + clearcoat" :
     node.name==="F150_Body" && node.material.name==="Street_Paint";
 }
 
 // Keep the factory material, all texture channels and the garage lighting
 // shader. Blend the transparent graphic only onto the outer painted panels.
-function markPanels(shell:Object3D, tacoma:boolean, unit:string) {
+function markPanels(shell:Object3D, tacoma:boolean, unit:string, crew?:CrewFit) {
   const print=sidePrint(tacoma,unit);
   if (!print) return;
   const revert:(()=>void)[]=[];
   shell.traverse(mesh=>{
-    if (!bodyPanel(mesh,tacoma)) return;
+    if (!bodyPanel(mesh,tacoma,crew)) return;
     const source=mesh.material;
     const frame=new Matrix4();
     for(let n:Object3D|null=mesh;n && n!==shell;n=n.parent) {
       if (n.matrixAutoUpdate) n.updateMatrix();
       frame.premultiply(n.matrix);
+    }
+    // Use one print and one shader across cab lengths. On the crew artwork
+    // the front door title is centered at pixel 330 of the 1024-wide sheet.
+    if (crew) {
+      const title=1.7-4.2*330/1024;
+      frame.premultiply(new Matrix4().makeTranslation(0,.385-crew.base,title-crew.door));
+      frame.premultiply(new Matrix4().makeScale(.82/crew.edge,1,1));
     }
     // Leave the roof, hood and other panels outside the artwork untouched.
     const box=mesh.geometry.boundingBox?.clone().applyMatrix4(frame);
@@ -118,18 +127,19 @@ function markPanels(shell:Object3D, tacoma:boolean, unit:string) {
 
 // The mounting arms seat on the front bumper, outside the optional turbo
 // mouths. Keep the factory headlamp and turn signal faces uncovered.
-function brushGuard(frame:Object3D,tacoma:boolean) {
-  const x=tacoma ? .527 : .545, z=tacoma ? 2.723 : 2.664, y=tacoma ? .755 : .703;
-  const h=tacoma ? .38 : .46;
+function brushGuard(frame:Object3D,tacoma:boolean,fit?:GuardFit) {
+  const {x,y,z,h}=fit ?? (tacoma ? {x:.527, y:.755, z:2.723, h:.38} : {x:.545, y:.703, z:2.664, h:.46});
+  // Stock bumper surfaces vary by socket. Sink the pads just 9 mm at their center.
+  const depth=fit ? z-fit.anchor+.0145 : .247;
   const pieces=[];
   for (const sign of [-1,1]) {
     pieces.push(
-      new BoxGeometry(.059,.091,.247).translate(sign*x,y,z-.118),
+      new BoxGeometry(.059,.091,depth).translate(sign*x,y,z+.0055-depth/2),
       new BoxGeometry(.054,h+.242,.067).rotateX(-.106).translate(sign*x,y+h/2-.073,z-.017),
       new BoxGeometry(.028,h+.101,.016).rotateX(-.106).translate(sign*x,y+h/2-.028,z+.019),
     );
   }
-  for (const [dy,r] of [[.028,.03],[h*.5,.017],[h,.026]]) {
+  for (const [dy,r] of [[.028,.03],[fit?.middle ?? h*.5,.017],[h,.026]]) {
     pieces.push(new CylinderGeometry(r,r,x*2,12).rotateZ(Math.PI/2).translate(0,y+dy,z-.01-.106*dy));
   }
   const guard=new Mesh(mergeGeometries(pieces),new MeshStandardMaterial({
@@ -138,7 +148,7 @@ function brushGuard(frame:Object3D,tacoma:boolean) {
   for (const piece of pieces) piece.dispose();
   guard.name="Border brush guard";
   frame.add(guard);
-  return ()=>{guard.geometry.dispose();guard.material.dispose();};
+  return guard;
 }
 
 export function mountPickupPatrol(root:Object3D,id:string,parts:PickupPatrol) {
@@ -147,6 +157,40 @@ export function mountPickupPatrol(root:Object3D,id:string,parts:PickupPatrol) {
   if (id===f450PatrolId) return mountF450Patrol(root,parts,kit.unit);
   if (id===trxPatrolId) return mountTrxPatrol(root,parts,kit.unit);
   const tacoma=id==="review-tacoma-single-cab";
+  const crew=crewFits.get(id);
+  const mounts=crew && crewMounts(root,crew,parts);
+  const shell=crew ? mounts?.shell : singleCab(root,tacoma);
+  if (!shell) return;
+  const roof:RoofFit=mounts?.roof ?? [.48,tacoma ? 1.785 : 1.916,tacoma ? .31 : -.10];
+  const markings=parts.graphics ? markPanels(shell,tacoma,kit.unit,crew) : undefined;
+  if (crew && parts.graphics && !markings) return;
+  const frame=new Group();
+  frame.name="Border Patrol";
+  const guard=parts.guard ? brushGuard(frame,tacoma,mounts?.guard) : undefined;
+  const bar=parts.lightbar ? fitPatrolLightbar(frame,...roof) : undefined;
+  const lights=frame.getObjectByName("Patrol lightbar");
+  shell.add(frame);
+  let active=true;
+  return {
+    update(time:number,on:boolean,reduced:boolean) {
+      if (!active) return false;
+      if (guard && mounts?.guardReady) guard.visible=mounts.guardReady();
+      if (lights && mounts?.barReady) lights.visible=mounts.barReady();
+      return bar?.update(time,on && !!lights?.visible,reduced) ?? false;
+    },
+    dispose() {
+      if (!active) return;
+      active=false;
+      frame.removeFromParent();
+      bar?.dispose();
+      guard?.geometry.dispose();
+      guard?.material.dispose();
+      markings?.();
+    },
+  };
+}
+
+function singleCab(root:Object3D,tacoma:boolean) {
   const shell=root.getObjectByName(tacoma ? "Tacoma_TRD_SingleCab_LongBed" : "F150_Single_Cab");
   if (!shell || shell.parent!==root || shell.getObjectByName("Border Patrol")) return;
   const panel=shell.getObjectByName(tacoma ? "cab_06" : "F150_Body");
@@ -156,22 +200,5 @@ export function mountPickupPatrol(root:Object3D,id:string,parts:PickupPatrol) {
     if (bodyPanel(node,tacoma) && node.geometry.attributes.position?.count===(tacoma ? 898 : 35636))
       measured=true;
   });
-  if (!measured) return;
-  const frame=new Group();
-  frame.name="Border Patrol";
-  const markings=parts.graphics ? markPanels(shell,tacoma,kit.unit) : undefined;
-  const guard=parts.guard ? brushGuard(frame,tacoma) : undefined;
-  const bar=parts.lightbar ? fitPatrolLightbar(frame,.48,tacoma ? 1.785 : 1.916,tacoma ? .31 : -.10) : undefined;
-  shell.add(frame);
-  return {
-    update(time:number,on:boolean,reduced:boolean) {
-      return bar?.update(time,on,reduced) ?? false;
-    },
-    dispose() {
-      frame.removeFromParent();
-      bar?.dispose();
-      guard?.();
-      markings?.();
-    },
-  };
+  return measured ? shell : undefined;
 }

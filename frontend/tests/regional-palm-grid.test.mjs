@@ -127,9 +127,21 @@ test("Exit 4 retains independent highway and ramp counts across both bridge appr
   assert.ok(plan.routes.coronadoApproach.at(-1)[0]<4547);
 });
 
+test("Palm preserves its divider from 16th to Saturn across lane edits and suggestions",()=>{
+  for(const g of [grid(),grid({"palm-thermal":choice}),grid({"palm-13th":choice})]) {
+    const divided=Object.values(g).filter(s=>s.raisedMedian);
+    assert.deepEqual(divided.map(s=>[s.from,s.to]),[["Thermal","16th"],["18th","Thermal"],["Saturn","18th"]]);
+    for(const s of divided)assert.equal(s.section.turn,null);
+    const south=Object.values(g).filter(s=>s.palmAccess==="right-in-out" && s.from==="Palm");
+    assert.deepEqual(south.map(s=>s.id),["thermal-palm-donax","18th-palm-donax"]);
+    for(const s of south)assert.ok(s.installed && s.to==="Donax");
+  }
+  assert.equal(grid({"palm-13th":choice})["palm-thermal"].section.forward.length,choice.forward);
+});
+
 test("The six north-only turns stay separate from southern streets and the new links retain their surveyed ends",()=>{
   const g=grid();
-  const rights=Object.values(g).filter(s=>s.palmAccess==="right-in-out");
+  const rights=Object.values(g).filter(s=>s.palmAccess==="right-in-out" && s.to==="Palm");
   assert.deepEqual(rights.map(s=>s.street),["15th St","16th St","Thermal Ave","Alice St","Betty St","Claire St"]);
   for(const s of rights) {
     assert.ok(s.installed && s.source==="estimate" && s.to==="Palm");

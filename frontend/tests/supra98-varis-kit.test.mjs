@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
-import {BufferGeometry,Group,Matrix4,Vector3} from 'three';
+import {BoxGeometry,BufferGeometry,Group,Matrix4,Mesh,MeshStandardMaterial,Vector3} from 'three';
 import {NodeIO} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import draco from 'draco3dgltf';
 import {MeshoptDecoder} from 'meshoptimizer';
 import {loadVehicleGeometry} from '../scripts/load-vehicle-geometry.mjs';
 import {buildSupra98VarisKitDocument} from '../scripts/supra98-varis-fit.mjs';
-import {prepareSupra98VarisKitCandidate} from '../src/vehicles/tools/supra98VarisKit.ts';
+import {createVarisFinishLease,prepareSupra98VarisKitCandidate} from '../src/vehicles/tools/supra98VarisKit.ts';
 import {bindSupra98Lights,fitSupra98Surfaces} from '../src/vehicles/tools/supra98Surfaces.ts';
 import {createRoadParts} from '../src/vehicles/damage/roadParts.ts';
 const {SUPRA_BASE_GLB,SUPRA_VARIS_GLB,SUPRA_KIT_GLB,SUPRA_KIT_OUT}=process.env;
@@ -31,6 +31,42 @@ test('single private A80 manifest stays outside the active release registry',asy
 
 test('combined adapter refuses unknown or unverified candidate without modifying stock',()=>{
   const root=new Group(),kit=new Group();assert.throws(()=>prepareSupra98VarisKitCandidate(root,kit),/Unknown A80 private kit/);assert.equal(root.children.length,0);
+});
+
+test('shared trial finish cleans up before kit masks change and repaints the resulting assembly',()=>{
+  // Synthetic geometry: exercise the real garage paint helper without private models.
+  const root=new Group(),peer=new Group(),geom=new BoxGeometry();
+  const factory=new MeshStandardMaterial({name:'wigeon',color:'#ea510e'}),mask=factory.clone();mask.visible=false;
+  const candidate=new MeshStandardMaterial({name:'wigeon',color:'#ea510e'});
+  const carbon=new MeshStandardMaterial({name:'carbon-insert',color:'#1a1a1a'});
+  const hood=new Mesh(geom,factory),body=new Mesh(geom,factory),peerHood=new Mesh(geom,factory),
+    kit=new Mesh(geom,candidate),insert=new Mesh(geom,carbon);
+  root.add(hood,body);peer.add(peerHood);
+  const lease=createVarisFinishLease(root),other=createVarisFinishLease(peer);
+  const variant=()=>{hood.material=mask;root.add(kit,insert);};
+  const stock=()=>{kit.removeFromParent();insert.removeFromParent();hood.material=factory;};
+  const blue={color:'#1565b2',finish:'Metallic'},red={color:'#cc2244',finish:'Satin'};
+  const color=(mesh,x)=>assert.equal(mesh.material.color.getHexString(),x);
+  try{
+    other.set({color:'#2211dd',finish:'Matte'});
+    for(let n=0;n<3;n++){
+      lease.set(blue);const previous=hood.material;let disposals=0;previous.addEventListener('dispose',()=>disposals++);
+      assert.equal(hood.material,body.material);color(hood,'1565b2');assert.equal(hood.material.visible,true);
+      lease.transition(variant);assert.equal(disposals,1);assert.equal(hood.material.visible,false);
+      color(kit,'1565b2');color(body,'1565b2');assert.equal(insert.material,carbon);
+      assert.throws(()=>lease.set({color:'invalid',finish:'Gloss'}),/Invalid A80 trial finish/);
+      color(kit,'1565b2');lease.set(red);color(kit,'cc2244');color(body,'cc2244');
+      assert.equal(hood.material.visible,false);assert.equal(kit.material.roughness,.52);
+      lease.transition(stock);assert.equal(hood.material.visible,true);color(hood,'cc2244');
+      assert.equal(kit.parent,null);lease.set();assert.equal(hood.material,factory);assert.equal(body.material,factory);
+      assert.equal(kit.material,candidate);assert.equal(mask.visible,false);
+      color(peerHood,'2211dd');assert.equal(factory.color.getHexString(),'ea510e');
+    }
+    lease.set(blue);lease.transition(variant);lease.dispose();stock();
+    assert.equal(hood.material,factory);assert.equal(body.material,factory);assert.equal(kit.material,candidate);
+    assert.equal(hood.material.visible,true);assert.equal(lease.active,false);
+  }finally{lease.dispose();other.dispose();geom.dispose();for(const m of [factory,mask,candidate,carbon])m.dispose();}
+  assert.equal(peerHood.material,factory);
 });
 
 test('actual private seven-piece kit is pinned, mounted atomically, isolated, paintable and restores exact stock with active brake/reverse circuit',{
@@ -127,7 +163,20 @@ test('actual private seven-piece kit is pinned, mounted atomically, isolated, pa
       console.log('Private actual hood rig',JSON.stringify({hingeDeltaMm:hingeDelta,carriedParts:2,stockDrawHidden:true}));
     }finally{rig.dispose();baselineRig.dispose();}
     ctl.select('factory');assertStock(car,before);assert.deepEqual(values(car.getObjectByName('boot_ok001_4').geometry.attributes.position),originalSupportValues);
-    ctl.select('varis-shallow-clean');ctl.setPreviewPose(25,15);ctl.dispose();assertStock(car,before);other.dispose();assertStock(peer,peerBefore);
+    // The owned shared finish travels across stock/kit without restoring stale masks.
+    const factoryHood=car.getObjectByName('bonnet_ok001_1');
+    ctl.setTrialFinish({color:'#1565b2',finish:'Metallic'});
+    assert.equal(factoryHood.material.visible,true);assert.equal(factoryHood.material.color.getHexString(),'1565b2');
+    ctl.select('varis-shallow-clean');assert.equal(factoryHood.material.visible,false);
+    assert.equal(car.getObjectByName('varis-hood-paint').material.color.getHexString(),'1565b2');
+    assert.equal(stop.material,lampMat);assert.equal(glass.material,glassMat);
+    assert.throws(()=>ctl.setPaint({color:'#ff0000',roughness:.5,metalness:.3}),/owns paint/);
+    ctl.setTrialFinish({color:'#cc2244',finish:'Satin'});
+    assert.equal(car.getObjectByName('varis-hatch-shell').material.color.getHexString(),'cc2244');
+    ctl.select('factory');assert.equal(factoryHood.material.visible,true);assert.equal(factoryHood.material.color.getHexString(),'cc2244');
+    ctl.setTrialFinish();assertStock(car,before);
+    ctl.select('varis-shallow-clean');ctl.setTrialFinish({color:'#1565b2',finish:'Metallic'});ctl.setPreviewPose(25,15);
+    ctl.dispose();assertStock(car,before);other.dispose();assertStock(peer,peerBefore);
     for(const row of kitBefore){assert.equal(row.o.material,row.material);assert.equal(row.o.geometry,row.geometry);assert.equal(row.o.parent,row.parent);assert.equal(row.o.visible,row.visible);}
     assert.deepEqual(lamp.power.toArray(),[2,0,2,2]);
     console.log('PRIVATE consolidated candidate',JSON.stringify({bytes:bytes.byteLength,sha256:digest,parts:names.length,sourceMaterialCount:r.listMaterials().length,activation:r.getExtras().activation}));

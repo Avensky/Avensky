@@ -71,6 +71,15 @@ export function machineAlloy(m:MeshStandardMaterial){
     `);
   };
 }
+/** Dark painted alloy needs readable reflections without lifting its pigment.
+ * Opt in only for an identified rim face, never a tire or an authored chrome
+ * cap. Keep the source texture/normal/roughness maps and UVs unchanged. */
+export function finishDarkAlloy(m: MeshStandardMaterial) {
+  applyFleetSurface(m, 'rim-dark-alloy', true);
+  machineAlloy(m);
+  m.needsUpdate = true;
+}
+
 export function finishBareRim(m:Material){
   if(!(m instanceof MeshStandardMaterial)||m.map||m.roughnessMap||m.metalnessMap||m.normalMap||
      !/^(?:rim|alloy)(?:[_. -]?(?:face|mat|metal|material))?(?:[_.-]\d+)?$/i.test(m.name))return;

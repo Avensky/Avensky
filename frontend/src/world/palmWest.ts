@@ -7,6 +7,7 @@ import { palmJunction } from "../worldBuilder/roads/approachPlan.ts";
 import { controlFixture } from "../worldBuilder/roads/roadProfiles.ts";
 import { elevation } from "./palmNorthGarden.ts";
 import { palmExits, reserveExit } from "../worldBuilder/roads/lotExit.ts";
+import { keepsPalmMedian } from "../worldBuilder/roads/palmAccess.ts";
 import { palmDivider, palmPocket } from "../worldBuilder/roads/palmMedians.ts";
 import { palmStops } from "./palmStops.ts";
 import { avenueBrush, glyphs, guide, roadArrow, samplePalm } from "./palmAvenue.ts";
@@ -101,7 +102,9 @@ function markings(g:Brush) {
         band(white,cycle(a),cycle(b),.14);
         band(white,cycle(a)+d*palmSection.buffer,cycle(b)+d*palmSection.buffer,.095);
       } else if(x%4===0) band(green,cycle(a)+d*1.42,cycle(b)+d*1.42,streetStandards.bike,.047);
-      if(cross || fork) continue;
+      // Continue the through-lane dashes past a right-in/right-out stop.
+      // Keep the normal break at the Thermal signal.
+      if(fork || (cross && (!keepsPalmMedian(cross.name) || cross.profile.control==="signal"))) continue;
       if(d<0 && m<palmFork.taper) {
         const start=forkApproach(a),end=forkApproach(b);
         if(x%10<3) band(white,start.through,end.through,.14);
@@ -186,7 +189,11 @@ function markings(g:Brush) {
       }
       const inside=left?palmSection.edge(-1):palmSection.edge(0);
       g.quad(white,p(-.36,inside),p(-.36,14),p(0,14),p(0,inside));
-      for(let k=-15;k<=15;k++) g.quad(white,p(1,k),p(1,k+.46),p(3.75,k+.46),p(3.75,k));
+      const clear=keepsPalmMedian(name)?palmSection.edge(0):0;
+      for(let k=-15;k<=15;k++) {
+        if(k<clear && k+.46 > -clear) continue;
+        g.quad(white,p(1,k),p(1,k+.46),p(3.75,k+.46),p(3.75,k));
+      }
       if(name==="16th" && dir===1) {
         const outside=westHalfWidth+palmSection.laneWidth;
         g.quad(white,p(-.36,westHalfWidth),p(-.36,outside),p(0,outside),p(0,westHalfWidth));
@@ -280,8 +287,9 @@ function sideFixtures(g:Brush,j:typeof junctions[number],d:-1|1,stop:boolean,tex
     const u=x+d*distance,v=z+d*delta;
     return [u,elevation(west.deck,u,v)+.042,v];
   };
-  const inside=.38;
+  const inside=.38,lane=width*.48;
   g.quad(3,bar(inside,-.35),bar(inside,.05),bar(width-.32,.05),bar(width-.32,-.35));
+  if(keepsPalmMedian(j.name)) roadArrow(g,(s,right)=>bar(lane+right,6-s),1);
 
   const yaw=d<0?Math.PI:0;
   const {base}=controlFixture([0,d],2*width,2*(5.3+1),stop?"stop":"signal");
@@ -290,7 +298,7 @@ function sideFixtures(g:Brush,j:typeof junctions[number],d:-1|1,stop:boolean,tex
   if(stop) {
     stopAssembly(g.sign,[u,ground,z],yaw,"PALM AVE",text);
   } else {
-    const h=ground+6.95,center=x+d*(width*.48);
+    const h=ground+6.95,center=x+d*lane;
     g.post(8,u,ground-.15,z,.12,7.31);
     g.mastLight(u,ground+7.16,z,-d,0,ground);
     g.box(8,(x+u)/2,h,z,Math.abs(x-u),.16,.16);

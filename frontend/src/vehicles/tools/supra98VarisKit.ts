@@ -1,5 +1,6 @@
 import { Box3, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3, type Material, type Object3D } from "three";
 import {registerHoodHingeAccessory} from "../damage/roadParts.ts";
+import {applyTrialPaint, finishes, type TrialStyle} from "../cosmetics/trialFinish.ts";
 
 // Candidate-only adapter. Deliberately not imported by the live roster,
 // garage or driving model until the private release and actual QA pass.
@@ -90,6 +91,31 @@ const rotate=(p:Vector3,radians:number)=>new Matrix4().makeTranslation(p.x,p.y,p
 export type VarisPaint={color:string;roughness:number;metalness:number};
 export type VarisKitChoice="factory"|"varis-shallow-clean";
 
+/** Own the shared A80 finish for an isolated kit preview. The paint helper
+ * remembers material references, so its cleanup must run before a kit
+ * writes masks or removes parts. Repaint the resulting assembly afterward.
+ * The live garage must delegate its paint effect while this lease is active;
+ * it must not also run an independent applyTrialPaint on this root. */
+export function createVarisFinishLease(root:Object3D) {
+  let style:TrialStyle|undefined, release:(()=>void)|undefined;
+  function clear(){const previous=release;release=undefined;previous?.();}
+  function apply(){if(style)release=applyTrialPaint(root,"stage-supra-1998",style);}
+  return {
+    get active(){return Boolean(style);},
+    set(next?:TrialStyle){
+      if(next&&(!Object.hasOwn(finishes,next.finish)||(next.color!==""&&!/^#[0-9a-f]{6}$/i.test(next.color))))
+        throw new Error("Invalid A80 trial finish");
+      clear();style=next?.color?{...next}:undefined;apply();
+    },
+    transition(change:()=>void){
+      clear();
+      try{change();}finally{apply();}
+    },
+    dispose(){clear();style=undefined;},
+  };
+}
+
+
 /** Assemble only into an explicitly isolated review clone. Callers may not
  * treat a successful mount or review motion as driving admission or an OEM/
  * live gameplay hatch joint.
@@ -146,24 +172,29 @@ export function prepareSupra98VarisKitCandidate(root:Object3D,kit:Object3D) {
     }
   }catch(e){for(const material of owned)material.dispose();fittedSupportGeometry.dispose();throw e;}
   leases.add(root);let choice:VarisKitChoice="factory",disposed=false;
+  const finish=createVarisFinishLease(root);
   const alive=()=>{if(disposed)throw new Error("Disposed A80 candidate mount");};
   function select(next:VarisKitChoice){
     alive();if(next!=="factory"&&next!=="varis-shallow-clean")throw new Error("Unknown A80 kit selection");
     if(next===choice)return;
-    hoodPose.restore();hatchPose.restore();
-    if(next==="factory"){
-      hoodGroup.removeFromParent();hatchGroup.removeFromParent();fittedSupport.removeFromParent();
-      hood.material=hoodMaterial;hatch.material=hatchMaterial;seatSupport.material=supportMaterial;badge.visible=badgeVisible;
-    }else{
-      // Keep the immutable source mesh in the scene and hide only its draw.
-      // Child parts follow the factory hood transform, not a second pivot.
-      hood.material=maskHood;hatch.material=maskHatch;seatSupport.material=maskSupport;badge.visible=false;
-      hood.add(hoodGroup);hatch.add(hatchGroup);seatSupport.add(fittedSupport);
-    }
-    choice=next;root.updateWorldMatrix(true,true);
+    finish.transition(()=>{
+      hoodPose.restore();hatchPose.restore();
+      if(next==="factory"){
+        hoodGroup.removeFromParent();hatchGroup.removeFromParent();fittedSupport.removeFromParent();
+        hood.material=hoodMaterial;hatch.material=hatchMaterial;seatSupport.material=supportMaterial;badge.visible=badgeVisible;
+      }else{
+        // Keep the immutable source mesh in the scene and hide only its draw.
+        // Child parts follow the factory hood transform, not a second pivot.
+        hood.material=maskHood;hatch.material=maskHatch;seatSupport.material=maskSupport;badge.visible=false;
+        hood.add(hoodGroup);hatch.add(hatchGroup);seatSupport.add(fittedSupport);
+      }
+      choice=next;root.updateWorldMatrix(true,true);
+    });
   }
+  // Low-level candidate-only material diagnostic, not a saved garage finish.
   function setPaint(style:VarisPaint){
-    alive();if(!/^#[0-9a-f]{6}$/i.test(style.color)||!Number.isFinite(style.roughness)||style.roughness<0||style.roughness>1||
+    alive();if(finish.active)throw new Error("A80 trial finish owns paint");
+    if(!/^#[0-9a-f]{6}$/i.test(style.color)||!Number.isFinite(style.roughness)||style.roughness<0||style.roughness>1||
       !Number.isFinite(style.metalness)||style.metalness<0||style.metalness>1)throw new Error("Invalid A80 paint");
     paint.color.set(style.color);paint.roughness=style.roughness;paint.metalness=style.metalness;
   }
@@ -173,7 +204,8 @@ export function prepareSupra98VarisKitCandidate(root:Object3D,kit:Object3D) {
       throw new Error("Invalid A80 diagnostic pose");
     hoodPose.move(rotate(bonnetPivot,-hoodDegrees*Math.PI/180));hatchPose.move(rotate(hp,hatchDegrees*Math.PI/180));root.updateWorldMatrix(true,true);
   }
-  return {select,setPaint,setPreviewPose,get choice(){return choice;},
+  function setTrialFinish(style?:TrialStyle){alive();finish.set(style);}
+  return {select,setPaint,setTrialFinish,setPreviewPose,get choice(){return choice;},
     status:"isolated-preview-only" as const,
-    dispose(){if(disposed)return;select("factory");disposed=true;leases.delete(root);for(const material of owned)material.dispose();fittedSupportGeometry.dispose();}};
+    dispose(){if(disposed)return;finish.dispose();select("factory");disposed=true;leases.delete(root);for(const material of owned)material.dispose();fittedSupportGeometry.dispose();}};
 }

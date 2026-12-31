@@ -1,8 +1,9 @@
 import { KitCard, KitGrid } from "../../game/heroes/KitCard";
 import { RimIcon } from "../../game/heroes/WheelStudioPanel";
-import { KitThumb, TrialPart, TrialProfile } from "./TrialKitArt";
-import { f450PatrolId, fullPatrol, patrolSlots, pickupPatrol } from "./pickupPatrol";
-import { borderPatrolLabel, streetKitLabel } from "../../game/heroes/vehicleMenuFlow";
+import { KitThumb, TrialPart, TrialProfile, PickupPropArt } from "./TrialKitArt";
+import { pickupEquipment, togglePickupProp } from "./pickupEquipment";
+import { centennialPatrolId, f450PatrolId, fullPatrol, patrolSlots, pickupPatrol } from "./pickupPatrol";
+import { borderPatrolLabel, kitLayers, streetKitLabel } from "../../game/heroes/vehicleMenuFlow";
 import { factoryStreet, streetPackage, streetRims, streetSlots, streetSlotsFor, type StreetLook } from "./streetParts";
 import type { useStreetEditor } from "./useStreetParts";
 
@@ -22,14 +23,29 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
   const update = (patch:Partial<StreetLook["parts"]>) => editor.preview({...look,parts:{...parts,...patch}});
   const gear = parts.patrol ?? { graphics:false, lightbar:false, guard:false };
   const desert=id!=="review-tacoma-single-cab";
-  const cab=kit ? undefined : id===f450PatrolId ? "rack" : "crew";
+  const cab=kit ? undefined : id===f450PatrolId ? "rack" : id===centennialPatrolId ? "canopy" : "crew";
+  const stock=patrol.stock ?? (cab==="rack" ? "#335469" : "#993d29");
+  const equipment=pickupEquipment(id);
   const samePaint=(other:StreetLook["paint"])=>paint.color===other.color && paint.finish===other.finish;
   const matches=(other:StreetLook)=>samePaint(other.paint) && look.tone===other.tone &&
     parts.rims===other.parts.rims && streetSlots.every(slot=>parts[slot]===other.parts[slot]) &&
-    !patrolSlots.some(slot=>gear[slot]);
+    !parts.removed?.length && !patrolSlots.some(slot=>gear[slot]);
   const full=kit && <TrialProfile body="pickup" fit="street" color={kit.look.paint.color} desert={desert}/>;
   const marked=<TrialProfile cab={cab} body="pickup" fit="patrol" color={patrol.paint.color} desert={desert}/>;
   return <>
+  {equipment.length>0 && <details name="trial-finish" className="work-print street-kit">
+    <summary style={{minHeight:44}}><KitThumb><PickupPropArt slot={equipment[0].slot}/></KitThumb>{kitLayers.trail}</summary>
+    <div>
+      <KitGrid label={kitLayers.trail}>
+        {equipment.map(({slot,title})=>{
+          const needsRack=slot==="spare" && parts.removed?.includes("rack");
+          return <KitCard key={slot} data-pickup-prop={slot} label={title} badge={needsRack ? "+ Rack" : undefined}
+            picture={<PickupPropArt slot={slot}/>} aria-pressed={!needsRack && !parts.removed?.includes(slot)}
+            onPress={()=>update({removed:togglePickupProp(parts.removed,slot)})}/>;
+        })}
+      </KitGrid>
+    </div>
+  </details>}
   {kit && <details name="trial-finish" className="work-print street-kit">
     <summary style={{minHeight:44}}><KitThumb>{full}</KitThumb>{streetKitLabel} · {kit.label}</summary>
     <div>
@@ -62,7 +78,7 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
           aria-pressed={patrolSlots.every(slot=>gear[slot]) && samePaint(patrol.paint)}
           onPress={()=>editor.preview({...look,paint:patrol.paint,parts:{...parts,patrol:fullPatrol}})}/>
         <KitCard label="Remove gear" badge="Keep paint" data-border-clear aria-pressed={!patrolSlots.some(slot=>gear[slot])}
-          picture={<TrialProfile cab={cab} body="pickup" fit="factory" color={paint.color || "#a2b3c1"}/>}
+          picture={<TrialProfile cab={cab} body="pickup" fit="factory" color={paint.color || patrol.stock || "#a2b3c1"}/>}
           onPress={()=>update({patrol:undefined})}/>
         {patrolSlots.map(slot=><KitCard key={slot} data-border-part={slot} label={patrolLabels[slot]}
           picture={<TrialPart part={slot} color={patrol.paint.color} desert={desert}/>}
@@ -71,7 +87,7 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
           picture={<TrialProfile cab={cab} body="pickup" fit="factory" color={patrol.paint.color}/>}
           onPress={()=>editor.preview({...look,paint:patrol.paint})}/>
         {!kit && <KitCard label="Factory truck" data-street-reset aria-pressed={matches(factoryStreet)}
-          picture={<TrialProfile cab={cab} body="pickup" fit="factory" color={cab==="rack"?"#335469":"#993d29"}/>}
+          picture={<TrialProfile cab={cab} body="pickup" fit="factory" color={stock}/>}
           onPress={()=>editor.preview(factoryStreet)}/>}
       </KitGrid>
     </div>

@@ -1,5 +1,6 @@
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES, type WindowTone } from "../../game/preview/windowTones.ts";
 import { patrolSlots, type PickupPatrol } from "./pickupPatrol.ts";
+import { validRemovedProps, type PickupProp } from "./pickupEquipment.ts";
 import { finishes, type TrialStyle } from "./trialFinish.ts";
 
 export const streetSlots = ["cooler", "exhaust", "lowered", "wideRear", "cover", "turbos", "aero"] as const;
@@ -7,6 +8,7 @@ export const streetRims = ["factory", "polished", "bronze"] as const;
 export type StreetParts = Readonly<Record<typeof streetSlots[number], boolean> & {
   rims: typeof streetRims[number];
   patrol?: PickupPatrol;
+  removed?: readonly PickupProp[];
 }>;
 export type StreetLook = { parts: StreetParts; paint: TrialStyle; tone: WindowTone };
 
@@ -47,13 +49,13 @@ export function parseStreetLook(raw:string | null, id?:string):StreetLook | unde
     const patrol = parts.patrol;
     if (patrol !== undefined && (Object.keys(patrol).length !== patrolSlots.length ||
         !patrolSlots.every(slot => typeof patrol[slot] === "boolean"))) return;
-    if (Object.keys(parts).length !== streetSlots.length + (patrol === undefined ? 1 : 2) ||
+    if (parts.removed !== undefined && !validRemovedProps(id,parts.removed)) return;
+    if (Object.keys(parts).length !== streetSlots.length + 1 + Number(!!patrol) + Number(!!parts.removed) ||
         !streetSlots.every(slot => typeof parts[slot] === "boolean") || !streetRims.includes(parts.rims) ||
         typeof paint.color !== "string" || !/^(?:#[0-9a-f]{6})?$/i.test(paint.color) ||
         typeof paint.finish !== "string" || !Object.hasOwn(finishes,paint.finish) ||
         typeof tone !== "string" || !Object.hasOwn(WINDOW_TONES,tone)) return;
-    // The larger pickups share only the finish and patrol controls. A copied
-    // single-cab save must never switch on its performance or rim settings.
+    // A copied single-cab look must never switch on its performance or rim settings.
     if (id && !streetPickup(id) && (parts.rims!=="factory" || streetSlots.some(key=>parts[key]))) return;
     return {parts,paint:{color:paint.color,finish:paint.finish},tone:tone as WindowTone};
   } catch { return; }
