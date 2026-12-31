@@ -269,6 +269,25 @@ mod tests {
         assert_eq!(json!(restored.garage_vehicles()), json!(["brz", "fortuner", "review-fortuner-sigma4"]));
     }
     #[test]
+    fn truck_bodies_stay_on_their_own_chassis_and_keep_distinct_build_ids() {
+        let tacoma = "review-tacoma-single-cab";
+        let sprint = "review-tacoma-baja-sprint";
+        let trophy = "review-tacoma-baja";
+        let hd = "review-sierra-2500-hd-double-cab";
+        let mut p = Progression::default();
+        p.garage_legacy_access = Some(BTreeSet::from([tacoma.into(), "sierra".into()]));
+        assert!(p.claim_garage_build("sierra", trophy, 0).is_err());
+        assert!(p.claim_garage_build(tacoma, hd, 0).is_err());
+        p.claim_garage_build(tacoma, sprint, 0).unwrap();
+        assert!(!p.garage_vehicles().contains(trophy));
+        p.claim_garage_build(tacoma, trophy, 1).unwrap();
+        p.claim_garage_build("sierra", hd, 2).unwrap();
+        let restored: Progression = serde_json::from_value(serde_json::json!(p)).unwrap();
+        for id in [tacoma, sprint, trophy, "sierra", hd] {
+            assert!(restored.garage_vehicles().contains(id));
+        }
+    }
+    #[test]
     fn garage_survives_old_saves_favorite_changes_and_developer_previews() {
         use serde_json::json;
         let mut p: Progression = serde_json::from_value(json!({

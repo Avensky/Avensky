@@ -59,6 +59,9 @@ test("Favorites use the exact vehicle key across career, fleet trials and previe
   assert.deepEqual(favorites({query:"Baja"}).results.map(item=>item.id),[baja]);
   assert.deepEqual(favorites({access:"preview"}).results.map(item=>item.id),[sport]);
   assert.equal(favorites().accessModes.find(option=>option.value==="trial").count,2);
-  assert.equal(favorites({favoritesOnly:false}).results.length,4);
+  const sprint="review-tacoma-baja-sprint";
+  assert.equal(favorites({favoritesOnly:false}).results.length,3);
+  assert.deepEqual(favorites({favoritesOnly:false, query:"Baja Sprint"}).results.map(item=>item.id),[sprint]);
+  assert.deepEqual(favorites({query:"Baja Sprint"}).results,[]);
   assert.equal(favorites({},sport).results[2].access,"preview");
 });

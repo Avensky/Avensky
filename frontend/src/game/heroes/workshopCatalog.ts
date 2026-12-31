@@ -36,7 +36,9 @@ export function vehicleEntry(id?: string | null) {
 export function workshopBuilds(id?: string | null, catalog = entries) {
   if (!id) return [];
   const family = fleetFamilyId(id);
-  return catalog.filter(item => fleetFamilyId(item.id) === family);
+  const choices = catalog.filter(item => fleetFamilyId(item.id) === family);
+  // Put the base first even when the trophy truck is a featured search hit.
+  return choices.sort((a,b) => Number(b.id === family) - Number(a.id === family));
 }
 
 export function initialCatalogPosition(selected?: string | null, category: WorkshopCategory = "all", catalog = entries): CatalogPosition {

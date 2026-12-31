@@ -38,8 +38,8 @@ const fleet: Record<string, Description> = {
   "stage-supra-1998": ["Sports cars", "Sports coupe", "1998 Toyota Supra"],
   "stage-nissan-gt-r-black-edition": ["Patrol", "Patrol car", "Nissan GT-R Patrol", "police"],
   "stage-city-bus": ["Bus & van", "Transit bus", "City Bus", "passenger"],
-  "review-tacoma-single-cab": ["Work pickups", "Pickup", undefined, "work truck palm parcel delivery"],
-  "review-tacoma-baja-sprint": ["Work pickups", "Pickup", undefined, "work truck palm parts courier"],
+  "review-tacoma-single-cab": ["Pickups", "Pickup", undefined, "Toyota Tacoma Single Cab work truck palm parcel delivery"],
+  "review-tacoma-baja-sprint": ["Pickups", "Pickup", undefined, "Toyota Tacoma Baja Sprint off-road work truck palm parts courier"],
   "review-strand-rescue-08": ["Work pickups", "Rescue pickup", undefined, "work truck palm beach patrol supplies"],
   "stage-van": ["Bus & van", "Van", "Work Van", "cargo delivery"],
   "stage-garbage-truck": ["Service", "Refuse truck", "Garbage Truck", "sanitation refuse waste collection"],
@@ -104,7 +104,7 @@ function describeCraft(craft: StagingTestVehicle): Description {
        row.id === "review-civic-ek9-spoon" ? " Honda Civic EK9" :
        row.id === "review-gr-supra-lb-silhouette" ? " Toyota GR Supra LB Silhouette" :
        row.id === "review-wrx-sti-sti" ? " rally full kit" :
-       row.id === "review-tacoma-baja" ? " Baja concept car off-road desert racing trophy truck" :
+       row.id === "review-tacoma-baja" ? " Baja No. 27 off-road desert racing trophy truck" :
        /bomex|versus/.test(row.id) ? " racing gauges JZA80" : row.kind === "Motorcycle" ? " bike" : "")];
   }
   if (fleet[craft.id]) return fleet[craft.id];

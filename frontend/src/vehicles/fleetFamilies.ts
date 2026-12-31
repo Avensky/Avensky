@@ -7,11 +7,13 @@ const families: readonly Family[] = [
     ["sierra", "1500 AT4X"],
     ["review-sierra-2500-hd-double-cab", "2500 HD · Double Cab"],
   ]],
-  // No. 27 has its own racing chassis and suspension.
+  // One card, distinct measured chassis. Never substitute the road pickup's
+  // suspension or boarding identity for the No. 27 long-travel rig.
   ["Toyota Tacoma", [
-    ["review-tacoma-trd-pro-2024", "TRD Pro"],
     ["review-tacoma-single-cab", "Single Cab"],
+    ["review-tacoma-trd-pro-2024", "TRD Pro"],
     ["review-tacoma-baja-sprint", "Baja Sprint"],
+    ["review-tacoma-baja", "Baja No. 27"],
     ["review-strand-rescue-08", "Strand Rescue 08"],
   ]],
   ["Tesla Model 3", [
