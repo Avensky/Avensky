@@ -22,7 +22,7 @@ import { applyTrialPaint, finishes, type TrialStyle } from "./trialFinish";
 
 export const factory: TrialStyle = {color:"",finish:"Gloss"};
 const usePaint = create<Record<string,TrialStyle>>(()=>({}));
-const paintable = (id: string) => roadMetadata.has(id) || workshopMetadata.has(id);
+export const paintable = (id: string) => id === "stage-supra-1998" || roadMetadata.has(id) || workshopMetadata.has(id);
 function read(key:string) {
   try {
     const value = JSON.parse(readGarageValue(key,true) ?? "null");

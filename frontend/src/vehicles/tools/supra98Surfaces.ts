@@ -3,6 +3,7 @@ import {
   RepeatWrapping, Vector4, type BufferGeometry, type Object3D,
 } from "three";
 import { clearLamp, machineAlloy } from "./fleetFinish.ts";
+import { shadeSupra98Paint, type SupraPanel } from "./supra98Paint.ts";
 import { sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
 
 // Both the garage and driving rig mount the light controller independently
@@ -65,35 +66,58 @@ const inserts = {
     bool bulb = st.x > .57 && st.x < .66 && st.y < .105;
     bool ring = st.x > .81 && st.y < .45;
     bool low = projector && p.z > 1.63;
-    if (projector || high || bulb) {
-      diffuseColor.rgb = (high || bulb ? vec3(.68,.73,.78) : vec3(.18,.26,.36)) * prism;
-      roughnessFactor = .16;
-      float r = length((st - (projector ? vec2(.44,.70) : vec2(.146,.135))) * (projector ? 27. : 8.));
-      bool on = (low && power.x > .5) || ((high || bulb) && power.x > 1.5);
-      if (on) totalEmissiveRadiance += vec3(1.,.95,.88) * (bulb ? 5. : (1.2 + 4. * exp(-4. * r*r)) * prism);
+    // Both small projectors reuse one UV island. Only the middle one
+    // carries the dipped beam. The larger inner bowl is the main beam.
+    if (projector) {
+      float r = length((st - vec2(.44,.70)) * vec2(27.,31.));
+      float rim = smoothstep(.67,.88,r) * (1. - smoothstep(.88,1.02,r));
+      float core = exp(-4.5 * r*r);
+      diffuseColor.rgb = mix(vec3(.049,.092,.145), vec3(.34,.52,.68), .64*core + .72*rim);
+      roughnessFactor = .14;
+      metalnessFactor = .24;
+      if (low && power.x > .5)
+        totalEmissiveRadiance += vec3(.96,.98,1.) * (6.*core + (.56 + 1.35*rim)*prism);
+    } else if (high || bulb) {
+      float r = length((st - vec2(.146,.135)) * 8.);
+      diffuseColor.rgb = vec3(.68,.73,.78) * prism;
+      roughnessFactor = .22;
+      if (power.x > 1.5)
+        totalEmissiveRadiance += vec3(1.,.95,.88) * (bulb ? 5. : (1.2 + 4.*exp(-4.*r*r))*prism);
     } else {
       diffuseColor.rgb = ring ? vec3(.51,.56,.61) : vec3(.036,.043,.052);
+      metalnessFactor = ring ? .79 : .08;
       roughnessFactor = ring ? .22 : .38;
     }`,
   tail: `
     bool amber = st.y > .78 && st.x < .21;
     bool clearCell = st.y > .78 && st.x > .79;
     bool stop = st.x > .61 && st.y < .20 && abs(p.x - .00683) > .24;
-    vec3 red = vec3(.63,.003,.007);
-    vec3 pigment = amber ? vec3(1.,.225,.006) : (clearCell ? vec3(.66,.75,.83) : red);
-    diffuseColor.rgb = amber || clearCell || stop ? pigment * prism : vec3(.015,.017,.021);
-    float strength = amber && flash ? 2.6 : (stop ? (power.y > .5 ? 2.25 : (power.x > .5 ? .60 : 0.)) : 0.);
-    totalEmissiveRadiance += pigment * prism * strength;`,
+    if (amber || clearCell || stop) {
+      vec2 center = amber ? vec2(.118,.88) : (clearCell ? vec2(.89,.87) : vec2(.712,.11));
+      float r = length(st - center) * 11.;
+      float annulus = smoothstep(.42,.66,r) * (1. - smoothstep(.78,.98,r));
+      vec3 pigment = amber ? vec3(1.,.225,.006) : (clearCell ? vec3(.66,.75,.83) : vec3(.63,.003,.007));
+      diffuseColor.rgb = pigment * prism * (.52 + .48*annulus);
+      // The running lamps outline the two red dishes. Braking fills both
+      // centres without tinting the clear cell or suppressing a turn.
+      float strength = 0.;
+      if (stop && power.x > .5) strength = .14 + .72*annulus;
+      if (stop && power.y > .5) strength = 1.85 + 2.15*exp(-3.*r*r);
+      if (amber && flash) strength = 2.6;
+      totalEmissiveRadiance += pigment * prism * strength;
+    } else {
+      diffuseColor.rgb = vec3(.015,.017,.021);
+    }`,
   signal: `
     vec3 amber = vec3(1.,.205,.002);
     diffuseColor.rgb = amber * prism;
-    totalEmissiveRadiance += amber * prism * (flash ? 2.4 : (power.x > .5 ? .32 : .05));`,
+    totalEmissiveRadiance += amber * prism * (flash ? 2.4 : (power.x > .5 ? .32 : 0.));`,
   marker: `
     diffuseColor.rgb = vec3(.37,.002,.006) * prism;
-    totalEmissiveRadiance += diffuseColor.rgb * (power.x > .5 ? 1.05 : .06);`,
+    if (power.x > .5) totalEmissiveRadiance += diffuseColor.rgb * 1.05;`,
   stop: `
     diffuseColor.rgb = vec3(.62,.003,.007) * prism;
-    totalEmissiveRadiance += diffuseColor.rgb * (power.y > .5 ? 2.25 : .04);`,
+    if (power.y > .5) totalEmissiveRadiance += diffuseColor.rgb * 2.25;`,
 };
 
 const wheelAxis = `
@@ -135,9 +159,16 @@ const finishes = {
     metalnessFactor = bore ? .13 : .84;
     roughnessFactor = bore ? .86 : (shell ? .24 : .42);`,
 };
-type Finish = keyof typeof finishes | "cover" | "trim" | "lug" | "rotor";
+type Finish = keyof typeof finishes | "cover" | "trim" | "lug" | "rotor" | SupraPanel;
 const light = "Toyota_Supra_Light_2", glass = "wigeon_glass";
 const parts = new Map<string, [string, number, number, Finish]>([
+  ["body002_3", ["wigeon", 6373, 20889, "flank"]],
+  ["door_lf_ok001_3", ["wigeon", 1305, 4527, "flank"]],
+  ["door_rf_ok001_3", ["wigeon", 1305, 4527, "flank"]],
+  ["bumper_f0001_3", ["wigeon", 1841, 7965, "bumper"]],
+  ["bumper_r0001_3", ["wigeon", 953, 4104, "bumper"]],
+  ["bonnet_ok001_1", ["wigeon", 964, 3222, "bonnet"]],
+  ["boot_ok001_2", ["wigeon", 1935, 7293, "hatch"]],
   ["head_light001", ["plastic", 249, 717, "trim"]],
   ["tail_lights0001", ["plastic", 432, 1170, "trim"]],
   ["head_light001_1", [light, 2172, 7470, "head"]],
@@ -167,6 +198,8 @@ function shade(m: MeshStandardMaterial, role: Finish, c: Circuit) {
   m.transparent = false;
   m.depthWrite = true;
   m.opacity = 1;
+  if (role === "flank" || role === "bonnet" || role === "hatch" || role === "bumper")
+    return shadeSupra98Paint(m, role);
   if (role === "trim") {
     m.color.setHex(0x161a1d);
     m.metalness = .08;
@@ -190,7 +223,7 @@ function shade(m: MeshStandardMaterial, role: Finish, c: Circuit) {
     m.userData.opticalInsert = true;
   }
   const key = m.customProgramCacheKey();
-  m.customProgramCacheKey = () => key + "|a80-" + role;
+  m.customProgramCacheKey = () => key + "|a80-" + role + (role in inserts ? "-v2" : "");
   m.onBeforeCompile = shader => {
     shader.vertexShader = "varying vec3 a80Pos; varying vec2 a80UV;\n" + shader.vertexShader.replace(
       "#include <begin_vertex>", "#include <begin_vertex>\n a80Pos = position; a80UV = uv;");
@@ -225,6 +258,8 @@ export function fitSupra98Surfaces(...roots: Object3D[]) {
         source.map || source.vertexColors || source.normalMap || source.alphaMap || source.alphaTest ||
         mesh.geometry.attributes.position?.count !== part[1] || mesh.geometry.index?.count !== part[2] ||
         mesh.geometry.attributes.uv?.count !== part[1]) return;
+    // Only fit the archive's repaired placeholder. Preserve authored colours.
+    if (source.name === "wigeon" && source.color.getHex() !== 0xc41b24) return;
     const role = part[3];
     if (!copies.has(role)) {
       const copy = source.clone();
