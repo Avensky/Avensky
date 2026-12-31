@@ -5,29 +5,35 @@ import { useControlRelease } from "../../controls/useControlRelease";
 /** A physical cockpit surface only activates on a deliberate click/tap or
  * keyboard/controller confirmation. Hover, focus and a dragged/cancelled press
  * cannot open a foreground page. */
-export function CockpitAction({ onActivate, onActivateHeld, available, ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
+export function CockpitAction({ onActivate, onActivateAt, onActivateHeld, holdMs, available, ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
   onActivate: () => void;
+  onActivateAt?: (u: number, v: number) => void;
   onActivateHeld?: () => void;
+  holdMs?: () => number;
   available?: () => boolean;
 }) {
   const press = useRef<{
-    id: number; x: number; y: number; at: number;
+    id: number; x: number; y: number; at: number; threshold: number;
     owner: typeof available; cancelled: boolean; released: boolean;
   } | null>(null);
+  const key = useRef<{ code: string; at: number; threshold: number; owner: typeof available } | null>(null);
   const ready = () => canDrive() && available?.() !== false;
-  const cancel = useCallback(() => { if (press.current) press.current.cancelled = true; }, []);
+  const cancel = useCallback(() => {
+    if (press.current) press.current.cancelled = true;
+    key.current = null;
+  }, []);
   useControlRelease(cancel);
   const cancelPointer = (event: PointerEvent<HTMLButtonElement>) => {
     if (press.current?.id === event.pointerId && !press.current.released) cancel();
   };
   return <button {...props} type="button"
-    aria-keyshortcuts={onActivateHeld ? "Shift+Enter" : props["aria-keyshortcuts"]}
+    aria-keyshortcuts={onActivateHeld && !holdMs ? "Shift+Enter" : props["aria-keyshortcuts"]}
     onContextMenu={onActivateHeld ? event => { event.preventDefault(); event.stopPropagation(); } : props.onContextMenu}
     onPointerDown={event => {
       event.preventDefault(); event.stopPropagation();
-      if (event.button !== 0 || !ready() || (press.current && !press.current.released && !press.current.cancelled)) return;
+      if (event.button !== 0 || !ready() || key.current || (press.current && !press.current.released && !press.current.cancelled)) return;
       press.current = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp,
-        owner: available, cancelled: false, released: false };
+        threshold: holdMs?.() ?? 500, owner: available, cancelled: false, released: false };
     }}
     onPointerMove={event => {
       event.stopPropagation();
@@ -45,7 +51,7 @@ export function CockpitAction({ onActivate, onActivateHeld, available, ...props 
       start.released = true;
       // A mobile long press may suppress the click. Commit on release and
       // consume the contact so a subsequent click cannot also fire the tap.
-      if (onActivateHeld && !start.cancelled && event.timeStamp - start.at >= 500) {
+      if (onActivateHeld && !start.cancelled && event.timeStamp - start.at >= start.threshold) {
         press.current = null;
         onActivateHeld();
       }
@@ -59,11 +65,21 @@ export function CockpitAction({ onActivate, onActivateHeld, available, ...props 
       if (fromPointer && (!start?.released || differentPointer)) return;
       press.current = null;
       if (!ready() || (fromPointer && (start?.cancelled || start?.owner !== available))) return;
-      onActivate();
+      if (fromPointer && onActivateAt) {
+        const { clientWidth, clientHeight } = event.currentTarget;
+        if (clientWidth && clientHeight)
+          onActivateAt(event.nativeEvent.offsetX / clientWidth, event.nativeEvent.offsetY / clientHeight);
+      } else onActivate();
     }}
     onKeyDown={event => {
       if (event.key !== " " && event.key !== "Enter") { props.onKeyDown?.(event); return; }
       event.preventDefault(); event.stopPropagation();
+      // A timed physical hold (TRAC) must take the same time on a keyboard.
+      if (holdMs && onActivateHeld) {
+        if (!event.repeat && !key.current && ready() && (!press.current || press.current.released || press.current.cancelled))
+          key.current = { code: event.key, at: event.timeStamp, threshold: holdMs(), owner: available };
+        return;
+      }
       press.current = null;
       if (!event.repeat && ready()) {
         if (event.shiftKey && event.key === "Enter" && onActivateHeld) onActivateHeld();
@@ -71,7 +87,13 @@ export function CockpitAction({ onActivate, onActivateHeld, available, ...props 
       }
     }}
     onKeyUp={event => {
-      if (event.key === " " || event.key === "Enter") { event.preventDefault(); event.stopPropagation(); }
-      else props.onKeyUp?.(event);
+      if (event.key !== " " && event.key !== "Enter") { props.onKeyUp?.(event); return; }
+      event.preventDefault(); event.stopPropagation();
+      const start = key.current;
+      if (start?.code !== event.key) return;
+      key.current = null;
+      if (!ready() || start.owner !== available) return;
+      if (onActivateHeld && event.timeStamp - start.at >= start.threshold) onActivateHeld();
+      else onActivate();
     }} />;
 }

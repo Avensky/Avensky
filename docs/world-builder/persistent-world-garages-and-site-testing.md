@@ -1,5 +1,15 @@
 # Garage as a place in the one persistent world
 
+## Family workshop and moving day
+
+The starting room is the shared family business in Act I. The service office, parts counter and three bay signs suggest who else works here. Each player still has a private menu, car selection and layout. The rear window and bay signs change together on the existing Garage canvas. Enter World retains its current shutter and world admission.
+
+In the normal Free Drive world, open **Pause → Parking**, choose a home this character owns, then **Move in here**. On the next visit to the Garage, Logan opens onto a courtyard and the Imperial Beach bungalow has a cedar porch. Choose **Move out to family garage** to return. Changing a parking reservation never changes where a character lives. Moving keeps existing titles, car location, garage equipment and bay leases.
+
+The server requires a registered character and an explicit title from the registered game master at a matching physical marker. The two current sites each support one title at a time. Installation does not award either property. The account may preview its saved characters but only the active character may move. Private housing reads omit world positions. Sign-in, creation, missing saves, failed reads and revoked titles use the family workshop. Saved residences are optional in older databases. An existing lease at a newly designated bay must be released before granting its first title.
+
+To verify, give a test career both titles in a fixture with matching markers. Move into each in turn, reserve a bay, leave and reopen the client, and preview a second character while the first read is in flight. Check the rear view and the three signs during roster selection and on return to the Garage. Release a bay separately, move out and verify the family office. Check the shutter with both a successful and a failed world admission. Physical entry to houses, automatic home spawning and purchase progression remain separate work.
+
 ## Owner direction — 2026-12-13 Pacific
 
 Follow the [single-world staging direction](single-world-staging.md). Continue updating the existing San Diego–Baja world that contains the Logan-area work, preserving its saved room, map, account and career identities. Final item review takes place on staging through the existing **Inspect items** view. Native driving, walking, doors and save/reconnect acceptance must also be verified in that same deployed world. Working copies are updates to the selected world; do not create another world for final testing.
@@ -26,8 +36,8 @@ Plan a pedestrian door connecting the garage to the proposed house, with vehicle
 ## Not yet implemented
 
 - **Partially implemented:** Rust now stores optional per-career checkpoints in player profiles, validates them on load, exposes only a checkpoint matching the configured main world's map, and writes a new checkpoint after an authoritative four-wheel, stationary parking-bay reservation. This does not yet restore a spawn or capture free-roaming/walking logout positions.
-- **Pending:** garage inside/outside instance transition, server-validated resume spawn, character-specific garage ownership and saved vehicle custody.
-- **Pending:** the Logan house parcel, garage placement, pedestrian door, vehicle doors and driveway. The planning registry does not install these or connect the menu garage to a geographic property.
+- **Pending:** garage inside/outside instance transition, server-validated resume spawn and saved vehicle custody.
+- **Pending:** walking through the Logan house door and driving from a physical home driveway. The regional release provides separate home markers. The planning registry alone installs no property.
 - Locally authored district IDs are not yet authoritative server map coordinates. Never turn planned labels into teleport XYZ.
 - Server-side editor test-site admission, proximity+permission checks, banked-road stream loading, and persistence/rollback of the map edits.
 - NPC cab / multi-yard tow dispatch across the unified world.

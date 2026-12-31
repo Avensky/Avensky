@@ -1,0 +1,36 @@
+.look-menu .bodywork-grid .look-tile {
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+  height:auto;
+  min-height:clamp(82px,min(31cqw,22dvh),146px);
+  padding:7px 8px 9px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.bodywork-grid .look-tile small {
+  background:#080c14de;
+  padding:4px 6px;
+  font:800 clamp(11px,3cqw,14px)/1.1 system-ui;
+  color:white;
+}
+.bodywork-grid .look-tile[aria-pressed=true] small {
+  color:var(--app-accent);
+  box-shadow:inset 0 -2px currentColor;
+}
+.bodywork-grid .look-tile .look-art {
+  background-image:url("./appearanceGallery.webp");
+  background-position:.5% 99.6%;
+  inset:0 -30% 0 -8%;
+}
+.bodywork-grid [data-bodywork="door-right"] .look-art { scale:-1 1; inset:0 -8% 0 -30%; }
+.bodywork-grid :is([data-bodywork="hood"],[data-bodywork="trunk"]) .look-art {
+  background-image:url("./paintGallery.webp");
+  background-size:306% 306%;
+  background-position:50% .5%;
+  inset:0;
+}
+.bodywork-grid [data-bodywork="trunk"] .look-art { background-position:99.5% .5%; }
+.bodywork-grid [data-bodywork="headlights"] .look-art { background-position:99.5% 99.6%; inset:0 -16%; }
+.bodywork-grid [data-bodywork="wipers"] .look-art { background-position:.5% 50%; }

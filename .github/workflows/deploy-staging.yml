@@ -118,6 +118,7 @@ jobs:
           VITE_RUST_WS_URL: wss://api-staging.avensky.com/ws/
           VITE_PLAYER_ONBOARDING: ${{ vars.STAGING_PLAYER_ONBOARDING }}
           VITE_OPEN_WORLD_ID: ${{ vars.STAGING_OPEN_WORLD_ID }}
+          VITE_PRIVATE_REGIONAL_SURFACE_SHA256: ${{ vars.STAGING_PRIVATE_REGIONAL_SURFACE_SHA256 }}
         run: |
           python3 deploy/frontend/retain_assets.py --build-staging --web snapshot/web --commit "$GITHUB_SHA" \
             --inventory-cache "$RUNNER_TEMP/staging-inventories" \

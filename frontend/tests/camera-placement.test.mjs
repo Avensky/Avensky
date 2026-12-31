@@ -120,7 +120,7 @@ test("camera placement controls support precise range, step and keyboard edits w
     root = createRoot(document.getElementById("root"));
     let profile, updates, escaped, generation = 0, disabled, approach, steering;
     const render = () => root.render(h("div", { onKeyDown: event => escaped.push(event.key) },
-      h(CameraPlacementControls, { key: generation, profile, disabled, approach, steering,
+      h(CameraPlacementControls, { key: generation, profile, disabled, approach, steering, mirrors:steering?["left","center","right"]:[],
         onChange: next => { updates.push(next); profile = next; render(); } })));
     const field = label => {
       const element = document.querySelector(`input[aria-label="${label}"]`);
@@ -204,6 +204,20 @@ test("camera placement controls support precise range, step and keyboard edits w
       assert.equal(profile.wheelHeight, -25);
       await key("Steering wheel height", "End");
       assert.equal(profile.wheelHeight, 25);
+    });
+    await t.test("mirror selectors change and reset only the chosen face", async () => {
+      await act(async () => { steering = true; render(); });
+      await click("Mirrors");
+      await slide("Center mirror up / down", 4);
+      await click("Left");
+      await slide("Left mirror left / right", -8);
+      await click("Right");
+      await slide("Right mirror up / down", -5);
+      await click("Reset this mirror");
+      assert.deepEqual(profile,{...BASE_CAMERA,centerMirrorPitch:4,leftMirrorYaw:-8,rightMirrorPitch:0,rightMirrorYaw:0});
+      await click("Framing");
+      await slide("Steering wheel tilt", 5);
+      assert.equal(profile.wheelTilt,5);
     });
     await t.test("framing remains separate from the eye position and disabled controls cannot edit", async () => {
       const eye = [profile.x, profile.y, profile.z];

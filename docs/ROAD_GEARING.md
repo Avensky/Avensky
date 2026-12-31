@@ -19,6 +19,12 @@ The selector layout preference only sets the appearance in Automatic.
 A numbered tap in Automatic requests a temporary gear. D and switching
 back to Automatic release the ratio to the automatic shift schedule.
 
+In regional Free Drive, releasing the gas keeps the current forward gear
+while the shaft turns in its normal working range. A progressive lift gets
+a 180 ms allowance between pedal samples. A steady partial pedal resumes
+the cruise schedule. Powered slides keep their existing shift timing.
+Braking, low-speed downshifts and redline protection remain available.
+
 The server checks forced forward ratios against both road speed and the
 slipping axle, including the installed final drive and reduction. A request
 above redline leaves the confirmed gear in place. Acknowledging the refused

@@ -4,6 +4,10 @@ on:
     paths:
       - '.github/workflows/towing-replay.yml'
       - 'frontend/scripts/audit-towing-controls.mjs'
+      - 'frontend/src/audio/vehicleAudioMixer.ts'
+      - 'frontend/src/audio/VehicleAudioScene.tsx'
+      - 'frontend/src/audio/pedalRev.ts'
+      - 'frontend/tests/driving-essentials-pedal-rev.test.mjs'
       - 'frontend/tests/fixtures/towing-controls.*'
       - 'frontend/src/controls/GameController.ts'
       - 'frontend/src/ui/Steering.tsx'
@@ -36,7 +40,15 @@ on:
       - 'avenlab-server/src/sway_tests.rs'
       - 'avenlab-server/src/parking_tire.rs'
       - 'avenlab-server/src/cockpit.rs'
+      - 'avenlab-server/src/drafting*.rs'
+      - 'frontend/src/ui/DraftingHUD.tsx'
+      - 'frontend/src/ui/draftingHud.css'
+      - 'frontend/tests/drafting-hud.test.mjs'
       - 'avenlab-server/src/vehicle_forces.rs'
+      - 'avenlab-server/src/drift_*_test.rs'
+      - 'avenlab-server/src/server/tests/parking.rs'
+      - 'avenlab-server/src/drift_brake.rs'
+      - 'avenlab-server/src/road_assists_test.rs'
       - 'avenlab-server/src/pavement_seam.rs'
       - 'avenlab-server/src/windup.rs'
       - 'avenlab-server/src/windup_test.rs'
@@ -63,6 +75,14 @@ jobs:
       - name: Compile the authoritative game simulation
         id: compile
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml --no-run
+      - name: Verify drafting, clean passes and two-player scoring
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml --bin avenlab-server -- drafting --test-threads=1 --nocapture
+      - name: Compare stock grip, drift recovery, shared roads and parked reconnects
+        run: >-
+          cargo test --locked --release --manifest-path avenlab-server/Cargo.toml
+          --bin avenlab-server -- drift_pad_ drift_brake_frs_turn_in frs_control_sample_replay
+          powered_corner_exit_keeps_rear_grip_with_traction_control
+          regional_mid_city_seam_drive_parks regional_garage_departure_drives --nocapture --test-threads=1
       - name: Check player recovery, municipal assignments, and parking enforcement
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml -- server::tests::dispatch::taxi server::tests::dispatch::rideshare server::rideshare::seats friend_flatbed friend_transport parking_tow parking_rules server::yard --include-ignored --nocapture --test-threads=1
       - name: Compare active and passive loaded flatbed sway and check the driver telemetry
@@ -83,6 +103,12 @@ jobs:
           npm --prefix frontend ci
           npm install --prefix "$RUNNER_TEMP/towing-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
           node "$RUNNER_TEMP/towing-tools/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Check the draft meter, awards, compact snapshots and wind audio
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/drafting-hud.test.mjs tests/combat-notices.test.mjs tests/notice-queue.test.mjs tests/compact-snapshot.test.mjs tests/weather-audio.test.mjs
+      - name: Check pedal taps and vehicle audio continuity
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/driving-essentials-pedal-rev.test.mjs tests/garage-audio-continuity.test.mjs tests/vehicle-audio.test.mjs
       - name: Check Dispatch actions, cargo appearance, and network snapshots
         working-directory: frontend
         run: node --test --test-concurrency=1 tests/harbor-dispatch.test.mjs tests/gameplay-drivers.test.mjs tests/hub-characters.test.mjs tests/session-recovery.test.mjs tests/flatbed-network.test.mjs tests/recovery-trailer.test.mjs tests/authored-world-destruction.test.mjs

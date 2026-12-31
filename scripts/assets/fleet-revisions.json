@@ -1,0 +1,37 @@
+{
+  "review-wrx-sti-sti": {
+    "source": "468964e744384d16426a0e15719b1150caef17c535caff94479b7130fdc0c9b3",
+    "size": 23601548,
+    "sha256": "f5900d22dc56231bb71c2efce29f768e157f70bceaaf7cb5d2e4f181beef9111"
+  },
+  "review-model-3-standard-source": {
+    "source": "8092521746e519416cfc4a401debab6fc2b9fa77971527090f678e23038ed9c1",
+    "size": 15382124,
+    "sha256": "cdf65b2f993d67bfa09c6f299aebfdc82d5e638a51c81184260fafe58a2775ef"
+  },
+  "review-sierra-2500-hd-double-cab": {
+    "source": "f3e01599a78964db89ed26fca29ae60f7d951a704de6c979c055ba32da89e209",
+    "size": 2934984,
+    "sha256": "3f520f2337d3bc6088b866495dc90972479556e9b3950922f8caf17c6a537fc4"
+  },
+  "review-tacoma-baja": {
+    "source": "679f08c7275a1a4fe36e965612aab107b29ca5a0f2e47102949826238a3c915d",
+    "size": 85197124,
+    "sha256": "5e8be0027075230587de22ecb5b297b8a2d2409f9b8e471f3ad17a7f2af5e293"
+  },
+  "review-corvette-stingray-c8-2019": {
+    "source": "0ec54940b432230a9972c9aea99db8b6ca6635109dba8f5010282755c15991b9",
+    "size": 10207272,
+    "sha256": "4b1a41c287bb09b08391de94a5f0a50c3882f2100029aaa4386c5ea2b5070725"
+  },
+  "review-bmw-m3-e46-m2-motoring": {
+    "source": "ef9269f0f44b2f2146dbc3993d5a4955f2a29d9920dd09af590c30ef5426fa7b",
+    "size": 6155532,
+    "sha256": "20749d9f7d42f3fcbc54e43a28cc7a22dc25ad30aaecccc735ba1e75a0fe0e63"
+  },
+  "review-land-cruiser-lc300-vxr": {
+    "source": "9008896b5c970be41c5e506f02170b51ab94fdf0654a9f4a00f82797bb63759d",
+    "size": 55356832,
+    "sha256": "6cc5dba76283c6790a46a66b221e2b304a3553a1724ef9f97883a37cadbf5891"
+  }
+}

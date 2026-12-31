@@ -107,6 +107,54 @@ class StagingUploadTests(unittest.TestCase):
             publisher.publish_once(self.root, [self.manifest], upload=False, verify_remote=True,
                 profile=None, bucket="caring-vegan", region="us-west-2", run=mismatch)
 
+    def test_identical_exports_in_all_supported_layouts_share_one_object(self):
+        nested = self.root / self.url.lstrip("/")
+        flat = self.root / self.asset.name
+        packed = self.root / "objects" / self.sha
+        for path in (nested, flat, packed):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(glb())
+        with self.assertRaisesRegex(publisher.AssetError, "Ambiguous"):
+            publisher.locate_asset(self.root, self.url, self.sha)
+        self.assertEqual(publisher.locate_asset(self.root, self.url, self.sha, expected_size=len(glb())), nested)
+        other = "/models/vehicles/another.glb"
+        self.manifest.write_text(json.dumps({self.url: self.metadata, other: self.metadata}))
+        calls = []
+
+        def remote(args, **kwargs):
+            calls.append(args[2])
+            self.assertIn("staging/objects/" + self.sha, args)
+            checksum = publisher.base64.b64encode(bytes.fromhex(self.sha)).decode()
+            return SimpleNamespace(returncode=0, stdout=json.dumps({"ContentLength": len(glb()), "ChecksumSHA256": checksum}))
+
+        result = publisher.publish_once(self.root, [self.manifest], upload=True, verify_remote=True,
+            profile=None, bucket="caring-vegan", region="us-west-2", run=remote)
+        self.assertEqual(result, (2, []))
+        self.assertEqual(calls, ["put-object", "head-object"])
+        for path in (nested, flat, self.asset, packed):
+            self.assertEqual(path.read_bytes(), glb())
+
+    def test_stale_duplicate_fails_even_if_preferred_path_is_valid_and_cached(self):
+        flat = self.root / self.asset.name
+        flat.write_bytes(glb())
+        known = {}
+        args = dict(profile=None, bucket="caring-vegan", region="us-west-2", known=known,
+                    run=lambda *a, **kw: self.fail("Contacted storage despite conflicting bytes"))
+        publisher.publish_once(self.root, [self.manifest], upload=False, **args)
+        self.asset.write_bytes(glb()[:-1] + b"x")
+        with self.assertRaisesRegex(publisher.AssetError, "SHA-256"):
+            publisher.publish_once(self.root, [self.manifest], upload=True, **args)
+        self.assertEqual(flat.read_bytes(), glb())
+        self.assertEqual(self.asset.read_bytes(), glb()[:-1] + b"x")
+
+    def test_valid_export_does_not_hide_an_escaping_duplicate(self):
+        outside = self.root.parent / (self.root.name + "-duplicate.glb")
+        outside.write_bytes(glb())
+        self.addCleanup(outside.unlink)
+        (self.root / self.asset.name).symlink_to(outside)
+        with self.assertRaisesRegex(publisher.AssetError, "escapes"):
+            publisher.locate_asset(self.root, self.url, self.sha, expected_size=len(glb()))
+
     def test_connected_server_uses_its_existing_identity(self):
         def run(args, **kwargs):
             self.assertEqual(args[:3], ["aws", "s3api", "put-object"])

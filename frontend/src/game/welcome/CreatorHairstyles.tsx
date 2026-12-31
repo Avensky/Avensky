@@ -183,9 +183,6 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
       </div>
     </div>}
     {detailId && message && <span className="creator-preview-caption" role="status">{message}</span>}
-    {detailId && !options && !message && (requiresVillageBonnet(detailId) || !catalog) && <span className="creator-preview-caption">
-      {requiresVillageBonnet(detailId) ? "Includes the Village bonnet." : "This cut has no styling options."}
-    </span>}
     {detailId && options && (missing || selectedStyle?.id === detailId) && <div className="hairstyle-settings" data-controller-row role="group" aria-label="Hairstyle options">
       {options.map(([key, label]) => {
         const enabled = groom[key] !== false;
@@ -203,6 +200,13 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
       {showingWaves && !missing && scope === "catalog" && <GameButton variant="menu" disabled={busy} onPress={() =>
         useCharacterPreviewStore.setState({ emote: { id: "twirl-a-lock" }, playbackPaused: false })}>Twirl a lock</GameButton>}
     </div>}
+    {detailId && !message && (catalog
+      ? !options && requiresVillageBonnet(detailId)
+      : selectedStyle?.id === detailId) && <span className="creator-preview-caption">
+      {catalog ? "Includes the Village bonnet." : requiresVillageBonnet(detailId)
+        ? "Includes the Village bonnet. Continue to Hair color."
+        : "Continue to Hair color."}
+    </span>}
     {missing && <WardrobePackPicker key={missing.id} onReady={async () => {
       const check = attempt.current;
       if (await restoreHairFile(missing) && !check?.signal.aborted) {

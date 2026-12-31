@@ -245,7 +245,9 @@ export async function generateThumbnailAssets() {
     }
     const mixer = new AnimationMixer(root);
     try {
-      const [clip] = buildEmoteClips(root, [emote], props);
+      // A single source card represents multiple rig fits. Draw the authored
+      // pose here. The catalog tests sample the fitted playback on both rigs.
+      const [clip] = buildEmoteClips(root, [emote], props, "authored");
       const action = mixer.clipAction(clip).setLoop(LoopOnce, 1).play();
       action.clampWhenFinished = true; action.paused = true;
       let selected;

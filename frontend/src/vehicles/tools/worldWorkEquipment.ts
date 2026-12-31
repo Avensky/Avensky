@@ -1,0 +1,63 @@
+import { MathUtils, type Object3D } from "three";
+import { cargoEquipment } from "./cargoEquipment.ts";
+import { serviceEquipment } from "./serviceEquipment.ts";
+import { supportsWorkEquipment } from "./workVehicles.ts";
+
+type Pose = { id: string; vehicle_id?: string | null; work_pose?: number };
+type Rig = NonNullable<ReturnType<typeof cargoEquipment | typeof serviceEquipment>>;
+
+// Interpolation can land between bytes. Map each interval to the actual rig
+// stops so 61 (braced), 128 (half) and 158 (cargo floor) seat exactly.
+function travel(byte: number, rig: Rig) {
+  if (rig.stops.length === 2) return byte / 255;
+  const middle = rig.stops[1].at, split = Math.round(middle * 255);
+  return byte <= split ? middle * (byte / split)
+    : middle + (1 - middle) * ((byte - split) / (255 - split));
+}
+
+// This is the per-entity model clone. Never bind the garage command or
+// change the shared snapshot, collision shape or cached source geometry.
+export function worldWorkEquipment(root: Object3D, vehicle: string, entity: string) {
+  if (!supportsWorkEquipment(vehicle)) return;
+  let rig: Rig | undefined, current: number | undefined;
+  let incompatible = false;
+  function reset() {
+    rig?.reset();
+    rig = undefined;
+    current = undefined;
+  }
+  function update(pose: Pose, distanceSq: number, delta: number) {
+    if (incompatible) return;
+    const byte = pose.work_pose;
+    // Keep the rig across small camera movements at the detail boundary.
+    const range = rig ? 90 : 75;
+    if (pose.id !== entity || pose.vehicle_id !== vehicle || byte === undefined ||
+        !(byte >= 0 && byte <= 255 && Number.isFinite(byte)) || !(distanceSq >= 0 && distanceSq <= range * range)) {
+      reset();
+      return;
+    }
+    if (!rig) {
+      if (byte === 0) {
+        current = 0;
+        return;
+      }
+      rig = cargoEquipment(vehicle, root) ?? serviceEquipment(vehicle, root);
+      if (!rig) {
+        incompatible = true;
+        return;
+      }
+    }
+    const target = travel(byte, rig);
+    if (current === target) return;
+    // Join a motion already in progress at its actual position. Ease small
+    // packet steps in both directions and settle exactly at a held stop.
+    const next = current === undefined || !(delta > 0) ? target
+      : MathUtils.damp(current, target, 30, Math.min(delta, .1));
+    current = Math.abs(next - target) < .0002 ? target : next;
+    if (current === 0) {
+      rig.reset();
+      rig = undefined;
+    } else rig.set(current);
+  }
+  return { update, reset };
+}

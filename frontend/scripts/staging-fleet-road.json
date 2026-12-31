@@ -1,0 +1,27 @@
+[
+  {
+    "url": "/models/staging-driving/bmw-m3-e46-m2-motoring-1k.glb",
+    "size": 6059280,
+    "sha256": "f17b856aed9ddf02711214f9395ff6688d80a854f3b1f9f8ec37c2a7b37d3efc"
+  },
+  {
+    "url": "/models/staging-driving/wrx-sti-spec-c-1k.glb",
+    "size": 5186760,
+    "sha256": "6b7209bde3a91700de91e62852f9591e1aca89e04b93338e903db07b199ac010"
+  },
+  {
+    "url": "/models/staging-driving/civic-ek9-spoon-1k.glb",
+    "size": 20005248,
+    "sha256": "5f6af772b2248ff6f9feb4e036b7daadbe885d8df9e65d5ce8ae99cb04d54ef4"
+  },
+  {
+    "url": "/models/staging-driving/wrangler-rubicon-4xe-2024-1k.glb",
+    "size": 38295392,
+    "sha256": "938ba047a96e8e728a0b82095e6b6f0d14b81e56c346f5d2fffd9dc2b69c66af"
+  },
+  {
+    "url": "/models/staging-driving/wrangler-sport-s-1941-2025-1k.glb",
+    "size": 34903052,
+    "sha256": "acf664e4480af2f11847e6183f7d79018eaea0155afa08eebe6c8e579fcf01f9"
+  }
+]

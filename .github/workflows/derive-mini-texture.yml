@@ -1,0 +1,148 @@
+name: Private Mini texture derivation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/derive-mini-texture.yml']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Dry-run (read only) or publish exact previously reviewed digest"
+        required: true
+        type: choice
+        options: [dry-run, publish]
+      source_sha:
+        description: "Approved Mini source SHA-256"
+        type: string
+        required: true
+        default: "b4bf7b1a364ce35d1f538b427bdb861935609afad01ac7704b00c6668098d93d"
+      source_bytes:
+        description: "Approved Mini source bytes"
+        type: string
+        required: true
+        default: "15968192"
+      expected_derived_sha:
+        description: "Publish only: exact SHA-256 from reviewed dry-run receipt"
+        type: string
+        required: false
+      expected_derived_bytes:
+        description: "Publish only: exact size from reviewed dry-run receipt"
+        type: string
+        required: false
+permissions: {}
+concurrency:
+  group: avensky-private-mini-derivation
+  cancel-in-progress: false
+jobs:
+  trigger:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    outputs:
+      enabled: ${{ steps.select.outputs.enabled }}
+    steps:
+      - if: github.event_name == 'push'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: .github/workflows
+      - id: select
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # Only the merge that adds this workflow may get an automatic read.
+            # Later edits and ambiguous history stop before credentials are requested.
+            if [[ ! "$BEFORE" =~ ^[0-9a-f]{40}$ ]] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              echo 'Cannot verify the previous main revision. Use a manual dry-run.'
+              exit 0
+            fi
+            path='.github/workflows/derive-mini-texture.yml'
+            added="$(git diff --no-renames --diff-filter=A --name-only "$BEFORE" "$GITHUB_SHA" -- "$path")"
+            [[ "$added" == "$path" ]] || exit 0
+          fi
+          echo 'enabled=true' >> "$GITHUB_OUTPUT"
+  staging-role:
+    needs: trigger
+    if: needs.trigger.outputs.enabled == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          if [[ ! "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]; then
+            echo '::error::The established staging publisher role is unavailable.'
+            exit 1
+          fi
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+  derive:
+    needs: staging-role
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DERIVE_MODE: ${{ github.event_name == 'push' && 'dry-run' || inputs.mode }}
+      DERIVE_SOURCE_SHA: ${{ github.event_name == 'push' && 'b4bf7b1a364ce35d1f538b427bdb861935609afad01ac7704b00c6668098d93d' || inputs.source_sha }}
+      DERIVE_SOURCE_BYTES: ${{ github.event_name == 'push' && '15968192' || inputs.source_bytes }}
+      DERIVE_EXPECTED_SHA: ${{ inputs.expected_derived_sha }}
+      DERIVE_EXPECTED_BYTES: ${{ inputs.expected_derived_bytes }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/assets
+            frontend/scripts
+      - name: Validate exact approved request and restrict session
+        id: scope
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          policy="$(python3 scripts/assets/derive_mini_texture.py policy)"
+          [[ -n "$policy" ]]
+          printf 'policy=%s\n' "$policy" >> "$GITHUB_OUTPUT"
+      - name: Install existing pinned staging publisher SDK
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: python3 -m pip install --disable-pip-version-check 'boto3==1.40.76'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: reader
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: mini-derive-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Derive privately and print metadata-only receipt
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: python3 scripts/assets/derive_mini_texture.py run

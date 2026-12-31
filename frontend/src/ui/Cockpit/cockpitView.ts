@@ -8,7 +8,6 @@ type CockpitViewState = {
   integrated: boolean;
   gaugeDisplay: "auto" | "on-screen";
   gaugePlacement: RacingGaugePlacement;
-  centerConsole: boolean;
   consoleTab: CenterConsoleTab;
   mapRange: NativeMapRange;
 };
@@ -16,7 +15,6 @@ export const useCockpitView = create<CockpitViewState>()(persist(() => ({
   integrated: true,
   gaugeDisplay: "auto" as const,
   gaugePlacement: "console" as RacingGaugePlacement,
-  centerConsole: true,
   consoleTab: "nav" as CenterConsoleTab,
   mapRange: DEFAULT_NATIVE_MAP_RANGE,
 }), {
@@ -24,12 +22,11 @@ export const useCockpitView = create<CockpitViewState>()(persist(() => ({
   storage: createJSONStorage(() => localStorage),
   merge: (saved, current): CockpitViewState => {
     const value = saved && typeof saved === "object" ? saved as Partial<CockpitViewState> : {};
-    // Keep the saved "console" ID for the physical center stack. Native racing
-    // gauges now sit above its restored vents; old pillar/dash choices migrate
-    // without changing integration or display preferences.
+    // Older saves could turn off centerConsole while leaving the in-car map
+    // visible. A fitted dashboard now owns the entire console. Preserve the
+    // full HUD opt-out, selected page, range, and instrument preference.
     return { ...current, integrated: value.integrated !== false, gaugePlacement: "console",
       gaugeDisplay: value.gaugeDisplay === "on-screen" ? "on-screen" : "auto",
-      centerConsole: value.centerConsole !== false,
       consoleTab: value.consoleTab === "radio" || value.consoleTab === "car" ? value.consoleTab : "nav",
       mapRange: sanitizeNativeMapRange(value.mapRange) };
   },

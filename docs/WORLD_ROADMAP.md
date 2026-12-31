@@ -13,6 +13,7 @@ This is the entry point for the new world plan. It records intended behavior and
 | [Storm survival and city recovery](STORM_SURVIVAL.md) | Playable reference, San Diego–Baja hurricane and tornado missions, debris, shared road repairs, tow and mail jobs, release checks and rollback |
 | [Storm improvement pipeline](WEATHER.md#storm-improvement-pipeline) | Harbor storm priorities, shelter and sound, wet surfaces, regional weather, and checks for driving, sailing and future flight |
 | [Quest pipeline](QUEST_PIPELINE.md) | Authoring flow, proposed quest contract, authoritative state and rewards, competition, respawns, checkpoints and multiplayer acceptance |
+| [Tunnel discovery and guild access](QUEST_PIPELINE.md#tunnel-discovery-and-guild-access) | Shared destinations, career service calls, social visits, guild premises and optional world events |
 | [Character creation](CHARACTER_CREATION_PLAN.md) | Preserve the current creator and careers; extend model and rig capabilities as additional assets arrive |
 | [Staging open world](STAGING_OPEN_WORLD.md) | Current Harbor entry, route authoring, source commands and remaining runtime work |
 | [Approved menus](MENU_DESIGN.md) | Existing controller, touch, camera, garage and character handoff behavior |
@@ -21,17 +22,21 @@ Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these 
 
 ## Continuous-world infrastructure priority
 
-The owner's latest [single-world and staging checkpoint](world-builder/single-world-staging.md)
-sets the immediate geography order: connect the shared world's freeways, ramps
-and elevations, then expand railroad/trolley tracks. Preserve the existing
-San Diego–Baja world containing Barrio Logan. Update drafts change that world;
-they are not additional release destinations. Review assets through staging
-Inspect items and accept routes in the same deployed shared world. The Logan
-house/garage is a planned property with a pedestrian connection into the house
-and vehicle doors toward Logan Avenue/Chicano Park; its parcel and elevation
-remain unassigned until the road frontage is verified. Older district/template
-descriptions below are reusable implementation history, not a new rollout of
-separate worlds. Current independent streaming, door and asset claims continue.
+The first [Bay Loop](../frontend/src/worldBuilder/generation/unifiedDistrictAtlas.json)
+starts at the family garage in Barrio Logan. Connect Logan Avenue and Chicano
+Park to Downtown, the Coronado Bridge, Coronado, the full Silver Strand and
+Imperial Beach. Return via Palm Avenue and I-5. The same milestone includes
+a short, public [underwater highway](world-builder/underwater-highway.md)
+between Imperial Beach and the Downtown waterfront. Both directions must
+work during a bridge closure. The tunnel is still planned.
+
+The staging room has garage markers in Logan and Imperial Beach. Preserve
+each career’s move-in and the server’s parking checks. Verify the driveway,
+doors and streets from the BRZ in the [same shared world](world-builder/single-world-staging.md).
+The district plan and earlier renders alone cannot establish which buildings,
+street connections or tunnel approaches are playable. Review models in Inspect
+items, then check the installed route in Enter World. Keep road grades and
+overpass clearance ahead of new rail expansion.
 
 The owner reaffirmed the original Infinite City goal on December 13, 2026:
 **one continuous San Diego–Baja world with bounded active regions**. Follow
@@ -136,6 +141,8 @@ Exit evidence: the player stays shared during ordinary social play, enters the s
 
 Develop Harbor's day/night routines, businesses and night meets, then Aster Ridge and Lake Aster. Add the AE86 delivery chain, FR-S lake circuit and GT-R/Charger event. Expand directed driving lanes, walking access, tunnels and viaducts around these actual activities. Use neighborhood generation with editable parcels and protected circulation; add housing through a verified ownership path.
 
+Plan the [Point Loma service pilot](CAREER_AND_JOBS_PIPELINE.md#service-calls-at-shared-tunnel-destinations) alongside the tunnel work. Test two different jobs and a non-working guest at one shared destination. Every main career should eventually reach each shared discovery site through its own work. Guild premises can follow later. Keep the membership limit open.
+
 Exit evidence: schedules connect to reachable places, public events resolve and recover, map edits update all derived artifacts, and a measured mobile budget holds with nearby players and ambient actors. Trolley passenger service and larger autonomous city growth remain separate increments until their movement, authority and performance are proved.
 
 ### W5 — Complete vanilla and continue life after it
@@ -147,6 +154,10 @@ Exit evidence: the full campaign reaches an appropriate ending from supported br
 ### W6 — Another city in the same career
 
 Prototype one Vela City neighborhood with a travel handoff, one existing owned car, one local contact and one event. Keep old homes, money, relationships and origin rewards intact. Prove this small transfer before expanding the city or undertaking the Cairnfall and Sundrift concepts.
+
+## Future world event candidate — Outbreak
+
+The [pandemic scenario](QUEST_PIPELINE.md#optional-world-events) is the first choice to explore for an optional event in the existing region. Reuse service locations and public refuges. Keep the vanilla campaign complete on its own. The city expansion track and the event release schedule are separate decisions.
 
 ## Future expansion candidate — Underwater vehicle exits and exploration
 

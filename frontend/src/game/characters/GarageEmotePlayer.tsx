@@ -1,3 +1,6 @@
+import { pullOn, waistFit, type DressingClock } from "./clothingChange";
+import { WalkContext } from "../preview/garageWalkInput";
+import { GarageStride, resolveGarageMotion } from "./garageWalkingCycle";
 import { GarageIdleAnimation } from "../dialogue/garageDialogueRuntime";
 import { MIRROR_MAKEUP_EMOTES, makeupPreviewEmote, type MirrorCheckFit } from "./mirrorCheck";
 import { useFittingTurnStore } from "./fittingControlsStore";
@@ -126,7 +129,8 @@ function previewAction(root: Object3D, current: PreviewActions, preview: NonNull
   if (preview.id === SIT_IN_CHAIR || created) current.idle.stop();
   const interaction = preview.id === SIT_IN_CHAIR ? chairSitClip(root, chair) : undefined;
   if (preview.id === SIT_IN_CHAIR && !interaction) return null;
-  const emote = interaction ?? (created ? createdEmoteClip(created) : pose)
+  const fitting = preview.id === pullOn.id ? pullOn : preview.id === waistFit.id ? waistFit : undefined;
+  const emote = fitting ?? interaction ?? (created ? createdEmoteClip(created) : pose)
     ?? (previewPacks ? makeupPreviewEmote(preview.id, mirrorFit) : undefined)
     ?? (preview.id === GARAGE_LEAN_ID && leanFit ? garageLeanPose(leanFit) : findGaragePreviewEmote(preview.id, bag));
   if (!emote) return undefined;
@@ -139,8 +143,8 @@ function previewAction(root: Object3D, current: PreviewActions, preview: NonNull
   return action;
 }
 
-export function GarageEmotePlayer({ root, bag = false, previewPacks = false, leanFit, mirrorFit, victory, cockpit, personality = "friendly", bagColors, paused = false, rosterEmote, onSelectionEnd }: {
-  root: Object3D; personality?: CharacterPersonality; bagColors?: PieceColors; bag?: boolean; previewPacks?: boolean; leanFit?: GarageLeanFit; mirrorFit?: MirrorCheckFit; victory?: VictoryPlayback; cockpit?: GarageCockpit; paused?: boolean; rosterEmote?: Emote; onSelectionEnd?: () => void;
+export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = false, leanFit, mirrorFit, victory, cockpit, personality = "friendly", bagColors, paused = false, rosterEmote, onSelectionEnd }: {
+  dressing?: DressingClock; root: Object3D; personality?: CharacterPersonality; bagColors?: PieceColors; bag?: boolean; previewPacks?: boolean; leanFit?: GarageLeanFit; mirrorFit?: MirrorCheckFit; victory?: VictoryPlayback; cockpit?: GarageCockpit; paused?: boolean; rosterEmote?: Emote; onSelectionEnd?: () => void;
 }) {
   const invalidate = useThree(s => s.invalidate);
   const contextFit = useRef("");
@@ -152,6 +156,7 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
   useLayoutEffect(() => { previewFits.current = { leanFit, mirrorFit }; }, [leanFit, mirrorFit]);
   const panel = useContext(GaragePanelTarget);
   const onGarageIdleAnimation = useContext(GarageIdleAnimation);
+  const walker = useContext(WalkContext);
   const panelPlayback = useRef<{
     opening: NonNullable<ReturnType<typeof preparePanelOpening>>;
     approach?: ReturnType<typeof prepareBrzApproach>;
@@ -188,6 +193,7 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
     mixer: AnimationMixer;
     actions: Map<string, AnimationAction>;
     roster?: RosterEmotePlayback;
+    stride?: GarageStride;
     automatic: AnimationAction[];
     active: AnimationAction | null;
     release: { elapsed: number; weight: number } | null;
@@ -322,7 +328,7 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
       }
     }
     if (selection) {
-      state.roster = new RosterEmotePlayback(mixer, idle, emote => compileGarageClip(root, emote, state, true));
+      state.roster = new RosterEmotePlayback(mixer, idle, emote => compileGarageClip(root, resolveGarageMotion(root, emote), state, true));
       invalidate();
     }
     return () => {
@@ -398,7 +404,8 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
 
   function advancePose(current: NonNullable<typeof player.current>, delta: number) {
     const hold = held.current;
-    if (hold && !hold.ready) return;
+    if (hold && !hold.ready && !walker?.moving) return;
+    if (hold && walker?.moving) window.clearTimeout(hold.wake);
     held.current = null;
     let step = Math.min(delta, .1);
     if (rosterEmote) {
@@ -409,6 +416,13 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
       rosterFrameAt.current = now;
       const roster = current.roster;
       if (!roster) return;
+      if (walker?.moving) {
+        current.stride ??= new GarageStride();
+        if (heldProp.current) heldProp.current.visible = false;
+        current.stride.sample(root, roster, walker, step);
+        invalidate();
+        return;
+      }
       if (roster.select(rosterEmote)) onGarageIdleAnimation?.(rosterEmote.id);
       const active = roster.active;
       if (!active) return;
@@ -605,6 +619,26 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
       return;
     }
     leaveCabin(current, restSeconds);
+    const take = dressing?.current;
+    if (take && !preview && previewPacks && !bag && !victory && !view.insideCar) {
+      if (current.preview !== take) {
+        current.active?.stop();
+        current.release = null;
+        current.preview = take;
+        const next = previewAction(root, current, take, { previewPacks, bag });
+        current.active = next?.reset().play() ?? null;
+      }
+      const action = current.active;
+      if (action) {
+        // Rig replacement requires a new binding, never a restart from frame 0.
+        action.time = action.getClip().duration * take.progress;
+        const weight = MathUtils.smoothstep(Math.min(take.progress, 1 - take.progress), 0, .14);
+        action.setEffectiveWeight(weight);
+        current.idle.setEffectiveWeight(1 - weight);
+        current.mixer.update(0);
+        return;
+      }
+    }
     const inspectingFace = previewPacks && (view.camera === "Face" || view.camera === "Selected item"
       || view.camera === "Hair" || view.camera === "Eyes" || view.camera === "Makeup") && !preview;
     if (inspectingFace) {

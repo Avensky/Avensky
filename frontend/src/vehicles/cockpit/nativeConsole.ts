@@ -18,7 +18,7 @@ export type NativeConsoleOptions = {
   health?: RacingGaugeHealth;
   units?: "mph" | "kmh";
   navigation?: NativeConsoleNavigationView;
-  /** Brief station banner on NAV; expires without any timer or added canvas. */
+  /** Brief radio feedback on NAV; expires without any timer or added canvas. */
   stationNotice?: string;
   songNotice?: string;
   mapRange?: NativeMapRange;
@@ -184,7 +184,7 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
       return;
     }
     context!.fillStyle = "#0e2633"; context!.fillRect(0, 0, WIDTH, 80);
-    radioText(station + "  ·  CATALOG ›", 39, 64, "#9beaff");
+    radioText(station, 39, 56, "#9beaff");
     radioText(title, 142, 100, "#ffffff");
     const { heart, dislike } = NATIVE_CONSOLE_REGIONS;
     const detailWidth = rating === undefined ? WIDTH - 48 : (dislike.x - heart.x - heart.width) * WIDTH - 16;
@@ -205,9 +205,11 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
   }
   function stationBanner(name: string) {
     if (!name) return;
-    context!.fillStyle = "rgba(7,22,31,.86)";
-    context!.fillRect(601, 57, 409, 46);
-    text(name.toUpperCase(), 805, 80, 30, "#a9f2ff", 380);
+    context!.fillStyle = "rgba(7,22,31,.94)";
+    context!.fillRect(356, 59, 660, 106);
+    context!.fillStyle = "#6bdefc";
+    context!.fillRect(356, 59, 9, 106);
+    radioText(name.toUpperCase(), 111, 86, "#d8f8ff", 620, 690);
   }
   function navigation(view: NativeConsoleNavigationView | undefined, units: "mph" | "kmh", notice = "",
     selectedRange: NativeMapRange = 480, song = "") {
@@ -284,8 +286,8 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
     screenCorners,
     face: { get canvas() { return display.canvas; }, material, corners: screenCorners },
     // Centers of the two round 16.6 mm controls on Mesh116_black1_0.
-    tuneDial: root.worldToLocal(mesh.localToWorld(new Vector3(-.1001, .7271, -.4178))),
-    volumeDial: root.worldToLocal(mesh.localToWorld(new Vector3(.0856, .7275, -.418))),
+    volumeDial: root.worldToLocal(mesh.localToWorld(new Vector3(-.1001, .7271, -.4178))),
+    tuneDial: root.worldToLocal(mesh.localToWorld(new Vector3(.0856, .7275, -.418))),
     update(data: VehicleTelemetry, options: NativeConsoleOptions) {
       if (disposed) return;
       const readings = racingGaugeReadings(data, options.combatAllowed, options.health);

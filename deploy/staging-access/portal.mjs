@@ -69,7 +69,7 @@ const passwordField = (newPassword = false, id = "alpha-password") =>
   `<div class="password-control"><label>Password<input id="${id}" type="password" name="password" autocomplete="${newPassword ? "new-password" : "current-password"}" maxlength="128" ${newPassword ? 'minlength="15"' : ""} required></label>
   <button type="button" class="password-toggle" aria-controls="${id}" hidden>Show password</button></div>`;
 const codeField = (required = false) => `<label>Authenticator or recovery code<input name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="32"${required ? " required" : ""}></label>`;
-const linkField = (name, label) => `<label>${label}<input id="link-code" name="${name}" minlength="64" maxlength="64" required></label>`;
+const linkField = (name, label) => `<label>${label}<input id="link-code" name="${name}" minlength="64" ${name === "invite" ? 'maxlength="512" pattern="[0-9a-f]{64}" autocomplete="off" autocapitalize="none" spellcheck="false"' : 'maxlength="64"'} required></label>`;
 const readLinkFragment = `<script src="${base}/invite.js"></script>`;
 const backToSignIn = `<a class="portal-back" href="${signInPath}" aria-label="Back to sign in" title="Back to sign in"><span aria-hidden="true">‹</span></a>`;
 const hideEmail = email => `<input type="hidden" name="email" value="${escape(email)}">`;
@@ -156,7 +156,7 @@ export function createPortal({ origin, accounts, mailInvite, game, garageManifes
 
   function signInPage(message, invite = false) {
     return invite ? page("Join the alpha", form("enroll", emailField
-      + linkField("invite", "Invitation code") + (game ? '<input type="hidden" name="deviceToken">' : "")
+      + linkField("invite", "Invitation link or code") + (game ? '<input type="hidden" name="deviceToken">' : "")
       + passwordField(!game), game ? "Continue" : "Sign up") + `<nav>${backToSignIn}
       <a href="${base}/forgot-password">Forgot password?</a></nav>` + readLinkFragment, message, true)
       : page("Sign in", `<form method="post" action="${signInPath}" class="garage-credentials">${garageCredentials(true)}</form>
@@ -167,17 +167,6 @@ export function createPortal({ origin, accounts, mailInvite, game, garageManifes
     return page("Verify your sign-in", `<form method="post" action="${signInPath}">
       <input type="hidden" name="challenge" value="${escape(challenge)}">${codeField(true)}<button>Verify</button></form>
       ${backToSignIn}`, message, true);
-  }
-
-  function handoffPage(proof) {
-    const field = `<input type="hidden" name="handoff" value="${escape(proof)}">`;
-    // Separate forms keep the selected action intact when a native submit is
-    // upgraded to a controller button and when JavaScript is unavailable.
-    return page("Already signed in", `<p>Another device is signed in to this account. Continuing here will sign it out.</p>
-      <form method="post" action="${handoffPath}" data-controller-row>${field}
-        <input type="hidden" name="decision" value="continue"><button>Sign out other device and continue</button></form>
-      <form method="post" action="${handoffPath}" data-controller-row data-portal-cancel>${field}
-        <input type="hidden" name="decision" value="cancel"><button>Cancel</button></form>`, "", true);
   }
 
   function forgotPasswordPage(message) {
@@ -266,7 +255,42 @@ ${deletionRequests.length ? `<h2>Pending profile deletion requests</h2><ul>${del
           && req.headers.accept?.includes("text/html") ? redirect(signInPath) : send(401);
       }
       if (path === base + "/invite.js") {
-        let setup = 'const value = location.hash.slice(1); const field = document.querySelector("#link-code"); if (field && /^[0-9a-f]{64}$/.test(value)) { field.value=value; field.closest("label").hidden=true; history.replaceState(null,"",location.pathname); }';
+        let setup = `const field = document.querySelector("#link-code");
+          const validCode = value => /^[0-9a-f]{64}$/.test(value);
+          if (field?.name === "invite") {
+            // The portal issues a same-origin enrollment URL with a fragment.
+            // Accept that exact URL or its raw code; never send a URL to enrollment.
+            const fragmentCode = hash => {
+              try {
+                const value = decodeURIComponent(hash.slice(1));
+                return validCode(value) ? value : "";
+              } catch { return ""; }
+            };
+            const normalize = value => {
+              const clean = value.trim();
+              if (validCode(clean)) return clean;
+              try {
+                const link = new URL(clean);
+                if (link.origin === location.origin && link.pathname === "/__alpha/enroll" &&
+                    !link.username && !link.password && !link.search) return fragmentCode(link.hash);
+              } catch {}
+              return "";
+            };
+            const code = fragmentCode(location.hash);
+            if (code) {
+              field.value = code;
+              history.replaceState(null, "", location.pathname);
+            }
+            // Keep the field editable when automatic extraction or a retry fails.
+            // Do not persist the code or relax the form/server's 64-hex validation.
+            field.addEventListener("input", () => {
+              const code = normalize(field.value);
+              if (code) field.value = code;
+            });
+          } else {
+            const value = location.hash.slice(1);
+            if (field && validCode(value)) { field.value=value; field.closest("label").hidden=true; history.replaceState(null,"",location.pathname); }
+          }`;
         if (game) {
           const serverId = await game.serverId().catch(() => "");
           if (serverId) setup += `const savedKey = "avenlab-social-profile-v1:" + ${JSON.stringify(serverId)};
@@ -336,6 +360,8 @@ ${deletionRequests.length ? `<h2>Pending profile deletion requests</h2><ul>${del
     let resetInput;
     try {
       const value = await readForm(req);
+      // A transfer form already open before this rollout may still be posted.
+      // New verified sign-ins grant the latest session directly.
       if (path === handoffPath) {
         const decision = value("decision");
         if (decision !== "continue" && decision !== "cancel") return send(400, signInPage("Choose how to continue."));
@@ -347,13 +373,11 @@ ${deletionRequests.length ? `<h2>Pending profile deletion requests</h2><ul>${del
       if (path === signInPath && !value("challenge")) {
         const result = await accounts.beginSignIn(value("email"), value("password"), sessionCookie(req));
         if (result.locked) return factorRateLimited();
-        if (result.handoff) return send(200, handoffPage(result.handoff));
         if (result.current) return redirect("/");
         return result.challenge ? send(200, factorPage(result.challenge)) : await finishSignIn("/", result.session);
       }
       if (path === signInPath || path === base + "/sign-in/code") {
         const result = accounts.completeSignIn(value("challenge"), value("code").trim(), sessionCookie(req));
-        if (result.handoff) return send(200, handoffPage(result.handoff));
         if (result.current) return redirect("/");
         if (result.session) return await finishSignIn("/", result.session);
         if (result.locked) return factorRateLimited();

@@ -31,14 +31,14 @@ test('character interactions wait for parts belonging to the requested vehicle',
     const {PANEL_INTERACTIONS,SIT_IN_CHAIR}=await load('game/characters/garageInteractions.ts');
     prefs.setState({reducedMotion:false});
     social.setState({view:{profile:{id:'readiness-driver',name:'Driver',progression:{character:DEFAULT_CHARACTER}}}});
-    ui.getState().setScreen('heroes','character');
+    ui.getState().setScreen('heroes','wardrobe');
     preview.setState({cockpitVehicle:'brz',cockpitAvailable:true});
     studio.getState().setAvailable('brz',['hood','trunk']);
     root=createRoot(document.getElementById('root'));
     await act(async()=>root.render(h(CharacterPage,{tab:'emotes',onReady:()=>{},beforeClose:{current:null}})));
     const button=label=>[...document.querySelectorAll('button')].find(node=>node.textContent===label);
     const click=label=>act(async()=>{const target=button(label);assert.ok(target,label);target.click();});
-    if(button('Preview emotes').getAttribute('aria-expanded')==='false')await click('Preview emotes');
+    await click('Filters');
     await click('Interactions');
     const panels=()=>PANEL_INTERACTIONS.map(action=>[action.part,button(action.label)]);
     for(const[,control]of panels())assert.equal(control.disabled,false,'the loaded BRZ exposes its fitted panels');

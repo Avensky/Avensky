@@ -4,6 +4,10 @@ Run python3 scripts/assets/archive_tickets.py publish /path/to/game-only-ZIPs
 with gh signed into github.com, Python 3.11+ and OpenSSL 3. Source files and
 relative names travel directly to private storage. GitHub receives only a public
 certificate, random request ID, object kind, SHA-256 and byte length.
+
+For the Logan home, run archive_tickets.py logan-home EXPORT_DIRECTORY.
+Add --upload only after main supports this ticket. The connected export host
+needs gh, OpenSSL 3 and direct access to private S3. No game deployment.
 """
 import argparse
 import base64
@@ -40,6 +44,18 @@ FINISHES = INTERIOR.with_name("gray-house-finishes.json")
 FURNITURE = INTERIOR.with_name("gray-house-furniture.json")
 
 
+LOGAN = INTERIOR.with_name("logan-home-05.json")
+LOGAN_URL = "/models/world/logan-home-05.glb"
+
+
+def logan_row():
+    approved = read_manifest(LOGAN)
+    if set(approved) != {LOGAN_URL}:
+        raise AssetError("Expected only the Logan home model")
+    digest, size = approved[LOGAN_URL]
+    return {"kind": "logan-home", "sha256": digest, "size": size}
+
+
 def interior_rows(manifest=INTERIOR):
     rows = {}
     for url, (digest, size) in read_manifest(manifest).items():
@@ -60,6 +76,10 @@ def objects(rows):
         if not isinstance(row, dict) or set(row) != {"kind", "sha256", "size"}:
             raise AssetError("Unexpected ticket metadata")
         kind, sha, size = row["kind"], row["sha256"], row["size"]
+        if kind == "logan-home":
+            if len(rows) != 1 or type(size) is not int or row != logan_row():
+                raise AssetError("Unapproved Logan home ticket")
+            return {"staging/objects/" + sha: row}
         if kind == "interior":
             if (not isinstance(sha, str) or type(size) is not int
                     or (interior_rows().get(sha, (None, None))[1] != size
@@ -238,10 +258,24 @@ def interiors(source, upload, manifest=INTERIOR):
         verify_file(file, url, (digest, size))
         files[digest] = file
         rows.append({"kind": "interior", "sha256": digest, "size": size})
+    publish_reviewed(files, rows, upload, "interior models")
+
+
+def logan_home(source, upload):
+    row = logan_row()
+    digest, size = row["sha256"], row["size"]
+    file = locate_asset(source, LOGAN_URL, digest)
+    if file is None:
+        raise AssetError("Missing " + LOGAN_URL)
+    verify_file(file, LOGAN_URL, (digest, size))
+    publish_reviewed({digest: file}, [row], upload, "Logan home model")
+
+
+def publish_reviewed(files, rows, upload, label):
     groups = [rows[i:i+LIMIT] for i in range(0, len(rows), LIMIT)]
     for group in groups:
         policy(group)
-    print(f"Validated {len(rows)} interior models locally", flush=True)
+    print(f"Validated {len(rows)} {label} locally", flush=True)
     if not upload:
         return
     if not github_ready():
@@ -266,6 +300,9 @@ def main():
     group = cmd.add_mutually_exclusive_group()
     group.add_argument("--finishes", action="store_true", help="Send Gray House surface textures")
     group.add_argument("--furniture", action="store_true", help="Send the eight-item furniture and fixture pilot instead of the bed")
+    cmd = sub.add_parser("logan-home", help="Validate the private Logan home and optionally publish")
+    cmd.add_argument("source", type=Path)
+    cmd.add_argument("--upload", action="store_true")
     for action in ("prepare", "issue"):
         cmd = sub.add_parser(action)
         cmd.add_argument("cert", type=Path)
@@ -274,6 +311,8 @@ def main():
     args = parser.parse_args()
     if args.action == "publish":
         return publish(args.source)
+    if args.action == "logan-home":
+        return logan_home(args.source, args.upload)
     if args.action == "interiors":
         return interiors(args.source, args.upload, FINISHES if args.finishes else FURNITURE if args.furniture else INTERIOR)
     batch = json.loads(os.environ["ARCHIVE_BATCH"])

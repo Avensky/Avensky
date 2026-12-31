@@ -4,7 +4,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { AnimationMixer, Box3, Group, Mesh, Vector3, type Object3D } from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { embeddedTextureImages } from "../../assets/embeddedTextureImages";
-import { assetAvailable, assetUrl } from "../../assets/runtimeAssets";
+import { aircraftTiers, createAircraftReader } from "../../assets/aircraftTransfer";
+import { assetAvailable, assetReleaseId, assetUrl } from "../../assets/runtimeAssets";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { GameButton } from "../../components/GameButton";
 import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
@@ -51,7 +52,13 @@ function PreviewModel({ gltf, scene, animate, children }: { gltf: GLTF; scene: O
   return <group position={framing.position} scale={framing.scale}><primitive object={scene}/>{children}</group>;
 }
 
-function ModelPreview({ model }: { model: InspectionModel }) {
+async function inspectionBytes(url: string, signal: AbortSignal) {
+  const response = await fetch(assetUrl(url), { signal, credentials: "same-origin" });
+  if (!response.ok) throw new Error("Could not load the selected model.");
+  return response.arrayBuffer();
+}
+
+function ModelPreview({ model, readAircraft }: { model: InspectionModel; readAircraft?: ReturnType<typeof createAircraftReader> }) {
   const [result, setResult] = useState<LoadResult | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState(0);
@@ -68,9 +75,8 @@ function ModelPreview({ model }: { model: InspectionModel }) {
     }, 45000);
     void (async () => {
       try {
-        const response = await fetch(assetUrl(model.url), { signal: controller.signal, credentials: "same-origin" });
-        if (!response.ok) throw new Error("Could not load the selected model.");
-        const bytes = await response.arrayBuffer();
+        const bytes = readAircraft ? (await readAircraft(model.url, controller.signal)).bytes
+          : await inspectionBytes(model.url, controller.signal);
         if (controller.signal.aborted) return;
         const gltf = await new GLTFLoader().register(embeddedTextureImages).parseAsync(bytes, "");
         if (controller.signal.aborted) { disposeVehicleAsset(gltf.scene); return; }
@@ -85,7 +91,7 @@ function ModelPreview({ model }: { model: InspectionModel }) {
       }
     })();
     return () => { clearTimeout(timeout); controller.abort(); if (owned) disposeVehicleAsset(owned.scene); };
-  }, [model, attempt]);
+  }, [model, attempt, readAircraft]);
   const current = result?.model === model ? result : null;
   const gltf = current?.gltf;
   const backdrop = model.url === timesSquareModel.url;
@@ -225,6 +231,13 @@ function InspectionPreview({ entry }: { entry: InspectionEntry }) {
   const [tier, setTier] = useState(0);
   const variants = entry.kind === "model" ? entry.variants.filter(model => assetAvailable(model.url)) : [];
   const model = variants[tier] ?? variants[0];
+  // This component is keyed by entry. Switching aircraft releases the old block,
+  // while a detail change can dispose the old scene and retain just its images.
+  const readAircraft = useMemo(() => {
+    if (assetReleaseId && entry.kind === "model" && entry.variants.every(v => aircraftTiers.some(t => t.url === v.url))) {
+      return createAircraftReader(assetReleaseId);
+    }
+  }, [entry]);
   return <>
     <header className="ww-staging-item-heading">
       <p>{entry.collection}</p><h3>{entry.label}</h3>
@@ -238,11 +251,12 @@ function InspectionPreview({ entry }: { entry: InspectionEntry }) {
         {variants.length > 1 && <label className="ww-field ww-staging-detail">Detail
           <select value={variants.indexOf(model)} onChange={event => setTier(Number(event.target.value))}>
             {variants.map((variant, index) => <option key={variant.url} value={index}>
-              {variant.lod === 0 ? "Full detail" : "Reduced detail " + (variant.lod ?? index)}
+              {readAircraft ? ["Full detail", "Medium detail", "Far detail"][variant.lod ?? index]
+                : variant.lod === 0 ? "Full detail" : "Reduced detail " + (variant.lod ?? index)}
             </option>)}
           </select>
         </label>}
-        <ModelPreview key={model.url} model={model}/>
+        <ModelPreview key={model.url} model={model} readAircraft={readAircraft}/>
       </>}
   </>;
 }
@@ -257,7 +271,8 @@ function InspectionLibrary({ onClose, embedded = false, initialPieceId }: Stagin
   const root = useRef<HTMLElement>(null), dialog = useRef<HTMLDialogElement>(null);
   const preview = useRef<HTMLElement>(null);
   const entries = useMemo(() => inspectionCatalog(MODEL_ASSETS,
-    [...catalog, ...stagingCraftModels, timesSquareModel], assetAvailable, shoppingMallDeliveryAvailable()), []);
+    [...catalog, ...stagingCraftModels, timesSquareModel,
+      ...(assetReleaseId && /^[a-f0-9]{64}$/.test(assetReleaseId) ? aircraftTiers.filter(row => assetAvailable(row.url)) : [])], assetAvailable, shoppingMallDeliveryAvailable()), []);
   const [category, setCategory] = useState("All items");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(initialPieceId ?? "");

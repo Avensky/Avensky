@@ -24,6 +24,18 @@ For account and game-master testing, set the repository variable `STAGING_PLAYER
 4. Optionally set the repository variables `STAGING_PLAYER_ONBOARDING=1` and `STAGING_OPEN_WORLD_ID` to match the staging backend. Once the receiver and credentials are configured, run **Deploy to staging** on `main` to publish immediately. Future pushes publish automatically. Missing connection settings fail the publish job and its log lists the missing names.
 5. Set the Caddy root for each site to its separate `current` path after confirming its first candidate. Preserve the staging authentication and `/__staging-assets/` routing. Run Caddy's config validation before reloading it. Record the previous roots for rollback. Configure the approved bundle directory and production environment before the first live promotion.
 
+## Automatic cleanup of staging builds
+
+After a successful staging switch, the publisher keeps the active website and the two most recent other successful websites by staging receipt time. Under the same release lock, it retires only the `releases/<commit>/web` directories of older builds. Replaying a retired build restores its website from the submitted bundle. The small receipts, release manifests and private asset catalogs stay available for the gateway and promotions.
+
+The gateway requires a catalog before the game check runs. If the check fails, the next successful publish also discards the unused website after confirming its staging bundle, commit, asset catalog and entry point. Only complete candidates missing a receipt qualify. They never count as backups. A malformed receipt, a missing manifest or a mismatched catalog protects the folder.
+
+The game volume, player saves, database backups, recovery snapshot and production releases are outside this operation. The same safeguards for links, mounts and unexpected data apply to published and unpublished sites. Investigate skipped builds separately.
+
+The host runs the administrator-installed copy of `deploy/frontend/publish.py`. Updating the repository alone cannot update that file. On an existing staging server, install the reviewed publisher at `/usr/local/lib/avensky/publish.py` using the ownership and mode below. Keep a copy of the previous receiver and replace it atomically. This does not require a timer, a game restart or a change to SSH access.
+
+Check the next successful **publish-staging** job for `Staging web retention active=… backups=… retired=… unpublished=… skipped=…`. A count of zero retired builds is expected while there are three or fewer valid sites. If the line is missing, check for a retention warning and verify the installed receiver version. Count only `web` directories when measuring the number of builds.
+
 ## Include the staging game server
 
 On Vultr, install Git, rsync, Docker with the Compose plugin, and Python 3. Give the root account read-only Git access to the Avensky repository. From the reviewed release checkout, run:

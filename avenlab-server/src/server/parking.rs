@@ -1,5 +1,7 @@
 //! Stable, private Free Drive reservations. Requests never supply a bay or pose.
+mod residences;
 use super::*;
+use crate::social::residence::Residence;
 use crate::world::authored_layout::LayoutObject;
 use crate::world::block_colliders::{BlockColliderFile, load_block_collider_file};
 use crate::world_sessions::parking_support::{self, ParkingSupport};
@@ -146,7 +148,10 @@ impl WorldRuntime {
     /// Removing a bay ends its reservation even if the ID is reused later.
     pub(super) fn reconcile_parking(&self, data: &mut SocialData, world: usize,
         stock: Option<&BlockColliderFile>, unsupported: &HashSet<String>) -> Result<(), String> {
-        let Some(owners) = data.parking.get(&world) else { return Ok(()); };
+        let Some(owners) = data.parking.get(&world) else {
+            self.reconcile_residences(data, world, unsupported);
+            return Ok(());
+        };
         let bays: HashMap<_, _> = self.parking_bays().map(|b| (b.id, b)).collect();
         // Resolve the same legacy fallback as admission before installing
         // the first room-specific document. Never edit the shared source.
@@ -168,6 +173,7 @@ impl WorldRuntime {
         }).collect();
         // A moved marker retains the account claim. Retire coordinates
         // until the driver confirms a new supported pose.
+        self.reconcile_residences(data, world, unsupported);
         for actor in stale {
             if let Some(profile) = data.profiles.get_mut(&actor) {
                 profile.forget_parking_in(world);
@@ -205,25 +211,23 @@ impl WorldRuntime {
         let handle = vehicle.body;
         let config = vehicle.config;
         let body = physics.bodies.get(handle).ok_or("Car unavailable.")?;
-        if config.wheels != 4
-            || config.tracked
+        if !config.wheeled_ground()
             || body.linvel().norm() >= 0.5
             || body.angvel().norm() >= 0.5
             || (body.rotation() * Vector::y()).y < 0.9
             || !physics
                 .wheels
                 .get(&handle)
-                .is_some_and(|w| w.iter().filter(|w| w.grounded).count() == 4)
+                .is_some_and(|w| w.len() == config.wheels && w.iter().all(|wheel| wheel.grounded))
         {
-            return Err("Stop on level ground with all four wheels down first.".into());
+            return Err("Stop on level ground with all wheels down first.".into());
         }
         let current = *body.position();
         physics
             .bodies
             .propagate_modified_body_positions_to_colliders(&mut physics.colliders);
         physics.query_pipeline.update(&physics.colliders);
-        let [hx, hy, hz] = config.chassis_half_extents;
-        let [cx, cy, cz] = config.chassis_com_offset;
+        let ([hx, hy, hz], [cx, cy, cz]) = config.clearance_box();
         let chassis = Cuboid::new(vector![hx, hy, hz]);
         let offset = Isometry::translation(cx, cy, cz);
         let bay = if let Some(id) = saved {
@@ -266,15 +270,10 @@ impl WorldRuntime {
         let physics = &self.physics;
         let frame = bay.frame();
         let pose = frame * Isometry::translation(0., config.spawn_height(0.), 0.);
-        let hull = pose * offset;
+        let (half, center) = config.clearance_with_margin(CHASSIS_PADDING_M);
+        let hull = pose * Isometry::translation(center[0], center[1], center[2]);
         // A missing deck must never resolve to the street or a different deck.
-        for (x, z) in [
-            (0., 0.),
-            (config.front_track_width * 0.5, config.front_axle_z),
-            (-config.front_track_width * 0.5, config.front_axle_z),
-            (config.rear_track_width * 0.5, config.rear_axle_z),
-            (-config.rear_track_width * 0.5, config.rear_axle_z),
-        ] {
+        for (x, z) in std::iter::once((0., 0.)).chain(config.support_mounts()) {
             if self.saved_parking_support.as_ref().is_some_and(|saved| !saved.supports(&frame, x, z)) {
                 return Err("The updated world has no parking surface here.".into());
             }
@@ -283,7 +282,7 @@ impl WorldRuntime {
                 return Err("This space needs a clear, level parking surface.".into());
             }
         }
-        let clearance = Cuboid::new(vector![hx + CHASSIS_PADDING_M, hy, hz + CHASSIS_PADDING_M]);
+        let clearance = Cuboid::new(Vector::from(half));
         if self.saved_parking_support.as_ref().is_some_and(|saved| saved.obstructs(&hull, &clearance)) {
             return Err("The parking space is blocked in the updated world.".into());
         }
@@ -360,6 +359,29 @@ impl Server {
         if action != "parking_get" && request["revision"].as_str() != Some(&revision) {
             return Err("The map changed. Refresh parking and try again.".into());
         }
+        let is_title_change = matches!(action, "residence_grant" | "residence_revoke");
+        if request.get("residence_id").is_some() || is_title_change {
+            let home: Residence = serde_json::from_value(request["residence_id"].clone())
+                .map_err(|_| "Choose an existing residence.")?;
+            if data.authored.main_world != Some(world) {
+                return Err("Residential parking requires the configured main world.".into());
+            }
+            let (reply, previous) = if is_title_change {
+                if !self.staff.permissions(data.profile(&actor)?).game_master {
+                    return Err("Only the registered game master can assign a residence.".into());
+                }
+                let before = data.clone();
+                let grant = action == "residence_grant";
+                let changed = room.change_residence_title(&mut data, world, home, request, grant)?;
+                (json!({"residence_id":home,"world_id":world,"granted":grant}), changed.then_some(before))
+            } else {
+                room.residential_parking(&mut data, world, &actor, player, home, action, &revision)?
+            };
+            drop(data);
+            drop(room);
+            if let Some(previous) = previous { self.commit(previous).await?; }
+            return Ok(reply);
+        }
         let document = data.world_document(world, &data.worlds[&world].map);
         let owners = data.parking.get(&world);
         let saved = owners.and_then(|owners| owners.get(&actor));
@@ -369,6 +391,9 @@ impl Server {
             "parking_reserve" => {
                 let (id, parked_pose) = room.checked_parking_pose(player, None, document)?;
                 let changed = saved != Some(&id);
+                if changed && Residence::ALL.iter().any(|home| home.marker() == id) {
+                    return Err("Select your owned residence to reserve its marked bay.".into());
+                }
                 if changed && owners.is_some_and(|owners| owners.values().any(|b| b == &id)) {
                     return Err("Another player reserved this space.".into());
                 }
@@ -448,8 +473,15 @@ impl Server {
             .get(&world)
             .and_then(|owners| owners.get(&actor))
             .and_then(|id| room.parking_bays().find(|b| b.id == id));
-        let reply = json!({"parking":{"world_id":world,"revision":revision,"bay":bay,
-            "available":room.parking_bays().next().is_some()}});
+        let career = data.profile(&actor)?.career_id();
+        let residences = room.residence_list(&data, world, &actor, career);
+        let regular = room.regular_parking_available(&data, world, &actor);
+        let mut reply = json!({"parking":{"world_id":world,"revision":revision,"bay":bay,
+            "regular_available":regular, "available":regular || !residences.is_empty()}});
+        if !residences.is_empty() {
+            reply["parking"]["residences"] = json!(residences);
+            reply["parking"]["active_residence_id"] = json!(data.active_residence(&actor, career));
+        }
         drop(data);
         drop(room);
         if let Some(previous) = previous {

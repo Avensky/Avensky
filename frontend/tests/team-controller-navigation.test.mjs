@@ -44,6 +44,61 @@ test('team filters and Heroes respect controller ownership',async t=>{
     assert.equal(combat.getState().secondaryWeapon,weapon);
    }finally{window.removeEventListener('avenlab:hero-abilities',handle);}
   });
+  await t.test('Vehicle sticks turn the car and orbit independently while the D-pad keeps the menu', async () => {
+    const { bindRosterSticks } = await load("game/preview/rosterStickControls.ts");
+    const { useGarageDrive } = await load("game/preview/garageDriveStore.ts");
+    const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
+    const { bindWalker, walkInput } = await load("game/preview/garageWalkInput.ts");
+    const deadzone = preferences.getState().controllerDeadzone;
+    const actions = [], moves = [];
+    const handle = event => actions.push(event.detail);
+    const unbindWalk = bindWalker(() => {});
+    const release = bindRosterSticks((x,y,turn) => moves.push([x,y,turn]), "vehicle");
+    window.addEventListener("avenlab:panel-action", handle);
+    try {
+      await act(async () => ui.setState({screen:"heroes", workshopEntry:"vehicle", overlay:null}));
+      await poll();
+      preferences.setState({controllerDeadzone:.32});
+      pad.axes = [.25, 1, .31, -.25];
+      await poll();
+      assert.deepEqual(moves.at(-1), [0,0,0], "preview honors the configured deadzone");
+      pad.axes = [.8, -.9, 0, 0];
+      await poll();
+      assert.deepEqual(moves.at(-1), [0,0,.8]);
+      useGarageDrive.setState({panelsHidden:true});
+      pad.axes = [0, 0, -.65, .85];
+      await poll();
+      assert.deepEqual(moves.at(-1), [-.65,.85,0], "hidden controls do not stop the camera");
+      assert.equal(useGarageDrive.getState().panelsHidden, true);
+      useGarageDrive.setState({panelsHidden:false});
+      pad.axes = [-.7, 1, .9, -.6];
+      await poll();
+      assert.deepEqual(moves.at(-1), [.9,-.6,-.7]);
+      assert.deepEqual(actions, [], "neither stick moves focus");
+      await press(15,true); await press(15,false);
+      assert.deepEqual(actions.splice(0), ["right"]);
+      assert.deepEqual(walkInput(), {x:0,y:0});
+      assert.equal(input.getState().input.throttle, 0);
+      assert.equal(input.getState().input.steer, 0);
+      release();
+      pad.axes = [0, 1, 0, 0];
+      await poll();
+      assert.deepEqual(actions, [], "the loading gap never changes the selected vehicle");
+      pad.axes.fill(0);
+      await poll();
+      await act(async () => ui.setState({workshopEntry:"wardrobe"}));
+      pad.axes = [0, 1, 0, 0];
+      await poll();
+      assert.deepEqual(actions, ["down"], "other stations retain menu stick navigation");
+    } finally {
+      pad.axes.fill(0);
+      release(); unbindWalk();
+      preferences.setState({controllerDeadzone:deadzone});
+      useGarageDrive.setState({panelsHidden:false});
+      ui.setState({workshopEntry:null});
+      window.removeEventListener("avenlab:panel-action", handle);
+    }
+  });
   await t.test('result overlay routes LT/RT secondary tabs without drive input',async()=>{
    await act(async()=>ui.setState({screen:'sandbox',overlay:'match_results'}));await poll();const actions=[];const handle=e=>actions.push(e.detail);window.addEventListener('avenlab:panel-action',handle);
    try{await press(7,true);assert.deepEqual(actions,['next_option']);await poll();assert.equal(actions.length,1);assert.equal(input.getState().input.throttle,0);await press(7,false);await press(6,true);assert.deepEqual(actions,['next_option','previous_option']);await press(6,false);}finally{window.removeEventListener('avenlab:panel-action',handle);}

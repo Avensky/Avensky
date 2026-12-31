@@ -3,6 +3,7 @@ import { installGarageEntryInteraction } from "./garageEntryInteraction";
 import { restoreGaragePreferences } from "../../theme/garagePreferences";
 
 import { LiveGarage } from "./LiveGarageScene";
+import { recoverInterruptedGarage, stagingRoadViewRequested } from "./garageBudget";
 import { runtime, revealGarage, type Preview } from "./liveGarageRuntime";
 export { getGarageMotion, holdGarageFrame, setGaragePreview } from "./liveGarageRuntime";
 
@@ -30,7 +31,7 @@ export function mountGarage(host: HTMLElement) {
     host.style.setProperty("--garage-screen-long-edge", `${Math.max(window.screen.width, window.screen.height)}px`);
   }
   host.dataset.garageMounted = import.meta.url;
-  if (typeof window.WebGL2RenderingContext === "undefined") {
+  if (typeof window.WebGL2RenderingContext === "undefined" || stagingRoadViewRequested() || recoverInterruptedGarage()) {
     host.dataset.garageUnavailable = "";
     revealGarage(host);
   } else {

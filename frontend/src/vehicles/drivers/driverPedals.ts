@@ -7,6 +7,7 @@ import { GARAGE_STATIONS } from "../../game/preview/garageStations";
 import type { createDriverShift } from "./driverShift";
 
 const axle = new Vector3(1, 0, 0);
+const vertical = new Vector3(0, 1, 0);
 // The fixed left tread stays on Mesh124_black1_0, farther forward than the
 // movable clutch. Contacts are measured in the vehicle frame.
 const footrest = new Vector3(.577, .248, .803);
@@ -14,13 +15,14 @@ const footrest = new Vector3(.577, .248, .803);
 // through the ball itself leaves the toes sticking through the tread.
 const shoeToe = new Vector3(0, -.038, .077);
 const standardFit = {
-  l: shoeToe, r: shoeToe, rest: -.37, pedal: -.29, gas: -.19, press: .10, roll: .08,
+  l: shoeToe, r: shoeToe, rest: -.37, pedal: -.29, gas: -.19, press: .10, brake: .10, roll: .08,
 };
 // Dorian's ball joints are nearer the shoe tips and offset sideways by
 // different amounts. Use the seated soles, including their heel clearance.
 const rookFit = {
   l: new Vector3(-.036, -.006, .0357), r: new Vector3(.022, -.006, .0347),
-  rest: -.205, pedal: -.18, gas: -.06, press: .035, roll: -.02,
+  // Let the heel rise under braking so the shin clears the seat bolster.
+  rest: -.205, pedal: -.18, gas: -.06, press: .035, brake: .125, roll: -.02,
 };
 type Pose = ReturnType<ReturnType<typeof createDriverShift>>;
 
@@ -53,11 +55,21 @@ export function prepareDriverPedals(root: Object3D, frame: Object3D, player: str
   const restore = ({ hip, knee, foot, rest }: typeof legs[number]) => {
     hip.quaternion.copy(rest[0]); knee.quaternion.copy(rest[1]); foot.quaternion.copy(rest[2]);
   };
-  function plantFoot(leg: typeof legs[number], angle: number) {
+  function plantFoot(leg: typeof legs[number], angle: number, transfer = 0) {
     pitch.setFromAxisAngle(axle, angle);
+    // Pivot Rook's heel inboard around the planted toe to clear the side
+    // trim, then straighten the shoe as it crosses to the clutch.
+    const tuck = leg.left && fit === rookFit ? 1 - MathUtils.smoothstep(transfer, .23, .55) : 0;
+    if (tuck) pitch.premultiply(orientation.setFromAxisAngle(vertical, .105 * tuck));
     ankle.sub(offset.copy(leg.contact).applyQuaternion(pitch));
     frame.localToWorld(ankle);
-    pole.set(leg.left ? .1 : -.1, .86, .23).applyQuaternion(car);
+    // Keep the left knee out as the heel turns in, then clear the lower
+    // rim on the clutch. The right knee stays closer in over the accelerator
+    // to avoid the centre console.
+    const spread = fit === rookFit
+      ? (leg.left ? .1 + .02 * tuck + .12 * MathUtils.smoothstep(transfer, .68, 1) : .23 + .15 * transfer * transfer)
+      : .1;
+    pole.set(leg.left ? spread : -spread, .86, .23).applyQuaternion(car);
     aimLimb(leg.hip, leg.knee, leg.foot, ankle, pole);
     orientation.copy(leg.orientation).premultiply(pitch).premultiply(car);
     leg.foot.quaternion.copy(leg.knee.getWorldQuaternion(pitch).invert().multiply(orientation));
@@ -126,7 +138,8 @@ export function prepareDriverPedals(root: Object3D, frame: Object3D, player: str
         // ankle as the leg extends, with the toe pinned to the moving pad.
         plantFoot(leg, left
           ? MathUtils.lerp(fit.rest, fit.pedal, pose.clutchReach) + fit.press * pose.clutch
-          : MathUtils.lerp(fit.gas, fit.pedal, pose.brakeFoot) + fit.roll * pose.throttle + fit.press * pose.brake);
+          : MathUtils.lerp(fit.gas, fit.pedal, pose.brakeFoot) + fit.roll * pose.throttle + fit.brake * pose.brake,
+          left ? pose.clutchReach : pose.brakeFoot);
       }
     },
     dispose: release,

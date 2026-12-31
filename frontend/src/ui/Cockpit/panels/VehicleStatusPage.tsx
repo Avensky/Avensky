@@ -1,3 +1,4 @@
+import { linePressure } from "../../../vehicles/nitrousInventory.ts";
 import { useShallow } from "zustand/react/shallow";
 import { useCombatAllowed } from "../../../combat/combatCapability";
 import { useMotionView } from "../../../store/session/networkViews";
@@ -29,7 +30,7 @@ export function VehicleStatusPage() {
     <p>{data.signal !== "live" ? "Waiting for current vehicle readings." : !live ? "Switch the ignition on to read the instruments."
       : armedRoom ? "Combat health, resources and engine readings" : "Car health, nitrous and engine readings"}</p>
     <dl>
-      <div><dt>NOS</dt><dd>{percent(readings.nos)}</dd><small>Nitrous · {readings.boostActive ? "Active" : "Reserve"}</small></div>
+      <div><dt>NOS</dt><dd>{percent(readings.nos)}</dd><small>{readings.nos === null ? "Nitrous" : linePressure(readings.nos,readings.boostActive) + " PSI"} · {readings.boostActive ? "Active" : "Reserve"}</small></div>
       <div><dt>HP</dt><dd>{percent(readings.hp)}</dd><small>{armedRoom ? "Combat health" : "Mechanical car condition"}</small></div>
       <div><dt>ULT</dt><dd>{percent(readings.ult)}</dd><small>{armedRoom ? "Ultimate buildup" : "Unavailable in this room"}</small></div>
       <div data-warning={readings.temperature !== null && readings.temperature >= data.config.overheatC}><dt>Engine temperature</dt><dd>{temperature}</dd><small>Coolant temperature</small></div>

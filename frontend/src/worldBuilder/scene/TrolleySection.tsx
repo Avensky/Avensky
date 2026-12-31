@@ -7,7 +7,7 @@ import type {TrolleyLivery} from "../document/layoutDocument";
 
 const url="/models/staging-evaluation/vehicles/transit/skoda39t.glb";
 const fitted=stagingAssetsEnabled || (import.meta.env.DEV && import.meta.env.VITE_LOCAL_TRANSIT==="1");
-type Section={name:"Front"|"Rear";livery:TrolleyLivery};
+type Section={name:"Front"|"Rear";livery:TrolleyLivery;cabin?:ReactNode};
 
 // The two car meshes share the hinge origin. Use model-space metres for
 // continuous graphics on both sides and on either side of the bellows.
@@ -37,8 +37,9 @@ function painted(source:MeshStandardMaterial,livery:TrolleyLivery){
   return material;
 }
 
-function FittedSection({name,livery}:Section){
+function FittedSection({name,livery,cabin}:Section){
   const {scene}=useAssetGLTF(url);
+  const occupied=name==="Front" && !!cabin;
   const part=useMemo(()=>{
     const node=scene.getObjectByName(name)?.clone(true);
     if(!node)throw Error("Missing tram section "+name);
@@ -46,6 +47,15 @@ function FittedSection({name,livery}:Section){
     node.traverse(child=>{
       if(!(child instanceof Mesh))return;
       const tint=(m:MeshStandardMaterial)=>{
+        // This fitted 39T has two panes per window, both with texture alpha
+        // 140/255. Retain about 54% combined transmission on the occupied car.
+        if(occupied && m.name==="Glass" && m.transparent && m.map){
+          const glass=m.clone();
+          glass.opacity*=.48;
+          glass.depthWrite=false;
+          owned.add(glass);
+          return glass;
+        }
         if(m.name!=="TrolleyPaint")return m;
         const result=painted(m,livery);
         owned.add(result);
@@ -54,9 +64,11 @@ function FittedSection({name,livery}:Section){
       child.material=Array.isArray(child.material)?child.material.map(tint):tint(child.material);
     });
     return {node,owned};
-  },[scene,name,livery]);
+  },[scene,name,livery,occupied]);
   useEffect(()=>()=>part.owned.forEach(m=>m.dispose()),[part]);
-  return <primitive object={part.node} dispose={null}/>;
+  // The fitted sections share a hinge origin. Keep seats inside this
+  // loading boundary so neither a distant shell nor a failed fit has riders.
+  return <><primitive object={part.node} dispose={null}/>{occupied && cabin}</>;
 }
 
 export function TrolleySection({near,fallback,...props}:Section&{near:boolean;fallback:ReactNode}){

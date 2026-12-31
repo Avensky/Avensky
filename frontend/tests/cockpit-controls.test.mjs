@@ -38,6 +38,8 @@ test("cockpit requests use one packed input field and preserve menu/input owners
     server: { middlewareMode: true, hmr: false, ws: false },
     appType: "custom",
     logLevel: "error",
+    cacheDir: "node_modules/.vite-cockpit-controls-test",
+    optimizeDeps: { noDiscovery: true, include: [] },
   });
   let root;
   try {
@@ -288,6 +290,52 @@ test("cockpit requests use one packed input field and preserve menu/input owners
         assert.equal((input.getState().input.cockpit_mask >>> 24) & 15, 1);
       },
     );
+    await t.test("TRAC toggles in Normal and uses the one-launch request only in Sport", async () => {
+      const { VehicleFlags } = await load("store/input/protocol/inputMasks.ts");
+      const { updateVehicleTelemetry } = await load("store/telemetry/vehicleTelemetryStore.ts");
+      const confirm = async (selector, enabled, status = 0) => {
+        const snapshot = network.getState().snapshot;
+        const current = snapshot.entities[0];
+        const revision = unpackCockpit(input.getState().input.cockpit_mask).revision;
+        await act(async () => {
+          network.getState().setSnapshot({
+            ...snapshot, tick: snapshot.tick + 1,
+            entities: [{
+              ...current,
+              vehicle_mask: enabled ? current.vehicle_mask | VehicleFlags.TCS : current.vehicle_mask & ~VehicleFlags.TCS,
+              cockpit_mask: 192 | (selector << 4) | (revision << 16) | status,
+            }],
+          }, performance.now());
+          updateVehicleTelemetry();
+        });
+      };
+      const trac = button("Toggle TCS");
+      const request = async (label, selector, enabled) => {
+        await act(async () => button(label).click());
+        const packet = input.getState().input;
+        assert.equal(unpackCockpit(packet.cockpit_mask).assist, selector);
+        assert.equal(Boolean(packet.vehicleMask & VehicleFlags.TCS), enabled);
+      };
+      await confirm(0, true);
+      assert.match(trac.title, /stays as selected/);
+      await request("Toggle TCS", 2, false);
+      assert.equal(trac.getAttribute("aria-pressed"), "true", "wait for server confirmation");
+      await confirm(2, false);
+      assert.equal(trac.getAttribute("aria-pressed"), "false");
+      assert.equal(trac.disabled, false, "manual off can be toggled back on");
+      await request("Toggle TCS", 0, true);
+      await confirm(0, true);
+      await request("VSC Sport", 1, true);
+      await confirm(1, true);
+      assert.match(trac.title, /grip returns/);
+      await request("Toggle TCS", 1, false);
+      await confirm(1, false, 1 << 14);
+      assert.equal(trac.getAttribute("aria-pressed"), "false");
+      await confirm(1, true, 1 << 25);
+      assert.equal(trac.getAttribute("aria-pressed"), "true", "Sport rearmed without a new command");
+      await request("VSC Sport", 0, true);
+      await confirm(0, true);
+    });
     await t.test(
       "holding TRAC requests full off once, and the explicit action gives controller users the same state",
       async () => {
@@ -532,9 +580,114 @@ test("cockpit requests use one packed input field and preserve menu/input owners
         await press("Tires & roadside assistance");
         await reply("status", {});
         assert.equal(select("Assist driver"), undefined);
+        refresh();
+        await reply("status", { righting: { ticket: "road-17", meters: 5 } });
+        await press("Right vehicle · 5 m");
+        assert.equal(requests[0].id, "road-17", "a nearby driver can right only the advertised call");
+        await reply("right", {});
+        assert.equal(select("Right vehicle · 5 m"), undefined);
+        refresh();
+        await reply("status", { righting: { ticket: "", meters: 6 } });
+        assert.equal(select("Right vehicle · 6 m"), undefined, "malformed offers fail closed");
+        await press("Retry dispatch");
+        await reply("status", { overturned: true, can_call: true });
+        assert.match(document.body.textContent, /nearby bystander/);
+        await press("Call tow");
+        await reply("call", { overturned: true, phase: "waiting", eta: 12 });
+        assert.match(document.body.textContent, /Recovery in 12s/);
+        assert.doesNotMatch(document.body.textContent, /Fallback to spawn/);
         assert.equal(requests.length, 0);
       } finally {
         window.setInterval = original;
+        setSocialConnection(null);
+      }
+    });
+    await t.test("hydraulics bind to the current driver, confirm poses and never replay a hop", async () => {
+      const { HydraulicControls } = await load("ui/Cockpit/HydraulicControls.tsx");
+      const { useVehicleTelemetryStore: telemetry } = await load("store/telemetry/vehicleTelemetryStore.ts");
+      const { setSocialConnection, receiveSocialResult } = await load("net/socialClient.ts");
+      const sent = [];
+      const connect = () => setSocialConnection({ readyState: 1, send: raw => sent.push(JSON.parse(raw)) });
+      const select = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      const press = label => act(async () => select(label).click());
+      const reading = (vehicleId, speedKph = 0, signal = "live") => act(async () =>
+        telemetry.setState(s => ({ data: { ...s.data, vehicleId, signal, speedKph } })));
+      const take = (vehicle, command) => {
+        const next = sent.shift();
+        assert.equal(next.action, "hydraulics");
+        assert.deepEqual([next.world, next.vehicle, next.command], [9, vehicle, command]);
+        return next.request_id;
+      };
+      const reply = (request_id, mode, cooldown = 0) => act(async () =>
+        receiveSocialResult({ request_id, ok: true, data: { mode, cooldown } }));
+      await act(async () => root.render(null));
+      connect();
+      network.setState({ connected: true, room_id: 9, playerId: "driver" });
+      await reading("GT86");
+      try {
+        await act(async () => root.render(h(HydraulicControls)));
+        assert.equal(sent.length, 0);
+        for (const car of ["enforcer", "charger70", "ae86", "timecar", "stage-supra-1998"]) {
+          await reading(car.toUpperCase());
+          await reply(take(car, "status"), "level");
+          assert.equal(select("Front hop"), undefined);
+          await press("Lean right");
+          await reply(take(car, "right"), "right");
+          assert.equal(select("Lean right").getAttribute("aria-pressed"), "true");
+          assert.equal(sent.length, 0);
+        }
+        for (const car of ["mini", "cx30", "fortuner", "landcruiser", "sierra", "supra", "skyline34", "interceptor"]) {
+          await reading(car.toUpperCase());
+          await reply(take(car, "status"), "level");
+          assert.equal(select("Front hop").disabled, false);
+          await press("Lean left");
+          await reply(take(car, "left"), "left");
+          assert.equal(select("Front hop").disabled, true);
+        }
+        await reading("BRZ");
+        await reply(take("brz", "status"), null);
+        assert.equal(select("Front hop"), undefined);
+        await reading("CAMARO");
+        await reply(take("camaro", "status"), "front");
+        assert.ok(select("Front hop").disabled);
+        await press("Lean right");
+        assert.equal(select("Front up").getAttribute("aria-pressed"), "true");
+        await reply(take("camaro", "right"), "right");
+        await reading("CAMARO", 30);
+        assert.ok(select("Level").disabled);
+        await reading("CAMARO", 0, "stale");
+        assert.ok(select("Level").disabled);
+        await reading("CAMARO");
+        await press("Level");
+        await reply(take("camaro", "level"), "level");
+        await act(async () => { select("Front hop").click(); select("Front hop").click(); });
+        await reply(take("camaro", "hop"), "level", 2);
+        assert.ok(select("Front hop").disabled);
+        assert.equal(sent.length, 0);
+        await press("Rear up");
+        const old = take("camaro", "rear");
+        await reading("BRZ");
+        await reply(take("brz", "status"), "level");
+        await reply(old, "rear");
+        assert.equal(select("Level").getAttribute("aria-pressed"), "true");
+        await press("Front hop");
+        const pending = take("brz", "hop");
+        await act(async () => { network.setState({ connected: false }); setSocialConnection(null); });
+        assert.equal(select("Front hop"), undefined);
+        connect();
+        await act(async () => network.setState({ connected: true, playerId: "rebound" }));
+        await reply(take("brz", "status"), "left");
+        await reply(pending, "level", 2);
+        assert.equal(select("Lean left").getAttribute("aria-pressed"), "true");
+        await press("Level");
+        await act(async () => receiveSocialResult({ request_id: take("brz", "level"), ok: false, message: "Stop first" }));
+        assert.match(document.body.textContent, /Stop first/);
+        await press("Refresh");
+        await reply(take("brz", "status"), "invalid");
+        assert.ok(select("Front hop").disabled);
+        assert.equal(sent.length, 0);
+      } finally {
+        await act(async () => root.render(null));
         setSocialConnection(null);
       }
     });

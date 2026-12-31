@@ -1,4 +1,5 @@
 use super::*;
+use crate::aven_tire::anti_roll::apply_arb_load_transfer;
 use crate::physics::{SIMULATION_DT, vehicle_collision_groups};
 use crate::vehicle_setup::config_for_vehicle;
 
@@ -278,6 +279,7 @@ fn pickup_tread_rolls_onto_a_step_before_the_mount_crosses_in_both_directions() 
             vehicle_collision_groups(false),
         ).unwrap();
         let probe = pickup_suspension::Footprint {
+            shoulder: false,
             body, query: &w.query_pipeline, bodies: &w.bodies, colliders: &w.colliders,
         };
         let (support, hit) = probe.edge(wheel, Some(ray.compression)).expect("rounded contact");
@@ -328,7 +330,7 @@ fn pickup_linked_axle_conserves_load_and_tracks_diagonal_mud_ruts() {
         for _ in 0..115 { w.step(SIMULATION_DT); }
         w.refresh_vehicle_wheel_snapshots();
         let wheels = &w.wheels[&h];
-        let [_, fr, rl, _] = w.vehicles["driver"].tires.sink;
+        let [_, fr, rl, ..] = w.vehicles["driver"].tires.sink;
         let left = &wheels[2];
         let right = &wheels[3];
         let [i, j, k, r] = left.world_rotation;
@@ -347,7 +349,10 @@ fn pickup_linked_axle_conserves_load_and_tracks_diagonal_mud_ruts() {
 fn pickup_lift_extends_bump_travel_and_loaded_cross_slope_keeps_contact() {
     let stock = config_for_vehicle("sierra").unwrap();
     let lifted = crate::vehicle_tuning::garage_ride(stock, &serde_json::json!({"height":2})).unwrap();
-    assert!((lifted.suspension_max_length - stock.suspension_max_length - 0.02).abs() < 1e-6);
+    let bump = |c: &crate::vehicle_state::VehicleConfig| c.suspension_max_length - c.suspension_sag;
+    assert!((bump(&lifted) - bump(&stock) - 0.020).abs() < 1e-6);
+    assert!((lifted.suspension_sag - stock.suspension_sag - 0.010).abs() < 1e-6);
+    assert!((lifted.spring_compression(lifted.suspension_sag) - stock.suspension_sag).abs() < 1e-6);
     assert_eq!(lifted.suspension_rest_length, stock.suspension_rest_length);
     assert!((lifted.nominal_chassis_y(0.) - stock.nominal_chassis_y(0.) - 0.02).abs() < 1e-6);
     assert!((lifted.center_of_mass_height - stock.center_of_mass_height - 0.02).abs() < 1e-6);

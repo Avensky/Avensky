@@ -108,10 +108,20 @@ struct ReadyRequest {
     suspended: bool,
 }
 
+fn wheel_travel(config: &VehicleConfig) -> [f32; 2] {
+    let rest = config.suspension_rest_length;
+    let droop = rest + config.suspension_max_length;
+    // Admission must cover a change of pose or a hop within the tick.
+    if config.hydraulic_preset.is_some() {
+        [rest + crate::hydraulics::MIN_STROKE, droop + crate::hydraulics::MAX_STROKE]
+    } else {
+        [rest, droop]
+    }
+}
+
 fn footprint(config: &VehicleConfig, pose: &Isometry<f32>) -> Bounds {
     let mut bounds = Bounds::point(pose.translation.x, pose.translation.z);
-    let [cx, cy, cz] = config.chassis_com_offset;
-    let [hx, hy, hz] = config.chassis_half_extents;
+    let ([hx, hy, hz], [cx, cy, cz]) = config.clearance_box();
     for x in [-hx, hx] { for y in [-hy, hy] { for z in [-hz, hz] {
         let p = pose * point![cx + x, cy + y, cz + z];
         bounds = bounds.include(p.x, p.z);
@@ -119,9 +129,9 @@ fn footprint(config: &VehicleConfig, pose: &Isometry<f32>) -> Bounds {
     if config.wheels > 0 {
         // Include the complete wheel sphere over all legal suspension travel;
         // sideways drift, steering, pitch and roll cannot expose a leading tire.
+        let travel_limits = wheel_travel(config);
         for (track, axle) in [(config.front_track_width, config.front_axle_z), (config.rear_track_width, config.rear_axle_z)] {
-            for side in [-0.5, 0.5] { for travel in [config.suspension_rest_length,
-                config.suspension_rest_length + config.suspension_max_length] {
+            for side in [-0.5, 0.5] { for travel in travel_limits {
                 let center = pose * point![side * track, config.wheel_y - travel, axle];
                 bounds = bounds.union(Bounds::point(center.x, center.z).expand(config.wheel_radius));
             } }
@@ -133,11 +143,12 @@ fn footprint(config: &VehicleConfig, pose: &Isometry<f32>) -> Bounds {
 fn swept(config: &VehicleConfig, from: &Isometry<f32>, to: &Isometry<f32>) -> Bounds {
     // The radius-times-angle padding bounds every intermediate orientation,
     // rather than checking only corners at the two endpoints.
-    let mut radius = (Vector::from(config.chassis_half_extents) + Vector::from(config.chassis_com_offset).abs()).norm();
+    let (half, offset) = config.clearance_box();
+    let mut radius = (Vector::from(half) + Vector::from(offset).abs()).norm();
     if config.wheels > 0 {
+        let max_travel = wheel_travel(config)[1];
         for (track, axle) in [(config.front_track_width, config.front_axle_z), (config.rear_track_width, config.rear_axle_z)] {
-            let wheel = vector![0.5 * track, config.wheel_y.abs() + config.suspension_rest_length
-                + config.suspension_max_length, axle].norm() + config.wheel_radius;
+            let wheel = vector![0.5 * track, config.wheel_y.abs() + max_travel, axle].norm() + config.wheel_radius;
             radius = radius.max(wheel);
         }
     }
@@ -172,6 +183,11 @@ fn stop_horizontal(physics: &mut PhysicsWorld, id: &str) {
 }
 
 impl WorldRuntime {
+    pub(crate) fn regional_righting_ready(&self, id: &str, config: &VehicleConfig, pose: &Isometry<f32>) -> bool {
+        self.regional.scope.as_ref().is_none_or(|scope| self.regional.clients.get(id)
+            .is_some_and(|client| !client.held && scope.covered(footprint(config, pose), &client.ready)))
+    }
+
     fn refresh_regional_actor(&mut self, id: &str) {
         let Some(scope) = &self.regional.scope else { return; };
         let Some(client) = self.regional.clients.get_mut(id) else { return; };

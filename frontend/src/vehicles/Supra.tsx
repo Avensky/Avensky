@@ -1,5 +1,6 @@
 import {vehicleModelUrl} from './assetCatalog.ts';
-import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
+import { usePilotRoadParts } from "./damage/usePilotRoadParts";
+import { useDriverPosePriority, useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 import {
   forwardRef,
@@ -14,6 +15,7 @@ import { useFrame } from "@react-three/fiber";
 import { Group, MathUtils } from "three";
 
 import { applyBackendWheelPose, socketWheelIndex } from "./tools/vehicleVisualRig";
+import { fitMovingHub } from "./tools/factoryWheelFit";
 import { updateVehicleGlass } from "./tools/vehicleMaterials";
 import {
   createSupraVisualRig,
@@ -39,6 +41,7 @@ export const Supra = forwardRef<Group, SupraProps>(function Supra(
   const { scene } = useAssetGLTF(MODEL_PATH);
   const vehicleGroupRef = useRef<Group>(null!);
   const vehicleVisualGroupRef = useRef<Group>(null!);
+  const posePriority = useDriverPosePriority(entityId);
   useLiveAppearance(vehicleVisualGroupRef, "supra", entityId);
   useImperativeHandle(ref, () => vehicleGroupRef.current, []);
 
@@ -47,6 +50,7 @@ export const Supra = forwardRef<Group, SupraProps>(function Supra(
       state.screen === "sandbox_setup",
   );
 
+  const roadParts = usePilotRoadParts("supra", entityId, isVehiclePreview);
   const rig = useMemo(() => createSupraVisualRig(scene), [scene]);
   const { vehicleVisualRoot, wheelAssemblies } = rig;
   useEffect(() => () => rig.dispose(), [rig]);
@@ -80,23 +84,24 @@ export const Supra = forwardRef<Group, SupraProps>(function Supra(
 
   const wheelSpinAngles = useRef([0, 0, 0, 0]);
 
-  useFrame((_, delta) => {
+  useFrame(({ scene: world }, delta) => {
     // Preview keeps the imported model pose and ignores stale game snapshots.
     if (isVehiclePreview) return;
 
     const networkState = useNetworkStore.getState();
     const localPlayerId = networkState.playerId;
     const resolvedEntityId = entityId ?? localPlayerId;
-    if (!resolvedEntityId) return;
+    if (!resolvedEntityId) return roadParts?.reset();
 
     const isLocalPlayer = resolvedEntityId === localPlayerId;
 
     const interpolated = getInterpolated(resolvedEntityId);
-    if (!interpolated) return;
+    if (!interpolated) return roadParts?.reset();
 
     const group = vehicleGroupRef.current;
     group.position.set(...interpolated.position);
     group.quaternion.set(...interpolated.rotation);
+    roadParts?.update(vehicleVisualGroupRef.current, world, interpolated.health?.road_parts ?? 0, delta, interpolated.wheels, interpolated.health?.hood, interpolated.speed);
 
     const wheelDelta = Math.min(delta, 0.05);
 
@@ -119,13 +124,14 @@ export const Supra = forwardRef<Group, SupraProps>(function Supra(
         0, // Steering is already included in the backend quaternion.
         wheelSpinAngles.current[index],
       );
+      fitMovingHub("supra", wheel.id.toLowerCase(), group, assembly.carrier.position);
     });
 
     const cameraMode = useGameStore.getState().camera;
     const isFirstPerson = isLocalPlayer && cameraMode === "FIRST_PERSON";
     const interpolation = Math.min(delta / 3, 1);
     updateVehicleGlass(rig.glassMaterials, isFirstPerson, interpolation);
-  });
+  }, posePriority);
 
   return (
     <>

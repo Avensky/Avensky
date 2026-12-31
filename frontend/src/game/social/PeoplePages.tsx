@@ -1,6 +1,7 @@
 import { formatCharacterName } from "../characters/characterName";
 import { useState } from "react";
 import { AssistedInput } from "../../components/text/AssistedInput";
+import { PendingForm } from "../../components/menus/PendingForm";
 import type { SocialView } from "../../store/social/socialStore";
 import type { SocialCommand } from "./types";
 
@@ -32,7 +33,7 @@ export function TeammatesPage({
         {view.teammates.map((person) => (
           <article className="social-person" key={person.id}>
             <div>
-              <strong>{formatCharacterName(person.name)}</strong>
+              <strong>{formatCharacterName(person.name)}{person.title && <small> · {person.title}</small>}</strong>
               <small>
                 {person.online ? "ONLINE" : "OFFLINE"}
                 {person.team ? ` · TEAM ${person.team.toUpperCase()}` : ""}
@@ -93,16 +94,11 @@ export function TeammatesPage({
               </button>
             </article>
           ))}
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void command(
-              "friend_request",
-              { target: playerCode.trim() },
-              "Teammate request sent",
-            );
-          }}
-        >
+        <PendingForm pendingLabel="Sending teammate request…" onSubmit={() => command(
+          "friend_request",
+          { target: playerCode.trim() },
+          "Teammate request sent",
+        )}>
           <AssistedInput
             label="ADD BY PLAYER CODE"
             value={playerCode}
@@ -113,7 +109,7 @@ export function TeammatesPage({
           <button type="submit" className="menu-control">
             SEND REQUEST
           </button>
-        </form>
+        </PendingForm>
       </section>
       <section className="social-card">
         <h2>PLAYERS ONLINE</h2>
@@ -130,7 +126,7 @@ export function TeammatesPage({
           .map((person) => (
             <article className="social-person" key={person.id}>
               <div>
-                <strong>{formatCharacterName(person.name)}</strong>
+                <strong>{formatCharacterName(person.name)}{person.title && <small> · {person.title}</small>}</strong>
                 <small>
                   {person.id.slice(0, 8)}
                   {person.team ? ` · ${person.team.toUpperCase()}` : ""}
@@ -178,12 +174,8 @@ export function GroupsPage({
     <div className="social-grid">
       <section className="social-card">
         <h2>CREATE SOCIAL GROUP</h2>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void command("group_create", { name }, "Social group created");
-          }}
-        >
+        <PendingForm pendingLabel="Creating group…" onSubmit={() =>
+          command("group_create", { name }, "Social group created")}>
           <AssistedInput
             label="GROUP NAME"
             value={name}
@@ -193,7 +185,7 @@ export function GroupsPage({
           <button type="submit" className="menu-control">
             CREATE GROUP
           </button>
-        </form>
+        </PendingForm>
         <p className="social-hint">
           Up to 10 members. Joining a world prefers the team of a group member
           already there, when that team has room.

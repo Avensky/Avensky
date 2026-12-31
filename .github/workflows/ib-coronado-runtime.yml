@@ -1,0 +1,77 @@
+name: Publish frozen IB–Coronado runtime assets
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ib-coronado-runtime.yml'
+      - 'scripts/assets/ib_coronado_runtime.py'
+      - 'frontend/scripts/staging-ib-coronado-garage-room.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ib-coronado-runtime.yml'
+      - 'scripts/assets/ib_coronado_runtime.py'
+      - 'frontend/scripts/staging-ib-coronado-garage-room.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: |
+            scripts/assets
+            frontend/scripts
+          persist-credentials: false
+      - run: python3 scripts/assets/ib_coronado_runtime.py --validate
+
+  staging-role:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.role.outputs.arn }}
+    steps:
+      - id: role
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$ ]]
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+
+  runtime:
+    needs: staging-role
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: |
+            scripts/assets
+            frontend/scripts
+          persist-credentials: false
+      - name: Install the approved storage client
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: python3 -m pip install --disable-pip-version-check 'boto3==1.40.76'
+      - name: Materialize and read back exact private runtime objects
+        env:
+          ROLE: ${{ needs.staging-role.outputs.arn }}
+        run: python3 scripts/assets/ib_coronado_runtime.py --publish "$RUNNER_TEMP/ib-coronado-runtime.json"
+      - name: Preserve digests and byte counts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ib-coronado-runtime-readback
+          path: ${{ runner.temp }}/ib-coronado-runtime.json
+          if-no-files-found: error
+          retention-days: 7

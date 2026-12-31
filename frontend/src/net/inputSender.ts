@@ -1,3 +1,4 @@
+import { passengerBus } from "../game/social/busSeat";
 import { useMotionView } from "../store/session/networkViews";
 import {sampleTankFire,clearTankFireInputs} from '../combat/tankLoadout';
 import {isMechanicPlayer} from '../combat/reviveTargets';
@@ -7,6 +8,7 @@ import { combatIntent,tankFireInputs,DEFAULT_MOUNT,useCombatStore } from "../com
 import { useNetworkStore } from "../store/session/networkStore";
 import { useUIStore } from "../store/menus/uiStore";
 import { inputRef, useInputStore } from "../store/input/inputStore";
+import { handbrakeAtSend, resetSteering, steeringAtSend } from "../store/input/deviceAnalog";
 import { useWorldStore } from "../store/world/worldStore";
 import {
   socket,
@@ -22,6 +24,7 @@ import { releaseHubMove, sendHubMotion } from "../game/hub/hubControls";
 export { getInputSenderStats } from "./rustSocket";
 
 let seq = 0;
+let onBus = false;
 let lastSendTime = performance.now();
 let lastSocket: WebSocket | null = null;
 let intervalId: number | null = null;
@@ -35,6 +38,8 @@ function transmitInput(allowQueuedNeutral = false) {
   const now = performance.now();
   if (connection !== lastSocket) {
     lastSocket = connection;
+    onBus = false;
+    resetSteering();
     sendGate.reset();
     seq = 0;
     lastSendTime = now - 1000 / rate;
@@ -46,17 +51,29 @@ function transmitInput(allowQueuedNeutral = false) {
     inputSenderDiagnostics.skipped++;
     return;
   }
+  const passenger = passengerBus(useNetworkStore.getState());
+  if (passenger || onBus) {
+    if (!passenger || !onBus) {
+      useInputStore.getState().releaseControls();
+      resetSteering();
+      sendGate.reset();
+    }
+    onBus = !!passenger;
+    if (onBus) return;
+  }
   if (document.visibilityState === "hidden")
     useInputStore.getState().releaseControls();
-  if (sendHubMotion(connection, now, allowQueuedNeutral)) return;
+  if (sendHubMotion(connection, now, allowQueuedNeutral)) { resetSteering(); return; }
   const dt = Math.max(0, Math.min((now - lastSendTime) / 1000, 0.1));
   const turretVehicle=useNetworkStore.getState().getMe();
   // Lobby/menu sockets still heartbeat, but have no driving mailbox to feed.
-  if (!turretVehicle || turretVehicle.health?.defeated) {sendGate.reset();return;}
+  if (!turretVehicle || turretVehicle.health?.defeated) {sendGate.reset();resetSteering();return;}
   syncTurretOrientation(turretVehicle.rotation);
   const mask=useWorldStore.getState().debugMask;
   const packet = {
     ...inputRef.current,
+    steer: steeringAtSend(inputRef.current, turretVehicle, now),
+    handbrake: handbrakeAtSend(inputRef.current, turretVehicle, now),
     // Arm AUTO on a freshly spawned modern cockpit until its enabled bit is
     // acknowledged. Rejoins retain the selector already confirmed by the server.
     cockpit_mask: inputRef.current.cockpit_mask ?? (
@@ -119,7 +136,7 @@ function syncInputClock() {
     sendGate.reset();
     intervalId=window.setInterval(sendInputPacket,1000/rate);
   } else if(!active && intervalId!==null) {
-    window.clearInterval(intervalId);intervalId=null;sendGate.reset();
+    window.clearInterval(intervalId);intervalId=null;sendGate.reset();resetSteering();
   }
   inputSenderDiagnostics.running=active;
 }

@@ -69,4 +69,22 @@ test("personal workshop edits follow the account through retry, conflict and sig
   ack(last(), { owner: "garage-B", revision: 10, layout: defaults });
   await reset;
   assert.equal(state().error, "");
+
+  const legacy = { ...defaults, jack: { x: 1, z: 3, yaw: .2 } };
+  const loadOld = state().reload(), count = calls.length;
+  ack(last(), { owner: "garage-B", revision: 11, layout: legacy });
+  await loadOld;
+  assert.equal(calls.length, count, "opening an older room cannot overwrite it");
+  assert.equal(state().refitPending, true, "enable explicit Save for a repaired layout");
+  assert.match(state().error, /platform/);
+  const fixed = state().layout;
+  assert.ok(validateGarageRoomLayout(fixed));
+  assert.deepEqual(fixed.desk, legacy.desk);
+  assert.notDeepEqual(fixed.jack, legacy.jack);
+  const accept = state().save();
+  assert.deepEqual(last().layout, fixed);
+  assert.equal(last().revision, 11);
+  ack(last(), { owner: "garage-B", revision: 12, layout: fixed });
+  await accept;
+  assert.equal(state().refitPending, false);
 });

@@ -1,5 +1,8 @@
 import { isStormEvent } from '../world/stormEvent.ts';
+import { unpackEmergencySignals } from "../vehicles/emergency/emergencySnapshot.ts";
+import { unpackWorkPoses } from "./workSnapshot.ts";
 import { unpackSmallCraft } from './smallCraftSnapshot.ts';
+import { unpackBus } from './busSnapshot.ts';
 import { isConstructionView } from '../vehicles/construction.ts';
 import { isDriverAppearance } from '../game/characters/driverAppearance.ts';
 
@@ -19,6 +22,16 @@ const fields = {
 type Row = Record<string, unknown>;
 export function isWireObject(value: unknown): value is Row {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+export function isRoadPartMask(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0x3fff;
+}
+export const HOOD_TIED = 81;
+export const HOOD_TOSSED = 82;
+export function isHoodReading(value: unknown, mask: unknown): value is number {
+  if (!isRoadPartMask(mask) || typeof value !== "number" || !Number.isInteger(value)) return false;
+  const state = mask >> 12;
+  return (state === 2 && value >= 1 && value <= HOOD_TIED) || (state === 3 && value === HOOD_TOSSED);
 }
 export function isSnapshotVersion(value: unknown): value is 1 | 2 | 3 {
   return value === 1 || value === 2 || value === 3;
@@ -62,6 +75,14 @@ export function decodeCompactSnapshot(message: unknown) {
       if (storm_works) data.storm_works=storm_works;
       data.server_timing=timing;
     }
+    if (isWireObject(data.server_timing) && data.server_timing.logan_trolley !== undefined) {
+      const { logan_trolley: trip, ...timing } = data.server_timing;
+      if (!isWireObject(trip) || typeof trip.start !== "number" || !Number.isFinite(trip.start) || trip.start < 0 ||
+          typeof data.simulation_time_s !== "number" || trip.start > data.simulation_time_s ||
+          typeof trip.outbound !== "boolean") return null;
+      data.logan_trolley = trip;
+      data.server_timing = timing;
+    }
     if (isWireObject(data.server_timing) && data.server_timing.construction !== undefined) {
       const { construction, ...timing } = data.server_timing;
       if (!isConstructionView(construction)) return null;
@@ -99,6 +120,63 @@ export function decodeCompactSnapshot(message: unknown) {
       }
       return entity;
     });
+    // Fresh health objects on every decode make absence a complete reset,
+    // including when a delta returns to an intact keyframe.
+    if (isWireObject(data.server_timing) && data.server_timing.road_parts !== undefined) {
+      const { road_parts, ...timing } = data.server_timing;
+      if (!Array.isArray(road_parts) || road_parts.length > entities.length) return null;
+      for (const entry of road_parts) {
+        if (!Array.isArray(entry) || entry.length !== 2) return null;
+        const [row, bits] = entry;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= entities.length ||
+            !isRoadPartMask(bits) || bits === 0) return null;
+        const health = entities[row].health;
+        if (!isWireObject(health) || health.road_parts !== undefined) return null;
+        health.road_parts = bits;
+      }
+      data.server_timing = timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.hood !== undefined) {
+      const { hood, ...timing } = data.server_timing;
+      if (!Array.isArray(hood) || hood.length > entities.length) return null;
+      for (const entry of hood) {
+        if (!Array.isArray(entry) || entry.length !== 2) return null;
+        const [row, reading] = entry;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= entities.length) return null;
+        const health = entities[row].health;
+        if (!isWireObject(health) || health.hood !== undefined || !isHoodReading(reading, health.road_parts)) return null;
+        health.hood = reading;
+      }
+      data.server_timing = timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.drafting !== undefined) {
+      const { drafting, ...timing } = data.server_timing;
+      if (!Array.isArray(drafting) || drafting.length > entities.length) return null;
+      for (const entry of drafting) {
+        if (!Array.isArray(entry) || entry.length !== 2) return null;
+        const [row, draft] = entry;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= entities.length ||
+            entities[row].drafting !== undefined || !isWireObject(draft)) return null;
+        const { strength, progress, ready, points } = draft;
+        if (typeof strength !== "number" || !(strength >= 0 && strength <= 1) ||
+            typeof progress !== "number" || !(progress >= 0 && progress <= 1) ||
+            typeof ready !== "boolean" || typeof points !== "number" ||
+            !Number.isInteger(points) || points < 0 || points > 0xffffffff) return null;
+        const { skills } = draft;
+        if (skills !== undefined) {
+          if (!isWireObject(skills)) return null;
+          const { drift, slipstream, tenths, pending } = skills;
+          if (![drift, slipstream].every(n => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 0xffffffff) ||
+              typeof tenths !== "number" || !Number.isInteger(tenths) || tenths < 0 || tenths > 20 ||
+              (pending !== 0 && pending !== 50 && pending !== 100) ||
+              (pending === 50 && tenths < 10) || (pending === 100 && tenths < 20)) return null;
+          entities[row].drafting = { strength, progress, ready, points, skills: { drift, slipstream, tenths, pending } };
+        } else {
+          entities[row].drafting = { strength, progress, ready, points };
+        }
+      }
+      data.server_timing = timing;
+    }
     if (attachments) for (const [i,angles] of attachments) {
       if (entities[i].vehicle_id!=="sierra" || entities[i].trailer) return null;
       entities[i].trailer=angles;
@@ -119,6 +197,12 @@ export function decodeCompactSnapshot(message: unknown) {
     }
     if (isWireObject(data.server_timing) && ("paddle_strokes" in data.server_timing || "paddle_crews" in data.server_timing || "sail_trims" in data.server_timing))
       data.server_timing = unpackSmallCraft(data.server_timing, entities);
+    if (isWireObject(data.server_timing) && "bus_riders" in data.server_timing)
+      data.server_timing = unpackBus(data.server_timing, entities);
+    if (isWireObject(data.server_timing) && "work_poses" in data.server_timing)
+      data.server_timing = unpackWorkPoses(data.server_timing, entities);
+    if (isWireObject(data.server_timing) && "emergency_signals" in data.server_timing)
+      data.server_timing = unpackEmergencySignals(data.server_timing, entities, data.tick);
     return {type:'snapshot',world_id:wire.world_id,data:{...data,entities}};
   } catch { return null; }
 }

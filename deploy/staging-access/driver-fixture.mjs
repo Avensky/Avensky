@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -90,10 +90,11 @@ function client(socket) {
   } };
 }
 
-export async function withDrivers(run, startupMs = 15000) {
+export async function withDrivers(run, startupMs = 15000, initialSocial) {
   const dir = await mkdtemp(join(tmpdir(), "avensky-drivers-"));
   const staging = join(dir, "staging");
   await mkdir(staging);
+  if (initialSocial) await writeFile(join(staging, "social.json"), JSON.stringify(initialSocial));
   const key = randomBytes(32).toString("hex");
   const reservation = createServer(), port = await listen(reservation);
   await new Promise(resolve => reservation.close(resolve));

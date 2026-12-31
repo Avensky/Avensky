@@ -3,8 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 export type DriverPart = "skin" | "female" | "male" | "neutral" | "bottom" | "shortHair" | "longHair" | "hat";
 export const DRIVER_PARTS: readonly DriverPart[] = ["skin", "female", "male", "neutral", "bottom", "shortHair", "longHair", "hat"];
-export const DRIVER_CROWN = .81;
-export const DRIVER_HAT_CROWN = .88;
+export { DRIVER_CROWN, DRIVER_HAT_CROWN } from "./driverCabin.ts";
 
 type Point = readonly [number, number, number];
 function ellipsoid(at: Point, size: Point, width = 8, height = 5, cap = Math.PI) {

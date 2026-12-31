@@ -1,16 +1,55 @@
-import { corridors, traces, surveyBounds, sampledStretch, freewayStudy, type CorridorId } from "../src/worldBuilder/roads/freewaySurvey";
+import { corridors, traces, surveyBounds, sampledStretch, freewayStudy, freewayStudySites, studyLaneCount, type CorridorId } from "../src/worldBuilder/roads/freewaySurvey";
 import { geo } from "../src/worldBuilder/generation/miniSanDiegoProjection";
 import { geographicFrame } from "../src/worldBuilder/generation/geographicFrame";
 import frame from "../src/worldBuilder/generation/miniSanDiegoFrame.json";
 import { waterAt,ground } from "../src/worldBuilder/generation/miniSanDiegoGeo";
 
 const select=document.querySelector<HTMLSelectElement>("#route")!, lanes=document.querySelector<HTMLSelectElement>("#lanes")!;
+const section = document.querySelector<HTMLSelectElement>("#section")!;
+const download = document.querySelector<HTMLButtonElement>("#download")!;
+const status = document.querySelector<HTMLOutputElement>("#status")!;
 const reach=document.querySelector<HTMLInputElement>("#reach")!, structure=document.querySelector<HTMLSelectElement>("#structure")!;
 const canvas=document.querySelector("canvas")!, ctx=canvas.getContext("2d")!;
 const {unproject}=geographicFrame(frame), [west,south,east,north]=surveyBounds;
 const query=new URLSearchParams(location.search), route=()=>select.value as CorridorId;
 for(const [id,label] of corridors)select.add(new Option(label,id));
 if(corridors.some(([id])=>id===query.get("route")))select.value=query.get("route")!;
+const site = () => freewayStudySites.find(s => s.route === route() && s.profile === section.value);
+const choice = (): number | "reviewed" => lanes.value === "reviewed" ? "reviewed" : Number(lanes.value);
+
+function setLaneChoices() {
+  const selected = site();
+  lanes.replaceChildren();
+  if (selected) {
+    const n = studyLaneCount(route(), "reviewed", selected.profile) / 2;
+    lanes.add(new Option(`Reviewed · ${n} + ${n}`, "reviewed"));
+  } else {
+    lanes.add(new Option("Choose a lane count", ""));
+  }
+  for (let n = 2; n <= 8; n++) {
+    lanes.add(new Option(`Custom · ${Math.ceil(n / 2)} + ${Math.floor(n / 2)}`, String(n)));
+  }
+  reach.value = selected?.profile === "i5Link" ? "0" : "50";
+  refresh();
+}
+
+function setSections(useFirst = false) {
+  section.replaceChildren();
+  const choices = freewayStudySites.filter(s => s.route === route());
+  for (const s of choices) section.add(new Option(s.name, s.profile));
+  section.add(new Option("Longest survey run", ""));
+  // Clicking a corridor alone cannot identify a particular lane profile.
+  if (!useFirst) section.value = "";
+  section.disabled = !choices.length;
+  setLaneChoices();
+}
+
+function refresh() {
+  download.disabled = !lanes.value;
+  status.textContent = "";
+  draw();
+}
+
 let hits:{x:number;y:number;u:number;v:number;id:CorridorId}[]=[];
 function draw(){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
@@ -39,7 +78,7 @@ function draw(){
     ctx.lineJoin="round";ctx.lineCap="round";ctx.lineWidth=id===selected?5:id==="5"||id==="805"?3:1.8;
     ctx.strokeStyle=id===selected?"#226b49":id==="5"||id==="805"?"#667e6b":"#8b9889";ctx.stroke();
   }
-  const stretch=sampledStretch(selected,Number(reach.value)/100);
+  const stretch=sampledStretch(selected,Number(reach.value)/100,site()?.profile);
   ctx.beginPath();
   stretch.points.forEach((p,i)=>{const g=unproject(p.x,p.z),[x,y]=xy(g.longitude,g.latitude);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});
   ctx.lineWidth=8;ctx.strokeStyle="#b95725";ctx.stroke();
@@ -50,24 +89,31 @@ function draw(){
   ctx.font="italic 14px Georgia";ctx.fillStyle="#426670";
   const [ox,oy]=xy(-117.308,32.804);ctx.fillText("Pacific Ocean",ox,oy);
   ctx.font="600 12px system-ui";ctx.fillStyle="#284c39";ctx.fillText("N ↑",w-42,22);
-  const split=Number(lanes.value);
+  const split = lanes.value ? studyLaneCount(selected, choice(), site()?.profile) : 0;
+  const summary = split ? `${Math.ceil(split / 2)} + ${Math.floor(split / 2)} lanes` : "Choose a lane count";
+  const taper = lanes.value === "reviewed" && site()?.profile === "i5Link"
+    ? " · Each carriageway widens from 14.3 to 17.9 m toward the through lanes" : "";
   document.querySelector("#detail")!.textContent=corridors.find(([id])=>id===selected)![2]+".";
-  document.querySelector("#length")!.textContent=`Orange stretch · ${Math.round(stretch.length)} game m · ${Math.ceil(split/2)} + ${Math.floor(split/2)} lanes.`;
+  document.querySelector("#length")!.textContent=`Orange stretch · ${Math.round(stretch.length)} game m · ${summary}${taper}.`;
 }
-for(const el of [select,reach,structure,lanes])el.addEventListener("input",()=>{document.querySelector("#status")!.textContent="";draw();});
+select.addEventListener("input", () => setSections());
+section.addEventListener("input", setLaneChoices);
+for (const el of [reach, structure, lanes]) el.addEventListener("input", refresh);
 canvas.addEventListener("click",e=>{
   const b=canvas.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;let best=12,chosen:CorridorId|undefined;
   for(const h of hits){const dx=h.u-h.x,dy=h.v-h.y,t=Math.max(0,Math.min(1,((x-h.x)*dx+(y-h.y)*dy)/(dx*dx+dy*dy||1)));
     const distance=Math.hypot(x-h.x-t*dx,y-h.y-t*dy);if(distance<best){best=distance;chosen=h.id;}}
-  if(chosen){select.value=chosen;draw();}
+  if (chosen) { select.value=chosen; setSections(); }
 });
-document.querySelector("#download")!.addEventListener("click",()=>{
-  const status=document.querySelector("#status")!;
+download.addEventListener("click",()=>{
   try{
-    const doc=freewayStudy(route(),Number(reach.value)/100,Number(lanes.value),structure.value==="viaduct");
+    const profile = site()?.profile;
+    const count = studyLaneCount(route(), choice(), profile);
+    const doc = freewayStudy(route(), Number(reach.value)/100, choice(), structure.value==="viaduct", "mini_san_diego", profile);
     const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:"application/json"}));
-    const a=document.createElement("a");a.href=url;a.download="san-diego-"+route()+"-"+lanes.value+"-lane-"+structure.value+".layout.json";a.click();
+    const a=document.createElement("a");a.href=url;a.download=`san-diego-${profile ?? route()}-${count}-lane-${structure.value}.layout.json`;a.click();
     setTimeout(()=>URL.revokeObjectURL(url),1500);status.textContent="Layout exported for Mini San Diego in World Builder.";
   }catch(e){status.textContent=e instanceof Error?e.message:"Could not export this stretch.";}
 });
-new ResizeObserver(draw).observe(canvas);draw();
+setSections(!query.has("route"));
+new ResizeObserver(draw).observe(canvas);

@@ -1,3 +1,4 @@
+import { bayFrame, trialDisplayScale } from "./workshopFraming.ts";
 import { Box3, Mesh, Raycaster, Vector3, type Object3D } from "three";
 import { vehicleSystems } from "../../vehicles/vehicleSystems.ts";
 
@@ -114,15 +115,35 @@ export function measureDriverLean(root: Object3D, across: number, floor: number,
 // accounting for the preview's 90-degree vehicle heading. All models use the
 // same factor so their original relative sizes are retained.
 // Keep the floor contact and its shadow separate from this visual scale.
-export function fitPreviewToPlatform({ bounds, support, centering, marine }: ReturnType<typeof measurePreviewBounds>, platform: readonly [number, number]) {
+export function previewShowroomBounds(measurements: ReturnType<typeof measurePreviewBounds>,
+  display: ReturnType<typeof fitPreviewToPlatform>) {
+  if (measurements.bounds.isEmpty()) return;
+  const { min, max } = measurements.bounds;
+  const { scale, position } = display;
+  // Some cars are centered on their wheels. Include mirrors and other off-center bodywork.
+  const x = Math.max(Math.abs(min.x * scale + position[0]), Math.abs(max.x * scale + position[0]));
+  const z = Math.max(Math.abs(min.z * scale + position[2]), Math.abs(max.z * scale + position[2]));
+  return { radius: Math.hypot(x, z), halfHeight: (max.y - min.y) * scale / 2,
+    centerY: (max.y + min.y) * scale / 2 + position[1] };
+}
+
+export type PreviewPlatform = readonly [number, number] | "garage";
+export function fitPreviewToPlatform({ bounds, support, centering, marine }: ReturnType<typeof measurePreviewBounds>, platform: PreviewPlatform) {
   if (bounds.isEmpty()) return { scale: 1, position: [0, 0, 0] as [number, number, number], footprint: [2, 4] as [number, number], shadowOffset: [0, 0] as [number, number] };
   const center = centering.getCenter(new Vector3());
   const contactSize = support.getSize(new Vector3()), contactCenter = support.getCenter(new Vector3());
   // Leave the 14cm safety band and a little clear space around the body.
-  const length = Math.max(0.1, platform[0] - 0.4), width = Math.max(0.1, platform[1] - 0.4);
-  const scale = marine
+  const pad = platform === "garage" ? DEFAULT_PREVIEW_PLATFORM : platform;
+  const length = Math.max(0.1, pad[0] - 0.4), width = Math.max(0.1, pad[1] - 0.4);
+  const reference = marine
     ? Math.min(1, width / Math.max(.1, contactSize.x), length / Math.max(.1, contactSize.z), 2.8 / Math.max(.1, contactSize.y))
     : Math.min(2, width / PREVIEW_LINEUP_REFERENCE.width, length / PREVIEW_LINEUP_REFERENCE.length);
+  // Fit the actual rotating footprint, including Sierra mirrors and long tails.
+  const radius = Math.hypot(Math.max(center.x-bounds.min.x,bounds.max.x-center.x),
+    Math.max(center.z-bounds.min.z,bounds.max.z-center.z));
+  const scale = platform === "garage" ? trialDisplayScale(2 * radius, bounds.max.y - support.min.y)
+    : Math.min(reference, bayFrame.radius / Math.max(.01,radius),
+    2*bayFrame.halfHeight / Math.max(.01,bounds.max.y-support.min.y));
   return {
     scale,
     position: [-center.x * scale, -support.min.y * scale, -center.z * scale] as [number, number, number],

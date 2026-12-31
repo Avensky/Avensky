@@ -54,7 +54,7 @@ function controlledAssets(trace, kind) {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4), material);
         mesh.name = 'paint';
         scene.add(mesh);
-        entry.result = { scene };
+        entry.result = { scene, material };
         entry.resolve(entry.result);
       }
     },
@@ -126,12 +126,14 @@ export async function vehicleBrowserFixture({ baseline, release = null, width = 
             try { source = await readFile(resolve(sourceRoot, id.slice(repository.length + 1)), 'utf8'); }
             catch (error) { if (error.code !== 'ENOENT') throw error; }
           }
-          if (id.endsWith('/VehiclePreview.tsx')) {
+          if (id.endsWith('/VehiclePreview.tsx') || id.endsWith('/GarageDeviceActor.tsx')) {
             source = source.replace(/from ["']([^"']+)["']/g, (original, path) =>
               path === '@react-three/drei' || unrelated.includes(path.split('/').at(-1)) ? 'from "' + surfaces + '"' : original);
           }
-          if (id.endsWith('/StagedVehiclePreviewModel.tsx') || id.endsWith('/VehiclePreviewModel.tsx'))
+          if (['StagedVehiclePreviewModel', 'VehiclePreviewModel', 'GarageFleetPreview', 'GarageParkedVehicle'].some(name => id.endsWith('/' + name + '.tsx')))
             source = source.replace(/from ["'](?:@react-three\/drei|\.\.\/\.\.\/assets\/useAssetGLTF)["']/g, 'from "' + surfaces + '"');
+          if (id.endsWith('/GarageFleetPreview.tsx'))
+            source = source.replace('from "./loadTrialPreview"', 'from "' + surfaces + '"');
           if (holdFleetModule && id.endsWith('/StagedVehiclePreviewModel.tsx'))
             source = source.replace('import("./FleetVehiclePreview")',
               'import("' + surfaces + '").then(async fixture => { try { await fixture.waitForFleetModule(); return await import("./FleetVehiclePreview"); } finally { fixture.finishFleetModule(); } })');
@@ -147,7 +149,13 @@ export async function vehicleBrowserFixture({ baseline, release = null, width = 
             export const setLoaders = (read, load, wait, finish) => { full = read; lod = load; fleetModule = wait; finishModule = finish; };
             export const waitForFleetModule = () => fleetModule();
             export const finishFleetModule = () => finishModule();
+            export const loadTrialPreview = async (path,signal) => {
+              const model = await lod(path);
+              signal.throwIfAborted();
+              return model.scene;
+            };
             export const useGLTF = path => full(path), useAssetGLTF = useGLTF;
+            useAssetGLTF.clear = path => full.clear(path);
             export class DRACOLoader { setDecoderPath() { return this; } setWorkerLimit() { return this; } }
             export class GLTFLoader { setDRACOLoader() { return this; } loadAsync(path) { return lod(path); } }
             export const Html = () => createElement('group', { name: 'missing-car' });
@@ -173,6 +181,7 @@ export async function vehicleBrowserFixture({ baseline, release = null, width = 
     const { usePreferencesStore: preferences } = await load('store/preferences/preferencesStore.ts');
     const browse = baseline ? null : (await load('game/preview/vehicleBrowsePreviewStore.ts')).useVehicleBrowsePreview;
     const { setLoaders } = await vite.ssrLoadModule(surfaces);
+    full.read.clear = path => full.entries.delete(path);
     setLoaders(full.read, lod.load, () => { fleetModuleRequests++; return fleetGate?.promise; }, () => fleetFinished?.resolve());
     loadouts.getState().adopt('browser-audit-owner', 'brz');
     preferences.setState({ reducedMotion: true });
@@ -192,7 +201,10 @@ export async function vehicleBrowserFixture({ baseline, release = null, width = 
     };
     const renderParked = async () => {
       const { GarageParkedVehicle } = await load('game/preview/GarageParkedVehicle.tsx');
-      await act(async () => { canvasStore = renderer.render(h(GarageParkedVehicle)); });
+      const { currentGarageVehicle } = await load('game/preview/garageProjection.ts');
+      const { GARAGE_PARKING } = await load('game/preview/garageServiceLayout.ts');
+      await act(async () => { canvasStore = renderer.render(h('group', {position: GARAGE_PARKING.position},
+        h(GarageParkedVehicle, {model: currentGarageVehicle().model}))); });
       await paint();
     };
     const select = async id => {
