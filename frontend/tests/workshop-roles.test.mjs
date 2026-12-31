@@ -42,6 +42,16 @@ test("Law shows eligible patrol builds and military vehicles and keeps civilian 
   assert.deepEqual(ids("law",{},null,garageCatalog(directory,[camry])),[camry]);
 });
 
+test("police hardware searches lead to the installed Raptor Crew Cab under its own title",()=>{
+  const crew="review-f150-raptor-crew";
+  for (const category of ["law","cars","trucks","all"]) {
+    for (const query of ["Police Raptor","Police equipment","Push bar","Police lightbar"])
+      assert.deepEqual(ids(category,{query}),[crew]);
+    assert.deepEqual(ids(category,{query:"Police Raptor"},null,vehicleDirectory([],fleet)),[]);
+    assert.deepEqual(ids(category,{query:"Police Raptor"},null,garageCatalog(directory,["review-cars3-ford-f-150-raptor"])),[]);
+  }
+});
+
 test("pickup families preserve role, active model, title, search and favorites",()=>{
   const sierra={query:"sierra"};
   assert.deepEqual(ids("all",sierra),["sierra"]);

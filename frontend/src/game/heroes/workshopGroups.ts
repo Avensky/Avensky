@@ -1,9 +1,11 @@
-import { pickupPatrol } from "../../vehicles/cosmetics/pickupPatrol.ts";
+import { assetAvailable } from "../../assets/runtimeAssets.ts";
+import { crewEquipmentUrl } from "../../vehicles/cosmetics/crewEquipment.ts";
+import { crewPatrolId, pickupPatrol } from "../../vehicles/cosmetics/pickupPatrol.ts";
 import { isElectraGlide, touringElectra } from "../../vehicles/electraFleet.ts";
 import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses.ts";
 import { buildLabel, fleetFamilyLabel, groupFleet } from "../../vehicles/fleetFamilies.ts";
 import { roadMetadata, workshopMetadata } from "../../vehicles/stagingTestVehicles.ts";
-import { borderPatrolLabel } from "./vehicleMenuFlow.ts";
+import { borderPatrolLabel, policeEquipmentLabel } from "./vehicleMenuFlow.ts";
 import { ACCESS_LABELS, filterVehicles, indexTerms, type CatalogFilters, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory.ts";
 
 // Role tabs belong to the workshop. Career and spawn filters stay independent.
@@ -132,7 +134,10 @@ const collections: Record<string, string[]> = {
 function patrolTerms(item: VehicleEntry) {
   if (item.access !== "trial") return "";
   const pickup = pickupPatrol(item.id);
-  if (pickup) return borderPatrolLabel + " " + pickup.label;
+  if (pickup) {
+    const police = item.id === crewPatrolId && assetAvailable(crewEquipmentUrl);
+    return borderPatrolLabel + " " + pickup.label + (police ? " " + policeEquipmentLabel + " push bar lightbar" : "");
+  }
   if (item.id === "review-camry-xv70-hybrid") return "Police city patrol sedan";
   if (item.id === "review-fortuner-sigma4") return "Police patrol SUV";
   return "";
