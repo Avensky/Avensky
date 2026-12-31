@@ -108,7 +108,7 @@ test('the fitting room detaches the car and resumes the same garage model and re
     await act(async () => useVehicleStudioStore.getState().setActiveTab('performance'));
     const clear = previewSuspension('brz', 'aired');
     await step(28);
-    assert.ok(Math.abs(y(body) - initialBody + .055) < .0001, 'the showroom drops by 55 mm');
+    assert.ok(Math.abs(y(body) - initialBody + .015) < .0001, 'the measured BRZ clearance limits the showroom drop to 15 mm');
     assert.ok(Math.abs(y(tire) - initialTire) < .0001, 'the tire remains planted');
     clear();
     await step(28);
