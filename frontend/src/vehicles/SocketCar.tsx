@@ -12,7 +12,7 @@ import { useFrame } from '@react-three/fiber';
 import { Group, MathUtils } from 'three';
 import { useVehiclePhysicsInterpolator } from '../hooks/usePhysicsInterpolator';
 import { useVehicleVisualAlignment } from '../hooks/useVehicleVisualAlignment';
-import { useLiveAppearance } from './cosmetics/useLiveAppearance';
+import { useDriverPosePriority, useLiveAppearance } from './cosmetics/useLiveAppearance';
 import { fitEnforcerSnapshot, fitInterceptorSnapshot, fitMovingHub, fitTimecarSnapshot } from './tools/factoryWheelFit';
 import { applyBackendWheelPose, extractWheelAssembly, socketWheelIndex } from './tools/vehicleVisualRig';
 import { VEHICLE_MODEL_PATHS } from './tools/vehicleModelPaths';
@@ -46,6 +46,7 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
   useLayoutEffect(() => fitCharger70Surfaces(model, rig.root, rig.carriers), [rig, model]);
   const patrol=usePatrolBar(rig.root,model);
   useVehicleVisualAlignment(model, entityId, visual, rig.carriers, false, 'body');
+  const posePriority = useDriverPosePriority(entityId);
   useLiveAppearance(visual, model, entityId);
   useFrame(({clock}, delta) => {
     const pose = getInterpolated(entityId);
@@ -66,7 +67,7 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
       if (model === "enforcer") fitEnforcerSnapshot(corners[i], body.current, assembly.carrier);
       if (model === "timecar") fitTimecarSnapshot(corners[i], body.current, assembly.carrier);
     }
-  });
+  }, posePriority);
   return <group ref={assembly} visible={false} dispose={null}>
     <group ref={body}><group ref={visual}><primitive object={rig.root} /></group></group>
     {rig.wheels.map((wheel,i) => wheel && <primitive key={corners[i]} object={wheel.carrier} />)}

@@ -6,8 +6,7 @@ import { useGameStore } from "../../store/presentation/gameStore";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useInputStore } from "../../store/input/inputStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
-import { useHubStore } from "../../game/hub/hubStore";
-import { useCombatStore } from "../../combat/combatStore";
+import { isLocalDriverView } from "./driverView";
 import { combatAllowed } from "../../combat/combatCapability";
 import { startVehicleTelemetry, useVehicleTelemetryStore } from "../../store/telemetry/vehicleTelemetryStore";
 import { useMapTelemetryStore } from "../../store/telemetry/mapTelemetry";
@@ -124,9 +123,7 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     const presentation = useCockpitView.getState();
     const network = useNetworkStore.getState();
     const ui = useUIStore.getState(), game = useGameStore.getState();
-    const driverView = network.playerId === player && network.connected &&
-      game.camera === "FIRST_PERSON" && !game.editor && ui.screen === "sandbox" && ui.overlay !== "vehicle_select" &&
-      !useCombatStore.getState().scope && !useHubStore.getState().actors[player];
+    const driverView = isLocalDriverView(player);
     const active = presentation.integrated && driverView;
     if (!active || ui.overlay !== null || gl.xr.isPresenting || network.getMe()?.health?.defeated)
       current.focus.reset();

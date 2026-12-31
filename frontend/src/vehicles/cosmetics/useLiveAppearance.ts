@@ -9,7 +9,7 @@ import { useCabinLayout } from "../../game/heroes/cabinLayout";
 import { useKits } from "../nitrousInventory";
 import { brzCargoProp } from "./garageCargo";
 import { useCabinControls } from "../../components/camera/cabinControls";
-import { useGameStore } from "../../store/presentation/gameStore";
+import { isLocalDriverView } from "../cockpit/driverView";
 import { prepareCabinTrim } from "../cockpit/cabinTrim";
 import { driverCabinProfile } from "../cockpit/brzWheelPosition";
 import { mountLicensePlate } from "./licensePlate";
@@ -68,6 +68,17 @@ function createAppearanceSelector() {
   };
 }
 
+function appearanceOwner(local: string | null | undefined, entityId?: string) {
+ return local && (!entityId || entityId===local) ? local : undefined;
+}
+
+// Only the driver's body needs to precede PlayerCameraControls (-1).
+// Keep remote poses at the roster's normal handoff point so a replacement
+// vehicle has its rims and damage state before it takes over the exterior.
+export function useDriverPosePriority(entityId?: string) {
+ return useConnectionView(s=>appearanceOwner(s.playerId,entityId) ? -20 : 0);
+}
+
 /** Snapshot appearance is authoritative. Clone only this instance's body paint;
  * never recolor cached GLTF materials or another player's vehicle. */
 export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, entityId?:string) {
@@ -80,7 +91,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  const stableAppearance=useMemo(()=>createAppearanceSelector(),[]);
  const confirmed=useMotionView(useShallow(s=>stableAppearance(snapshotEntity(s.snapshot,entityId??s.playerId)?.appearance??FACTORY_APPEARANCE)));
  const registration=usePlayerPlate(entityId && entityId!==local ? entityId : undefined);
- const owner=local && (!entityId || entityId===local) ? local : undefined;
+ const owner=appearanceOwner(local,entityId);
  // The visual group is in the measured scene frame, above the imported
  // vehicle root and independent of every wheel, including on SocketCar.
  const {tone}=useWindowTint(owner ? model : undefined);
@@ -112,11 +123,11 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  useFrame(({clock,size,camera})=>{
   const root=ref.current,visual=root?.children[0];
   if(!root||!visual)return;
-  const profile=owner && model!=="brz" && !changing && useGameStore.getState().camera==="FIRST_PERSON"
-    ? driverCabinProfile(owner) : undefined;
+  const driving=!!owner && model!=="brz" && !changing && isLocalDriverView(owner);
+  const profile=driving ? driverCabinProfile(owner) : undefined;
   const last=applied.current;
   if(last?.root===root&&last.visual===visual&&last.model===model&&last.tone===tone&&last.owner===owner&&last.entityId===entityId&&last.appearance===appearance&&last.simplifyTransmission===simplifyTransmission){
-   last.cabin?.apply(profile);
+   last.cabin?.apply(profile,driving);
    last.cabin?.tick(clock.elapsedTime,size.width<1000,camera);
    if (last.registration !== registration) {
      last.plate?.update(displayPlate(appearance, registration));
@@ -168,9 +179,9 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
   const plate = mountLicensePlate(root, model, displayPlate(appearance, registration));
   updateLights(plate, panels, entityId);
   const cabin=owner ? prepareCabinTrim(root,model) : undefined;
-  const releaseMirrors = fitVehicleMirrors(root, model);
+  const releaseMirrors = cabin ? undefined : fitVehicleMirrors(root, model);
   if(cabin){
-    cabin.apply(profile);
+    cabin.apply(profile,driving);
     cabin.tick(clock.elapsedTime,size.width<1000,camera);
     useCabinControls.setState({driver:owner,steering:cabin.steering,sides:cabin.sides});
   }
