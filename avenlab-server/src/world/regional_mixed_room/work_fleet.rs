@@ -388,6 +388,26 @@ mod tests {
             }
             eprintln!("{model}: {origin} to Palm, four tires down");
             w.despawn_vehicle_for_player("driver");
+            if model == "review-miata-mx5-base" {
+                assert_eq!(origin, "family_garage");
+                let (back, returned_origin) = room
+                    .spawn_garage_vehicle(&mut w, "driver", model, "red", Some(home))
+                    .expect("Miata Base home re-entry");
+                assert_eq!(returned_origin, "family_garage");
+                let pos = *w.bodies[back].translation();
+                assert!((pos.x - home.0[0]).hypot(pos.z - home.0[2]) < 0.02);
+                assert_eq!(w.wheels[&back].len(), 4);
+                for _ in 0..45 {
+                    crate::hub::park(&mut w, "driver");
+                    assert!(room.before_step(&mut w));
+                    w.step(SIMULATION_DT);
+                    room.after_step(&mut w);
+                }
+                assert!(w.wheels[&back].iter().all(|wheel| wheel.grounded));
+                assert!(!room.halted);
+                eprintln!("{model}: home re-entry, four tires down");
+                w.despawn_vehicle_for_player("driver");
+            }
         }
 
         // The coupé has animated doors. Its walker keeps control until the
@@ -433,13 +453,21 @@ mod tests {
         }
         assert_eq!(MODELS.len(), 10);
         assert!(!work_vehicle(BAJA));
-        assert_eq!(ROAD_PILOTS.len(), 1);
+        assert_eq!(ROAD_PILOTS.len(), 2);
         let model = "review-miata-mx5-mx5";
         assert!(road_pilot(model) && !work_vehicle(model));
         assert!(!crate::hub::travel::WALKING_MODELS.contains(&model));
         let miata = palm_vehicle_config(model).unwrap();
         assert_eq!(miata.mass, 1060.);
         assert!(!miata.motorcycle && miata.resources.nos_seconds == 0.);
+        let base_id = "review-miata-mx5-base";
+        assert!(road_pilot(base_id) && !work_vehicle(base_id));
+        assert!(!crate::hub::travel::WALKING_MODELS.contains(&base_id));
+        let base = palm_vehicle_config(base_id).unwrap();
+        assert_eq!(base.mass, miata.mass);
+        assert_eq!(base.chassis_half_extents, miata.chassis_half_extents);
+        assert_eq!(base.max_speed, miata.max_speed);
+        assert!(!base.motorcycle && base.resources.nos_seconds == 0.);
         let [x, _, z, yaw] = crossing::work_departure().unwrap();
         assert!(yaw.sin() < -0.99);
         for id in MODELS.iter().map(String::as_str).chain([BAJA]).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {

@@ -2662,7 +2662,7 @@ async fn staging_regional_road_trials_use_supported_ground_without_a_runway() {
     let runtime = server.runtime(&player).await.unwrap();
     let normalized: Vec<serde_json::Value> =
         serde_json::from_str(include_str!("../assets/normalized-road.json")).unwrap();
-    assert_eq!(normalized.len(), 37);
+    assert_eq!(normalized.len(), 38);
     for car in ["stage-supra-1998","stage-nissan-gt-r-black-edition"].into_iter()
         .chain(normalized.iter().map(|v| v["id"].as_str().unwrap())) {
         server.handle(&player,launch(car)).await.unwrap();

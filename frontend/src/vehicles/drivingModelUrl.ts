@@ -1,3 +1,4 @@
+import miataBase from "../../scripts/staging-miata-base.json" with {type:"json"};
 import { bajaDetail } from "./tacomaBaja.ts";
 import packed from "../../scripts/staging-fleet-geometry.json" with { type: "json" };
 import road from "../../scripts/staging-fleet-road.json" with { type: "json" };
@@ -12,6 +13,9 @@ const driving = "/models/staging-driving/kawasaki-ninja-cyberpunk-2k.glb";
 // Only reviewed pairs may opt in. A new registry row or a changed source must
 // never switch a vehicle just because its basename matches a released file.
 const reviewed = [
+  { slug: "miata-mx5-base", packed: true,
+    sourceSize: 42611232, sourceSha: "cfa215fa1f557e0d5a335afac52eb9f93e558d27bad60e3b01fc03eefb55d825",
+    driveSize: 27829012, driveSha: "356d4eb9c68aa30dcbeec1c9d9ab9ddf7b5e06110f10deb45dcde652594d2b42" },
   { slug: "miata-mx5-mx5", packed: true,
     sourceSize: 42611340, sourceSha: "1f44d46be81b18078d6a8a3aac365be89c497e705ae4c988bef6ab33400ceb22",
     driveSize: 27829120, driveSha: "b07899b24c1fa80741006e02c1b019df82513ac30abb082f9bc1c61482dea6dd" },
@@ -79,7 +83,7 @@ export function drivingModelUrl(vehicle: Pick<StagingTestVehicle, "id" | "url">)
     return vehicle.url;
   const suffix = pair.packed ? "-packed.glb" : pair.selective ? "-1k.glb" : "-2k.glb";
   const url = "/models/staging-driving/" + pair.slug + suffix;
-  const candidate = pair.packed ? packed.find(row => row.url === url) :
+  const candidate = pair.slug === "miata-mx5-base" ? miataBase.find(row => row.url === url) : pair.packed ? packed.find(row => row.url === url) :
     pair.selective ? road.find(row => row.url === url) :
     approved.find(row => row.url === url) ?? detail.find(row => row.url === url);
   return candidate?.sha256 === pair.driveSha && candidate.size === pair.driveSize && assetAvailable(url)
