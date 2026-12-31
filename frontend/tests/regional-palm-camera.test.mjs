@@ -16,13 +16,13 @@ import { onPalmRainbow } from "../src/world/palmRainbow.ts";
 import { onPalmMain } from "../src/world/palmMainSurface.ts";
 import { onPalmWest } from "../src/world/palmWest.ts";
 import { onPalmStation } from "../src/world/palmStationSurface.ts";
-import { onPalmStreet } from "../src/world/palmWestSurface.ts";
+import { onPalmStreet, palmStreetKeyAt } from "../src/world/palmWestSurface.ts";
 
 // Run the camera's pure readiness check with the real road tests. The
 // remaining TSX module requires React, WebGL and the private asset client.
 const source = readFileSync(new URL("../src/game/qa/PalmDriveView.tsx", import.meta.url), "utf8");
 const check = source.match(/^function staticView\([\s\S]*?^}/m)[0];
-const deps = { palmVistas, sectorsNear, onPalmDeck, onPalmMain, onPalmWest, onPalmStreet };
+const deps = { palmVistas, sectorsNear, onPalmDeck, onPalmMain, onPalmWest, palmStreetKeyAt };
 const staticView = compileFunction(stripTypeScriptTypes(check) + "\nreturn staticView;", Object.keys(deps))(...Object.values(deps));
 
 test("A parked BRZ repaints at low cost and immediately on tab restore or scrub", () => {
@@ -173,6 +173,10 @@ test("Every fixed Palm camera waits for its own road and signed sector, includin
     loaded.add(near);
     assert.equal(ready(),false,`${mode} needs the actual authored pavement`);
     for (const key of roads.keys()) loaded.add(key);
+    for(const [u,v] of [[x,z],[palmVistas[mode].eye[0],palmVistas[mode].eye[2]]]) {
+      const owner=palmStreetKeyAt(u,v);
+      if(owner) loaded.add(owner);
+    }
     view.ready = (u,v) => [...roads.values()].some(onRoad => onRoad(u,v));
     assert.equal(ready(),true,mode);
     loaded.delete(near);
@@ -202,6 +206,8 @@ test("Switching from the crossing to Main and Saturn cannot reuse the previous t
   // Sparse side streets can have no signed tiles within streaming range.
   const saturn = staticView("donax",view,loaded);
   assert.equal(saturn(),false);
-  loaded.add("palm-streets");
+  loaded.add("palm-streets:0:0");
+  assert.equal(saturn(),false,"a different street block cannot satisfy the view");
+  loaded.add(palmStreetKeyAt(...palmVistas.donax.focus));
   assert.equal(saturn(),true);
 });

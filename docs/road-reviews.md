@@ -103,6 +103,33 @@ remain to be fitted and driven. The westbound BRZ test begins on the west approa
 The fork tests drive one lane per destination and brake on the receiving road. These are independent
 of the separate bridge and island route below.
 
+### Moving through the fitted grid
+
+Run `node frontend/build-palm-blocks.mjs --stream-grid` to replay the Coronado Avenue approach,
+both Saturn guides and eastbound Donax. This reads the installed street plan. The separate
+`--grid` command previews lane edits. Neither command installs a room.
+
+The game batches four 160 m cells into each 320 m street block. Each road panel belongs to
+the block containing its midpoint, including where its wheel contact lies over a boundary.
+The client queries at most 49 block keys when the focus moves. Within 480 m it adds markings
+and intersection detail. Out to 768 m it retains pavement, walks and plant sites. Each tier
+keeps 64 m of overlap on departure. Fixtures use the existing shared models and sight ranges.
+The CPU view can still draw plant geometry. The server independently pages 10 m collision
+tiles. Leaving the camera window never removes another driver's contact surface.
+
+For the trail-enabled plan, 764 samples visit a maximum of 24 of 32 blocks at once, with
+up to 14 detailed. The original grid used 13,006,152 bytes of position and normal arrays.
+The largest settled sample uses 3,038,544 bytes. While swapping owners, old and new arrays
+can overlap, reaching 3,797,784 bytes here. A stationary focus makes no new builds. Leaving
+the area releases all grid layers. These numbers exclude the plan, temporary construction
+data, shared models, native collision and GPU memory.
+
+Smaller batches increase the number of visible meshes. The forward 52° camera's bounding
+sphere test peaks at 55 visible street layers against 12 in the original instanced view.
+Check device frame times before expanding the window. The test measures geometry and
+visibility only. Palm's dedicated mainline, station, trails and freeway use their existing
+streaming rules. The fitted source rows are still resident for this region.
+
 ## I-5 to Imperial Beach via Coronado Island
 
 In **World Editor → My world → Real streets · Palm & Barrio Logan**, expand **I-5 → Coronado → Imperial Beach**.

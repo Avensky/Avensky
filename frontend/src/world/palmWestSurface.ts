@@ -3,13 +3,28 @@ import west from "../../../avenlab-server/src/world/palmWest.json" with { type: 
 import walks from "../../../avenlab-server/src/world/palmWalks.json" with { type: "json" };
 import streets from "../../../avenlab-server/src/world/palmStreets.json" with { type: "json" };
 
+import { streetBlockKey, streetBlockSize, streetBlockReach } from "../worldBuilder/roads/streetBlockStream.ts";
+
 const cuts=[...west.cut,...streets.cut];
 const routes=[...streets.roads,...streets.links].map(({rows},i)=>({
   rows,east:i>=streets.roads.length,
   min:Math.min(...rows.map(r=>r[1]-r[3]))-3, max:Math.max(...rows.map(r=>r[1]+r[3]))+3,
 }));
 
-function streetLevel(x:number,z:number,shoulder:number) {
+// Warm only the regional index. Actual meshes use the smaller, circular
+// window. Allow for a whole boundary block and the rounded focus.
+const bounds=routes.map(({rows,east,min,max})=>{
+  const a=rows[0][0],b=rows[rows.length-1][0];
+  return east ? [a,b,min,max] : [min,max,a,b];
+});
+const westEdge=Math.min(...bounds.map(b=>b[0])), eastEdge=Math.max(...bounds.map(b=>b[1]));
+const northEdge=Math.min(...bounds.map(b=>b[2])), southEdge=Math.max(...bounds.map(b=>b[3]));
+export function nearPalmStreetBlocks(x:number,z:number) {
+  const pad=streetBlockSize+streetBlockReach+32;
+  return x>=westEdge-pad && x<=eastEdge+pad && z>=northEdge-pad && z<=southEdge+pad;
+}
+
+function streetLevel(x:number,z:number,shoulder:number,owner?:(x:number,z:number)=>void) {
   let level=Infinity;
   if(x<4480 || x>7371 || z<14200 || z>15530) return level;
   for (const {rows,east,min,max} of routes) {
@@ -23,9 +38,23 @@ function streetLevel(x:number,z:number,shoulder:number) {
     }
     const a=rows[lo],b=rows[hi],t=(s-a[0])/(b[0]-a[0]);
     const at=(k:number)=>a[k]+t*(b[k]-a[k]);
-    if(Math.abs(d-at(1))<=at(3)+shoulder) level=Math.min(level,at(2));
+    if(Math.abs(d-at(1))<=at(3)+shoulder && at(2)<level) {
+      level=at(2);
+      if(owner) {
+        const station=(a[0]+b[0])/2,center=(a[1]+b[1])/2;
+        owner(east?station:center,east?center:station);
+      }
+    }
   }
   return level;
+}
+
+// A panel straddling a cell boundary still has only one owner. Look up
+// its midpoint, never the cell directly below the camera or wheel.
+export function palmStreetKeyAt(x:number,z:number):string|null {
+  let id:string|null=null;
+  streetLevel(x,z,.001,(u,v)=>{id="palm-streets:"+streetBlockKey(u,v);});
+  return id;
 }
 
 export function onPalmStreet(x:number,z:number) {

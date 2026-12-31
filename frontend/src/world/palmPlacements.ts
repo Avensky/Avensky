@@ -14,24 +14,52 @@ type Span = { plant: PlantPlacement; first: number; end: number; hidden: boolean
 // the plant across those batches without retaining evicted stream geometry.
 const tags = new WeakMap<BufferGeometry, Span[]>();
 
+// Direct sites belong to a streamed geometry but have no proxy spans. In
+// particular, hiding them must never replace the anchor's pavement index.
+const direct = new WeakMap<BufferGeometry, PlantPlacement[]>();
+
 export function plantRecorder(batches: Map<number, number[]>) {
+  const sites: PlantPlacement[] = [];
+  let measure: ((p: number[]) => void) | undefined;
+  function capture(a: number[], b: number[], c: number[]) {
+    if (!measure) return false;
+    measure(a); measure(b); measure(c);
+    return true;
+  }
+  function bind(anchor?: BufferGeometry) {
+    if (!sites.length) return;
+    if (!anchor) throw Error("Plant instances require a street geometry.");
+    direct.set(anchor, sites.slice());
+  }
   const byColor = new Map<number, Span[]>();
-  function draw(kind: PlantKind, [x,y,z]: number[], emit: () => void) {
-    const starts = new Map<number, number>();
-    for (const [color, data] of batches) starts.set(color, data.length);
-    emit();
+  function draw(kind: PlantKind, [x,y,z]: number[], emit: () => void, instances = false) {
     // Size the replacement from the actual silhouette. Derive its orientation
     // independently so recording a plant never advances the brush's seed.
     const hash = Math.imul(Math.round(x*1000), 73856093) ^ Math.imul(Math.round(z*1000), 19349663);
     const plant = { kind, x, y, z, height: 0, radius: 0, yaw: (hash >>> 0) * (2*Math.PI/4294967296) };
     let radiusSquared = 0;
+    function include(u: number, h: number, v: number) {
+      const dx = u - x, dz = v - z;
+      radiusSquared = Math.max(radiusSquared, dx*dx + dz*dz);
+      plant.height = Math.max(plant.height, h - y);
+    }
+    // Measure the original silhouette in place. Do not retain vertices,
+    // normals or a hidden index when the renderer only needs an instance.
+    if (instances) {
+      measure = p => include(p[0], p[1], p[2]);
+      try { emit(); } finally { measure = undefined; }
+      plant.radius = Math.sqrt(radiusSquared);
+      sites.push(plant);
+      return;
+    }
+    const starts = new Map<number, number>();
+    for (const [color, data] of batches) starts.set(color, data.length);
+    emit();
     for (const [color, data] of batches) {
       const start = starts.get(color) ?? 0;
       if (start === data.length) continue;
       for (let i = start; i < data.length; i += 3) {
-        const dx = data[i] - x, dz = data[i+2] - z;
-        radiusSquared = Math.max(radiusSquared, dx*dx + dz*dz);
-        plant.height = Math.max(plant.height, data[i+1] - y);
+        include(data[i], data[i+1], data[i+2]);
       }
       let spans = byColor.get(color);
       if (!spans) byColor.set(color, spans = []);
@@ -43,12 +71,13 @@ export function plantRecorder(batches: Map<number, number[]>) {
     const spans = byColor.get(color);
     if (spans) tags.set(geometry, spans.map(span => ({ ...span })));
   }
-  return { draw, tag };
+  return { draw, tag, bind, capture };
 }
 
 export function plantPlacements(layers: Iterable<Layer>): PlantPlacement[] {
   const plants = new Set<PlantPlacement>();
   for (const { geometry } of layers) {
+    for (const plant of direct.get(geometry) ?? []) plants.add(plant);
     for (const span of tags.get(geometry) ?? []) plants.add(span.plant);
   }
   return [...plants];

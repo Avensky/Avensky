@@ -1,0 +1,58 @@
+import plan from "../../../avenlab-server/src/world/palmStreets.json" with { type: "json" };
+import { samplePalm, type avenueBrush } from "./palmAvenue.ts";
+import { gardenSequence, type gardenBrush } from "./palmGarden.ts";
+
+type Point = [number, number, number];
+type Site = {
+  x: number; z: number;
+  draw(g: ReturnType<typeof avenueBrush>, garden: ReturnType<typeof gardenBrush>, instances: boolean): void;
+};
+
+// Each station owns a lamp, a tree and a shrub. Preserve the compact
+// garden's seed cursor even when cells are built in reverse order.
+export function palmStreetSites() {
+  const sequence = gardenSequence(131675);
+  const {random} = sequence;
+  const sites: Site[] = [];
+  function schedule({name, rows, lanes, openings}: typeof plan.roads[number], east: boolean) {
+    const first = rows[0][0], last = rows[rows.length-1][0];
+    let panel=1;
+    for (let i=0, s=first+14; s<last-11; s+=22+random()*9, i++) {
+      if (openings.some(([center,half]) => Math.abs(s-center)<half+9)) continue;
+      const r = samplePalm(rows,s), d = i%2 ? 1 : -1;
+      const edge = ([u,c,y,w,fall]: number[], offset: number, h: number): Point => {
+        const v = c+d*(w+offset), level = y+(h-fall*w);
+        return east ? [u,level,v] : [v,level,u];
+      };
+      const lamp = edge(r,.64,.07), tree = edge(r,3.76,-.345);
+      const shrub = edge(samplePalm(rows,s+2.4),3.26,-.31);
+      const palm = (s>14540 || name!=="13th") && (lanes>2 || i%2===1);
+      const height = palm ? 5.55+random()*3.65 : 3.6+random()*1.8;
+      const bloom = i%3!==0, seed = sequence.state();
+      // Compact palm draws lean, drift, phase, 11 skirt pairs and 13
+      // fronds. Tree draws four scales and five mounds. Each shrub draws
+      // three heights and three mound rotations.
+      const draws = (palm ? 3+11*2+13 : 4+5) + 3*2;
+      for (let k=0; k<draws; ++k) random();
+      // The placement record needs its road geometry even where the lamp
+      // itself falls across an otherwise empty cell boundary.
+      while(panel<rows.length-1 && rows[panel][0]<s)panel++;
+      const station=(rows[panel-1][0]+rows[panel][0])/2;
+      const center=(rows[panel-1][1]+rows[panel][1])/2;
+      sites.push({
+        x:east?station:center, z:east?center:station,
+        draw(g, garden, instances) {
+          g.lamp(...lamp,east?0:-d,east?-d:0);
+          garden.replay(seed,instances,() => {
+            if (palm) garden.palm(tree,height);
+            else garden.tree(tree,height);
+            garden.bush(shrub,1.1,bloom);
+          });
+        },
+      });
+    }
+  }
+  for (const road of plan.roads) schedule(road,false);
+  for (const link of plan.links) schedule(link,true);
+  return sites;
+}

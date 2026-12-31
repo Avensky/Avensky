@@ -42,11 +42,31 @@ test("Walks, islands and paths load on the same admitted block and unload outsid
   stream.update(3125,14650);
   assert.ok(stream.ready(3125,14650));
   assert.deepEqual(shown.get("palm-walks"),[]);
+  const pages=()=>[...shown].filter(([k,l])=>k.startsWith("palm-streets:") && l.length);
+  stream.update(7358,15474);
+  const entry=pages();
+  assert.ok(entry.length>0 && entry.length<32);
+  assert.ok(stream.ready(7358,15474));
+  assert.ok(!stream.ready(4546,15462));
+  const disposed=new Map();
+  for(const [,layers] of entry)for(const {geometry} of layers) {
+    disposed.set(geometry,0);
+    geometry.addEventListener("dispose",()=>disposed.set(geometry,disposed.get(geometry)+1));
+  }
+  stream.update(7359,15474);
+  assert.ok([...disposed.values()].every(n=>n===0));
+  stream.update(4546,15462);
+  assert.ok(!stream.ready(7358,15474));
+  assert.ok(stream.ready(4546,15462));
+  assert.ok([...disposed.values()].every(n=>n===1));
   stream.update(0,0);
+  assert.equal(pages().length,0);
   assert.deepEqual(shown.get("palm-rainbow"),[]);
   assert.ok(!stream.ready(3125,14650));
   stream.update(5560,14666);
+  assert.ok(pages().length);
   controller.abort();
+  assert.equal(pages().length,0);
   assert.deepEqual(shown.get("palm-medians"),[]);
   assert.deepEqual(shown.get("palm-walks"),[]);
 });
