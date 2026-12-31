@@ -1,4 +1,3 @@
-import { signalLayers } from "./bayColors.ts";
 import west from "../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
 import { stopAssembly } from "./roadSigns.ts";
 import { palmJunction } from "../worldBuilder/roads/approachPlan.ts";
@@ -42,7 +41,15 @@ function pavement(g:Brush) {
   for(const [a,b,c] of west.soil) g.tri(5,a,b,c);
   for(let i=1;i<sections.length;i++) {
     const a=sections[i-1],b=sections[i];
-    for(const [l,r] of [[3,2],[2,4]]) g.quad(2,at(a,a[l]),at(a,a[r]),at(b,b[r]),at(b,b[l]));
+    const center=at(b,b[2]);
+    g.tri(2,at(a,a[3]),at(a,a[2]),center);
+    let curb=at(a,a[3]);
+    for(const p of west.northSplits) if(p[0]>a[0] && p[0]<b[0]) {
+      g.tri(2,curb,center,p);
+      curb=p;
+    }
+    g.tri(2,curb,center,at(b,b[3]));
+    g.quad(2,at(a,a[2]),at(a,a[4]),at(b,b[4]),center);
     const bed=(r:P,k:number)=>[r[0],r[1]-.65,r[k]];
     g.quad(5,bed(a,3),bed(a,4),bed(b,4),bed(b,3));
     for(const d of [-1,1]) {
@@ -304,8 +311,6 @@ function sideFixtures(g:Brush,j:typeof junctions[number],d:-1|1,stop:boolean,tex
   if(stop) {
     stopAssembly(g.sign,[u,ground,z],yaw,"PALM AVE",text);
   } else {
-    // Match the fixed green on Palm. These side-facing heads have no
-    // traffic timer or right-of-way authority over the native world.
     const h=ground+6.95,center=x+d*(width*.48);
     g.post(8,u,ground-.15,z,.12,7.31);
     g.mastLight(u,ground+7.16,z,-d,0,ground);
@@ -316,7 +321,9 @@ function sideFixtures(g:Brush,j:typeof junctions[number],d:-1|1,stop:boolean,tex
       const level=h-1.23+.46*k;
       g.visor(center,level,z+d*.32,0,d);
       const p=(i:number)=>[center+.16*Math.cos(i*Math.PI/6),level+.16*Math.sin(i*Math.PI/6),z+d*.32];
-      for(let i=0;i<12;i++) g.tri(k===2?signalLayers.red:20,[center,level,z+d*.32],p(i),p(i+1));
+      g.lens(x,false,k,layer=>{
+        for(let i=0;i<12;i++) g.tri(layer,[center,level,z+d*.32],p(i),p(i+1));
+      });
     }
     g.sign({kind:"street",position:[center,h+.44,z+d*.09],yaw,width:3.25,height:.84,text:"PALM AVE"});
   }
@@ -369,7 +376,9 @@ function streetLife(g:Brush) {
         for(let k=0;k<3;k++) {
           const h=y+6.06+.46*k,at=(t:number)=>[u-d*.27,h+.161*Math.cos(t),center+.161*Math.sin(t)];
           g.visor(u-d*.27,h,center,-d,0);
-          for(let j=0;j<10;j++) g.tri(k?20:signalLayers.green,[u-d*.27,h,center],at(j*.62832),at((j+1)*.62832));
+          g.lens(x,true,k,layer=>{
+            for(let j=0;j<10;j++) g.tri(layer,[u-d*.27,h,center],at(j*.62832),at((j+1)*.62832));
+          });
         }
       }
       if(divided)guide(g,u+.04,y+4.4,pole,d,3.3,text,0);

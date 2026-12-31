@@ -58,7 +58,7 @@ test("Six additional links cross Donax on level corners. Partial streets end wit
   const donax=plan.links.find(s=>s.name==="Donax");
   const south=plan.links.find(s=>s.name==="Imperial Beach / Coronado");
   for(const name of ["Emory","10th","Florida","12th","Georgia","18th","Florence"]) {
-    const arms=plan.roads.filter(r=>r.name===name);
+    const arms=plan.roads.filter(r=>r.name===name && r.rows[0][0]>14650);
     assert.equal(arms.length,name==="Florence"?1:2);
     for(const [i,arm] of arms.entries()){
       const [z,x,y,w,g]=arm.rows.at(-1);
@@ -124,4 +124,33 @@ test("Exit 4 retains independent highway and ramp counts across both bridge appr
   assert.equal(g["south-i-5-south"].points[0][0],x);
   assert.ok(plan.routes.coronadoApproach[0][0]>7350);
   assert.ok(plan.routes.coronadoApproach.at(-1)[0]<4547);
+});
+
+test("The six north-only turns stay separate from southern streets and the new links retain their surveyed ends",()=>{
+  const g=grid();
+  const rights=Object.values(g).filter(s=>s.palmAccess==="right-in-out");
+  assert.deepEqual(rights.map(s=>s.street),["15th St","16th St","Thermal Ave","Alice St","Betty St","Claire St"]);
+  for(const s of rights) {
+    assert.ok(s.installed && s.source==="estimate" && s.to==="Palm");
+    assert.ok(trace.palmWest.some(([x,z])=>x===s.points.at(-1)[0] && z===s.points.at(-1)[1]));
+    const name=s.street.split(" ")[0];
+    const arm=plan.roads.find(r=>r.name===name && r.rows.at(-1)[0]<14640);
+    assert.ok(arm && arm.lanes===2 && arm.rows.at(-1)[4]===0);
+  }
+  assert.ok(g["thermal-ave-north"].points.at(-1)[0]-g["thermal-palm-donax"].points[0][0]>220);
+  assert.equal(g["thermal-ave-north"].group===g["thermal-palm-donax"].group,false);
+  for(const [link,a,b] of [["carol-st","thermalNorth","saturnNorth"],["calla-ave","florenceNorth","street13North"],
+    ["cypress-ave","florenceNorth","street13North"],["doris-st","alice","saturnNorth"]]) {
+    const {points,street}=g[link+"-north"];
+    for(const [source,p] of [[a,points[0]],[b,points.at(-1)]])
+      assert.ok(trace[source].some(([x,z])=>x===p[0] && z===p[1]),source);
+    assert.ok(plan.links.some(l=>l.name===street.split(" ")[0]));
+  }
+  const plaza=plan.links.find(l=>l.name==="Southland Plaza");
+  const [x,z,h]=plaza.rows.at(-1);
+  for(const d of [-1,1])for(const e of [-1,1]) {
+    const s=x-10+9*d;
+    assert.ok(onPalmStreet(s,z+e*9));
+    assert.equal(samplePalm(plaza.rows,s)[2],h);
+  }
 });

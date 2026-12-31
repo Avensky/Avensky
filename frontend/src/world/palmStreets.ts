@@ -1,3 +1,4 @@
+import { northExits } from "../worldBuilder/roads/lotExit.ts";
 import { centerPaint } from "./palmCenterLane.ts";
 import { turnsAt, type CenterLane } from "../worldBuilder/roads/centerTurnLane.ts";
 import { signalLayers } from "./bayColors.ts";
@@ -263,6 +264,48 @@ function donaxStop(add:Register) {
   });
 }
 
+// Approach plates and stop bars belong to their own street block. At
+// Palm, paint a right arrow on the inbound lane before the flush apron.
+function northStops(add:Register) {
+  function stop(r:Street,east:boolean,d:number,across:string,along:string,right=false) {
+    const rows=r.rows;
+    const s=(d<0?rows[0]:rows.at(-1)!)[0]-d*(right?1:4);
+    const side=east?d:-d;
+    const [,c,y,w,g]=samplePalm(rows,s);
+    add(east?s:c,east?c:s,(brush,full)=>{
+      if(!full)return;
+      const point=(back:number,lateral:number)=>{
+        const [u,v,h,,fall]=samplePalm(rows,s-d*back);
+        const a=side*lateral;
+        return east?[u,h-Math.abs(a)*fall+.045,v+a]:[v+a,h-Math.abs(a)*fall+.045,u];
+      };
+      brush.quad(3,point(0,.24),point(.38,.24),point(.38,w-.22),point(0,w-.22));
+      const edge=c+side*(w+.67);
+      const post=east?[s,y-w*g,edge]:[edge,y-w*g,s];
+      stopAssembly(brush.sign,post,east?-d*Math.PI/2:d>0?Math.PI:0,across,along);
+      if(right) {
+        const p=(u:number,v:number)=>point(u,w/2+v);
+        brush.quad(3,p(5,-.6),p(5,-.22),p(2.6,-.22),p(2.6,-.6));
+        brush.quad(3,p(2.6,-.6),p(2.6,.45),p(2.21,.45),p(2.21,-.6));
+        brush.tri(3,p(3.23,.42),p(2.4,1.42),p(1.57,.42));
+      }
+    });
+  }
+  for(const {name,x} of northExits) {
+    const arm=plan.roads.find(r=>r.name===name && r.rows.at(-1)![1]===x)!;
+    const street=name.toUpperCase()+(name==="Thermal"?" AVE":" ST");
+    stop(arm,false,1,"PALM AVE",street,true);
+    if(["Alice","Betty","Claire"].includes(name))stop(arm,false,-1,"DORIS ST",street);
+  }
+  for(const [name,left,right] of [["Carol","THERMAL AVE","SATURN BLVD"],
+      ["Calla","FLORENCE ST","13TH ST"],["Cypress","FLORENCE ST","13TH ST"],["Doris","","SATURN BLVD"]]) {
+    const link=plan.links.find(r=>r.name===name)!;
+    const street=name.toUpperCase()+(name==="Carol" || name==="Doris"?" ST":" AVE");
+    if(left)stop(link,true,-1,left,street);
+    stop(link,true,1,right,street);
+  }
+}
+
 export const palmStreetWalks=(links:Street[])=>joinPalmWalks(west,walks,links);
 
 function schedule(trail:boolean,add:Register) {
@@ -292,6 +335,7 @@ function schedule(trail:boolean,add:Register) {
   for(const run of runs) walk(run);
   for(const corner of corners) walk(corner.arc,corner.origin);
   donaxStop(add);
+  northStops(add);
   for(const site of palmStreetSites())
     add(site.x,site.z,(g,full,plants,instances)=>{
       if(full || instances)site.draw(g,plants,instances);

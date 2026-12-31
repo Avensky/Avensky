@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import plan from "../../avenlab-server/src/world/palmStreets.json" with {type:"json"};
+import walks from "../../avenlab-server/src/world/palmWalks.json" with {type:"json"};
 import west from "../../avenlab-server/src/world/palmWest.json" with {type:"json"};
 import { gradeStreet,buildPalmStreets } from "../src/worldBuilder/roads/palmStreets.ts";
 import { palmStreets } from "../src/world/palmStreets.ts";
@@ -51,7 +52,7 @@ test("Open streets share full-width flat lips with Donax, Southland and Imperial
   // Donax ends in the west curb opening on Saturn.
   for(const [s,c,y,w] of plan.roads[1].rows) deck.push([c-w,s,y]);
   // The seven narrow Palm arms have one flat span between two corners.
-  const palmLips=west.deck.flat().map(([x,y,z])=>[x,z,y]);
+  const palmLips=[...west.deck,...walks.lots.flatMap(l=>l.deck)].flat().map(([x,y,z])=>[x,z,y]);
   for(const p of lips) assert.ok([...deck,...palmLips].some(q=>p.every((v,k)=>Math.abs(v-q[k])<.001)),String(p));
   const [s,z,y,h]=plan.links[0].rows[0];
   for(const d of [-1,1]) assert.ok(plan.roads[0].rows.some(([v,c,u,w,g])=>s===c+w && v===z+d*h && y===u && g===0));

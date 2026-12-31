@@ -7,6 +7,7 @@ import type { RosterEntity } from './rosterSelector';
 import { setSupra98BeamOrigin } from './tools/supra98Beam';
 import { applyHeadlightBeam } from './tools/headlightBeam';
 import { supra98Ground } from './tools/factoryWheelFit';
+import { stagingModelScale } from './stagingModelScale';
 import { fittedBeamHeight, fittedBeamMounts, subscribeLampFit } from './tools/completeRoadLamps';
 import { reviewBeamMounts } from './tools/reviewLamps';
 import { stagingTestVehicle } from './stagingTestVehicles';
@@ -23,6 +24,7 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
   const measured = reviewBeamMounts.get(model) ?? fitted;
   const mounts = measured ?? lensProfiles[model]?.mounts;
   const originY = measured ? stagingTestVehicle(model)?.originY : undefined;
+  const modelScale = stagingModelScale(model);
   const rig = useMemo(() => {
     const root = new Group();
     const lights = (mounts??[]).map(at => {
@@ -32,7 +34,7 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
       lamp.shadow.camera.near = .15;
       lamp.shadow.bias = -.0002;
       lamp.shadow.normalBias = .025;
-      lamp.position.fromArray(at);
+      lamp.position.fromArray(at).multiplyScalar(modelScale);
       lamp.target.position.set(lamp.position.x+side*.65, lamp.position.y-1.2, lamp.position.z+32);
       applyHeadlightBeam(lamp, false, false);
       root.add(lamp,lamp.target);
@@ -41,7 +43,7 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
     return {root, lights, offset:new Vector3(),
       setShadows(enabled: boolean) { for (const light of lights) light.castShadow = enabled; },
     };
-  },[mounts]);
+  },[mounts,modelScale]);
   useLayoutEffect(() => { rig.setShadows(shadows); }, [rig, shadows]);
   useEffect(() => () => rig.lights.forEach(light=>light.dispose()),[rig]);
   useFrame((_,dt) => {
@@ -55,7 +57,7 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
     // Match the normalized body's local offset even on a banked road.
     if (originY !== undefined) {
       const ride = fitted ? fittedBeamHeight(car.id, model) : 0;
-      rig.root.translateY(ride - originY - (model === "stage-supra-1998" ? supra98Ground : 0));
+      rig.root.translateY(ride - originY - (model === "stage-supra-1998" ? supra98Ground * modelScale : 0));
     }
     else placeModel(rig.root,car,rig.offset);
     const high = Boolean((pose.cluster_mask ?? 0) & 8);
