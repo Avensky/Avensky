@@ -583,7 +583,8 @@ impl PhysicsWorld {
                 _ => WheelId::RR,
             };
             let steer = id.is_front() && !config.tracked;
-            let drive = config.tracked || id.is_front() == config.front_wheel_drive;
+            let drive = !config.trailer_mount(i)
+                && (config.tracked || id.is_front() == config.front_wheel_drive);
             let share = config.support_share(i) * config.pickup.map_or(1., |p| {
                 if id.is_front() { 2. * p.empty_front } else { 2. * (1. - p.empty_front) }
             });

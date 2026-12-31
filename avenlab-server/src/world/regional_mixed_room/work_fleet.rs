@@ -51,7 +51,14 @@ pub(super) fn footprint(config: &VehicleConfig) -> f64 {
     let r = (w + x.abs() + 0.12)
         .hypot(h + y.abs())
         .hypot(l + z.abs() + 0.18);
-    f64::from(r).max(3.05)
+    // A swept trailer corner can go farther from the vehicle origin than
+    // the straight hull. Bound it by the two distances via the kingpin.
+    let swept = config.kingpin().map_or(r, |pin| {
+        pin.coords.norm() + (w + x.abs() + 0.12)
+            .hypot(h + (y - pin.y).abs())
+            .hypot(l + (z - pin.z).abs() + 0.18)
+    });
+    f64::from(swept).max(3.05)
 }
 
 impl MixedRoom {
@@ -195,6 +202,8 @@ pub(super) fn assert_drive_and_stop(
 ) {
     let body = w.vehicles[player].body;
     let config = w.vehicles[player].config;
+    let deck = w.semis.get(&body).copied();
+    assert_eq!(deck.is_some(), config.kingpin().is_some(), "{id}");
     let start = *w.bodies[body].translation();
     let pickup = id == BAJA || crate::vehicle_setup::workshop_truck_config(id).is_some();
     let mut braking_at = None;
@@ -237,14 +246,30 @@ pub(super) fn assert_drive_and_stop(
         if distance > (if pickup { 15. } else { 5. }) {
             braking_at.get_or_insert((distance, speed));
         }
-        if braking_at.is_some() && speed < 0.25 {
+        if braking_at.is_some() && speed < 0.25
+            && deck.is_none_or(|h| w.bodies[h].linvel().norm() < 0.25)
+        {
             break;
         }
     }
     let car = &w.bodies[body];
     let (distance, speed) = braking_at.unwrap_or_else(|| panic!("{id} failed to drive"));
     assert!(car.linvel().norm() < 0.25 && !room.halted, "{id}");
-    assert_eq!(paved_wheels(w, config, *car.position()), config.wheels, "{id}");
+    if let Some(h) = deck {
+        // Braking pitches the tractor independently. Projecting its pitch down
+        // the length of the trailer puts the rear probes above the pavement.
+        let trailer = &w.bodies[h];
+        assert!(w.native_mixed_ground && trailer.linvel().norm() < 0.25, "{id}");
+        for part in [car, trailer] {
+            assert!((part.rotation() * Vector::y()).y >= 0.85, "{id}");
+        }
+        let support = mounted_support(w, config, *car.position(), Some(*trailer.position()));
+        assert_eq!(support.pavement, config.wheels, "{id}");
+        assert!(w.wheels[&body].iter().all(|wheel| wheel.grounded), "{id}");
+        eprintln!("{id} Palm stop with {} paved mounts", support.pavement);
+    } else {
+        assert_eq!(paved_wheels(w, config, *car.position()), config.wheels, "{id}");
+    }
     if pickup {
         let stop = start.x - car.translation().x - distance;
         eprintln!("{id} Palm speed {speed:.2} m/s, braking {stop:.2} m, roll {peak_roll:.2} deg");

@@ -59,6 +59,10 @@ fn assert_recovered(room: &WorldRuntime, car: RigidBodyHandle) {
     );
     assert_eq!(body.linvel().norm(), 0.);
     assert_eq!(body.angvel().norm(), 0.);
+    if let Some(&deck) = room.physics.semis.get(&car) {
+        assert_eq!(room.physics.bodies[deck].position(), body.position());
+        assert_eq!(room.physics.bodies[deck].linvel().norm(), 0.);
+    }
     assert!(room.physics.soil.completed_rescues.is_empty());
 }
 
@@ -86,6 +90,7 @@ fn road_and_trial_fleet_accept_a_bystander_on_the_roof_and_a_tow_on_the_side() {
             let shape_pose = pose * *chassis.position_wrt_parent().unwrap();
             pose.translation.y = ROAD - chassis.shape().compute_aabb(&shape_pose).mins.y;
             w.bodies[car].set_position(pose, true);
+            w.align_semi(car, pose);
             synchronize(&mut room);
             assert!(room.overturned("target"), "{id}");
             let ticket = call(&mut room);

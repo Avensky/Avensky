@@ -37,6 +37,7 @@ fn platform(id: &str, bump: bool) -> (PhysicsWorld, RigidBodyHandle) {
         Isometry::translation(0., c.nominal_chassis_y(30.), 0.),
         true,
     );
+    w.align_semi(h, *w.bodies[h].position());
     let v = w.vehicles.get_mut("driver").unwrap();
     v.powertrain.engine_requested = true;
     v.brake = 1.;
@@ -46,14 +47,16 @@ fn platform(id: &str, bump: bool) -> (PhysicsWorld, RigidBodyHandle) {
 fn settle(w: &mut PhysicsWorld, h: RigidBodyHandle, id: &str, kg: f32) -> f32 {
     let c = w.vehicles["driver"].config;
     let p = &PROFILES[id];
-    let mass = c.work_load_mass(kg);
-    w.bodies[h].set_additional_mass_properties(mass, true);
-    w.bodies[h].recompute_mass_properties_from_colliders(&w.colliders);
+    if !w.set_semi_load(h, c, kg) {
+        w.bodies[h].set_additional_mass_properties(c.work_load_mass(kg), true);
+        w.bodies[h].recompute_mass_properties_from_colliders(&w.colliders);
+    }
     for _ in 0..180 {
         w.step(SIMULATION_DT);
     }
     let wheels = &w.wheels[&h];
-    assert!((w.bodies[h].mass() - (c.mass + kg)).abs() < 0.02, "{id}");
+    let trailer = w.semis.get(&h).map_or(0., |&d| w.bodies[d].mass());
+    assert!((w.bodies[h].mass() + trailer - (c.mass + kg)).abs() < 0.02, "{id}");
     assert!(
         wheels
             .iter()
@@ -62,24 +65,30 @@ fn settle(w: &mut PhysicsWorld, h: RigidBodyHandle, id: &str, kg: f32) -> f32 {
     );
     let front = wheels[..2].iter().map(|x| x.normal_force).sum::<f32>();
     let total = wheels.iter().map(|x| x.normal_force).sum::<f32>();
-    let split = (p.front * c.mass + kg * p.load_front) / (c.mass + kg);
+    let steer_share = if w.semis.contains_key(&h) { 0. } else { p.load_front };
+    let split = (p.front * c.mass + kg * steer_share) / (c.mass + kg);
     assert!(
         (front / total - split).abs() < 0.025,
         "{id} {kg}: {} vs {split}",
         front / total
     );
     let (damping, bias) = c.work_response(c.mass + kg);
-    assert!((bias - split - 0.10).abs() < 1e-5);
+    assert!((bias - (split + 0.10).clamp(0.42, 0.69)).abs() < 1e-5);
     if kg == 0. {
         assert_eq!(damping, [1., 1.]);
         assert!(
             wheels
                 .iter()
                 .all(|x| (x.compression - c.suspension_sag).abs() < 0.008),
-            "{id}"
+            "{id} sag {} strokes {:?}", c.suspension_sag, wheels.iter().map(|x| x.compression).collect::<Vec<_>>()
         );
     } else {
-        assert!(damping[0] > 1. && damping[1] > 1.);
+        if w.semis.contains_key(&h) {
+            assert_eq!(damping[0], 1.);
+        } else {
+            assert!(damping[0] > 1.);
+        }
+        assert!(damping[1] > 1.);
     }
     0.5 * (wheels[2].compression + wheels[3].compression)
 }
@@ -88,6 +97,7 @@ fn stop(w: &mut PhysicsWorld, h: RigidBodyHandle, speed: f32) -> f32 {
     w.simulation_time_s = 12.;
     let start = w.bodies[h].translation().z;
     w.bodies[h].set_linvel(Vector::z() * speed, true);
+    if let Some(&d) = w.semis.get(&h) { w.bodies[d].set_linvel(Vector::z() * speed, true); }
     for _ in 0..420 {
         w.step(SIMULATION_DT);
         if w.bodies[h].linvel().z < 0.3 {
@@ -148,6 +158,7 @@ fn regional_work_fleet_loaded_split_bump_recovery() {
         w.vehicles.get_mut("driver").unwrap().brake = 0.;
         w.simulation_time_s = 12.;
         w.bodies[h].set_linvel(Vector::z() * 12., true);
+        if let Some(&d) = w.semis.get(&h) { w.bodies[d].set_linvel(Vector::z() * 12., true); }
         let mut roll = 0_f32;
         let mut crossed = [false; 2];
         for _ in 0..190 {
@@ -164,7 +175,7 @@ fn regional_work_fleet_loaded_split_bump_recovery() {
             }
         }
         println!("Work bump {id} peak_roll={roll:.2}");
-        assert_eq!(crossed, [true; 2], "{id}");
+        assert_eq!(crossed, [true; 2], "{id} position {:?}", w.bodies[h].translation());
         assert!(
             roll > 0.01 && roll < 15. && w.wheels[&h].iter().all(|x| x.grounded),
             "{id} roll={roll}"
@@ -211,5 +222,85 @@ fn regional_work_fleet_lightbody_turns_in_both_directions_under_load() {
         let (left, right) = (turn(1.), turn(-1.));
         println!("Lightbody kg={kg} mirrored lateral offsets {left:.3}/{right:.3}");
         assert!(left * right < -0.01, "no mirrored turn at {kg} kg");
+    }
+}
+
+#[test]
+fn regional_work_fleet_semi_drive_axle_stays_loaded_under_service_braking() {
+    for id in ["stage-heavy-truck-01", "stage-semi-truck-white-trailer"] {
+        let (mut w, h) = platform(id, false);
+        let deck = w.semis[&h];
+        for _ in 0..120 { w.step(SIMULATION_DT); }
+        w.vehicles.get_mut("driver").unwrap().brake = 0.6;
+        w.simulation_time_s = 12.;
+        for body in [h, deck] { w.bodies[body].set_linvel(Vector::z() * 14., true); }
+        let start = w.bodies[h].translation().z;
+        let mut min_load = f32::INFINITY;
+        for _ in 0..420 {
+            w.step(SIMULATION_DT);
+            let drive = &w.wheels[&h][2..4];
+            for wheel in drive {
+                min_load = min_load.min(wheel.normal_force);
+                assert!(wheel.grounded && wheel.normal_force > 100., "{id} drive load {min_load}");
+            }
+            if [h, deck].iter().all(|&b| w.bodies[b].linvel().norm() < 0.3) { break; }
+        }
+        let distance = w.bodies[h].translation().z - start;
+        println!("Semi stop {id} min_drive_n={min_load:.1} stop_m={distance:.2}");
+        assert!((5.0..45.0).contains(&distance), "{id} {distance}");
+        assert!([h, deck].iter().all(|&b| w.bodies[b].linvel().norm() < 0.3), "{id}");
+        assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded), "{id}");
+    }
+}
+
+#[test]
+fn regional_work_fleet_articulated_semi_corners_backs_and_recovers() {
+    for id in ["stage-heavy-truck-01", "stage-semi-truck-white-trailer"] {
+        for speed in [6., -4.] {
+            let (mut w, h) = platform(id, false);
+            let c = w.vehicles["driver"].config;
+            let pin = c.kingpin().unwrap();
+            let deck = w.semis[&h];
+            let count = (w.bodies.len(), w.colliders.len(), w.joints.len());
+            for _ in 0..120 { w.step(SIMULATION_DT); }
+            assert!((w.bodies[h].mass() + w.bodies[deck].mass() - c.mass).abs() < 0.02);
+            let start = *w.bodies[h].position();
+            let driver = w.vehicles.get_mut("driver").unwrap();
+            driver.brake = 0.;
+            driver.steer = 0.52;
+            for body in [h, deck] { w.bodies[body].set_linvel(Vector::z() * speed, true); }
+            let mut peak = 0_f32;
+            let mut gap = 0_f32;
+            for _ in 0..75 {
+                w.step(SIMULATION_DT);
+                let cab = w.bodies[h].position();
+                let van = w.bodies[deck].position();
+                gap = gap.max((cab * pin - van * pin).norm());
+                let relative = cab.rotation.inverse() * van.rotation * Vector::z();
+                peak = peak.max(relative.x.atan2(relative.z).abs().to_degrees());
+                for (i, wheel) in w.wheels[&h].iter().enumerate().skip(4) {
+                    assert!(!wheel.drive, "{id} passive wheel {i}");
+                    let p = van.inverse_transform_point(&Point::from(wheel.world_center));
+                    assert!((p.x - wheel.offset.x).abs() < 0.005 && (p.z - wheel.offset.z).abs() < 0.005,
+                        "{id} hub {i} detached");
+                }
+            }
+            println!("Semi {id} start_mps={speed} yaw_deg={peak:.2} pin_gap_m={gap:.5}");
+            assert!(peak > 1. && peak < 67., "{id} {speed} articulation {peak}");
+            assert!(gap < 0.04, "{id} pin gap {gap}");
+            assert!((w.bodies[h].translation().z - start.translation.z)*speed.signum() > 0.5);
+            w.relocate_vehicle("driver", start);
+            assert_eq!(w.bodies[h].position(), w.bodies[deck].position());
+            assert_eq!(w.bodies[deck].linvel().norm(), 0.);
+            w.configure_vehicle_for_player("driver", crate::vehicle_setup::BRZ).unwrap();
+            assert!(!w.bodies.contains(deck) && !w.semis.contains_key(&h));
+            assert_eq!(w.joints.len() + 1, count.2);
+            w.configure_vehicle_for_player("driver", c).unwrap();
+            assert_eq!((w.bodies.len(), w.colliders.len(), w.joints.len()), count);
+            let second = w.semis[&h];
+            w.despawn_vehicle_for_player("driver");
+            assert!(!w.bodies.contains(second) && !w.semis.contains_key(&h));
+            assert_eq!(w.joints.len() + 1, count.2);
+        }
     }
 }
