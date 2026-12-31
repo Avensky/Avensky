@@ -15,7 +15,7 @@ async fn private_portal_admin_can_review_the_fleet_but_never_spend_or_grant_titl
     let expiry = timestamp() + 600;
     db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)", rusqlite::params![session,expiry]).unwrap();
     let (driver, view, _messages) = test_socket(&s).await;
-    s.attach_staging_profile(&driver, profile, crate::net::staging_now_ms(), expiry, Some(&session)).await.unwrap();
+    s.attach_staging_profile(&driver, profile, crate::net::staging_now_ms(), expiry, Some(&session), false).await.unwrap();
     let saved = s.handle(&driver, json!({"action":"character_create","name":"Test Driver",
         "style":"street","body":"male"})).await.unwrap();
     s.publish_for(Some(&driver)).await;
@@ -45,7 +45,7 @@ async fn private_portal_admin_can_review_the_fleet_but_never_spend_or_grant_titl
     assert!(!s.accounts.as_ref().unwrap().garage_reviewer(&driver,profile));
     db.execute("UPDATE testers SET admin=0", []).unwrap();
     let (ordinary, _, _rx) = test_socket(&s).await;
-    s.attach_staging_profile(&ordinary, profile, crate::net::staging_now_ms(), expiry, Some(&session)).await.unwrap();
+    s.attach_staging_profile(&ordinary, profile, crate::net::staging_now_ms(), expiry, Some(&session), false).await.unwrap();
     assert!(s.handle(&ordinary, save).await.is_err());
     drop(db);
     cleanup(s).await;
@@ -65,7 +65,7 @@ async fn garage_build_claim_is_staging_only_per_career_and_complimentary() {
     let expiry = timestamp() + 600;
     db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)", rusqlite::params![session,expiry]).unwrap();
     let (driver, _view, _messages) = test_socket(&s).await;
-    s.attach_staging_profile(&driver, owner, crate::net::staging_now_ms(), expiry, Some(&session)).await.unwrap();
+    s.attach_staging_profile(&driver, owner, crate::net::staging_now_ms(), expiry, Some(&session), false).await.unwrap();
     let create = |name: &str| json!({"action":"character_create","name":name,"style":"street","body":"male"});
     let first = s.handle(&driver, create("First Driver")).await.unwrap();
     let slot = &first["profile"]["active_character_id"];
@@ -571,7 +571,7 @@ async fn road_orders_check_ownership_save_identity_and_database_retries() {
     let expiry = timestamp()+600;
     db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)",rusqlite::params![session,expiry]).unwrap();
     let (driver,_view,_messages)=test_socket(&s).await;
-    s.attach_staging_profile(&driver,owner,crate::net::staging_now_ms(),expiry,Some(&session)).await.unwrap();
+    s.attach_staging_profile(&driver,owner,crate::net::staging_now_ms(),expiry,Some(&session), false).await.unwrap();
     let create=|name:&str| json!({"action":"character_create","name":name,"style":"street","body":"male"});
     let first=s.handle(&driver,create("First Driver")).await.unwrap();
     let slot=&first["profile"]["active_character_id"];

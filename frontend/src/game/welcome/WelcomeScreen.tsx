@@ -220,7 +220,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
   function entryNotice() {
     if (signInReason) return sessionEndNotices[signInReason];
     if (otherTab && working) return "Opening sign-in…";
-    if (entryIssue?.kind === "other-tab") return "This account is active in another tab. Close that tab before reconnecting here.";
+    if (entryIssue?.kind === "other-tab") return "This account is active in another tab. Reconnect to play here and pause the other tab.";
     if (entryIssue?.kind === "server") return entryIssue.message;
     if (unconfirmedSignIn) return "The game server could not verify this sign-in.";
     if (restoreError) return restoreError;

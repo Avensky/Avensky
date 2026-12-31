@@ -929,7 +929,7 @@ test("duplicate staging tab offers a manual account switch without signing out t
     static CONNECTING = 0;
     static OPEN = 1;
     readyState = TabSocket.CONNECTING;
-    constructor() { sockets.push(this); }
+    constructor(url) { this.url = url; sockets.push(this); }
     close(code = 1000) {
       if (this.readyState === 3) return;
       this.readyState = 3;
@@ -954,8 +954,10 @@ test("duplicate staging tab offers a manual account switch without signing out t
   assert.equal(social.getState().entryIssue?.kind, "other-tab");
   assert.ok(document.activeElement === button("Reconnect"));
   assert.ok(button("Use another account"));
+  assert.match(document.querySelector('.garage-notices [role="status"]').textContent, /pause the other tab/i);
   await act(async () => button("Reconnect").click());
   assert.equal(sockets.length, 2);
+  assert.equal(sockets[1].url, "wss://staging.avensky.com/ws/?takeover=1");
   await act(async () => sockets[1].close(4002));
   assert.deepEqual(requests, [], "the conflicting socket never starts an account change");
   await act(async () => document.activeElement.dispatchEvent(
