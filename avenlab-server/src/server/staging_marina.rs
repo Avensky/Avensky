@@ -164,10 +164,21 @@ impl Server {
                 || request.get("garage_departure").is_some_and(|v| v.as_str().is_none_or(str::is_empty))
                 || connection.garage_departure.as_deref() != request["garage_departure"].as_str()
                 || !crate::world::regional_mixed_room::palm_vehicle(requested)
+                || request.get("suspension").is_some_and(|ride| !regional_suspension_fields(requested, ride))
                 || request.as_object().is_none_or(|fields| fields.keys().any(|key|
-                    !matches!(key.as_str(), "type" | "action" | "request_id" | "world_id" | "vehicle" | "garage_departure" | "garage_start"))))
+                    !matches!(key.as_str(), "type" | "action" | "request_id" | "world_id" | "vehicle" | "garage_departure" | "garage_start" | "suspension"))))
             {
                 return Err("Choose a stock Free Drive vehicle from your signed-in Garage.".into());
+            }
+            if work && requested != crate::emergency_vehicle::AMBULANCE_ID
+                && (requested == "stage-supra-1998" || request.get("suspension").is_some())
+            {
+                let driver = data.profile(&actor)?;
+                if (self.player_accounts_enabled() || driver.account.is_some()) && !self.full_garage(player, driver)
+                    && !driver.progression.garage_vehicles().contains(requested)
+                {
+                    return Err("Choose a vehicle you own for Free Drive.".into());
+                }
             }
             // An older client cannot accidentally start a Palm trial here,
             // and a stale home request must never launch at the marina.
@@ -199,7 +210,11 @@ impl Server {
         // Validate the ride before any world changes. The independent trial
         // bottle policy below still owns capacity, refill and retained seats.
         if let Some(ride) = request.get("suspension") {
-            config = trial_suspension(requested, config, ride)?;
+            config = if work {
+                crate::vehicle_tuning::regional_ride(config, Some(ride))?
+            } else {
+                trial_suspension(requested, config, ride)?
+            };
         }
         let bottle = trial_bottle_capacity(requested, request);
         if let Some(seconds) = bottle {
@@ -266,7 +281,7 @@ impl Server {
             };
             let room = &mut *room;
             let (handle, origin) = room.mixed_live.as_mut().ok_or("Free Drive is unavailable.")?
-                .spawn_garage_vehicle(&mut room.physics, player, requested, team.as_str(), home)?;
+                .spawn_fitted_garage_vehicle(&mut room.physics, player, requested, team.as_str(), home, config)?;
             reply["garage_origin"] = json!(origin);
             handle
         } else {
@@ -384,6 +399,16 @@ fn marina_document(collection_enabled: bool) -> Result<Value, String> {
 #[cfg(test)]
 #[path = "staging_fleet_tests.rs"]
 mod fleet_tests;
+
+// A regional fleet ticket can carry only running gear. The stock catalog
+// still owns every engine, collision shape, landing valve and wheel mount.
+fn regional_suspension_fields(id: &str, ride: &Value) -> bool {
+    !crate::vehicle_setup::electra_glide::ids().any(|model| model == id)
+        && ride.as_object().is_some_and(|fields| !fields.is_empty() && fields.keys().all(|key| {
+            matches!(key.as_str(), "height" | "spring" | "compression" | "rebound" | "front" | "rear" | "tire_setup")
+                || (id == "stage-supra-1998" && matches!(key.as_str(), "air_preset" | "hydraulic_preset"))
+        }))
+}
 
 fn trial_suspension(id: &str, config: crate::vehicle_state::VehicleConfig, ride: &Value)
     -> Result<crate::vehicle_state::VehicleConfig, String>

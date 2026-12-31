@@ -35,7 +35,7 @@ export function enterStagingFleet(map: string) {
 export function garageTrialWorld(view: SocialView | null | undefined, id?: string) {
   if(id === AMBULANCE_ID) return emsTrialAllowed(view) ? regionalGarageWorld(view) : undefined;
   const baja = id === "review-tacoma-baja";
-  if (baja || isElectraGlide(id) || (id && roadFleet.includes(id)) || (id && workFleet.includes(id) && view?.regional_world_id != null)) {
+  if (baja || isElectraGlide(id) || (id && roadFleet.includes(id)) || (id && (workFleet.includes(id) || id === "stage-supra-1998") && view?.regional_world_id != null)) {
     const main = regionalGarageWorld(view);
     if (!main) return;
     if (baja) {
@@ -100,7 +100,8 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
     }
     const launched = await requestSocial("staging_fleet_select", {
       world_id: world.id, vehicle: id,
-      ...(regional ? { garage_start: "home", garage_departure: admission.ticket } : { ...fleetBottleSelection(id), ...fleetSuspension(id) }),
+      ...(regional ? { garage_start: "home", garage_departure: admission.ticket } : fleetBottleSelection(id)),
+      ...((regional || id === "stage-supra-1998") && fleetSuspension(id)),
     });
     if (!active()) return false;
     if (launched.world_id !== world.id || launched.vehicle !== id)

@@ -1,3 +1,4 @@
+import { supportsHeroSetup } from "../../net/suspensionKits";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useSocialStore, type SocialView } from "../../store/social/socialStore";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
@@ -10,11 +11,13 @@ import { garageParkingVehicle } from "./garageParkingVehicle";
 // The general garage may offer a BRZ loaner. An explicit vehicle selection
 // must be able to leave as that exact model on the installed map.
 export function canDriveGarageHero(id: string | null | undefined, view: SocialView | null | undefined) {
-  if (!id || !view?.profile || !view.worlds || garageParkingVehicle(id).loaner) return false;
+  if (!id || !view?.profile || !view.worlds) return false;
+  const vehicle = garageParkingVehicle(id);
+  if (vehicle.loaner) return false;
   const world = currentOpenWorld(view);
   if (!world) return false;
   if (view.regional_world_id != null)
-    return world.id === view.main_world_id && world.id === view.regional_world_id && id === "brz";
+    return world.id === view.main_world_id && world.id === view.regional_world_id && !!vehicle.model && supportsHeroSetup(vehicle.model);
   return !stagingRoadViewRequested();
 }
 

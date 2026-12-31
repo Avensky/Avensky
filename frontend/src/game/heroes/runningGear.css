@@ -1,0 +1,27 @@
+.running-gear {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  min-width: 0;
+  gap: 6px;
+  padding: 6px;
+}
+.running-gear .ride-setup { min-width: 0; margin: 0; padding: 5px; }
+.running-gear .ride-adjust { grid-template-columns: minmax(0,1fr) 44px 48px 44px; font-size: 12px; }
+.running-gear .ride-adjust span { overflow-wrap: anywhere; }
+.running-gear .ride-adjust button, .running-gear .ride-adjust-toggle { min-height: 44px; }
+.running-gear .ride-adjust-toggle { width: 100%; }
+.running-gear small { display: block; font-size: 12px; line-height: 1.25; }
+.running-gear .tire-size { height: clamp(44px,13dvh,92px); text-align: center; }
+.running-gear .tire-size svg { height: 100%; }
+.vehicle-studio .vehicle-performance-page .running-gear .kit-grid button.kit-card,
+.trial-road-setup .running-gear .kit-grid button.kit-card {
+  color: var(--app-text); white-space: normal; min-width: 0; min-height: 64px; padding: 4px;
+}
+.vehicle-studio .vehicle-performance-page .running-gear .kit-grid button.kit-card[aria-pressed=true],
+.trial-road-setup .running-gear .kit-grid button.kit-card[aria-pressed=true] {
+  background: color-mix(in srgb, var(--app-accent) 15%,var(--app-background,#101722));
+  color: var(--app-text); border-color: var(--app-accent);
+}
+.vehicle-performance-page:has([data-gear-back]) > :is(.upgrade-navigation,.vehicle-upgrade-row,[data-ride-open]),
+.trial-road-setup:has([data-gear-back]) > .ride-presets { display: none; }
+.trial-road-setup > .ride-presets:has(> :only-child) { grid-template-columns: 1fr; }

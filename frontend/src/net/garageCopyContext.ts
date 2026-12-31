@@ -1,7 +1,7 @@
 import { canonicalVehicleId } from "../vehicles/vehicleIdentity.ts";
 
-// Copy numbers only choose a device save. Server titles and drive requests
-// always use the original chassis ID.
+// The device cache and the signed-in running gear save use the same copy.
+// Ownership and drive requests still use the original chassis ID.
 type Changed = (vehicle: string) => boolean;
 const listeners = new Set<(changed: Changed) => void>();
 const prefix = "avensky.vehicleCopy.1.";
@@ -21,12 +21,16 @@ function inherits(key: string, identity: string) {
   } catch { return false; }
 }
 
-export function setGarageCopyContext(owner: string | null, slot: string | null, copies: Record<string, number>) {
+export function setGarageCopyContext(owner: string | null, slot: string | null, copies: Record<string, number>, fitted: Record<string,string> = {}) {
   const next = owner && slot ? prefix + JSON.stringify([owner, slot]) + "." : "";
   const selected = new Map<string, number>();
   if (next) {
     for (const [vehicle, number] of Object.entries(copies)) {
       if (Number.isSafeInteger(number) && number > 1) selected.set(canonicalVehicleId(vehicle), number);
+    }
+    // An equipped conversion carries the selected base truck's copy number.
+    for (const [base, build] of Object.entries(fitted)) {
+      if (typeof build === "string") selected.set(canonicalVehicleId(build), selected.get(canonicalVehicleId(base)) ?? 1);
     }
   }
   const previous = active;
@@ -51,9 +55,13 @@ export function subscribeGarageCopies(listener: (changed: Changed) => void) {
   return () => { listeners.delete(listener); };
 }
 
+export function garageCopyNumber(vehicle: string) {
+  return active.get(canonicalVehicleId(vehicle)) ?? 1;
+}
+
 export function garageCopyKey(vehicle: string, key: string) {
   if (!scope || !vehicle || !key) return key;
-  return scope + (active.get(canonicalVehicleId(vehicle)) ?? 1) + "." + key;
+  return scope + garageCopyNumber(vehicle) + "." + key;
 }
 
 export function readGarageValue(key: string, profileScoped = false) {

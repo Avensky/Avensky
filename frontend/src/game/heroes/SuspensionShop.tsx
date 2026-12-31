@@ -211,20 +211,20 @@ export function SuspensionShop({
         </div>
       </div>
       {trial ? (
-        <p>Applies on a fresh fleet spawn. If this car is already out, switch vehicles and return.
+        <p>Applies on your next fresh drive.
           {hydraulic && " The car levels in motion."}</p>
       ) : hydraulic ? (
         <p>
           {standalone
             ? "The car holds this pose at rest and levels in motion. This demo saves locally."
-            : "On your next practice drive, the car holds this pose at rest and levels in motion."}
+            : "On your next fresh drive, the car holds this pose at rest and levels in motion."}
         </p>
       ) : (
         <p>
           {parked ? "Parked preview only. " : ""}
           {standalone
             ? "Road shows the in-game practice height. This demo saves locally."
-            : "Road height applies on the next fresh practice spawn."}
+            : "Road height applies on your next fresh drive."}
         </p>
       )}
       <div className="ss-controls" data-controller-row>
