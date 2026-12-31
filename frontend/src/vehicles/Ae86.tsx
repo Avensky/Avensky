@@ -1,3 +1,4 @@
+import { prepareRegisteredAlloys } from "./tools/factoryAlloyFinish";
 import { cleanRoadMarks } from "./tools/roadIdentity";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
@@ -161,6 +162,8 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
     });
   }, [clonesByGroup, scene]);
   const wheels = useMemo(() => wheelRigs.map(rig => rig?.carrier ?? null), [wheelRigs]);
+
+  useLayoutEffect(() => prepareRegisteredAlloys("ae86", wheels), [wheels]);
 
   useVehicleVisualAlignment(
     "ae86",

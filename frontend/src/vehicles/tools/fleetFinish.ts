@@ -50,8 +50,10 @@ export function frontCover(model:string, m:Material, part:string, single = true)
 
 // Object coordinates keep the brushed finish on UV-less alloy imports.
 export function machineAlloy(m:MeshStandardMaterial){
-  const previous=m.onBeforeCompile;
   const key=m.customProgramCacheKey();
+  // Another model-specific finish may already have composed this shader.
+  if (key.includes("-turned-alloy")) return;
+  const previous=m.onBeforeCompile;
   m.customProgramCacheKey=()=>key+"-turned-alloy";
   m.onBeforeCompile=function(shader,renderer){
     previous.call(this,shader,renderer);
@@ -80,12 +82,31 @@ export function finishDarkAlloy(m: MeshStandardMaterial) {
   m.needsUpdate = true;
 }
 
+/** The fleet's identified alloy faces retain their selected pigment and maps.
+ * Never use this for a mixed tire/brake atlas or an explicit chrome finish. */
+export function finishRegisteredAlloy(m: MeshStandardMaterial) {
+  if (Math.max(m.color.r, m.color.g, m.color.b) < .10) {
+    finishDarkAlloy(m);
+  } else {
+    applyFleetSurface(m, "rim-alloy", true);
+    machineAlloy(m);
+    m.needsUpdate = true;
+  }
+}
+
 export function finishBareRim(m:Material){
   if(!(m instanceof MeshStandardMaterial)||m.map||m.roughnessMap||m.metalnessMap||m.normalMap||
      !/^(?:rim|alloy)(?:[_. -]?(?:face|mat|metal|material))?(?:[_.-]\d+)?$/i.test(m.name))return;
-  machineAlloy(m);
+  const {r,g,b} = m.color;
+  const peak = Math.max(r,g,b);
+  // Existing bare-rim classifier already excludes mapped or mixed slots.
+  // Use the dark profile only for neutral dark alloys, not vivid paint.
+  if (peak < .10 && peak - Math.min(r,g,b) < .035) finishDarkAlloy(m);
+  else {
+    machineAlloy(m);
+    applyFleetSurface(m, 'bare-rim', true);
+  }
   m.roughnessMap=sharedFleetRoughness('brushed-alloy');
-  applyFleetSurface(m, 'bare-rim', true);
 }
 
 // Only neutral, untextured export defaults. Whitewall markings, paint,
