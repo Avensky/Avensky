@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "id": "designed-la-jolla-shores-shortcut-concept",
+  "name": "Fictional shortcut toward La Jolla Shores",
+  "fictional": true,
+  "description": "A local metric demonstration of a two-way concrete tunnel concept. These points are not GPS coordinates, surveyed SR 52 geometry, real terrain heights, or located portals.",
+  "geographicLocation": null,
+  "frame": {
+    "kind": "illustrative",
+    "source": null,
+    "date": null,
+    "id": "illustrative-local-binational-scales",
+    "units": "m",
+    "upAxis": "y",
+    "horizontalScale": 0.125,
+    "verticalScale": 0.28,
+    "sourceVerticalDatum": "illustrative-local-zero",
+    "worldVerticalDatum": "illustrative-local-zero",
+    "sourceElevationOffsetM": 0,
+    "worldElevationOffsetM": 0
+  },
+  "route": {
+    "kind": "illustrative",
+    "source": null,
+    "date": null,
+    "samples": [[0, 0, 0], [50, 4.48, 0], [100, 8.96, 0], [150, 13.44, 0]],
+    "sourceElevationsM": [0, 16, 32, 48]
+  },
+  "design": {
+    "twoWay": true,
+    "lanes": 2,
+    "widthM": 9.5,
+    "clearanceM": 5.8,
+    "minimumHeadroomM": 5.3,
+    "roofThicknessM": 0.6,
+    "minimumCoverM": 3,
+    "maxWorldGrade": 0.12,
+    "maxSourceGrade": 0.08,
+    "maxTerrainSampleSpacingM": 10,
+    "portalIndices": [0, 3],
+    "portalClearancesM": [5.8, 5.8],
+    "portalTransitionLengthM": 45,
+    "materials": ["concrete lining", "concrete portal faces", "concrete approach retaining walls"],
+    "assets": {
+      "kind": "design",
+      "portal": "Fit the existing modular viaduct/bridge/tunnel kit after real portal sites are reviewed.",
+      "lining": "Fit modular concrete lining to the reviewed bore and vehicle clearance envelope.",
+      "fitVerified": false
+    }
+  },
+  "terrain": {
+    "kind": "illustrative",
+    "source": null,
+    "date": null,
+    "frameId": "illustrative-local-binational-scales",
+    "worldVerticalDatum": "illustrative-local-zero",
+    "sourceVerticalDatum": "illustrative-local-zero",
+    "surfaceKind": "earth-minimum-cross-section",
+    "complete": false,
+    "samples": [
+      {"at": [0, 0], "worldY": 6.4, "sourceElevationM": 22.857142857142858, "sampledHalfWidthM": 6},
+      {"at": [50, 0], "worldY": 14.48, "sourceElevationM": 51.714285714285715, "sampledHalfWidthM": 6},
+      {"at": [100, 0], "worldY": 18.96, "sourceElevationM": 67.71428571428571, "sampledHalfWidthM": 6},
+      {"at": [150, 0], "worldY": 19.84, "sourceElevationM": 70.85714285714286, "sampledHalfWidthM": 6}
+    ]
+  },
+  "protectedRoads": {
+    "kind": "unknown",
+    "source": null,
+    "date": null,
+    "frameId": "illustrative-local-binational-scales",
+    "worldVerticalDatum": "illustrative-local-zero",
+    "complete": false,
+    "roads": []
+  },
+  "topology": {
+    "kind": "unknown",
+    "source": null,
+    "date": null,
+    "complete": false,
+    "attachments": []
+  },
+  "obstacles": {
+    "kind": "unknown",
+    "source": null,
+    "date": null,
+    "frameId": "illustrative-local-binational-scales",
+    "worldVerticalDatum": "illustrative-local-zero",
+    "complete": false,
+    "features": []
+  },
+  "exclusions": {
+    "kind": "unknown",
+    "source": null,
+    "date": null,
+    "frameId": "illustrative-local-binational-scales",
+    "worldVerticalDatum": "illustrative-local-zero",
+    "complete": false,
+    "features": []
+  }
+}
