@@ -284,18 +284,16 @@ export function VehiclePreview({
   const emotePose = vehicleFit && (insideCar || fittingToCar || vehicleFit.clearance) ? vehicleFit : parkedDriverFit;
   // The fleet device is a camera/UI handoff, not a character visibility toggle.
   // Only an actual boarding or wardrobe session needs the vehicle-relative rig.
-  const [wardrobeDeviceIntro, setWardrobeDeviceIntro] = useState(workshop && wardrobeOpen && fittingRoom);
+  // The intro belongs to the first draft in this session. Allow that draft
+  // to arrive after mount, but never replay the cue after an edit or exit.
+  const [intro, setIntro] = useState(() =>
+    workshop && wardrobeOpen && fittingRoom ? { draft: characterDraft } : null);
   const wardrobeDeviceEligible = useCharacterPreviewStore(s => !s.insideCar && !s.emote && !s.playbackPaused && s.camera === "Full body");
-  const wardrobeIntro = wardrobeDeviceIntro && wardrobeOpen && fittingRoom && characterOnly && wardrobeDeviceEligible;
-  useLayoutEffect(() => {
-    if (wardrobeDeviceIntro && !wardrobeIntro) setWardrobeDeviceIntro(false);
-  }, [wardrobeDeviceIntro, wardrobeIntro]);
-  const introDraft = useRef(characterDraft);
-  useLayoutEffect(() => {
-    if (introDraft.current && introDraft.current !== characterDraft) setWardrobeDeviceIntro(false);
-    introDraft.current = characterDraft;
-  }, [characterDraft]);
-  const finishWardrobeIntro = useCallback(() => setWardrobeDeviceIntro(false), []);
+  const wardrobeIntro = intro !== null && wardrobeOpen && fittingRoom && characterOnly && wardrobeDeviceEligible &&
+    (intro.draft === null || intro.draft === characterDraft);
+  if (intro && !wardrobeIntro) setIntro(null);
+  else if (intro && !intro.draft && characterDraft) setIntro({ draft: characterDraft });
+  const finishWardrobeIntro = useCallback(() => setIntro(null), []);
   const deviceDriver = workshop && !wardrobeOpen && !stationActive ? garageDriver : null;
   const activeDriver = wardrobeOpen ? driver : deviceDriver ? null : garageDriver;
   const driverPose = vehicleEmotes ? emotePose : garageDriverPose;

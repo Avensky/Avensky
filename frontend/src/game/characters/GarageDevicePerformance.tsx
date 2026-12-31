@@ -26,7 +26,7 @@ export function GarageDevicePerformance({ root, cue }: { root: Object3D; cue: De
   const reduced = usePreferencesStore(s => s.reducedMotion);
   const systemReduced = useSyncExternalStore(subscribeMotion, prefersStill, () => false);
   const callbacks = useRef(cue);
-  callbacks.current = cue;
+  useLayoutEffect(() => { callbacks.current = cue; }, [cue]);
   const running = useRef<{ sample: (time: number) => void; motion: ReturnType<typeof startDeviceMotion>; presented: boolean; finished: boolean } | null>(null);
   useLayoutEffect(() => {
     const prop = createEmoteProp("phone");
