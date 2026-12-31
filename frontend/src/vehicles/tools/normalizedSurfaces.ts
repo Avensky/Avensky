@@ -18,6 +18,9 @@ const glazing = /mm_windows\d*$|^trueno:MAT_Glass_203$|:MI_Glass1$|Window(?:Insi
 export function isCabinWindow(id: string, slot: string): boolean {
   switch (id) {
     case "review-cars3-2021-ram-1500-trx": return slot === "Window";
+    case "review-silverado-centennial": return slot === "Cabin glass";
+    case "review-colorado-z71":
+    case "review-f150-raptor-crew":
     case "review-f450-platinum":
     case "review-cars3-ford-f-150-raptor": return slot === "Smoke_Glass";
     case "review-model-3-realistic-graphics":

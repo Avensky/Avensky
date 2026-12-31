@@ -27,7 +27,7 @@
   },
   {
     "id": "review-tacoma-single-cab",
-    "label": "Toyota Tacoma · Single Cab",
+    "label": "Toyota Tacoma \u00b7 Single Cab",
     "kind": "Pickup",
     "dimensions": [
       2.14174,
@@ -40,7 +40,7 @@
   },
   {
     "id": "review-tacoma-baja-sprint",
-    "label": "Toyota Tacoma · Baja Sprint",
+    "label": "Toyota Tacoma \u00b7 Baja Sprint",
     "kind": "Pickup",
     "dimensions": [
       2.14174,
@@ -53,7 +53,7 @@
   },
   {
     "id": "review-strand-rescue-08",
-    "label": "Toyota Tacoma · Strand Rescue 08",
+    "label": "Toyota Tacoma \u00b7 Strand Rescue 08",
     "kind": "Pickup",
     "dimensions": [
       2.14174,
@@ -66,7 +66,7 @@
   },
   {
     "id": "review-cars3-ford-f-150-raptor",
-    "label": "Ford F-150 · Single Cab",
+    "label": "Ford F-150 \u00b7 Single Cab",
     "kind": "Pickup",
     "dimensions": [
       2.45784,
@@ -102,5 +102,44 @@
     "url": "/models/staging-detail/trucks/ram-1500-trx.glb",
     "size": 7450516,
     "sha256": "4e192a510fdb50c0160d315cb7e488955ceafa7e0c1b2beac09b99843ce0be8f"
+  },
+  {
+    "id": "review-colorado-z71",
+    "label": "Chevrolet Colorado Z71",
+    "kind": "Pickup",
+    "dimensions": [
+      2.14386,
+      2.1924,
+      5.96513
+    ],
+    "url": "/models/staging-detail/trucks/colorado-z71.glb",
+    "size": 2356096,
+    "sha256": "4817c4d030f1a6e68ae22ba4f78cea346c6ba4e73bedac824d18db504d6c70e8"
+  },
+  {
+    "id": "review-silverado-centennial",
+    "label": "Chevrolet Silverado Centennial",
+    "kind": "Pickup",
+    "dimensions": [
+      2.38497,
+      2.63887,
+      5.98222
+    ],
+    "url": "/models/staging-detail/trucks/silverado-centennial.glb",
+    "size": 1914696,
+    "sha256": "61e67d83acfe981af63216b953b3cc0ffa705e719724e52fb2d7874b5633351d"
+  },
+  {
+    "id": "review-f150-raptor-crew",
+    "label": "Ford F-150 Raptor \u00b7 Crew Cab",
+    "kind": "Pickup",
+    "dimensions": [
+      2.45784,
+      1.93682,
+      6.0365
+    ],
+    "url": "/models/staging-detail/trucks/f150-raptor-crew.glb",
+    "size": 16248456,
+    "sha256": "f5863916a25914fd6d7404e00923a837bde524a2000f03b66d5a7e3c39d569b3"
   }
 ]

@@ -6,7 +6,7 @@ import { applyTrialPaint, finishes } from "../../vehicles/cosmetics/trialFinish.
 import { normalizedWheels } from "../../vehicles/tools/normalizedWheels.ts";
 import { splitRoadWheels } from "../../vehicles/tools/packedRoadWheels.ts";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces.ts";
-import { roadMetadata, singleCabFordId, platinumId, stockTrxId, usesPickupProfile, workshopMetadata, workshopPortraits, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
+import { roadMetadata, singleCabFordId, platinumId, stockTrxId, coloradoId, centennialId, raptorCrewId, usesPickupProfile, workshopMetadata, workshopPortraits, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
 import { bayFrame, trialDisplayScale } from "./workshopFraming.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "./windowTones.ts";
 import centers from "./roadCenters.json" with {type:"json"};
@@ -46,14 +46,23 @@ export function reserveFleetPortrait(id:string, slots:Set<string>) {
   return row;
 }
 
+// Keep the full and lighter driving meshes on the same paint and glass contract.
+// Lamps are measured per pair so mismatched tiers cannot pass independently.
+const pickupSurfaces = new Map([
+  [platinumId, { glass: 1, paint: ["F450_Body", "Tailgate_Shell"], lamps: [[120, 410]] }],
+  [stockTrxId, { glass: 1, paint: ["TRX_Body", "TRX_Hood", "TRX_Tailgate"], lamps: [[359, 1721], [137, 379]] }],
+  [coloradoId, { glass: 3, paint: ["Colorado_Body", "Tail_Paint", "Hood_Paint", "Left_Paint", "Right_Paint"], lamps: [[458, 614]] }],
+  [centennialId, { glass: 1, paint: ["CEN_Body", "CEN_DoorLeft", "CEN_DoorRight"], lamps: [[232, 412]] }],
+  [raptorCrewId, { glass: 1, paint: ["F150_Body"], lamps: [[222, 140]] }],
+]);
+
 // Destructive rigging check. Call only on a freshly loaded diagnostic model.
 export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
   const pickup=workshopMetadata.get(vehicle.id);
   const row=pickup ?? roadMetadata.get(vehicle.id);
   if (!row) throw Error("Missing model metadata");
   const ford = row.id === singleCabFordId;
-  const platinum = row.id === platinumId, trx = row.id === stockTrxId;
-  const pair = platinum || trx;
+  const surfaces = pickupSurfaces.get(row.id);
   const trophy=isTrophyTruck(vehicle.id,root);
   if (bajaDetail(vehicle) && !trophy) throw Error("Missing No. 27 hierarchy");
   const center=pickup && !usesPickupProfile(row.id) ? [0, pickup.dimensions[1]/2 - .001386, pickup.id === "review-tacoma-baja-sprint" ? .081209 : .015221]
@@ -81,15 +90,15 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
       const grille = root.getObjectByName("Street grille");
       if (!(grille instanceof Mesh) || !grille.visible || grille.parent?.name !== "F150_Graphite")
         throw Error("F-150 grille mismatch");
-    } else if (pickup && !pair || trophy || row.id==="review-tacoma-trd-pro-2024") {
+    } else if (pickup && !surfaces || trophy || row.id==="review-tacoma-trd-pro-2024") {
       checkPickupTrim(root,trophy || row.id==="review-tacoma-baja-sprint");
     }
     const cab = ford || row.id === "review-tacoma-single-cab";
-    const optics = cab || pair ? auditReviewLamps(row.id,root) : null;
+    const optics = cab || surfaces ? auditReviewLamps(row.id,root) : null;
     if (cab && (!optics?.ok || optics.headlights !== (ford ? 222 : 2488) || optics.brakes !== (ford ? 140 : 1608)))
       throw Error("Single-cab headlight or brake lens mismatch");
-    if (pair && (!optics?.ok || (platinum ? optics.headlights!==120 || optics.brakes!==410 :
-        !(optics.headlights===359 && optics.brakes===1721 || optics.headlights===137 && optics.brakes===379))))
+    if (surfaces && (!optics?.ok || !surfaces.lamps.some(([head, brake]) =>
+      optics.headlights === head && optics.brakes === brake)))
       throw Error("Pickup headlight or brake lens mismatch");
     if (row.id==="review-granvia-hybrid") {
       const grille=root.getObjectByName("BODY_84");
@@ -124,7 +133,7 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
       const lamps=auditReviewLamps(row.id,root);
       if(!lamps?.ok || lamps.headlights!==2488 || lamps.brakes!==1048)throw Error("No. 27 lamp mismatch");
     }
-    if ((cab || pair) && windows !== (ford || pair ? 1 : 5)) throw Error("Pickup glazing mismatch");
+    if ((cab || surfaces) && windows !== (surfaces?.glass ?? (ford ? 1 : 5))) throw Error("Pickup glazing mismatch");
     if(!windows && row.kind!=="Motorcycle" && row.id!=="review-tacoma-baja")throw Error("Missing glazing");
     if(row.id==="review-gr-supra-a91-cf" && plainCenters!==4)throw Error("A91 wheel center mismatch");
     if(row.id==="review-model-3-standard-source" && opticalCovers!==4)throw Error("Missing optical covers");
@@ -137,8 +146,8 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
         paintedParts=changed.length;
         if (ford) {
           if (changed.length !== 1 || changed[0][0].name !== "F150_Body") throw Error("F-150 paint coverage");
-        } else if (pair) {
-          const expected = platinum ? ["F450_Body","Tailgate_Shell"] : ["TRX_Body","TRX_Hood","TRX_Tailgate"];
+        } else if (surfaces) {
+          const expected = surfaces.paint;
           if (changed.length !== expected.length || !expected.every(name => changed.some(([m])=>m.name === name)))
             throw Error("Pickup paint group mismatch");
         } else if ((pickup || trophy) && changed.length!==15) throw Error("Pickup paint coverage");
