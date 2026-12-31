@@ -108,7 +108,7 @@ Staging revision `88569c83ada5295efbb32faa22c0af2e174e34a2` ([publish run](https
 
 ## Vehicle families
 
-Show one card per family after filtering the authorized vehicles, including Favorites. Keep the active build on the card when it matches. Otherwise prefer the factory model if present. Different chassis generations such as the JZA80 and GR Supra keep separate cards.
+Show one card per family after filtering the authorized vehicles, including Favorites. Keep the active build on the card when it matches. Otherwise prefer the factory model if present. Different chassis generations such as the JZA80 and GR Supra keep separate cards. In **Utility**, Red Wrecker and TRX Recovery are separate vehicles: each has its own cabin, preview, and favorite, rather than interchangeable W09 body kits. Both retain their existing inspection-only access.
 
 In **Road → Pickups**, the Tacoma starts with the Single Cab. TRD Pro, Baja Sprint, Baja No. 27 and Strand Rescue use their own rigs, handling and saved favorites. The Sierra starts with the 1500 AT4X and keeps the 2500 HD Double Cab available for work. Searches and Utility filters can land directly on a matching build.
 
