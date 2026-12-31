@@ -6,6 +6,7 @@ import "./stagingLap.css";
 
 import { palmViews, palmVistas, type CameraMode } from "./palmVistas";
 import type { PalmFrame } from "./PalmDriveView";
+const PalmSignalCheck = lazy(() => import("./PalmSignalCheck"));
 const PalmBenchCheck = lazy(() => import("./PalmBenchCheck"));
 const Camera = lazy(async () => ({default:(await import("./PalmDriveView")).PalmDriveView}));
 
@@ -126,6 +127,7 @@ function RoomDetails({ room }: { room: StagingRoomStatus }) {
 }
 
 export default function StagingLapCheck() {
+  const [preview,setPreview]=useState(() => location.hash === "#palm-signals");
   const [failedSave, setFailedSave] = useState(false);
   const [guide, setGuide] = useState<File | null>(null);
   const [error, setError] = useState("");
@@ -172,8 +174,10 @@ export default function StagingLapCheck() {
     }
   }
   const openLink = useEffectEvent(() => {
+    if (owner.current) return;
+    setPreview(location.hash === "#palm-signals");
     const view = palmViews.find(key => location.hash === "#palm-"+key);
-    if (view && !owner.current) void inspectView(view);
+    if (view) void inspectView(view);
   });
   useEffect(() => {
     if (location.origin !== "https://staging.avensky.com") return;
@@ -255,6 +259,9 @@ export default function StagingLapCheck() {
     }
   }
 
+  if (preview) return <Suspense fallback={<p role="status">Loading Palm Avenue…</p>}>
+    <PalmSignalCheck/>
+  </Suspense>;
   const reviewed = progress?.checkpoints.palmAvenue ?? progress?.checkpoints.palmFlyover ?? progress?.checkpoints.palmNorth ?? progress?.checkpoints.exit5a;
   const previous = history.filter(report => report.startedAt !== progress?.startedAt);
   return <main className="staging-lap">
@@ -263,6 +270,7 @@ export default function StagingLapCheck() {
       {!running && mode !== "benches" && <a href="/reviews?laps">Review saved BRZ runs</a>}
       {failedSave && <p role="alert">Browser archive unavailable. Download this report before closing the tab.</p>}
       {location.origin === "https://staging.avensky.com" && <section aria-label="Palm Avenue cameras" className="palm-cameras">
+        {!running && !roomTask && <a href="#palm-signals">Preview Palm intersections without joining Free Drive</a>}
         {mode === "benches" && <>
           <AssetBoundary fallback={<div role="alert">
             <p>The bench preview couldn’t start. Check staging access and WebGL, then reload this tab.</p>

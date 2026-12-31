@@ -105,6 +105,7 @@ fn regional_palm_width_and_ownership() {
 mod tests {
     mod corridor;
     mod fork;
+    mod turns;
 
     use super::super::{crossing::{parking_guide, station_guide}, open, paved_wheels, race_pages, tests::palm_fixture,
         MixedRoom, PhysicsWorld, POINT_LOMA_MANIFEST, SIMULATION_DT};
@@ -133,6 +134,7 @@ mod tests {
         Saturn,
         Boulevard,
         CoronadoTurn,
+        PalmTurn,
         CoronadoBridge,
         CoronadoLoop,
         CoronadoFreeway,
@@ -161,7 +163,7 @@ mod tests {
         assert_eq!(room.installation()["palm_streets"], 1);
         let h = match grid {
             Grid::Saturn | Grid::Boulevard | Grid::CoronadoTurn | Grid::SouthRamp | Grid::Station |
-            Grid::Parking | Grid::Corridor | Grid::Fork | Grid::Exit4 |
+            Grid::PalmTurn | Grid::Parking | Grid::Corridor | Grid::Fork | Grid::Exit4 |
             Grid::CoronadoBridge | Grid::CoronadoLoop | Grid::CoronadoFreeway => {
                 if matches!(grid, Grid::Exit4 | Grid::CoronadoBridge | Grid::CoronadoLoop | Grid::CoronadoFreeway) {
                     assert_eq!(room.installation()["palm_exit4"], 1);
@@ -209,8 +211,9 @@ mod tests {
         let crossing = bridge || return_loop || matches!(grid, Grid::CoronadoFreeway);
         let exit4 = matches!(grid, Grid::Exit4);
         let ramp = matches!(grid, Grid::Flyover { .. } | Grid::SouthRamp);
+        let local = matches!(grid, Grid::PalmTurn);
         let n = path.len();
-        assert!(n > if north || saturn || station || parking || turn { 120 }
+        assert!(n > if local { 50 } else if north || saturn || station || parking || turn { 120 }
             else if crossing { 700 } else { 1000 });
         let direction = (path[n-1][0] - path[0][0]).signum();
         let mut stations = vec![0_f32];
@@ -222,6 +225,8 @@ mod tests {
         let mut index = 0usize;
         let mut ticks = 0;
         let mut rest = 0;
+        let mut parked_at = None;
+        let mut drift = 0_f32;
         let mut last_progress = 0;
         let mut distance = 0_f32;
         let mut error = 0_f32;
@@ -252,7 +257,7 @@ mod tests {
             let remaining = stations[n-1] - stations[index];
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let cruise = if corridor || fork || return_loop { 5.5 } else if parking || turn { 4.5 }
+            let cruise = if local { 3.8 } else if corridor || fork || return_loop { 5.5 } else if parking || turn { 4.5 }
                 else if avenue || boulevard || ramp || station || crossing { 9. } else {
                 let bend = if exit4 { (p.x - 7379.97).hypot(p.z - 15475.71) }
                     else if saturn { (p.x - 6506.).hypot(p.z - 14664.75) }
@@ -262,7 +267,7 @@ mod tests {
             };
             let goal = cruise.min((3. * (remaining-6.).max(0.)).sqrt().max(2.));
             let mut j = index;
-            let lookahead = (3. + 0.64*speed).max(3.6) - 1.15;
+            let lookahead = if local { 2.5 } else { (3. + 0.64*speed).max(3.6) - 1.15 };
             while j+1 < n && stations[j]-stations[index] < lookahead { j += 1; }
             let (dx, dz) = (path[j][0] - p.x, path[j][2] - p.z);
             let lateral = dx*f.z - dz*f.x;
@@ -272,6 +277,20 @@ mod tests {
             car.throttle = if settle || ending { 0. } else { (0.45*(goal-speed)).clamp(0., 1.) };
             car.brake = if settle || ending { 1. } else { (0.30*(speed-goal)).clamp(0., 1.) };
             car.handbrake = if ending && speed < 0.5 { 1. } else { 0. };
+            // Finish a short turn with the usual automatic Park request
+            // after braking. Drive can creep on the graded approaches.
+            if local && ending && speed < 0.15 && parked_at.is_none() {
+                let park = (2 << 24) | (1 << 6) | (8 << 7);
+                car.cockpit.receive(Some(park), speed, true);
+                parked_at = Some((p.x, p.z));
+            }
+            if parked_at.is_some() {
+                // Let the transmission hold the car, as on the grade
+                // replay. Neither brake input stays on in Park.
+                car.brake = 0.;
+                car.handbrake = 0.;
+                if car.cockpit.gear != 8 { break; }
+            }
             car.steer = if ending { 0. } else {
                 (-(2.*car.config.wheelbase()*lateral).atan2((lateral*lateral+forward*forward).max(0.25))
                     / car.config.max_steer_angle).clamp(-1., 1.)
@@ -285,22 +304,43 @@ mod tests {
             if !settle {
                 let tires = &w.wheels[&h];
                 if tires.len()!=4 || tires.iter().any(|v| !v.grounded || !v.normal_force.is_finite() || v.normal_force<=0.) {
+                    if local && airborne == 0 {
+                        let loads: Vec<_> = tires.iter().map(|v| (v.grounded, v.normal_force)).collect();
+                        println!("First lost contact {lane} at tick {tick} near {:.4}, {:.4}: {loads:?}", p.x, p.z);
+                    }
                     airborne += 1;
                 }
                 if paved_wheels(&w, w.vehicles["pilot"].config, *w.bodies[h].position()) != 4 {
                     offroad += 1;
                 }
             }
-            if ending && speed < 0.15 { rest += 1; } else { rest = 0; }
+            // At rest the last tire impulse can oscillate even when the
+            // chassis stays still. After braking below 0.15 m/s, measure
+            // actual motion over the entire two-second hold, from one
+            // fixed origin. Do not restart the clock if the car rolls.
+            if let Some((x, z)) = parked_at {
+                let q = w.bodies[h].translation();
+                let moved = (q.x - x).hypot(q.z - z);
+                if !moved.is_finite() { break; }
+                drift = drift.max(moved);
+                if drift > 0.05 { break; }
+            }
+            let holding = if local { parked_at.is_some() } else { speed < 0.15 };
+            if ending && holding {
+                rest += 1;
+            } else {
+                rest = 0;
+            }
             if rest >= (2./SIMULATION_DT) as usize { break; }
         }
         let progress = stations[index];
         let stopped = rest >= (2./SIMULATION_DT) as usize;
+        if local { println!("Palm hold {lane} peak_drift_m={drift:.4}"); }
         let label = if corridor { "Corridor" } else { "Exit5A" };
         println!("\n{label} lane={lane} ticks={ticks} distance={distance:.2} progress={progress:.2} error={error:.2} airborne={airborne} offroad={offroad} speed={speed:.2} stopped={stopped}");
         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
             && progress >= stations[n-1] - 4.5
-            && progress > if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
+            && progress > if local { 20. } else if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
                 else if crossing { 350. }
                 else if station { 350. } else if parking { 105. } else if turn { 50. } else if saturn { 500. } else { 700. }
     }
@@ -361,6 +401,10 @@ mod tests {
     }
 
     fn drive_fixture(path: &[[f32; 3]], kind: Grid, name: &str) {
+        assert!(follow_fixture(path, kind, name), "{name}");
+    }
+
+    fn follow_fixture(path: &[[f32; 3]], kind: Grid, name: &str) -> bool {
         let (mut w, mut room) = palm_fixture();
         assert!(room.installation().get("palm_station").is_none());
         w.set_combat_allowed(false);
@@ -370,7 +414,7 @@ mod tests {
         room.swap(&mut w, &keys).unwrap();
         let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
         let h = w.spawn_vehicle_at_site("pilot".into(), "brz", "red", config, None, Some(grid)).unwrap();
-        assert!(follow(w, room, h, path, kind, name));
+        follow(w, room, h, path, kind, name)
     }
 
     #[test]
@@ -398,6 +442,7 @@ mod tests {
         drive_avenue(true, "avenue-west");
         fork::regional_palm_fork_beach_drive();
         fork::regional_palm_fork_strand_drive();
+        turns::regional_palm_installed_turns();
     }
 
     #[test]

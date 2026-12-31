@@ -92,11 +92,20 @@ test("Crossing, Saturn and surrounding Palm streams retain road geometry through
     try {
       const plants = plantPlacements(layers);
       assert.ok(plants.length > 0, build.name);
+      // Signal batches already select the visible lenses in a static view.
+      // Plant swaps must preserve their selection as well as unindexed roads.
+      const fixed = new Map(layers.filter(({geometry}) => geometry.index)
+        .map(({geometry}) => [geometry, geometry.index.array.slice()]));
       hidePlantProxies(layers, new Set(plants));
-      assert.ok(layers.some(({geometry}) => geometry.index));
+      assert.ok(layers.some(({geometry}) => geometry.index && !fixed.has(geometry)));
       assert.ok(layers.some(({geometry}) => !geometry.index));
       hidePlantProxies(layers, new Set());
       for (const {geometry} of layers) {
+        if (fixed.has(geometry)) {
+          assert.deepEqual(geometry.index.array, fixed.get(geometry));
+          assert.equal(geometry.drawRange.count, Infinity);
+          continue;
+        }
         if (!geometry.index) continue;
         assert.equal(geometry.drawRange.count, geometry.attributes.position.count);
         assert.ok(geometry.index.array.every((value, i) => value === i));

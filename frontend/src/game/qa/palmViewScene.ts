@@ -7,6 +7,7 @@ import {
 } from "three";
 import { bayColors, bayEmission } from "../../world/bayColors";
 import { detailPalmMaterials } from "../../world/palmMaterials";
+import { createPalmSignalCycle } from "../../world/palmSignalCycle";
 import { createPalmStreetlights } from "../../world/palmStreetlights";
 import { createPalmSigns } from "../../world/palmSigns";
 import { createPalmVegetation } from "../../world/palmVegetation";
@@ -129,6 +130,7 @@ export async function openPalmView(
   if (typeof world !== "number" || !Number.isSafeInteger(world) || typeof revision !== "string")
     throw new Error("Missing road view installation.");
   const loaded = new Set<string>();
+  const signals = createPalmSignalCycle(signal);
   const lamps = createPalmStreetlights(scene, signal);
   const signs = createPalmSigns(scene, signal, () => onDirty(signs.summary()));
   const fleet = createStationFleet(scene, signal);
@@ -138,6 +140,7 @@ export async function openPalmView(
     if (key === "palm-station") fleet.replace(key, layers.length ? stationCars : []);
     planting.replace(key, layers);
     lamps.replace(key, layers);
+    signals.replace(key, layers);
     signs.replace(key, layers);
     if (layers.length) loaded.add(key);
     else loaded.delete(key);
@@ -158,12 +161,17 @@ export async function openPalmView(
   }, { once: true });
   function sync() {
     if (signal.aborted) return;
-    let changed = false;
+    // Review cameras have no simulation clock while stopped. Keep the
+    // same timing and offsets across tabs, including after suspension.
+    // Let the normal idle redraw pick up color changes, without waking
+    // a full animation burst for every distant junction.
+    signals.tick(Date.now()/1000);
+    let changed=false;
     const wanted = new Set<BufferGeometry>();
     for (const layers of view.layers()) for (const { geometry, layer } of layers) {
       wanted.add(geometry);
       if (meshes.has(geometry)) continue;
-      const mesh = new Mesh(geometry, materials[layer - 1]);
+      const mesh = new Mesh(geometry, signals.materialFor(geometry) ?? materials[layer - 1]);
       mesh.receiveShadow = layer === 2 || layer === 1;
       scene.add(mesh);
       meshes.set(geometry, mesh);
