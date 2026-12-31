@@ -1,0 +1,84 @@
+# Vehicle menu flow
+
+The garage is a station in the current world. Enter with the main or requested vehicle if it is available. One category header owns the catalog. Concepts, when available, opens its own gallery. The station keeps the character editor separate.
+
+<!-- vehicle-flow:start -->
+~~~mermaid
+flowchart TD
+  Garage["Garage access"] --> Tabs["All · Road · Utility · Law · Air · Water"]
+  Tabs --> Results{"Matching vehicles?"}
+  Results -->|No| Empty["Clear filters or change category"]
+  Empty --> Tabs
+  Results -->|Yes| Cards["Vehicle cards"]
+  Cards -->|Favorites or page| Results
+  Cards --> Refine["Refine"]
+  Refine -->|Search or choose a picture| Results
+  Cards -->|Focus or tap| Preview["Preview selected vehicle"]
+  Preview -->|Customize| Studio["Available parts and builds"]
+  Studio -->|Back| Cards
+  Preview --> Actions["Actions"]
+  Actions -->|Back| Preview
+  Actions -->|Inspect 3D| Inspect["Inspection"]
+  Inspect -->|Back| Cards
+  Actions -->|Place in bay| Display["Garage display"]
+  Actions -->|Drive Out| Check{"Saves and world admission valid?"}
+  Check -->|No| Preview
+  Check -->|Yes| World["Enter current world"]
+~~~
+
+The lower focus cycle is **catalog → actions → zoom → tools**. It wraps and skips unavailable controls.
+
+| Header | Possible Refine tiles |
+| --- | --- |
+| All | Class, Collection, Access |
+| Road | Class, Make, Collection, Access |
+| Utility | Class, Collection, Access |
+| Law | Class, Collection, Access |
+| Air | Class, Size, Collection, Access |
+| Water | Class, Size, Collection, Access |
+
+| Action | Effect |
+| --- | --- |
+| Inspect 3D | Opens inspection. Back restores the catalog. |
+| Favorite | Toggles this exact vehicle in Favorites. |
+| Place in bay | Places or returns the display vehicle. Remains in the garage. |
+| Fit nitrous | Toggles a compatible trial loadout. |
+| Stand up | Toggles the bus passenger posture. |
+| Retry 3D | Retries the selected model after loading fails. |
+| Reset view | Resets the inspection camera. |
+| Open in Garage | Opens the garage from a review link. The garage checks ownership. |
+| Drive Out | Requests admission to the active world for this vehicle. |
+<!-- vehicle-flow:end -->
+
+## Navigation rules
+
+| Intent | Controller | Keyboard | Touch |
+| --- | --- | --- | --- |
+| Change the top category or studio tab | LB / RB | Q / E | Tap the top tab |
+| Cycle available groups below it | LT / RT | 1 / 3 | Tap the visible group |
+| Preview | D-pad to card | Arrows to card | Tap a different card |
+| Follow the focused choice | A | Enter | Tap once |
+| Go back one layer | B | Escape | Back arrow |
+| Change main vehicle when available | Hold X | Hold X | Hold Set main |
+
+Triggers move focus only. Remember usable controls, skip hidden groups and never auto-confirm. In the studio the lower cycle belongs to the active editor. Back first restores hidden controls, then leaves the innermost layer. Return focus to the opener or current tile. Show the hardware hints only for the active input.
+
+## Audit and ownership
+
+| Previous failure | Owner and rule |
+| --- | --- |
+| Law showed a road coupe | VehicleBrowser reconciles against the visible page after category, filter, favorite, page or viewport changes. Keep the selection if present, otherwise preview the first match. Empty results have no vehicle actions. |
+| A second category selector competed with the header | Workshop categories appear once. Refine replaces the cards. Search within the category, combine picture filters, clear one filter or reset them. Hide choices with only one possible value. Favorites narrows the same list. Swap changes the catalog side in landscape. Local model import is a development tool. |
+| Five actions competed with the footer | The preview has a primary Customize or Inspect action and an Actions button. The actions panel replaces the cards, opens on Back and presents only applicable commands. Keep alternate builds under Body kits. |
+| Horizontal zoom covered the title | Use the shared vertical zoom, drag track and percent reset. Reserve the side nearest the catalog. |
+| Browsing risked applying changes | A preview never buys, equips, changes the main vehicle, moves a physical car or leaves the garage. Keep edits in the existing save and approval flow. A favorite, saved look or build never grants ownership. |
+
+## Open world
+
+Use the server garage list for players and preserve authorized full-garage access. Check the exact model, character, connection and destination again after saves flush. Place in bay is a display action. Only Drive Out requests entry from this panel. A regional assignment prevents falling back to a separate marina. Leave unsupported vehicles in preview. Reuse the normal garage departure and fleet admission handlers. Keep direction, camera, tab and Back input inside the active menu.
+
+## Changing this flow
+
+1. Identify the parent, Back destination, input mapping, access rule and side effects. Reuse an existing route for an equivalent option. Review new routes against [Menu design](MENU_DESIGN.md).
+2. Update [the menu registry](../frontend/src/game/heroes/vehicleMenuFlow.ts), the single owning component and its behavioral test together. From frontend run **node scripts/vehicle-menu-flow.mjs --write**. Review the chart and tables with the change.
+3. Run **node scripts/vehicle-menu-flow.mjs** and the vehicle navigation tests. The garage checks reject duplicate route labels, missing action outcomes and a stale generated section. Review portrait, landscape, controller and desktop captures before merging. Verify the station round trip and the return from an unsupported departure.
