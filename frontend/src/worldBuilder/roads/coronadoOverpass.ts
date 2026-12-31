@@ -164,8 +164,10 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
     const base=(v:number,u:number)=>p(7553+.87*(v-centre)+u,3.88,v);
     quad(5,base(z,-58),base(z+14,-58),base(z+14,26),base(z,26));
   }
-  // Tie the inside of the loop into the bridge embankment.
-  quad(5,p(7412,grade-.06,centre-14),p(7470,7.4,15460),p(7470,8.35,15465),p(7412,grade-.06,15461));
+  // Run the bank under the narrowed curb up to the actual pavement edge.
+  // Keep its outside toe on the existing loop, below the bridge approach.
+  const bankEnd=centre-coronadoProfile(deck.start).edge(-1);
+  quad(5,p(7412,grade-.06,centre-14),p(deck.start,7.4,15460),p(deck.start,8.35,bankEnd),p(7412,grade-.06,15461));
   const guide=(x:number,d:number)=>{
     if(x<approach.at(-1)![0]) {
       const [,z,y]=samplePalm(approach,x);

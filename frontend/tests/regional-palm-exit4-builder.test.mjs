@@ -130,6 +130,10 @@ test("Only the eastbound sidewalk crosses I-5 and both north landings meet the c
     if(i)assert.deepEqual([a,c],[curbs[i-1][1],curbs[i-1][3]]);
     near(a[2]-c[2],i===0?2.1:.4);
     near(b[2]-d[2],i===curbs.length-1?2.1:.4);
+    if(b[0]<=7470)for(let x=a[0];x<=b[0];x+=.5){
+      const bank=c[2]+(d[2]-c[2])*(x-a[0])/(b[0]-a[0])-.05;
+      assert.ok(Number.isFinite(elevation(plan.soil,x,bank)),"gap beside the curb at "+x);
+    }
     if(a[0]<7470 || b[0]>7600)continue;
     const x=(a[0]+b[0])/2,edge=(a[2]+b[2])/2;
     const south=walks.find(([l,r])=>l[0]===a[0] && r[0]===b[0] && l[2]>mid);
