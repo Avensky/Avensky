@@ -1,3 +1,4 @@
+import { pavilionFrame, pavilionPiers } from "../worldBuilder/roads/trolleyBenches.ts";
 import type { avenueBrush } from "./palmAvenue.ts";
 import { stationLayers } from "./bayColors.ts";
 
@@ -28,7 +29,7 @@ export function stationPavilion(g:Brush,x:number,y:number,z:number,yaw:number) {
 
   // The butterfly roof curls up at the ends. Each pair of louvres spans
   // the same two sampled ribs as its fascia, including at the round tips.
-  const half=5.74, n=34;
+  const {half,n,bays}=pavilionFrame;
   function rib(u:number) {
     const t=u/half, wave=Math.sin(t*Math.PI);
     const z0=.12*wave, height=3.08+.52*t*t-.13*wave;
@@ -77,7 +78,7 @@ export function stationPavilion(g:Brush,x:number,y:number,z:number,yaw:number) {
   }
 
   // Tapered wishbones rise to the centres of three louvre pairs.
-  const bays=[2,13,25], piers=bays.map(i=>half*(2*(i+.5)/n-1));
+  const piers=pavilionPiers();
   for(const [k,u] of piers.entries()) {
     box(dark,u,0,0,.49,.16,.59);
     join(silver,section(u,.16,0,.26,.32),section(u,2.3,0,.32,.47));

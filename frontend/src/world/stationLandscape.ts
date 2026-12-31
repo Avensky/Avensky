@@ -1,3 +1,5 @@
+import { forecourtBenches } from "../worldBuilder/roads/trolleyBenches.ts";
+import { parkBenchParts } from "../worldBuilder/props/parkBench.ts";
 import { stationPavilion } from "./stationPavilion.ts";
 import type { avenueBrush } from "./palmAvenue.ts";
 import { gardenBrush } from "./palmGarden.ts";
@@ -82,6 +84,11 @@ export function stationLandscape(g:Brush,rail:Rail,lot:Lot) {
   // Paved forecourt with a clear line between the bus stop and
   // the main pavilion. Keep the cycle stands outside its roof line.
   const {level}=lot.plaza,mid=lot.pavilions[0].x;
+  // Instance the catalog bench in the existing steel and timber batches.
+  for(const {position:[x,y,z],size:[w,h,d]} of forecourtBenches(lot.pavilions[0])) {
+    for(const [[u,v,q],[a,b,c],paint] of parkBenchParts())
+      g.box(paint==="#364956"?8:13,x+u*w,y+(v-b/2)*h,z+q*d,a*w,b*h,c*d);
+  }
   const line=z-35.4;
   for(const d of [-1,1]) for(let i=0;i<6;i++) {
     const u=mid+d*(4.7+i*1.18);

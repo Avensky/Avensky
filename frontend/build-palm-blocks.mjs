@@ -10,15 +10,17 @@ import { buildPalmRainbow } from "./src/worldBuilder/roads/palmRainbow.ts";
 import { buildPalmWalks } from "./src/worldBuilder/roads/palmWalks.ts";
 import { buildPalmStreets } from "./src/worldBuilder/roads/palmStreets.ts";
 import { buildPalmExit4 } from "./src/worldBuilder/roads/palmExit4.ts";
-import { buildPalmStation } from "./src/worldBuilder/roads/palmStation.ts";
+import { buildTrolleyStop } from "./src/worldBuilder/roads/trolleyStop.ts";
 import { buildPalmWest } from "./src/worldBuilder/roads/palmWest.ts";
 import crossing from "../avenlab-server/src/world/palmCrossing.json" with {type:"json"};
 import loop from "../avenlab-server/src/world/palmLoop.json" with {type:"json"};
 
 const arg=process.argv[2]??"--check";
-// Read a single editor recipe or a list. Export reusable pieces and
-// traffic paths in block-local coordinates, never another playable map.
-if(arg==="--stream-grid") {
+// --trolley [recipe.json] prints one station block in the shared world.
+if(arg==="--trolley") {
+  const recipe=process.argv[3]?JSON.parse(await readFile(process.argv[3],"utf8")):{};
+  console.log(JSON.stringify(buildTrolleyStop(recipe)));
+} else if(arg==="--stream-grid") {
   const {measureStreetBlocks}=await import("./scripts/measure-street-blocks.mjs");
   console.log(JSON.stringify(measureStreetBlocks()));
 } else if(arg==="--grid") {
@@ -55,6 +57,7 @@ if(arg==="--stream-grid") {
     console.log(index+1,name,spaces,"parking spaces",lanes.length,"directed lane segments");
   }
 } else {
+  const {buildPalmStation}=await import("./src/worldBuilder/roads/palmStation.ts");
   const check=arg==="--check" || arg==="--palm-lanes";
   const folder=check?fileURLToPath(new URL("../avenlab-server/src/world/",import.meta.url)):resolve(arg);
   const west=buildPalmWest(crossing.stations[0]);
@@ -62,6 +65,7 @@ if(arg==="--stream-grid") {
   const {paint,lamps,arrowGroups,...palmExit4}=buildPalmExit4(crossing,streets);
   const blocks={
     palmStation:buildPalmStation(crossing),
+    palmBenches:buildTrolleyStop().benches,
     palmStreets:streets,
     palmExit4,
     palmExit4Paint:{paint,lamps,arrowGroups},

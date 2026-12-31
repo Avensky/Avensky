@@ -368,7 +368,15 @@ entrance past the diagonal rank, around the planted row ends and back
 along the platform. The central path connects to the promenade at two
 flush crossings. Check [the arrival court](https://staging.avensky.com/?ib-loop-check#palm-palmcourt)
 between the bus stop and cycle racks. Three solar shelters provide timber
-seating and double-sided pay stations. These are visual fixtures only.
+seating and double-sided pay stations. Fare screens remain decorative.
+On foot, approach a free seat from the front and stop. Press F, controller
+Y or the on-screen Sit action. Use the same control to stand. The server
+checks support and reserves one slot per walker. Palm has 48 platform
+seats, 36 pavilion seats and four on the two Park Bench props by the racks.
+The installed props share the catalog's batched geometry. To reuse one,
+pass its layout object to `catalogBenchSeats`, include those stable IDs in
+the installed seat registry on both sides, and verify clearance on the
+destination floor. Only Park Bench (stage-prop-166) has a calibrated fit.
 
 The generated layout fits 230 bays, including 201 fixed cars and 29 open
 spaces. Cars use shared civilian exteriors with 16 finishes and compact
@@ -376,6 +384,23 @@ collision boxes. The private drive checks the westbound right turn and
 first aisle in a stock BRZ. Use the native bay test for parked car clearance
 and the frontend parking test for the perimeter and cross aisles.
 Parking is static and has no reservations.
+
+In World Builder, open **Real streets → Trolley stops & parking**. Adjust
+the lot, fill and placement, then generate the plan. **Export stop** saves
+geometry and poses. **Save recipe** saves only the parameters for the CLI.
+
+Run `node frontend/build-palm-blocks.mjs --trolley > stop.json` for the
+Palm Avenue v1 kit. Add a recipe path after `--trolley` to override defaults,
+for example `{"preset":"palm-avenue-v1","name":"Cypress","origin":[20,4,7],"yaw":0,"parking":"compact","occupancy":0.9,"seed":42}`.
+The origin marks the track centre at the street crossing in world metres.
+Yaw rotates around +Y in radians from a track heading of −Z. Choose
+`full` (230 bays), `compact` (113) or `none` (platforms only). Omit
+`occupancy` for Palm’s fill pattern or set a fraction from 0 to 1.
+Use the exported tracks, surfaces, parking poses, catalog props and seat
+anchors to author a stop. Pass the saved `recipe` to `buildTrolleyStop` to
+rebuild it. Export leaves the live world untouched. Fit local roads and
+signals separately. Run `node frontend/build-palm-blocks.mjs --check` to
+verify the installed Palm geometry and bench anchors.
 
 Check [both platforms](https://staging.avensky.com/?ib-loop-check#palm-platforms)
 and [canopy lighting](https://staging.avensky.com/?ib-loop-check#palm-palmlights).
