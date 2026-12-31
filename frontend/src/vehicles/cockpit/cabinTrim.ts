@@ -6,6 +6,7 @@ import {mirrorParts} from './mirrorParts.ts';
 import {splitVehicleAssembly,splitGarageSteering} from '../../game/preview/splitGarageSteering.ts';
 import type {VehicleModelId} from '../tools/vehicleModelPaths';
 
+import {isElectraGlide} from "../electraFleet.ts";
 import {cabinPanes, paneMount, type MirrorSide as Side} from "./cabinPanes.ts";
 import {fitVehicleMirrors} from "../tools/vehicleMirrors.ts";
 const degree = Math.PI / 180;
@@ -24,9 +25,16 @@ function glassTrim(root:Object3D, mesh:Mesh, model:string, budget:object, rearZ:
   const mount=paneMount(mesh,root);
   if(!mount) return;
   const {anchor,bind}=mount;
-  const local=root.matrixWorld.clone().invert().multiply(anchor.matrixWorld);
+  // Both Electra panes are rigid children of the raked steering mount.
+  // Measure and render in that frame, even if the driver looks in mid-turn.
+  const handlebar=trial && isElectraGlide(model) && mesh.parent.name==="STEER";
+  const frame=handlebar ? mesh.parent : root;
+  const local=frame.matrixWorld.clone().invert().multiply(anchor.matrixWorld);
   if(bind) local.multiply(bind);
-  const panes=cabinPanes(mesh,local,dedicated);
+  // The narrower fixed fairing on the ZX-6R also places both panes inside
+  // the usual car-sized center band. Its glass stays on the body.
+  const narrow=handlebar || model==="review-kawasaki-ninja-zx-6r";
+  const panes=cabinPanes(mesh,local,dedicated,narrow ? .23 : undefined);
   if (!panes) return;
   for (const key of claimed) panes.delete(key);
   if (!panes.size) return;
@@ -46,7 +54,7 @@ function glassTrim(root:Object3D, mesh:Mesh, model:string, budget:object, rearZ:
     const face=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(points,3));
     const source=new Mesh(face,mesh.material);
     source.visible=false;
-    root.add(source);
+    frame.add(source);
     const center=side==='center';
     const camera=new PerspectiveCamera(center?24:34,center?3.2:4/3,.025,150);
     camera.position.copy(pivot);
@@ -67,7 +75,7 @@ function glassTrim(root:Object3D, mesh:Mesh, model:string, budget:object, rearZ:
         camera.updateProjectionMatrix();
       }
     }
-    root.add(camera);
+    frame.add(camera);
     surface.mirror.name='driver-'+side+'-mirror-display';
     // Right-hand panes can be exported with reversed winding.
     surface.mirror.material.side=DoubleSide;
@@ -86,7 +94,7 @@ function glassTrim(root:Object3D, mesh:Mesh, model:string, budget:object, rearZ:
       while (node && node!==root && node.visible) node=node.parent;
       // A detached door must not leave a floating image on the car.
       anchor.updateWorldMatrix(true,false);
-      currentLocal.copy(root.matrixWorld).invert().multiply(anchor.matrixWorld);
+      currentLocal.copy(frame.matrixWorld).invert().multiply(anchor.matrixWorld);
       if(bind) {
         currentLocal.multiply(bind);
         if(node===root) {

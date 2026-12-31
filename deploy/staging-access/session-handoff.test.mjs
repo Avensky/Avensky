@@ -49,7 +49,7 @@ function waitForSocket(socket, type, phase, milliseconds, accepts = () => true) 
   });
 }
 
-test("the newest successful device sign-in immediately takes over the real game", {
+test("device sign-in and explicit same-session tab handoff preserve one active player", {
   skip: !binary && "Set AVENSKY_TEST_GAME_BIN to a built staging-capable game server",
   timeout: 30_000,
 }, async () => {
@@ -87,26 +87,41 @@ test("the newest successful device sign-in immediately takes over the real game"
       method: "POST", headers: { origin, cookie }, body: new URLSearchParams(fields), redirect: "manual",
     });
     const verify = cookie => fetch(gateUrl, { headers: { origin, cookie } });
-    async function connect(cookie, observe) {
-      // Forward exactly the admission headers that the reverse proxy receives.
+    async function connect(cookie, observe, query = "") {
+      // The auth subrequest always targets /socket. Caddy keeps the browser's
+      // query on the game upgrade and forwards only the verified grant headers.
       const admission = await verify(cookie);
       assert.equal(admission.status, 204);
+      assert.equal(admission.headers.has("set-cookie"), false);
       const headers = { Origin: origin };
       for (const [key, value] of admission.headers)
         if (key.startsWith("x-avensky-alpha-")) headers[key] = value;
-      const socket = new WebSocket(`ws://127.0.0.1:${port}/ws/`, { headers });
+      const socket = new WebSocket(`ws://127.0.0.1:${port}/ws/${query}`, { headers });
+      assert.equal(new URL(socket.url).search, query);
       sockets.push(socket);
       const event = await observe(socket);
       return { socket, event };
     }
-    async function connectProfile(cookie, phase, profile) {
+    async function connectProfile(cookie, phase, profile, query = "", characterId) {
       const { socket } = await connect(cookie, socket => waitForSocket(socket, "message", phase, 4000, event => {
         const message = JSON.parse(event.data);
         if (message.type !== "social_state") return false;
         assert.equal(message.data.profile.id, profile);
+        if (characterId) assert.equal(message.data.profile.active_character_id, characterId);
         return true;
-      }));
+      }), query);
       return socket;
+    }
+    async function command(socket, action, fields = {}) {
+      const request_id = "handoff-" + action;
+      const response = waitForSocket(socket, "message", action, 5000, event => {
+        const data = JSON.parse(event.data);
+        return data.type === "social_result" && data.request_id === request_id;
+      });
+      socket.send(JSON.stringify({ type: "social_request", action, request_id, ...fields }));
+      const reply = JSON.parse((await response).data);
+      assert.equal(reply.ok, true, reply.message);
+      return reply.data;
     }
     const { code } = accounts.issueInvite(email);
     const enrolled = await post("/__alpha/enroll", { email, password, invite: code });
@@ -129,15 +144,31 @@ test("the newest successful device sign-in immediately takes over the real game"
     assert.equal(closedA.code, 4001);
     assert.equal((await verify(cookieA)).status, 401);
     const deviceB = await connectProfile(cookieB, "Replacement device B profile", profile);
+    const created = await command(deviceB, "character_create", { name: "Handoff", style: "street", body: "male" });
+    const character = created.profile.active_character_id;
+    assert.ok(character);
     const { event: duplicate } = await connect(cookieB, socket => waitForSocket(socket, "close", "Duplicate tab close", 4000));
     assert.equal(duplicate.code, 4002);
     assert.equal((await post("/__alpha/sign-out", {}, cookieA)).status, 403);
     assert.equal((await verify(cookieB)).status, 204);
     assert.equal(deviceB.readyState, WebSocket.OPEN);
 
+    // Reconnect transfers just this socket. No login, logout, or replacement cookie.
+    const [previousTab, winner] = await Promise.all([
+      waitForSocket(deviceB, "close", "Previous tab yields to Reconnect", 5000),
+      connectProfile(cookieB, "Reconnect in second tab", profile, "?takeover=1", character),
+    ]);
+    assert.equal(previousTab.code, 4002);
+    assert.equal((await verify(cookieB)).status, 204);
+    const { event: retry } = await connect(cookieB, socket =>
+      waitForSocket(socket, "close", "Ordinary retry after tab transfer", 4000));
+    assert.equal(retry.code, 4002, "a background reconnect cannot take back the player");
+    const garage = await command(winner, "garage_layout_get");
+    assert.equal(garage.owner, profile, "the winning tab still controls the original player's garage");
+
     // Switching back from another unattended device requires only a valid
     // new sign-in, and does not revive stale grants or change the profile.
-    const displacedB = waitForSocket(deviceB, "close", "Displaced device B close", 5000);
+    const displacedB = waitForSocket(winner, "close", "Displaced device B close", 5000);
     const [closedB, signedBack] = await Promise.all([displacedB, post("/sign-in", { email, password })]);
     assert.equal(closedB.code, 4001);
     assert.equal(signedBack.status, 303);
@@ -146,7 +177,7 @@ test("the newest successful device sign-in immediately takes over the real game"
     assert.equal((await verify(cookieB)).status, 401);
     assert.equal((await post("/__alpha/sign-out", {}, cookieB)).status, 403);
     assert.equal((await verify(cookieC)).status, 204);
-    await connectProfile(cookieC, "Returning device C profile", profile);
+    await connectProfile(cookieC, "Returning device C profile", profile, "", character);
   } finally {
     for (const socket of sockets) socket.close();
     for (const server of [portal, gate]) {

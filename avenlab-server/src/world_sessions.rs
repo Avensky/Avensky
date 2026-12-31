@@ -151,8 +151,14 @@ impl WorldRuntime {
             if let Some(hub) = &mut self.hub { hub.input(id, input, self.game.tick); }
         }
     }
-    pub fn hub_interact(&mut self, id: &str, world: usize, target: Option<&str>) -> Result<bool, &'static str> {
-        if world != self.game.room_id || !self.game.clients.contains_key(id) { return Err("Join the staging hub first."); }
+    fn authorize_hub_target(&self, id: &str, target: Option<&str>) -> Result<(), &'static str> {
+        // Standing changes no vehicle or room. Never strand a seated player
+        // because another player started an event or the parked car moved.
+        if target == Some("bench:stand") { return Ok(()); }
+        if target.is_some_and(|t| t.starts_with("bench:"))
+            && (self.round.is_some() || !self.mixed_live.as_ref().is_some_and(|live| live.walkable())) {
+            return Err("These benches are available at Palm Avenue station.");
+        }
         if self.game.kayak_bows.values().any(|bow| bow == id) { return Err("Leave the kayak bow seat first."); }
         if self.transport_loaded(id) { return Err("Unload the transported car before changing seats."); }
         if self.rideshare_busy(id) { return Err("Finish or cancel your fare before leaving the driver seat."); }
@@ -162,18 +168,25 @@ impl WorldRuntime {
             || self.hub.as_ref().and_then(|h|h.visit.as_ref()).is_some_and(|v|v.driver == id && v.started.is_some())) {
             return Err("Finish the current ride, event or delivery first.");
         }
-        let hub = self.hub.as_mut().ok_or("Walking is available in the staging Open World.")?;
-        let entity = self.game.entities.get_mut(id).ok_or("Spawn your road car first.")?;
+        let entity = self.game.entities.get(id).ok_or("Spawn your road car first.")?;
         if !entity.vehicle_id.as_deref().is_some_and(|model| match &self.mixed_live {
             Some(live) => live.walkable() && crate::hub::travel::WALKING_MODELS.contains(&model),
             None => crate::hub::supports_vehicle(model),
         }) {
             return Err("Choose a supported road car in the garage before getting out.");
         }
-        hub.interact_with_readiness(id, target, entity.vehicle_id.as_deref().unwrap(), self.game.tick, &mut self.physics,
+        Ok(())
+    }
+    pub fn hub_interact(&mut self, id: &str, world: usize, target: Option<&str>) -> Result<bool, &'static str> {
+        if world != self.game.room_id || !self.game.clients.contains_key(id) { return Err("Join the staging hub first."); }
+        self.authorize_hub_target(id, target)?;
+        let hub = self.hub.as_mut().ok_or("Walking is available in the staging Open World.")?;
+        let entity = self.game.entities.get_mut(id);
+        let model = entity.as_deref().and_then(|e| e.vehicle_id.as_deref()).unwrap_or_default();
+        hub.interact_with_readiness(id, target, model, self.game.tick, &mut self.physics,
             |from, to, radius| self.mixed_live.as_ref().is_none_or(|live| live.walker_ready(to))
                 && self.regional.permits_walker(id, from, to, radius))?;
-        entity.last_packet = None;
+        if let Some(entity) = entity { entity.last_packet = None; }
         if hub.walking(id) && let Some(vehicle) = self.physics.vehicles.get_mut(id) { vehicle.rideshare = None; }
         if let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id)) {
             self.game.hub_frame = Some(frame.into());
@@ -629,6 +642,17 @@ impl WorldRuntime {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn palm_bench_requires_the_installed_walking_room() {
+        let mut room = WorldRuntime::new(7, "road_precision").unwrap();
+        room.enable_hub();
+        let (slot, feet, _) = crate::hub::Hub::test_bench_slots().next().unwrap();
+        room.place_test_walker("a", feet, true);
+        assert_eq!(room.authorize_hub_target("a", Some(&format!("bench:{slot}"))),
+            Err("These benches are available at Palm Avenue station."));
+        assert!(room.hub_interact("a", 8, Some("bench:stand")).is_err());
+    }
 
     #[test]
     fn hub_characters_follow_walkers_equips_join_resume_and_last_leave() {

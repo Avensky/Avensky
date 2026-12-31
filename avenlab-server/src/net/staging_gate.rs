@@ -32,6 +32,7 @@ pub enum Admission {
         expires: u64,
         issued: u64,
         session: Option<String>,
+        takeover: bool,
     },
 }
 
@@ -121,6 +122,9 @@ impl StagingGate {
             expires,
             issued,
             session: session.map(str::to_owned),
+            // A reconnect request is intent only. It cannot identify an owner,
+            // and legacy proofs do not establish which session sent it.
+            takeover: session.is_some() && request.uri().query() == Some("takeover=1"),
         }
     }
 }
@@ -191,8 +195,16 @@ mod tests {
         let tag = format!("{:x}", mac.finalize().into_bytes());
         assert!(
             matches!(gate.admit(&request(&profile, now, &format!("{digest}.{tag}"))),
-            Admission::Player { session: Some(value), .. } if value == digest)
+            Admission::Player { session: Some(value), takeover: false, .. } if value == digest)
         );
+        let mut reconnect = request(&profile, now, &format!("{digest}.{tag}"));
+        *reconnect.uri_mut() = "/ws/?takeover=1".parse().unwrap();
+        assert!(matches!(gate.admit(&reconnect), Admission::Player { takeover: true, .. }));
+        *reconnect.uri_mut() = "/ws/?takeover=0".parse().unwrap();
+        assert!(matches!(gate.admit(&reconnect), Admission::Player { takeover: false, .. }));
+        let mut legacy = request(&profile, now, &signed(now));
+        *legacy.uri_mut() = "/ws/?takeover=1".parse().unwrap();
+        assert!(matches!(gate.admit(&legacy), Admission::Player { takeover: false, .. }));
         for proof in [
             format!("{}.{tag}", "e".repeat(64)),
             format!("{digest}.{}", signed(now)),

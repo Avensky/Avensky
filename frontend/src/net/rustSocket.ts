@@ -450,8 +450,11 @@ function pauseEntry(issue: EntryIssue) {
 
 /** Explicit retry also releases a live transport stuck waiting for its profile. */
 export function retryEntryConnection() {
+  // Capture the reason before teardown resets social state. This intent belongs
+  // to one user gesture, never to a background retry or a later tab load.
+  const takeOver = useSocialStore.getState().entryIssue?.kind === "other-tab";
   disconnectRustServer();
-  connectRustServer();
+  openRustConnection(takeOver);
 }
 
 function finiteTuple(value: unknown, length: number): boolean {
@@ -503,6 +506,10 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
 }
 
 export function connectRustServer(): WebSocket {
+  return openRustConnection(false);
+}
+
+function openRustConnection(takeOver: boolean): WebSocket {
   reconnectEnabled = true;
   if (
     socket &&
@@ -516,7 +523,7 @@ export function connectRustServer(): WebSocket {
   const decoder = new SnapshotDecoder();
   const url = getRustWsUrl();
   const usesStagingPortal = url === STAGING_PORTAL_SOCKET && window.location.origin === STAGING_PORTAL_ORIGIN;
-  const connection = new WebSocket(url);
+  const connection = new WebSocket(usesStagingPortal && takeOver ? url + "?takeover=1" : url);
   socket = connection;
   let pendingResult: unknown;
   // Old callbacks cannot clear or close the replacement session.

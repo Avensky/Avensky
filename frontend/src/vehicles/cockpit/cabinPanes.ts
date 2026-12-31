@@ -29,7 +29,7 @@ export function paneMount(mesh: Mesh, root: Object3D) {
 // Work in the chassis frame, after each imported model's scale and yaw.
 // A reflective chrome strip can share a draw with both side mirrors. Only
 // triangles entirely inside a registered glass mask are camera surfaces.
-export function cabinPanes(mesh: Mesh, local: Matrix4, dedicated = false) {
+export function cabinPanes(mesh: Mesh, local: Matrix4, dedicated = false, centerRadius = .45) {
   if (Array.isArray(mesh.material) || !mesh.material.visible) return;
   const { mirrorFace, mirrorMask, mirrorVertices } = mesh.material.userData;
   const { attributes, index, drawRange } = mesh.geometry;
@@ -46,7 +46,7 @@ export function cabinPanes(mesh: Mesh, local: Matrix4, dedicated = false) {
   const vertex = (i: number) => index ? index.getX(i) : i;
   const side = (i: number): MirrorSide => {
     point.fromBufferAttribute(pos, i).applyMatrix4(local);
-    return Math.abs(point.x) < .45 ? "center" : point.x > 0 ? "left" : "right";
+    return Math.abs(point.x) < centerRadius ? "center" : point.x > 0 ? "left" : "right";
   };
   const end = Math.min(index?.count ?? pos.count, drawRange.start + drawRange.count);
   for (let i=drawRange.start; i+2<end; i+=3) {

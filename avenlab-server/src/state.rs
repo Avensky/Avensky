@@ -845,7 +845,10 @@ mod tests {
     fn emergency_signals_are_authoritative_and_visible_row_scoped() {
         use crate::emergency_vehicle::{Mode, AMBULANCE_ID};
         let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
-        for id in ["a", "b"] {
+        // The tall EMS chassis needs the clear supported red spawn. Reserve
+        // it first; the ordinary BRZ can use the opposing team spawn.
+        // Snapshots are sorted by entity ID, independent of join order.
+        for id in ["b", "a"] {
             let (tx, _rx) = crate::outbox::channel();
             let (frames, _fr) = watch::channel(None);
             let (_, input) = watch::channel(None);
