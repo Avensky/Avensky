@@ -10,7 +10,7 @@ type Review = {build:Builder; grid:Grid; edits:Edits};
 const storage = "avensky.street-settings.palm-grid.v1";
 const saturn = "saturn-palm-donax";
 const confidence = {
-  photo:"Counted from aerial", mapped:"Mapped count", estimate:"Estimate", inherited:"Suggested from a nearby segment",
+  photo:"Photo reference", mapped:"Mapped count", estimate:"Estimate", inherited:"Suggested from a nearby segment",
   selected:"Your estimate", verified:"Verified in person",
 };
 
@@ -56,6 +56,9 @@ function Counts({road,save,reset}:{road:Segment; save:(v:Edits[string])=>void; r
     {road.id==="south-outer-rd" && <p>Two through lanes each way. Approaching Hollister westbound or Outer Road eastbound,
       a left pocket opens and a right lane crosses the bike markings to I-5. Three lanes reach the light.</p>}
     {road.bikes && <p>Bike lanes run along both curbs. {center && shared && "The shared center lane becomes a left-turn pocket at each approach."}</p>}
+    {road.queue && <p>At Palm, Saturn has {road.queue.forward} southbound and {road.queue.backward} northbound lanes.
+      The four approaching lanes are modeled as two left turns, one through and one right turn.
+      The counts below apply beyond the turn pockets.</p>}
     {road.stopLines && <p>At the fitted stop lines, Coronado has {road.stopLines.westbound} westbound
       and {road.stopLines.eastbound} eastbound lanes, each including a left turn.
       Hollister has {road.stopLines.northbound} northbound lanes and the I-5 exit has {road.stopLines.southbound} southbound lanes.

@@ -284,19 +284,20 @@ export function VehiclePreview({
   const emotePose = vehicleFit && (insideCar || fittingToCar || vehicleFit.clearance) ? vehicleFit : parkedDriverFit;
   // The fleet device is a camera/UI handoff, not a character visibility toggle.
   // Only an actual boarding or wardrobe session needs the vehicle-relative rig.
-  const [introState, setIntroState] = useState(() => ({
-    active: workshop && wardrobeOpen && fittingRoom, draft: characterDraft,
-  }));
+  const [wardrobeDeviceIntro, setWardrobeDeviceIntro] = useState(workshop && wardrobeOpen && fittingRoom);
   const wardrobeDeviceEligible = useCharacterPreviewStore(s => !s.insideCar && !s.emote && !s.playbackPaused && s.camera === "Full body");
-  const wardrobeIntro = introState.active && wardrobeOpen && fittingRoom && characterOnly && wardrobeDeviceEligible &&
-    (!introState.draft || introState.draft === characterDraft);
-  // A changed draft or explicit fitting action permanently ends this entry cue.
-  // Reconcile the stored entry state during render so cancellation cannot flash
-  // the old gesture for one commit or schedule a cascading layout-effect render.
-  if (introState.active && (!wardrobeIntro || introState.draft !== characterDraft)) {
-    setIntroState({ active: wardrobeIntro, draft: characterDraft });
+  const wardrobeIntro = wardrobeDeviceIntro && wardrobeOpen && fittingRoom && characterOnly && wardrobeDeviceEligible;
+  // The intro is one-shot. Cancel before rendering a different outfit
+  // or pose, while allowing the initial character to finish loading.
+  const [introDraft, setIntroDraft] = useState(characterDraft);
+  if (wardrobeDeviceIntro) {
+    if (!wardrobeIntro || (introDraft && introDraft !== characterDraft)) {
+      setWardrobeDeviceIntro(false);
+    } else if (!introDraft && characterDraft) {
+      setIntroDraft(characterDraft);
+    }
   }
-  const finishWardrobeIntro = useCallback(() => setIntroState(previous => previous.active ? { ...previous, active: false } : previous), []);
+  const finishWardrobeIntro = useCallback(() => setWardrobeDeviceIntro(false), []);
   const deviceDriver = workshop && !wardrobeOpen && !stationActive ? garageDriver : null;
   const activeDriver = wardrobeOpen ? driver : deviceDriver ? null : garageDriver;
   const driverPose = vehicleEmotes ? emotePose : garageDriverPose;

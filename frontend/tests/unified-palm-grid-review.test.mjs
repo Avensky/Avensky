@@ -56,9 +56,13 @@ test("Palm grid carries Saturn lane suggestions south and protects local field c
     assert.ok(panel.querySelectorAll("svg circle").length===2);
     const count=()=>[input(2).value,input(3).value,panel.querySelector("input").checked];
     await choose(1,north);
+    assert.match(panel.textContent,/4 southbound and 2 northbound/);
     const before=count();
     await choose(1,first);
-    await choose(2,"2");
+    assert.match(panel.textContent,/2 southbound and 4 northbound/);
+    assert.deepEqual(count(),["2","2",false]);
+    await choose(3,"1");
+    await act(async()=>panel.querySelector("input").click());
     await press("Apply lanes");
     await choose(1,second);
     assert.deepEqual(count(),["2","1",true]);

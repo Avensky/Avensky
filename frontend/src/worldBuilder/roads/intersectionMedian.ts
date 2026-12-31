@@ -1,14 +1,16 @@
+import { curbReturn } from "./curbReturn.ts";
+
 // Local station and transverse metres. The adapter supplies both edges
 // and pavement heights so a crowned street needs no flat datum.
-export type MedianOpening = { x:number; half:number; pocket?:number; forward?:number; backward?:number };
-type Crossing = { x:number; half:number; north:number; south:number; turnBay:boolean; forwardReach?:number; backwardReach?:number };
+export type MedianOpening = { x:number; half:number; pocket?:number; forward?:number; backward?:number; taper?:number };
+type Crossing = { x:number; half:number; north:number; south:number; turnBay:boolean; forwardReach?:number; backwardReach?:number; taper?:number };
 type Flow = { forward:number; backward:number };
 export const turnTaper=13;
 // X increases eastward in a corridor's local coordinates. A left turn from
 // +X needs the north branch (-Z). Never infer a U-turn from a missing arm.
 export function fitTurnPockets(crossings:Crossing[],flow:Flow,reach:number,clearance:number) {
   const sorted=[...crossings].sort((a,b)=>a.x-b.x);
-  return sorted.map(({x,half,north,south,turnBay},i)=>{
+  return sorted.map(({x,half,north,south,turnBay,taper},i)=>{
     function fit(next:Crossing|undefined,exists:boolean,requested:number|undefined,opposes:boolean) {
       if(!exists)return 0;
       // Split a short block between its two approaches. Keep room for the
@@ -26,7 +28,7 @@ export function fitTurnPockets(crossings:Crossing[],flow:Flow,reach:number,clear
       !!(flow.backward && prev?.turnBay && prev.south));
     const backward=fit(next,!!(flow.backward && south && turnBay),sorted[i].backwardReach,
       !!(flow.forward && next?.turnBay && next.north));
-    return {x,half:half+clearance,forward,backward,pocket:Math.max(forward,backward)};
+    return {x,half:half+clearance,forward,backward,pocket:Math.max(forward,backward),taper};
   });
 }
 export type MedianBlock = {
@@ -35,9 +37,16 @@ export type MedianBlock = {
   limits:(x:number)=>[number,number];
   grade:(x:number,z:number)=>number;
   stations?:number[];
+  roundTip?:(x:number)=>boolean;
   riser?:number;
 };
 const smooth=(s:number)=>s<=0?0:s>=1?1:s*s*(3-2*s);
+
+// Reserve at least one car length beyond a longer, photo-fitted taper.
+export function pocketTaper(j:MedianOpening,reach:number) {
+  const taper=j.taper??turnTaper;
+  return taper>turnTaper && reach>=j.half+taper+6 ? taper : turnTaper;
+}
 
 // Open the approaching side only. Keep the opposite half as a refuge
 // until the crosswalk. Paint and raised curbs share this taper.
@@ -46,37 +55,58 @@ export function pocketFactor(openings:MedianOpening[],x:number,dir:number) {
   for(const j of openings) {
     const ahead=(j.x-x)*dir;
     const reach=(dir>0?j.forward:j.backward)??j.pocket;
-    if(reach && ahead>=0) factor=Math.max(factor,smooth((reach-ahead)/turnTaper));
+    if(reach && ahead>=0) factor=Math.max(factor,smooth((reach-ahead)/pocketTaper(j,reach)));
   }
   return factor;
 }
 
-export function intersectionMedians({from,to,openings,limits,grade,riser=.14,stations:extra=[]}:MedianBlock) {
+export function intersectionMedians({from,to,openings,limits,grade,riser=.14,stations:extra=[],roundTip}:MedianBlock) {
   if(!Number.isFinite(from+to+riser) || from>=to || riser<=0 ||
     openings.some(j=>!(j.half>0) || !Number.isFinite(j.x+j.half+(j.pocket??0)) || (j.pocket??0)<0))
     throw Error("Invalid median bounds");
   const blocked=openings.map(j=>[j.x-j.half,j.x+j.half]).sort((a,b)=>a[0]-b[0]);
   const beds:number[][][]=[];
   const round=(a:number)=>Math.round(a*10000)/10000;
+  function edges(x:number) {
+    const [left,right]=limits(x);
+    if(!Number.isFinite(left+right) || right-left<.4) throw Error("No room for a median at "+x);
+    return [left,right];
+  }
+  function row(x:number,north:number,south:number) {
+    const r=[x,grade(x,north)+riser,north,grade(x,south)+riser,south];
+    if(!r.every(Number.isFinite)) throw Error("Missing median elevation");
+    return r.map(round);
+  }
+  // Mirror the sidewalk corner profile across a narrow concrete island.
+  // A short flat joins the returns so the last collision panel has area.
+  function nose(x:number,d:number) {
+    if(!roundTip?.(x))return;
+    const [n,s]=edges(x),radius=(s-n-.15)/2;
+    if(s-n>1)return; // Keep the original elliptical end on a wide refuge.
+    const {arc}=curbReturn([0,0,0],[radius,0,0],[0,0,radius],.08,radius);
+    const rows=arc.map(([u,,v])=>{
+      const station=round(x+d*u),[l,r]=edges(station);
+      return row(station,l+v,r-v);
+    });
+    return {radius,rows:d>0?rows.reverse():rows};
+  }
   function add(a:number,b:number) {
     if(b-a<6) return;
     const end=Math.min(3.6,(b-a)/3),stations=[a,b,...extra.filter(x=>x>a && x<b)];
     for(let t=.3;t<end;t+=.3) stations.push(a+t,b-t);
     const n=Math.ceil((b-a-end*2)/3);
     for(let i=0;i<=n;i++) stations.push(a+end+(b-a-end*2)*i/n);
-    const bed:number[][]=[];
+    const first=nose(a,1),last=nose(b,-1),bed:number[][]=[];
     for(const x of [...new Set(stations.map(round))].sort((u,v)=>u-v)) {
-      const [left,right]=limits(x);
-      if(!Number.isFinite(left+right) || right-left<.4) throw Error("No room for a median at "+x);
+      const tip=x-a<b-x?first:last;
+      if(tip && Math.min(x-a,b-x)<=tip.radius+.02)continue;
+      const [left,right]=edges(x);
       const radius=Math.min(end,(right-left)*.65);
       const f=Math.max(0,1-Math.min(x-a,b-x)/radius);
-      const inset=((right-left)/2-.2)*(1-Math.sqrt(Math.max(0,1-f*f)));
-      const north=left+inset,south=right-inset;
-      const row=[x,grade(x,north)+riser,north,grade(x,south)+riser,south];
-      if(!row.every(Number.isFinite)) throw Error("Missing median elevation");
-      if(!bed.length || x-bed.at(-1)![0]>.02) bed.push(row.map(round));
+      const inset=tip?0:((right-left)/2-.2)*(1-Math.sqrt(Math.max(0,1-f*f)));
+      if(!bed.length || x-bed.at(-1)![0]>.02) bed.push(row(x,left+inset,right-inset));
     }
-    beds.push(bed);
+    beds.push([...(first?.rows??[]),...bed,...(last?.rows??[])]);
   }
   let cursor=from;
   for(const [lo,hi] of blocked) {

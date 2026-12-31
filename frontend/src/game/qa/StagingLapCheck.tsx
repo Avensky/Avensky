@@ -126,8 +126,12 @@ function RoomDetails({ room }: { room: StagingRoomStatus }) {
   </div>;
 }
 
+function signalPreview() {
+  return ["#palm-signals","#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south"].includes(location.hash) ? location.hash : "";
+}
+
 export default function StagingLapCheck() {
-  const [preview,setPreview]=useState(() => location.hash === "#palm-signals");
+  const [preview,setPreview]=useState(signalPreview);
   const [failedSave, setFailedSave] = useState(false);
   const [guide, setGuide] = useState<File | null>(null);
   const [error, setError] = useState("");
@@ -175,7 +179,9 @@ export default function StagingLapCheck() {
   }
   const openLink = useEffectEvent(() => {
     if (owner.current) return;
-    setPreview(location.hash === "#palm-signals");
+    const local=signalPreview();
+    setPreview(local);
+    if(local)return;
     const view = palmViews.find(key => location.hash === "#palm-"+key);
     if (view) void inspectView(view);
   });
@@ -260,7 +266,7 @@ export default function StagingLapCheck() {
   }
 
   if (preview) return <Suspense fallback={<p role="status">Loading Palm Avenue…</p>}>
-    <PalmSignalCheck/>
+    <PalmSignalCheck key={preview}/>
   </Suspense>;
   const reviewed = progress?.checkpoints.palmAvenue ?? progress?.checkpoints.palmFlyover ?? progress?.checkpoints.palmNorth ?? progress?.checkpoints.exit5a;
   const previous = history.filter(report => report.startedAt !== progress?.startedAt);

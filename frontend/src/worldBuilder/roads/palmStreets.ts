@@ -1,11 +1,13 @@
 // 1:1 working alignment in the installed coastal frame. Z increases south.
 // Each cross street owns its complete intersection and joins its neighbors
 // at flat lips. Vertical and horizontal pavement never stack at a stop line.
+import { elevation } from "../../world/palmNorthGarden.ts";
 import { samplePalm } from "../../world/palmAvenue.ts";
 
 import trace from "./palmGridTrace.json" with {type:"json"};
 import { coastHeight } from "../../world/regionalRelief.ts";
 import { centerFactor, coronadoCenter, turnsAt, type CenterLane, type TurnSite } from "./centerTurnLane.ts";
+import { saturnLanes, saturnQueue, saturnSouth, saturnStop, saturnThroat } from "./saturnApproach.ts";
 import { ease } from "./exitApproach.ts";
 import { northExits, northLanding } from "./lotExit.ts";
 import { gridCrossings } from "./palmGridLinks.ts";
@@ -17,6 +19,7 @@ type Street = {
   // [station, half opening, negative side, positive side, signal]
   openings:Row[];
   centerLane?:CenterLane;
+  queue?:typeof saturnQueue;
 };
 const round=(n:number)=>Math.round(n*10000)/10000;
 const point=(s:number,c:number,y:number,w:number,fall=.013)=>[s,c,y,w,fall];
@@ -66,7 +69,7 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
   function lip(name:string,d=1) {
     const j=west.junctions.find(c=>c.name===name)!;
     const z=j.z+d*(d>0?j.south:j.north);
-    const vertices=west.deck.flat().filter(p=>Math.abs(p[2]-z)<.001 && Math.abs(p[0]-j.x)<j.half+1);
+    const vertices=west.deck.flat().filter(p=>Math.abs(p[2]-z)<.001 && Math.abs(p[0]-j.x)<=j.half+1);
     const c=vertices.find(p=>p[0]===j.x),edge=vertices.find(p=>p[0]<j.x);
     // Short local arms have one flat edge with no centre vertex.
     if(!c && edge) {
@@ -98,7 +101,7 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
   const pad=([x,z,y,w,h]:Row)=>[point(x-w,z,y,h,0),point(x+w,z,y,h,0)];
   const end=([x,z,y,w,h]:Row,d:number)=>point(z+d*h,x,y,w,0);
   const plaza=[6514,14466,1.97,10.5,6.4];
-  // Saturn carries a center turning lane south of Palm. The divided
+  // Saturn carries a center turning lane south of Donax. The divided
   // boulevard north of Palm loses a lane and then narrows past the plaza.
   const carol=[6443,14388,1.88,5,4.5], westSaturn=[6515,14406,1.93,8.3,4.5];
   const dorisSaturn=[6511,14519,1.87,10.5,4];
@@ -110,12 +113,14 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     end(plaza,-1),end(plaza,1),end(dorisSaturn,-1),end(dorisSaturn,1),
     point(14568,6506,1.53,10.1),lip("Saturn",-1),
   ],[opening(westSaturn,-1),[plaza[1],plaza[4],0,1,1],opening(dorisSaturn,-1)]);
+  north.queue=saturnQueue;
   const saturn=street(roads,"Saturn",3,[
-    lip("Saturn"),point(14736,6507,1.71,8),point(14792,6524,2.94,8.2),
+    lip("Saturn"),point(saturnSouth.full,6507,1.71,10),point(saturnSouth.start,6524,2.94,8.2),
     end(donax[5],-1),end(donax[5],1),point(14940,6550,4.9,8.2),
     point(15024,6556,5.54,8.2),point(15142,6562,6.94,8.4),
     point(15252,6567,7.85,8.4),point(15362,saturnX,8.19,8.4),end(ib[4],-1),
   ],[[donax[5][1],donax[5][4],1,0,0]]);
+  saturn.queue=saturnSouth;
   street(links,"Southland Plaza",2,[
     point(plaza[0]+plaza[3],plaza[1],plaza[2],plaza[4],0),
     point(6570,14466,2.16,6),point(6629,14467,2.33,5.7),
@@ -315,21 +320,39 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     });
   };
   const palm=(x:number,z:number)=>{
-    const [,h,c,,,,,g]=samplePalm(west.sections,x);
-    if(x>=6497 && z>14685.32) return [x,2.05-(z-14685.32)*.023,z];
-    if(x>=6497 && z<14635.34) return [x,2.05-(14635.34-z)*.028,z];
-    return [x,h-Math.abs(z-c)*g,z];
+    const [,h,c,n,s,,,g]=samplePalm(west.sections,x);
+    return [x,z<n || z>s?elevation(west.deck,x,z):h-Math.abs(z-c)*g,z];
   };
-  const approach=Array.from({length:10},(_,i)=>palm(6407.5+9*i,14677.6));
+  // Enter the outer southbound lane from eastbound Palm, then merge
+  // before Donax where Saturn returns to a two-way center turn lane.
+  const entry=6506+saturnStop(saturnSouth)[5],radius=10;
+  const approach=Array.from({length:10},(_,i)=>palm(entry-radius-81+9*i,14677.6));
   const turn=Array.from({length:12},(_,i)=>{
     const a=(i+1)*Math.PI/24;
-    return palm(6488.5+14*Math.sin(a),14691.6-14*Math.cos(a));
+    return palm(entry-radius+radius*Math.sin(a),14677.6+radius*(1-Math.cos(a)));
   });
   const saturnLip=saturn.rows.at(-1)![0];
+  const northOffset=(z:number)=>{
+    const half=samplePalm(north.rows,z)[3];
+    return z<saturnQueue.start?2.55:saturnLanes(z,half,saturnQueue).centers[4];
+  };
+  const southOffset=(index:number)=>(z:number)=>{
+    const {start,limit}=saturnSouth,base=index===5?-3.5:3.5;
+    if(z>=limit) return base;
+    const half=samplePalm(saturn.rows,z)[3];
+    const lane=-saturnLanes(z,half,saturnSouth).centers[index];
+    return lane+(base-lane)*ease(start,limit,z);
+  };
   const routes={
-    saturnSouth:[...approach,...turn,palm(6502.5,14701),...line(saturn,14711.75,saturnLip-11.5,-3.5)],
-    saturnNorth:[...line(saturn,saturnLip-12.5,14711.75,3.5),
-      ...Array.from({length:11},(_,i)=>palm(6509.5,14704-i*8)),...line(north,14613.75,14312,2.55)],
+    saturnSouth:[...approach,...turn,palm(entry,14701),...line(saturn,saturnSouth.lip,saturnLip-11.5,southOffset(5))],
+    saturnNorth:[...line(saturn,saturnLip-12.5,saturnSouth.lip,southOffset(1)),
+      ...Array.from({length:11},(_,i)=>{
+        const z=14704-i*8;
+        const q=z>saturnSouth.curb?saturnSouth:saturnQueue;
+        const half=saturnThroat(q.dir>0?Math.min(z,q.curb):z,q);
+        const offset=q.dir*saturnLanes(z,half,q).centers[q.dir>0?4:1];
+        return palm(6506+offset,z);
+      }),...line(north,saturnQueue.lip,14312,northOffset)],
     donaxEast:line(donaxRoad,4543,6530,1.75),
     coronadoWest:line(boulevard,saturnX-1,4521,-2.1),
     coronadoApproach:line(boulevard,endX-11,4521,s=>{

@@ -3,6 +3,7 @@ import { KitProfile } from "../../game/heroes/KitProfile";
 import { RimIcon } from "../../game/heroes/WheelStudioPanel";
 import { upgradeArt } from "../../game/heroes/upgradeGroups";
 import parts from "../../game/heroes/performanceParts.webp";
+import type { PickupProp } from "./pickupEquipment";
 import type { PickupPatrol } from "./pickupPatrol";
 import type { StreetParts } from "./streetParts";
 import type { WrxRallyChoice } from "./wrxRallyChoice";
@@ -15,7 +16,7 @@ export function KitThumb({children}:{children:ReactNode}) {
 // The current portrait can already include fitted hardware. Draw each alternative
 // independently so fitting a kit never changes the picture on the factory card.
 export function TrialProfile({body, fit, color, desert, cab}:{
-  cab?:"crew"|"rack"; body:"pickup"|"sedan"|"suv"; fit:"factory"|"street"|"patrol"|"rally"; color:string; desert?:boolean;
+  cab?:"crew"|"rack"|"canopy"; body:"pickup"|"sedan"|"suv"; fit:"factory"|"street"|"patrol"|"rally"; color:string; desert?:boolean;
 }) {
   const truck=body==="pickup", suv=body==="suv", street=fit==="street", rally=fit==="rally";
   const rim=rally?"#edbc60":street?(desert?"#c58d52":"#eff5fc"):"#8d9caa";
@@ -30,6 +31,10 @@ export function TrialProfile({body, fit, color, desert, cab}:{
         ?"M47 29L61 16H84V29ZM88 16H113V29H88ZM117 16H132L142 29H117Z"
         :"M44 32L64 21H82L80 32ZM84 32L86 21H101L120 31Z"}/>
       {cab && <path d="M82 30V47M105 30V47M72 32h6M96 32h6" stroke="#0d202d" fill="none"/>}
+      {cab==="canopy" && <>
+        <path d="M106 14H143L153 30H108Z" fill={color} stroke="#ffffff77"/>
+        <path d="M110 17H140L148 27H111Z" fill="#162536"/>
+      </>}
       {cab==="rack" && <>
         <path d="M60 12H102L116 29H108M107 29H139" stroke="#212733" strokeWidth="3" fill="none"/>
         <circle cx="119" cy="21" r="8" fill="#212733" stroke="#485260"/>
@@ -67,7 +72,7 @@ export function TrialProfile({body, fit, color, desert, cab}:{
 }
 
 const sheet = {cooler:upgradeArt.cooling,turbos:upgradeArt.engine,wideRear:upgradeArt.wheels,spoiler:upgradeArt.body};
-type Part = keyof WrxRallyChoice | keyof PickupPatrol | Exclude<keyof StreetParts,"patrol"|"rims">;
+type Part = keyof WrxRallyChoice | keyof PickupPatrol | Exclude<keyof StreetParts,"patrol"|"rims"|"removed">;
 export function TrialPart({part, color, desert}:{part:Part; color:string; desert?:boolean}) {
   if (part==="lamps" || part==="guard") return <KitProfile kind="trail" value={part==="lamps"?"rally":"baja"}/>;
   if (part==="wheels") return <RimIcon id="mesh" color="#d7a552"/>;
@@ -104,5 +109,41 @@ export function TrialPart({part, color, desert}:{part:Part; color:string; desert
       <path d="M0 1H94" stroke="#cad0d8" strokeWidth="2"/>
     </g>}
     {part==="aero" && <path d="M7 18L24 38H132L152 18L146 46L127 53H30L13 46ZM20 64H140L130 71H26Z" fill={color} stroke="#e8e6dc" strokeWidth="2"/>}
+  </svg>;
+}
+
+export function PickupPropArt({slot}:{slot:PickupProp}) {
+  return <svg viewBox="0 0 160 80" aria-hidden="true" fill="#202f41" stroke="#adbfcc" strokeWidth="3" strokeLinejoin="round">
+    {slot==="steps" && <>
+      <path d="M18 54L118 19L144 28L44 65Z"/>
+      <path d="M45 59L126 29" stroke="#458784" strokeWidth="6" strokeDasharray="5 2"/>
+      <path d="M36 46V30L24 26M103 24V12L91 8" fill="none" strokeWidth="5"/>
+    </>}
+    {slot==="cargo" && <>
+      <path d="M20 66V19L66 15L94 51H137V66ZM27 26V51H81L60 24Z" fillRule="evenodd"/>
+      <rect x="62" y="35" width="58" height="26" rx="3" fill="#65735e"/>
+      <path d="M64 44H118M75 36V60M107 36V60" stroke="#f4c972"/>
+    </>}
+    {slot==="spots" && <>
+      <path d="M22 62V51H138V62" fill="none" strokeWidth="6"/>
+      {[32,64,96,128].map(x=><g key={x}>
+        <circle cx={x} cy="35" r="15"/><circle cx={x} cy="35" r="9" fill="#ffdc87" stroke="#fff6de"/>
+      </g>)}
+    </>}
+    {slot==="rack" && <>
+      <path d="M19 42L51 19H139L111 42ZM19 42V57H111L139 35V19L111 42Z"/>
+      <path d="M46 42L75 19M69 42L98 19M93 42L122 19M48 43V57M85 43V57M32 57V65M97 57V65"/>
+    </>}
+    {slot==="spare" && <g transform="translate(80 40)">
+      <circle r="33" fill="#0c131f" strokeDasharray="4 3"/><circle r="20"/>
+      {[0,60,120].map(angle=><path key={angle} transform={"rotate("+angle+")"} d="M0-19V19" strokeWidth="5"/>)}
+      <circle r="5" fill="#558381"/>
+    </g>}
+    {slot==="winch" && <>
+      <path d="M19 26H139V50H19ZM34 50V60H126V50"/>
+      <rect x="42" y="19" width="76" height="36" rx="6"/>
+      <path d="M51 37H111" strokeWidth="27" strokeDasharray="4 3"/>
+      <path d="M79 39V60Q84 77 96 61" fill="none" stroke="#f4ba48" strokeWidth="6"/>
+    </>}
   </svg>;
 }

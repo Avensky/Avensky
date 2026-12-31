@@ -1,3 +1,4 @@
+import { inSaturnApproach, saturnSouth, type SaturnApproach } from "./saturnApproach.ts";
 import plan from "../../../../avenlab-server/src/world/palmStreets.json" with { type:"json" };
 import trailPlan from "../../../../avenlab-server/src/world/bajaTrail.json" with { type:"json" };
 import { curbReturn } from "./curbReturn.ts";
@@ -5,7 +6,7 @@ import { centerFactor, terminalCrossing, type CenterLane } from "./centerTurnLan
 import { streetStandards } from "./streetSection.ts";
 
 type Row = number[];
-type Street = { rows: Row[]; openings: Row[]; centerLane?:CenterLane };
+type Street = { rows: Row[]; openings: Row[]; centerLane?:CenterLane; queue?:SaturnApproach };
 const {walk, rise, radius, bike, buffer} = streetStandards;
 
 // A side is one half of a crowned street. On a four-lane street the
@@ -32,6 +33,8 @@ export function streetEdgeProfile(street:Street & {lanes:number}, east:boolean, 
   const start=east?5335:side<0?14352:14393;
   const section=([s,,,w]:Row)=>{
     const fit=fitStreetSide(w,street.lanes,(s-start)/(east?260:49),east);
+    // The last bike stripe merges before the two extra turn pockets.
+    if(street.queue && inSaturnApproach(street.queue,s)) fit.separate=false;
     const band=street.centerLane;
     if(!band || s<=band.start || s>band.end)return fit;
     const t=centerFactor(band,s),yellow=fit.yellow+(band.width/2-fit.yellow)*t;
@@ -193,5 +196,13 @@ export function joinPalmWalks(west:{deck:Row[][];junctions:{x:number;z:number;ha
     const lip=deck.find(([u,,v])=>Math.abs(v-end)<.0005 && Math.abs(x-u)<1.1);
     return lip?[{lip,landing:arc[arc.length-1]}]:[];
   });
+  // Eastbound Palm has no sidewalk on the bridge. End Saturn's east
+  // walk flush at that crosswalk, without inventing a bridge connection.
+  const arm=west.junctions.find(j=>j.z+j.south===saturnSouth.lip);
+  if(arm) {
+    const lip=deck.find(([x,,z])=>x===arm.x+saturnSouth.lipHalf && z===saturnSouth.lip);
+    const end=deck.find(([x,,z])=>x===arm.x+arm.half && Math.abs(z-saturnSouth.curb)<.1);
+    if(lip && end) landings.push({lip,landing:[...end,end[0]+walk,end[1],end[2]]});
+  }
   return fitStreetWalks(roads,links,landings);
 }

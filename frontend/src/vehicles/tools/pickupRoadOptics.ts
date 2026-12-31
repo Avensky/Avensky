@@ -1,13 +1,11 @@
 import {Box3, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, SkinnedMesh, Vector3, type Object3D} from "three";
 
-const ford = "review-f450-platinum";
-export const hasPickupOptics = (id:string) => id === ford || id === "review-cars3-2021-ram-1500-trx";
-
 // Per-side face counts are in negative-X, positive-X order. Match the fitted
 // material, topology and local bounds before copying any vertices. The TRX
 // uses one clear draw for projectors, mirrors, fog lamps and backup lights.
 type Cell = {
   role: 1 | 4 | 5 | 11;
+  start?: number;
   left: number;
   right: number;
   min: [number, number, number];
@@ -43,13 +41,75 @@ function ram(far:boolean): Source[] {
 }
 const nearRam = ram(false), farRam = ram(true);
 
+const colorado: Source[] = [
+  ["Colorado_Headlamp","Headlamp_Projectors",458,1374,[
+    {role:1, left:229, right:229, min:[.51357,1.1243,2.21064], max:[.83944,1.28724,2.59021]},
+  ]],
+  ["Colorado_Tail","Brake_Lights",308,1602,[
+    {role:4, left:267, right:267, min:[.70763,1.00852,-2.89356], max:[.85546,1.41923,-2.71315]},
+  ]],
+  ["Colorado_Stop","Center_Stop",70,240,[
+    {role:5, left:80, right:0, min:[-.20681,1.86271,-.89918], max:[.20681,1.94408,-.84475]},
+  ]],
+  ["Colorado_Reverse","Reverse_Insert",22,54,[
+    {role:11, left:9, right:9, min:[.71328,1.19728,-2.8932], max:[.81923,1.22934,-2.87341]},
+  ]],
+];
+const centennial: Source[] = [
+  // Follow both stacked clear covers. The original bulb cards extend
+  // into the grille and down to the bumper. The upper rear bulbs stop only.
+  ["CEN_ClearLens","Headlamp lens",166,696,[
+    {role:1, left:116, right:116, min:[.57932,1.14765,2.41866], max:[.93006,1.43147,2.66368]},
+  ]],
+  ["CEN_Taillights","Taillamp",228,1104,[
+    {role:4, left:184, right:184, min:[.79023,1.14469,-2.91802], max:[.96911,1.48222,-2.7098]},
+  ]],
+  ["CEN_BrakeBulbs","Brake",80,132,[
+    {role:5, left:22, right:22, min:[.80648,1.35878,-2.90439], max:[.88243,1.4497,-2.87229]},
+  ]],
+  ["CEN_ReverseBulbs","Reverse",80,132,[
+    {role:11, left:22, right:22, min:[.79986,1.15535,-2.90587], max:[.88746,1.26716,-2.87163]},
+  ]],
+];
+// Both crew-cab tiers preserve the same optical inserts. The cab is
+// asymmetric. Its rear draw also contains duplicate lenses and cabin trim.
+// Use the original red cells and two narrow inboard inserts for reversing.
+const crew: Source[] = [
+  ["F150_Projectors","Projectors",238,666,[
+    {role:1, left:111, right:0, min:[.62729,.86295,2.57768], max:[.83036,1.16893,2.75803]},
+    {role:1, left:0, right:111, min:[.61519,.86295,2.58141], max:[.81886,1.16822,2.76127]},
+  ]],
+  ["F150_Tail","Tail",5499,19377,[
+    {role:4, start:0, left:0, right:48, min:[.85757,1.0369,-2.87216], max:[.93208,1.16699,-2.78016]},
+    {role:4, start:744, left:48, right:0, min:[.84288,1.0369,-2.87623], max:[.9178,1.16699,-2.78455]},
+    {role:4, start:1572, left:0, right:22, min:[.88777,.92543,-2.85923], max:[.93955,1.00769,-2.78298]},
+    {role:4, start:1638, left:22, right:0, min:[.87206,.92291,-2.86439], max:[.9242,1.00723,-2.78681]},
+    {role:11, start:8784, left:0, right:8, min:[.86304,.92659,-2.88235], max:[.88549,1.00683,-2.86521]},
+    {role:11, start:8856, left:8, right:0, min:[.84648,.92626,-2.88445], max:[.86898,1.00525,-2.87049]},
+  ]],
+];
+
+const projectors = /^(Headlamp_Projectors|Brake_Lights|Reverse_Insert|Center_Stop|Auxiliary_roofSpots|Auxiliary_brushSpots)$/;
+const plans = new Map<string,{cab:string; sources:Source[]; covers:RegExp; emitters:RegExp}>([
+  ["review-f450-platinum", {cab:"F450_Platinum", sources:heavy, covers:/^Clear_Optics$/, emitters:projectors}],
+  ["review-cars3-2021-ram-1500-trx", {cab:"TRX_Crew_Cab", sources:nearRam,
+    covers:/^(Lens|Ruby lens|Amber lens)$/, emitters:/^(Headlamp|Taillamp|Running light)$/}],
+  ["review-colorado-z71", {cab:"Colorado_Z71", sources:colorado, covers:/^Clear_Optics$/, emitters:projectors}],
+  ["review-silverado-centennial", {cab:"Centennial_CrewCab", sources:centennial,
+    covers:/^(Headlamp lens|Rear lens)$/, emitters:/^(Headlamp|Taillamp|Brake|Reverse|Roof spots)$/}],
+  ["review-f150-raptor-crew", {cab:"F150_Crew_Cab", sources:crew,
+    covers:/^(Lens|Tail)$/, emitters:/^(Projectors|Tail|Signal)$/}],
+]);
+export const pickupOptics = (id:string) => plans.get(id);
+export const hasPickupOptics = (id:string) => plans.has(id);
+
 export function measurePickupOptics(id:string, root:Object3D) {
-  if (!hasPickupOptics(id)) return;
-  const cab = root.getObjectByName(id === ford ? "F450_Platinum" : "TRX_Crew_Cab");
+  const plan=pickupOptics(id);
+  if (!plan) return;
+  const cab=root.getObjectByName(plan.cab);
   if (!cab || cab.parent !== root) return;
-  const cover = cab.getObjectByName("TRX_ClearLens");
-  const sources = id === ford ? heavy :
-    cover instanceof Mesh && cover.geometry.index?.count === 1785 ? farRam : nearRam;
+  const cover=plan.sources===nearRam && cab.getObjectByName("TRX_ClearLens");
+  const sources=cover instanceof Mesh && cover.geometry.index?.count===1785 ? farRam : plan.sources;
   const xyz:number[]=[], roles:number[]=[], faces:number[]=[];
   let headlights=0, brakes=0;
   root.updateWorldMatrix(true,true);
@@ -65,22 +125,29 @@ export function measurePickupOptics(id:string, root:Object3D) {
     if (p?.itemSize!==3 || p.count!==vertices || idx?.count!==indices ||
         g.drawRange.start || g.drawRange.count<indices) return;
     const frame=new Matrix4().multiplyMatrices(local,mesh.matrixWorld);
-    for (const {role,left,right,min,max} of cells) {
+    for (const {role,start,left,right,min,max} of cells) {
       const box=new Box3(new Vector3(...min),new Vector3(...max));
       const envelope=box.clone().expandByScalar(.003);
       const bounds=[new Box3(),new Box3()], counts=[0,0];
       const remap=new Map<string,number>();
-      // The high stop is one central strip. All other cells must be paired.
-      const points=Array.from({length:vertices},(_,i)=>{
-        point.fromBufferAttribute(p,i).applyMatrix4(frame);
-        const side=role===5 || point.x<0 ? 0 : 1;
-        const key=point.toArray().join(",");
+      const central=role===5 && right===0;
+      const first=start ?? 0, end=start===undefined ? indices : first+(left+right)*3;
+      // Skip unrelated vertices in the crew's shared trim. Preserve signed
+      // coordinates for the overlay while comparing mirrored bounds.
+      const points=new Map<number,{v:Vector3; key:string; side:number} | undefined>();
+      const read=(j:number) => {
+        if (points.has(j)) return points.get(j);
+        point.fromBufferAttribute(p,j).applyMatrix4(frame);
+        const side=central || point.x<0 ? 0 : 1;
         const v=point.clone();
-        if (role!==5) point.x=Math.abs(point.x);
-        return envelope.containsPoint(point) ? {v,key,side} : undefined;
-      });
-      for (let i=0;i<indices;i+=3) {
-        const a=points[idx.getX(i)], b=points[idx.getX(i+1)], c=points[idx.getX(i+2)];
+        if (!central) point.x=Math.abs(point.x);
+        const entry=(side ? right : left) && envelope.containsPoint(point)
+          ? {v,key:v.toArray().join(","),side} : undefined;
+        points.set(j,entry);
+        return entry;
+      };
+      for (let i=first;i<end;i+=3) {
+        const a=read(idx.getX(i)), b=read(idx.getX(i+1)), c=read(idx.getX(i+2));
         if (!a || !b || !c) continue;
         if (a.side!==b.side || a.side!==c.side) return;
         counts[a.side]++;
@@ -89,8 +156,9 @@ export function measurePickupOptics(id:string, root:Object3D) {
             remap.set(key,roles.length);
             xyz.push(v.x,v.y,v.z);
             roles.push(role);
-            if (role!==5) v.x=Math.abs(v.x);
-            bounds[side].expandByPoint(v);
+            point.copy(v);
+            if (!central) point.x=Math.abs(point.x);
+            bounds[side].expandByPoint(point);
           }
           faces.push(remap.get(key)!);
         }

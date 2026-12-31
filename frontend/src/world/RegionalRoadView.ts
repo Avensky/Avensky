@@ -1,3 +1,4 @@
+import { hidePlantProxies, plantPlacements } from "./palmPlacements.ts";
 import { bayColors } from "./bayColors.ts";
 import type { BufferGeometry } from "three";
 
@@ -21,6 +22,11 @@ const surfaces = new WeakMap<CanvasRenderingContext2D, ReturnType<typeof rasterT
 // The installed sectors are immutable and contain world-space metre coordinates.
 function prepare(geometry: BufferGeometry, layer: number) {
   const points = geometry.getAttribute("position");
+  // The software rasterizer has no textured asset loader. Keep legacy
+  // placement silhouettes out of this camera, even on mixed batches.
+  const batch = [{geometry}];
+  const sites = plantPlacements(batch);
+  if (sites.length) hidePlantProxies(batch, new Set(sites));
   const index = geometry.getIndex();
   const coords = new Float32Array(points.count * 3);
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -33,7 +39,9 @@ function prepare(geometry: BufferGeometry, layer: number) {
     minY = Math.min(minY, y); maxY = Math.max(maxY, y);
     minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
   }
-  const faces = index?.array ?? Uint32Array.from({ length: points.count }, (_, i) => i);
+  const all = index?.array ?? Uint32Array.from({ length: points.count }, (_, i) => i);
+  const {start, count} = geometry.drawRange;
+  const faces = all.subarray(start, start + count);
   const colors = new Uint32Array(Math.floor(faces.length / 3));
   const [r, g, b] = surfaceColors[layer];
   for (let i = 0; i < colors.length; ++i) {

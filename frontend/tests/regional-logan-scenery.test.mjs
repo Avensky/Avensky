@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import { loganScenery } from "../src/world/loganScenery.ts";
+import { plantPlacements } from "../src/world/palmPlacements.ts";
 
 function strip(left, right, near, far, y, layer = 2) {
   const geometry = new BufferGeometry();
@@ -45,6 +46,11 @@ test("Logan arrival shows nearby shells and trees, keeps the driveway and native
   const road = strip(2800,3100,1639,1649,29.86);
   const land = strip(2800,3100,1500,1800,35,1);
   const scene = loganScenery(2964,1644,[[road,land]],false);
+  const palms=plantPlacements(scene);
+  assert.ok(palms.length && palms.every(p=>p.kind==="palm" && p.y===35 && p.radius===2.3 &&
+    Math.abs(p.z-1644)>5+p.radius && (Math.abs(p.x-2980)>=32+p.radius || Math.abs(p.z-1615)>=34+p.radius)));
+  assert.equal(points(scene,13).length,0);
+  // Layer 12 still carries a cottage in this district.
   assert.ok(points(scene,12).length && points(scene,9).length);
   assert.ok(points(scene,8).some(([,y]) => y === 30));
   assert.ok(scene.every(s => s.layer >= 7 && s.layer <= 17));
@@ -56,7 +62,8 @@ test("Logan arrival shows nearby shells and trees, keeps the driveway and native
 test("Chicano Park color panels and Downtown windows stay local in the road camera", () => {
   const park = strip(1750,1930,1870,1880,15);
   const drive = loganScenery(1844,1876,[[park]],false);
-  assert.ok(points(drive,16).length && points(drive,12).length);
+  assert.ok(points(drive,16).length && plantPlacements(drive).length);
+  assert.equal(points(drive,12).length+points(drive,13).length,0);
   assert.ok(points(drive).every(([x]) => x > 1700));
   const bay = loganScenery(1844,1876,[[park]],true);
   assert.ok(points(bay,9).some(([x,y]) => x < 400 && y > 40));

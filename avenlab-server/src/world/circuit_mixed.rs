@@ -27,14 +27,16 @@ const MIN_RESERVE: usize = 4;
 // Match ground page preparation and deck admission. The short southern
 // arms include their shoulders and overlap the avenue at each curb lip.
 // Preserve the gaps between them for the unmodified neighborhood.
-const CORONADO_BOUNDS: [[f32; 4]; 7] = [
-    [6550., 7371., 15408., 15493.], // Coronado Avenue
-    [7085., 7585., 14884., 15518.31], // Exit 4 southbound
-    [7330., 7805., 15100., 15655.], // I-5 crossing, return ramp and Outer Road
-    [7575., 8010., 15520., 16130.], // Northbound approach, exit taper and ramp
-    [7360., 7430., 14740., 15140.], // Hollister south of Palm Station
-    [6964., 6992., 15482., 15525.], // Green Bay Street
-    [7240., 7267., 15482., 15522.], // Nestor Way
+// Pair each footprint with its grading margin. Only the deep freeway
+// cuts need 32 m of falloff and the adjacent 10 m page owner.
+const CORONADO_BOUNDS: [([f32; 4], f64); 7] = [
+    ([6550., 7371., 15408., 15493.], 20.), // Coronado Avenue
+    ([7085., 7585., 14884., 15518.31], 42.), // Exit 4 southbound
+    ([7330., 7805., 15100., 15655.], 42.), // I-5 crossing, return ramp and Outer Road
+    ([7575., 8010., 15520., 16130.], 42.), // Northbound approach, exit taper and ramp
+    ([7360., 7430., 14740., 15140.], 20.), // Hollister south of Palm Station
+    ([6964., 6992., 15482., 15525.], 20.), // Green Bay Street
+    ([7240., 7267., 15482., 15522.], 20.), // Nestor Way
 ];
 type Result<T> = std::result::Result<T, &'static str>;
 
@@ -304,9 +306,9 @@ impl Catalog {
             let interchange = (6490.0..=7240.0).contains(&x) && (14080.0..=15110.0).contains(&z);
             let avenue = (4130.0..=6550.0).contains(&x) && (14500.0..=14785.0).contains(&z);
             let streets = (4460.0..=6700.0).contains(&x) && (14180.0..=15550.0).contains(&z);
-            let coronado = CORONADO_BOUNDS.into_iter().any(|bounds| {
+            let coronado = CORONADO_BOUNDS.into_iter().any(|(bounds, pad)| {
                 let [w, e, n, s] = bounds.map(f64::from);
-                (w-20.0..=e+20.0).contains(&x) && (n-20.0..=s+20.0).contains(&z)
+                (w-pad..=e+pad).contains(&x) && (n-pad..=s+pad).contains(&z)
             });
             let main = (6860.0..=7120.0).contains(&x) && (13180.0..=14130.0).contains(&z);
             let station = (7210.0..=7610.0).contains(&x) && (14390.0..=14820.0).contains(&z);
@@ -405,7 +407,7 @@ impl Catalog {
                 && !inside(4150., 6530., 14520., 14765.)
                 && !inside(2600., 4270., 13300., 14700.) // Rainbow, beach and bay paths
                 && !inside(4480., 6680., 14200., 15530.)
-                && !CORONADO_BOUNDS.into_iter().any(|[w,e,n,s]| inside(w,e,n,s))
+                && !CORONADO_BOUNDS.into_iter().any(|([w,e,n,s],_)| inside(w,e,n,s))
                 && !inside(6880., 7100., 13200., 14110.)
             {
                 return Err("deck bounds");
@@ -539,6 +541,42 @@ impl Catalog {
         };
         patch.add_deck(faces, groups, tag)?;
         self.append_layer(patch, trail)
+    }
+
+    // Grid-aligned infill can share an existing page without rewriting its
+    // pavement, trail flags or dependencies. Reject any cell spanning pages.
+    pub(crate) fn add_street_ground(
+        &mut self, quads: impl Iterator<Item = [[f32; 3]; 4]>, groups: InteractionGroups, tag: u128,
+    ) -> Result<()> {
+        let mut patch = Self { frame:self.frame, revision:self.revision, tiles:Map::new(), owners:Map::new(), widened:Map::new() };
+        for quad in quads {
+            let [x, _, z] = quad[0];
+            let east = (self.frame[0] + f64::from(x)).round() as i32;
+            let north = (-self.frame[1] - f64::from(z)).round() as i32;
+            let k = (east.div_euclid(10)*10, -(-north).div_euclid(10)*10);
+            let pts = quad.map(|[x, y, z]| point![x, y, z]);
+            if !pts.iter().all(|p| in_tile(p, k, self.frame) && (0.5..=35.).contains(&p.y)) {
+                return Err("street ground outside page");
+            }
+            let tile = patch.tiles.entry(k).or_insert_with(|| Tile {
+                kind: TileKind::Ground, faces: 0,
+                colliders: vec![TileMesh::Indexed(IndexedMesh {
+                    points: Vec::new(), faces: Vec::new(), groups, tag, trail: false,
+                })],
+            });
+            let TileMesh::Indexed(mesh) = &mut tile.colliders[0] else { return Err("street mesh") };
+            if tile.faces >= 8 { return Err("street ground density"); }
+            // Weld adjacent 5 m quads before cooking internal edges.
+            let [nw,sw,ne,se] = pts.map(|p| {
+                if let Some(i) = mesh.points.iter().position(|a| *a == p) { return i as u32; }
+                let i = mesh.points.len() as u32;
+                mesh.points.push(p);
+                i
+            });
+            mesh.faces.extend([[nw,sw,ne],[ne,sw,se]]);
+            tile.faces += 2;
+        }
+        self.append_layer(patch, false)
     }
 
     fn append_layer(&mut self, patch: Self, trail: bool) -> Result<()> {
@@ -920,11 +958,29 @@ mod tests {
         Catalog::decode(b,Sha256::digest(b).into(),InteractionGroups::all(),2,1)
     }
     #[test]
+    fn regional_ground_pages_keep_road_order_and_reject_spills() {
+        let groups = InteractionGroups::all();
+        let b = fixture();
+        let mut c = Catalog::decode_paged(&b,Sha256::digest(&b).into(),groups,2,1).unwrap();
+        let quad = |x: f32| [[x,1.,0.],[x,1.,10.],[x+10.,1.,0.],[x+10.,1.,10.]];
+        assert!(c.add_street_ground([quad(30.),quad(41.)].into_iter(),groups,2).is_err());
+        assert_eq!(c.tile_count(),3);
+        c.add_street_ground([quad(10.),quad(30.)].into_iter(),groups,2).unwrap();
+        assert_eq!(c.kind((10,0)),Some(TileKind::GroundRoad));
+        assert_eq!(c.kind((30,0)),Some(TileKind::Ground));
+        assert_eq!(c.kind((40,0)),None);
+        let t = &c.tiles[&(10,0)];
+        assert_eq!(t.faces,4);
+        assert_eq!(t.colliders[0].cook().unwrap().user_data,2);
+        assert_eq!(t.colliders[1].cook().unwrap().user_data,1);
+        assert_eq!(c.tiles[&(30,0)].faces,2);
+    }
+    #[test]
     fn regional_palm_coronado_south_arms_keep_separate_deck_limits() {
         let mut b = b"AVMIX001".to_vec();
         for a in [0f64, 0.] { b.extend(a.to_le_bytes()); }
-        for n in [3u32, 0] { b.extend(n.to_le_bytes()); }
-        for east in [6970i32, 7040, 7250] {
+        for n in [4u32, 0] { b.extend(n.to_le_bytes()); }
+        for east in [6970i32, 7040, 7050, 7250] {
             b.extend(east.to_le_bytes());
             b.extend((-15520i32).to_le_bytes());
             b.extend(1u32.to_le_bytes());
@@ -933,7 +989,9 @@ mod tests {
         let groups = InteractionGroups::all();
         let mut catalog = Catalog::decode_paged(&b, Sha256::digest(&b).into(), groups, 2, 1).unwrap();
         catalog.grade_crossing(|_, y, _, _| y - 2., |_, _, _| false).unwrap();
-        for (east, y) in [(6970, 9.), (7040, 11.), (7250, 9.)] {
+        // 7050 is 35 m from the freeway cut. 7040 is in the gap
+        // between the two street arms, beyond the freeway influence.
+        for (east, y) in [(6970, 9.), (7040, 11.), (7050, 9.), (7250, 9.)] {
             let ground = &catalog.tiles[&(east, -15520)].colliders[0];
             assert!(ground.vertices().iter().all(|p| p.y == y));
         }

@@ -33,6 +33,15 @@ pub(super) fn avenue_guide(westbound: bool) -> &'static [[f32; 3]] {
 
 #[cfg(test)]
 pub(super) fn connector_guide(name: &str) -> Vec<Vertex> {
+    if name == "coronadoToPalm" {
+        let mut path = exit4::guide("coronadoLoopNorth").unwrap();
+        path.extend(exit4::guide("northToPalm").unwrap());
+        let north = north_plan();
+        assert_eq!(north.routes["diverge"].last(), north.routes["left"].first());
+        path.extend_from_slice(&north.routes["diverge"]);
+        path.extend_from_slice(&north.routes["left"][1..]);
+        return path;
+    }
     if name == "southRamp" {
         // Begin west of Saturn on the actual Palm East guide. Move into
         // the new fourth lane, take its right branch and finish on I-5.
@@ -171,11 +180,13 @@ pub(super) fn grade(x: f64, y: f64, z: f64, road: bool) -> f64 {
         else if y>12. && (6935.635..=7002.65).contains(&x) && (14672.0..=14695.).contains(&z) {
             y+0.45*ease((x-6935.635)/25.)*ease((7002.65-x)/42.015)
         } else { y };
-    if !(6958.0..=7155.0).contains(&x) || !(14500.0..=14900.0).contains(&z) { return y; }
+    if !(6958.0..=7155.0).contains(&x) || !(14500.0..=14927.0).contains(&z) { return y; }
     if !road {
-        // Set the bank back from the through lanes. Ease back into the
-        // untouched survey on the west side of the abutment.
-        let cut = ease((x-7029.)/14.) * ease((z-14559.)/16.) * ease((7110.-x)/12.);
+        // Ease the tight bridge cut out to full-width shoulders, retaining
+        // clearance for the southbound slip backing through z=14895.
+        let open = ease((z-14676.)/32.);
+        let cut = ease(1.+(x-7043.)/(14.+18.*open)) * ease(1.+(7098.-x)/(12.+20.*open))
+            * ease((z-14559.)/16.) * ease((14927.-z)/32.);
         return y - cut*(y-1.95).max(0.);
     }
     if x <= 7118. && z <= 14694.5 && y > 4. && (x > 7040. || y > 12.) {
@@ -289,6 +300,31 @@ fn face_height(&[a,b,c]: &[Vertex; 3], x: f32, z: f32) -> Option<f32> {
 // face wins where the toe of the return overlaps the fluted pier bank.
 fn planted_height(faces: &[[Vertex; 3]], x: f32, z: f32) -> Option<f32> {
     faces.iter().filter_map(|f| face_height(f,x,z)).reduce(f32::max).filter(|h| h.is_finite())
+}
+
+// Match palmSurface.freewayBank. Ease each verge against the same original
+// height, with a 3 m shoulder and round ends where the next mesh takes over.
+fn freeway_bank(p: &Crossing, n: &North, x: f32, y: f32, z: f32) -> f32 {
+    const START: f32 = 14676.;
+    const RUN: f32 = 32.;
+    if z <= START || z >= p.north.last().unwrap()[0]+RUN || !(7000.0..=7260.).contains(&x) {
+        return y;
+    }
+    let fade = ease(((z-START)/RUN).into()) as f32;
+    let mut floor = y;
+    let mut cut = |station: f32, west: f32, east: f32, height: f32| {
+        let d = (west-x-3.).max(x-east-3.).max(0.).hypot(z-station)/RUN;
+        if d < 1. {
+            floor = floor.min(y-(y-height+0.40).max(0.)*fade*(1.-d*d*(3.-2.*d)));
+        }
+    };
+    for rows in [&p.south,&p.north] {
+        let [s,center,h] = at(rows,z.min(rows.last().unwrap()[0])).unwrap();
+        cut(s,center-8.95,center+8.95,h);
+    }
+    let [s,west,east,l,r] = at(&n.exit,z.min(n.exit.last().unwrap()[0])).unwrap();
+    cut(s,west,east,l.min(r));
+    floor
 }
 
 fn north_bank(p: &Crossing, n: &North, x: f32, mut h: f32, z: f32) -> f32 {
@@ -412,7 +448,8 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
         let h = grade(x,y,z,road);
         if road { return h; }
         let (x,z) = (x as f32, z as f32);
-        let mut floor = north_bank(&layout, &north, x, bank(&layout, x, h as f32, z), z);
+        let base = freeway_bank(&layout, &north, x, h as f32, z);
+        let mut floor = north_bank(&layout, &north, x, bank(&layout, x, base, z), z);
         // Between the former high slip and Palm, clip the old terrain
         // to the same fitted hill triangles used by the installed ground.
         if (6880.0..=7001.).contains(&x) && (14672.0..=14710.).contains(&z)

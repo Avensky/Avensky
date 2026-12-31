@@ -13,7 +13,13 @@ export function exit4Center([a,b,c]:Face) {
 
 // Short bins keep the worker's terrain pass local even on the diagonal
 // embankment. Road readiness and planting still require triangle coverage.
-const size=20,run=20;
+const size=20,maxRun=32;
+// The freeway sits in a deeper cut than the surface streets. Ease its
+// verge out to 32 m, returning to 20 m as the ramps climb out of the cut.
+function bankRun(height:number) {
+  const t=Math.max(0,Math.min(1,(5.5-height)/1.5));
+  return 20+(maxRun-20)*t*t*(3-2*t);
+}
 let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
 for(const faces of [plan.road,plan.soil])for(const face of faces)for(const [x,,z] of face) {
   minX=Math.min(minX,x);maxX=Math.max(maxX,x);
@@ -22,7 +28,7 @@ for(const faces of [plan.road,plan.soil])for(const face of faces)for(const [x,,z
 
 export function nearExit4(x:number,z:number,pad=0) {
   // The worker can receive a tile touching only the graded verge.
-  pad+=run;
+  pad+=maxRun;
   return x>=minX-pad-.002 && x<=maxX+pad+.002 && z>=minZ-pad-.002 && z<=maxZ+pad+.002;
 }
 
@@ -81,6 +87,7 @@ function indexBanks(faces:Face[],bin:(i:number,j:number)=>Bin) {
   for(const [u,out] of edges.entries())for(const [v,edge] of out){
     const [a,b]=edge;
     if(edges[v].has(u))continue;
+    const run=bankRun(Math.min(a[1],b[1])-.40);
     const lo=(axis:number)=>Math.floor((Math.min(a[axis],b[axis])-run)/size);
     const hi=(axis:number)=>Math.floor((Math.max(a[axis],b[axis])+run)/size);
     for(let i=lo(0);i<=hi(0);i++)for(let j=lo(2);j<=hi(2);j++)bin(i,j).banks.push(edge);
@@ -129,19 +136,21 @@ export function exit4Earth(x:number,y:number,z:number) {
   // Only outside the mesh. Weight nearby heights by inverse distance so a
   // lower freeway cut cannot pull down the lip of an adjacent higher bank.
   // Apply a single smoothstep back to the untouched ground.
-  let nearest=run*run,total=0,drop=0;
+  let nearest=1,total=0,drop=0;
   for(const [a,b] of nearby.banks){
     const dx=b[0]-a[0],dz=b[2]-a[2],u=x-a[0],v=z-a[2];
     const t=Math.max(0,Math.min(1,(dx*u+dz*v)/(dx*dx+dz*dz)));
     const d2=(u-dx*t)**2+(v-dz*t)**2;
-    if(d2>=run*run)continue;
+    if(d2>=maxRun*maxRun)continue;
     const h=a[1]+(b[1]-a[1])*t-.40;
-    const w=((1-d2/(run*run))/Math.max(d2,1e-6))**2;
-    nearest=Math.min(nearest,d2);
+    const relative=d2/bankRun(h)**2;
+    if(relative>=1)continue;
+    const w=((1-relative)/Math.max(d2,1e-6))**2;
+    nearest=Math.min(nearest,relative);
     total+=w;
     drop+=w*Math.max(0,y-h);
   }
   if(!total)return y;
-  const r=Math.sqrt(nearest)/run;
+  const r=Math.sqrt(nearest);
   return y-drop/total*(1-r*r*(3-2*r));
 }

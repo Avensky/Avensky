@@ -9,6 +9,9 @@ on:
       - 'avenlab-server/src/world/circuit_mixed.rs'
       - 'avenlab-server/src/server/tests/regional.rs'
       - 'avenlab-server/src/world/regional_mixed_room.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/logan_crossing.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/street_ground.rs'
+      - 'avenlab-server/src/world/streetGround.json'
       - 'avenlab-server/src/world/regional_mixed_room/crossing/tests.rs'
       - 'avenlab-server/src/world/regional_mixed_room/crossing/west.rs'
       - 'avenlab-server/src/world/regional_mixed_room/palm.rs'
@@ -167,6 +170,13 @@ jobs:
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_walks_page_across_the_seam_without_granting_road_access >"$log" 2>&1 || failed=1
           if [[ "$failed" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
             echo '::error::Palm walking, cycling or median contact failed.'
+            failed=1
+          fi
+          status=0
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_logan_garage_crossing -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log" ||
+              ! LC_ALL=C grep -aEx 'Logan passes=2 outbound_ticks=[1-9][0-9]* inbound_ticks=[1-9][0-9]*' "$log"; then
+            echo '::error::The two-way Logan garage crossing failed or was skipped.'
             failed=1
           fi
           # Match a fixed allowlist of drive summaries. Raw logs can contain

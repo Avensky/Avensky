@@ -6,6 +6,7 @@ import streets from "../../../../avenlab-server/src/world/palmStreets.json" with
 import walks from "../../../../avenlab-server/src/world/palmWalks.json" with {type:"json"};
 import { avenueGrade, avenueLanes, samplePalm } from "../../world/palmAvenue.ts";
 import { elevation } from "../../world/palmNorthGarden.ts";
+import { saturnStop, saturnQueue, saturnSouth } from "./saturnApproach.ts";
 import { palmJunction } from "./approachPlan.ts";
 import { palmPocket } from "./palmMedians.ts";
 import { westShift } from "./palmWest.ts";
@@ -44,12 +45,12 @@ function palmLane(j:Site,dir:number,left:boolean,entering:boolean,lane:number) {
   }
   if(j.name==="Saturn" && stop>j.x) {
     const {wb,eb}=avenueLanes(j.x+18);
-    return entering?wb[left?6-lane:0].center:eb[left?0:eb.length-1].center;
+    return entering?wb[left?6-lane:0].center:eb[left?lane-1:eb.length-1].center;
   }
   if(j.name==="16th" && entering && dir===1 && !left)
     return j.z+palmSection.half+palmSection.laneWidth/2;
   const pocket=left && entering && palmPocket(stop,dir)===1;
-  const band=left?(pocket?-.5:.5):2.5;
+  const band=left?(pocket?-.5:lane-.5):2.5;
   return j.z+dir*(palmSection.edge(band)+(dir<0?westShift(stop):0));
 }
 
@@ -59,8 +60,9 @@ function guide(j:Site,main:number,side:number,entering:boolean,lane:number,step:
   const left=(main===side)===entering, d=entering?1:-1;
   const arm:Leg=main<0?"west":"east",street:Leg=side<0?"north":"south";
   const z0=palmLane(j,-main*d,left,entering,lane);
-  const offset=j.name==="Saturn"?(side>0?3.8:left?1.9:4.8):j.name==="9th"?3.65:j.half/2;
-  const x0=j.x-side*d*offset;
+  const offset=j.name==="9th"?3.65:j.half/2;
+  const index=entering?(left?3+lane:5):(left?4-lane:0);
+  const x0=j.name==="Saturn"?j.x+saturnStop(side<0?saturnQueue:saturnSouth)[index]:j.x-side*d*offset;
   const radius=left?(lane===2?16:12):j.name==="16th" && entering?6.5:8;
   // At Harris the station island bends across the centre lane. Start in
   // the full-width pocket beyond its taper, clear of the track crossing.
@@ -109,7 +111,8 @@ export function palmTurns(step=.5):PalmTurn[] {
       const westLeft=entering && main>0 && side>0;
       if(westLeft && j.name==="Harris")continue;
       result.push(guide(j,main,side,entering,1,step));
-      if(westLeft && j.name==="Saturn")result.push(guide(j,main,side,entering,2,step));
+      const crossLeft=!entering && main!==side;
+      if((westLeft || crossLeft) && j.name==="Saturn")result.push(guide(j,main,side,entering,2,step));
     }
   }
   // These offset connections meet westbound Palm only. Even at 16th,

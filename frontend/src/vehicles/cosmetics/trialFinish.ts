@@ -1,4 +1,4 @@
-import { f450PatrolId, trxPatrolId } from "./pickupPatrol.ts";
+import { centennialPatrolId, coloradoPatrolId, crewPatrolId, f450PatrolId, trxPatrolId } from "./pickupPatrol.ts";
 import { model3VisualId } from "../tools/model3Optics.ts";
 import { sierraPaint } from "../tools/sierraSurfaces.ts";
 import { Mesh, MeshStandardMaterial, type Object3D } from "three";
@@ -21,6 +21,9 @@ const shells:Record<string,RegExp>={
   "review-model-3-standard-source":/^(?:Vertex finish)?$/,
   "review-tacoma-baja":/^(?:color_6383466|Midnight blue \| TRD metallic)$/,
   "review-tacoma-trd-pro-2024":/^Deep Ocean Blue/,
+  [coloradoPatrolId]:/^Street_Paint$/,
+  [centennialPatrolId]:/^CEN_Paint$/,
+  [crewPatrolId]:/^Street_Paint$/,
   [f450PatrolId]:/^Street_Paint$/,
   [trxPatrolId]:/^TRX_Paint$/,
   "review-tacoma-single-cab":workshopBlue,
@@ -40,6 +43,8 @@ export function applyTrialPaint(root:Object3D,id:string,style:TrialStyle) {
     if (!(mesh instanceof Mesh)) return;
     const source=mesh.material;
     if (!(source instanceof MeshStandardMaterial) || source.userData.mirrorFace || !match.test(source.name)) return;
+    // The Silverado shares its AO atlas and material across the body and running gear.
+    if (id===centennialPatrolId && !/^CEN_(Body|DoorLeft|DoorRight)$/.test(mesh.name)) return;
     let coat=copies.get(source);
     if (!coat) {
       coat=source.clone();

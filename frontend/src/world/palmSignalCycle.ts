@@ -11,16 +11,42 @@ export const palmPeriod = 80;
 export function palmOffset(x:number) {
   return Math.round((7458-x)/15.65);
 }
+export type SaturnMovement="through"|"left"|"right"|"north"|"south";
+function localSecond(x:number,seconds:number) {
+  return ((Math.floor(seconds)-palmOffset(x))%palmPeriod+palmPeriod)%palmPeriod;
+}
+
+// The paired left pockets turn into the same street as the opposing
+// right. The two Saturn left-turn guides also cross each other. Protect
+// Palm lefts together, and give each Saturn approach its own release.
+const saturnGreen:Record<SaturnMovement,readonly [number,number]>={
+  through:[0,26], right:[0,26], left:[32,41], north:[47,57], south:[63,74],
+};
+export function saturnAspect(movement:SaturnMovement,seconds:number,site:number=palmSignalSites.saturn) {
+  if(!Number.isFinite(seconds))return "red";
+  const t=localSecond(site,seconds);
+  const [start,end]=saturnGreen[movement];
+  return t<start?"red":t<end?"green":t<end+4?"amber":"red";
+}
+
 export function palmAspect(x:number,main:boolean,seconds:number) {
   if(!Number.isFinite(seconds))return "red";
-  const t=((Math.floor(seconds)-palmOffset(x))%palmPeriod+palmPeriod)%palmPeriod;
+  if(x===palmSignalSites.saturn) {
+    if(main)return saturnAspect("through",seconds);
+    const north=saturnAspect("north",seconds);
+    return north==="red"?saturnAspect("south",seconds):north;
+  }
+  const t=localSecond(x,seconds);
   // A four-second amber and two seconds all red in each direction.
   if(main)return t<46?"green":t<50?"amber":"red";
   return t<52?"red":t<74?"green":t<78?"amber":"red";
 }
 
-type Lens = { x:number; main:boolean; k:number; start:number; end:number };
+type Lens = { x:number; main:boolean; movement?:SaturnMovement; k:number; start:number; end:number };
 const lenses=new WeakMap<BufferGeometry,Lens[]>();
+export function signalLenses(geometry:BufferGeometry):readonly Readonly<Lens>[] {
+  return lenses.get(geometry)??[];
+}
 const aspects=["green","amber","red"] as const;
 const colors={green:new Color(0x32ff99),amber:new Color(0xffbb23),red:new Color(0xff3425)};
 const off=new Color(0x1b2629);
@@ -29,13 +55,14 @@ const off=new Color(0x1b2629);
 // the same palette slots without becoming controlled (notably Exit 4).
 export function signalSchedule(groups:Map<number,number[]>) {
   const entries=new Map<number,Lens[]>();
-  function lens(x:number,main:boolean,k:number,draw:(layer:number)=>void) {
-    const layer=main?signalLayers.green:signalLayers.red;
+  function lens(x:number,main:boolean,k:number,draw:(layer:number)=>void,movement?:SaturnMovement) {
+    // In still views the protected left must be red during Palm green.
+    const layer=main && movement!=="left"?signalLayers.green:signalLayers.red;
     let list=entries.get(layer);
     if(!list)entries.set(layer,list=[]);
     const start=(groups.get(layer)?.length??0)/3;
     draw(layer);
-    list.push({x,main,k,start,end:groups.get(layer)!.length/3});
+    list.push({x,main,movement,k,start,end:groups.get(layer)!.length/3});
   }
   function bind(layer:number,geometry:BufferGeometry) {
     const list=entries.get(layer);
@@ -43,7 +70,7 @@ export function signalSchedule(groups:Map<number,number[]>) {
     // Single-frame and software views use the Palm-green reference phase.
     // The two real-time renderers show all lenses and color them separately.
     const index:number[]=[];
-    for(const {k,main,start,end} of list)if(k===(main?0:2))
+    for(const {k,start,end} of list)if(k===(layer===signalLayers.green?0:2))
       for(let i=start;i<end;i++)index.push(i);
     geometry.setIndex(index);
     lenses.set(geometry,list);
@@ -60,7 +87,8 @@ function batch(geometry:BufferGeometry,list:Lens[]) {
     let changed=false;
     for(const lens of states) {
       const aspect=aspects[lens.k];
-      const lit=palmAspect(lens.x,lens.main,seconds)===aspect;
+      const active=lens.movement ? saturnAspect(lens.movement,seconds,lens.x) : palmAspect(lens.x,lens.main,seconds);
+      const lit=active===aspect;
       if(lit===lens.lit)continue;
       lens.lit=lit;
       const {r,g,b}=lit?colors[aspect]:off;
