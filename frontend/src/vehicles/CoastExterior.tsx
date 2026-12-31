@@ -5,6 +5,8 @@ import { MathUtils, Quaternion, Vector3, type Group, type Object3D } from "three
 import { useShallow } from "zustand/react/shallow";
 import { assetUrl } from "../assets/runtimeAssets";
 import { AssetBoundary } from "../components/debugger/AssetBoundary";
+import { VehicleFlags } from "../store/input/protocol/inputMasks";
+import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
 import { useGameStore } from "../store/presentation/gameStore";
 import { useUIStore } from "../store/menus/uiStore";
 import { useMotionView } from "../store/session/networkViews";
@@ -52,7 +54,7 @@ export function DrivingCoast(props: Source) {
   const saved = useMotionView(useShallow(s => {
     const a = snapshotEntity(s.snapshot, props.entityId ?? s.playerId)?.appearance;
     if (!a) return undefined;
-    return { coast_base:a.coast_base, coast_kit:a.coast_kit, body:a.body, finish:a.finish,
+    return { trailKit:a.trailKit, coast_base:a.coast_base, coast_kit:a.coast_kit, body:a.body, finish:a.finish,
       metallic:a.metallic, rimColor:a.rimColor, spoiler:a.spoiler, rearBumper:a.rearBumper,
       hoodColor:a.hoodColor, trunkColor:a.trunkColor, spoilerColor:a.spoilerColor };
   }));
@@ -118,6 +120,8 @@ function advanceExterior(
   const reference = floor ?? (collider?.nominal_wheel_center_y ?? 0) - (collider?.wheel_radius ?? .33);
   rig.root.position.y = reference;
   rig.choose(variant, entity?.health?.road_parts ?? 0, style);
+  rig.setLights(!!garage || !!setup || (useRenderSettingsStore.getState().vehicleLights &&
+    Boolean((entity?.vehicle_mask ?? 0) & VehicleFlags.HEADLIGHTS)));
   followCoastDoors(rig.doors, stock, hinges);
   if (parkedWheels) followGarageWheels(rig, parkedWheels);
   rig.hood.rotation.x = hinges?.find(h => h.part === "hood")?.pivot.rotation.x ?? 0;

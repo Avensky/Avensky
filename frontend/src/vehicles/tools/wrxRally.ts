@@ -4,6 +4,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import type { TrailKit } from "../cosmetics/hoodOptions.ts";
 import type { WrxRallyChoice } from "../cosmetics/wrxRallyChoice.ts";
 
 function bounds(root: Object3D, name: string) {
@@ -71,18 +72,33 @@ function mudFlaps(sill: Box3, bumper: Box3, add: Add) {
     for (const sign of [-1,1]) {
       const edge = sign < 0 ? mount.min.x : mount.max.x;
       const x = edge - sign * .106;
-      const flap = (g: BufferGeometry) => g.rotateX(.15).translate(x,top,z);
-      add("rubber", flap(new RoundedBoxGeometry(.299,height,.012,1,.005).translate(0,-height/2,0)));
-      add("graphite", flap(new BoxGeometry(.298,.027,.025).translate(0,-.009,0)));
-      for (const dx of [-.113,0,.113]) {
-        add("alloy", flap(new CylinderGeometry(.006,.006,.029,6).rotateX(Math.PI/2).translate(dx,-.009,0)));
-      }
-      for (const offset of [0,.026]) {
-        add("teal", flap(new BoxGeometry(.015,.044,.003).rotateZ(-sign*.47)
-          .translate(sign*(.101-offset),-height+.036,-.0065)));
-      }
+      flapAt(x,top,z,height,sign,add);
     }
   }
+}
+
+function flapAt(x:number,top:number,z:number,height:number,sign:number,add:Add) {
+  const flap = (g: BufferGeometry) => g.rotateX(.15).translate(x,top,z);
+  add("rubber", flap(new RoundedBoxGeometry(.299,height,.012,1,.005).translate(0,-height/2,0)));
+  add("graphite", flap(new BoxGeometry(.298,.027,.025).translate(0,-.009,0)));
+  for (const dx of [-.113,0,.113]) {
+    add("alloy", flap(new CylinderGeometry(.006,.006,.029,6).rotateX(Math.PI/2).translate(dx,-.009,0)));
+  }
+  for (const offset of [0,.026]) {
+    add("teal", flap(new BoxGeometry(.015,.044,.003).rotateZ(-sign*.47)
+      .translate(sign*(.101-offset),-height+.036,-.0065)));
+  }
+}
+
+export function mountAxleFlaps(root:Object3D, hubs:readonly {definition:{center:readonly number[]}}[], radius:number) {
+  if (hubs.length !== 4 || !(radius >= .24 && radius <= .48)) return;
+  return assembleHardware(root,add=>{
+    for (const {definition:{center:[x,y,z]}} of hubs) {
+      // Clear the steered tire's swept radius plus the outboard bracket.
+      const behind = (z>0 ? Math.hypot(radius,.15) : radius)+.043;
+      flapAt(x,y-.02,z-behind,radius-.122,Math.sign(x),add);
+    }
+  });
 }
 
 // Preserve the two factory uprights. The wider foil seats across their
@@ -113,6 +129,14 @@ export function mountRallyHardware(root: Object3D, choice: Hardware) {
   const fins = spoiler && bounds(root, "Rear_Spoiler_Fins");
   const stock = spoiler && bounds(root, "Rear_Spoiler_Top");
   if ((lamps && !hood) || (flaps && (!sill || !bumper)) || (spoiler && (!fins || !stock))) return;
+  return assembleHardware(root, add => {
+    if (hood) lightPod(hood.box, add);
+    if (sill && bumper) mudFlaps(sill.box, bumper.box, add);
+    if (fins) rallyWing(fins.box, add);
+  }, stock || undefined);
+}
+
+function assembleHardware(root: Object3D, draw: (add: Add) => void, stock?: { mesh: Mesh }) {
   const kit = new Group();
   kit.name = "Avensky Rally hardware";
   const batches = new Map<Finish, BufferGeometry[]>();
@@ -124,9 +148,7 @@ export function mountRallyHardware(root: Object3D, choice: Hardware) {
     } else parts.push(shape);
     batches.set(finish, parts);
   };
-  if (hood) lightPod(hood.box, add);
-  if (sill && bumper) mudFlaps(sill.box, bumper.box, add);
-  if (fins) rallyWing(fins.box, add);
+  draw(add);
   // One draw per finish, shared across the four lamps and all accessories.
   const pieces: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
   let lens: MeshStandardMaterial | undefined;
@@ -144,6 +166,7 @@ export function mountRallyHardware(root: Object3D, choice: Hardware) {
   if (stock) stock.mesh.visible = false;
   root.add(kit);
   return {
+    group: kit,
     setLights(on: boolean) {
       if (lens) lens.emissiveIntensity = on ? 1.4 : 0;
     },
@@ -156,4 +179,49 @@ export function mountRallyHardware(root: Object3D, choice: Hardware) {
       }
     },
   };
+}
+
+// Fit the WRX rail to two supported feet, in the hood's neutral frame.
+// Keep the same housing on every car and shrink it on short, narrow hoods.
+export function mountTrailLights(root: Object3D, choice: TrailKit, center: number, middle: number,
+  length: number, sign: number, height: (x:number,z:number)=>number|undefined,
+  vents = false) {
+  if (choice === "factory") return;
+  const desert = choice === "baja";
+  for (const scale of (desert ? [1,.85,.72] : [.8,.68])) {
+    for (const fraction of [.27,.21,.32,.14,.05]) {
+      const z = middle + sign*length*fraction;
+      if (vents && length*fraction < .225) continue;
+      const feet:number[] = [];
+      for (const side of [-1,1]) {
+        const x = center + side*.27*scale;
+        for (const dx of [-.032,.032]) for (const dz of [-.045,.045]) {
+          const y = height(x+dx*scale,z+dz*scale);
+          if (y !== undefined && Number.isFinite(y)) feet.push(y);
+        }
+      }
+      if (feet.length !== 8 || Math.max(...feet)-Math.min(...feet) > .042*scale) continue;
+      const y = Math.min(...feet)+.118*scale;
+      const crown = height(center,z);
+      if (crown == null || crown > y-.06*scale) continue;
+      const rail = assembleHardware(root, add => {
+        // Local origin is the centre of the cross rail.
+        lightPod(new Box3(new Vector3(-.5,0,0),new Vector3(.5,.068,.145)), add);
+        if (desert) {
+          for (const x of [-.414,.414]) {
+            add("graphite",new CylinderGeometry(.011,.011,.233,12).translate(x,.084,.046));
+          }
+          add("gold",new CylinderGeometry(.011,.011,.85,12).rotateZ(Math.PI/2).translate(0,.2,.046));
+          for (const x of [-.214,0,.214]) {
+            add("graphite",new CylinderGeometry(.006,.006,.229,10).translate(x,.084,.046));
+          }
+        }
+      });
+      rail.group.position.set(center,y,z);
+      rail.group.scale.setScalar(scale);
+      if (sign < 0) rail.group.rotation.y = Math.PI;
+      rail.setLights(true);
+      return rail;
+    }
+  }
 }
