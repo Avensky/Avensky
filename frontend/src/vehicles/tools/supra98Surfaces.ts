@@ -3,7 +3,7 @@ import {
   DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial,
   RepeatWrapping, Vector4, type BufferGeometry, type Object3D,
 } from "three";
-import { clearLamp, machineAlloy } from "./fleetFinish.ts";
+import { clearLamp, machineAlloy, finishRegisteredAlloy } from "./fleetFinish.ts";
 import { shadeSupra98Paint, type SupraPanel } from "./supra98Paint.ts";
 import { sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
 import { fitSupra98Texture } from "./supra98Materials.ts";
@@ -197,7 +197,7 @@ const finishes = {
     float front = smoothstep(.053,.090,face);
     diffuseColor.rgb *= (.24+.76*front) * (1.+.1*brushed+.28*lip);
     roughnessFactor = mix(.41,.26,front) + .035*brushed;
-    totalEmissiveRadiance += diffuseColor.rgb * (.06+.13*lip);`,
+    // Shared alloy highlights supply the view-dependent reflections.`,
   exhaust: `
     // The rolled lip and bore share a UV strip. Use the opening's
     // radius to keep the finish fixed as the viewer orbits.
@@ -320,6 +320,7 @@ function shade(m: MeshStandardMaterial, role: Finish, c: Circuit, cluster: { val
     if (role === "cabin") shadeSupra98Gauges(shader, cluster);
     if (role === "marker" || role === "signal") shader.fragmentShader = withReflector(shader.fragmentShader);
   };
+  if (role === "rim") finishRegisteredAlloy(m);
 }
 
 export function fitSupra98Surfaces(...roots: Object3D[]) {
