@@ -10,6 +10,11 @@ pub(crate) struct DriftBrake {
     pub pitch: f32,
 }
 
+// Match the moving HUD lever. At 120 Hz, summing 24 substeps rounds
+// slightly above 200 ms. A real extra substep must still count as a hold.
+const TAP_SECONDS: f32 = 0.20;
+const PULL_SECONDS: f32 = 0.60;
+
 impl DriftBrake {
     pub fn advance(&mut self, dt: f32, demand: f32, corner: bool, ready: bool) {
         self.cooldown = (self.cooldown - dt).max(0.);
@@ -19,9 +24,13 @@ impl DriftBrake {
                 self.armed = ready && self.cooldown == 0.;
             }
             self.held = (self.held + dt).min(1.);
-            self.armed &= ready && demand >= 0.95 && self.held <= 0.20;
+            self.armed &= ready && demand >= 0.95 && self.held <= TAP_SECONDS + f32::EPSILON;
             self.remaining = 0.;
-            self.pressure = (self.held / 0.60).min(demand);
+            self.pressure = if self.held + 1e-6 >= PULL_SECONDS {
+                demand
+            } else {
+                (self.held / PULL_SECONDS).min(demand)
+            };
             return;
         }
         if self.armed && corner && ready && self.held >= 0.015 {
@@ -74,4 +83,30 @@ fn drift_brake_ramp_saturation_release_and_rearm() {
     }
     brake.advance(dt, 0., true, true);
     assert_eq!(brake.pressure, 0.);
+}
+
+#[test]
+fn drift_pad_moving_tap_boundary_and_hold_are_substep_independent() {
+    for hz in [60, 120] {
+        let dt = 1. / hz as f32;
+        for steps in [hz / 5 - 1, hz / 5, hz / 5 + 1, hz * 3 / 5] {
+            let mut brake = DriftBrake::default();
+            for step in 1..=steps {
+                brake.advance(dt, 1., true, true);
+                let expected = step as f32 / (hz as f32 * 0.6);
+                assert!((brake.pressure - expected).abs() < 1e-5);
+                assert_eq!(brake.pitch, 0.);
+            }
+            if steps == hz * 3 / 5 { assert_eq!(brake.pressure, 1.); }
+            let tap = steps <= hz / 5;
+            brake.advance(dt, 0., true, true);
+            assert_eq!(brake.pitch > 0., tap, "{steps} steps at {hz} Hz");
+            assert_eq!(brake.pressure > 0., tap);
+            for _ in 0..hz / 2 {
+                brake.advance(dt, 0., true, true);
+            }
+            assert_eq!(brake.pressure, 0.);
+            assert_eq!(brake.pitch, 0.);
+        }
+    }
 }

@@ -1,5 +1,6 @@
-/** A quick tap releases the latch for drifting. A deliberate hold starts a
- * continuous pull after this tap window, adding to the existing cable force. */
+// Match the server's inclusive drift window while driving. At walking
+// speed, reserve a short release/drag window before winding up the cable.
+export const MOVING_TAP_MS = 200;
 export const PARKING_TAP_MS = 180;
 export const PARKING_PULL_MS = 600;
 export function parkingPressureAfterHold(start: number, elapsedMs: number) {

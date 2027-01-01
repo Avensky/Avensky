@@ -265,18 +265,25 @@ impl PhysicsWorld {
             let ram_force=vehicle.ram.force_multiplier()*if guarding {crate::guard_boost::GUARD_FORCE_MULTIPLIER}else{1.0};
             if vehicle.ram.charging()&&!stunned{throttle=1.0;}
             let parking = vehicle.cockpit.parking_force();
-            let handbrake = if disabled || stunned || vehicle.config.tracked || parking > 0. {
+            let road_cable = road_vehicle && !vehicle.config.motorcycle && !in_park;
+            let handbrake = if disabled || stunned || vehicle.config.tracked || (!road_cable && parking > 0.) {
                 vehicle.cockpit.drift = Default::default();
                 if disabled { 0. } else if stunned { parking } else { vehicle.handbrake.max(parking) }
             } else {
-                let ready = longitudinal_speed >= 7. && local_velocity.x.abs() < longitudinal_speed * 0.14
+                // A latched lever is a pressure floor. A second device must
+                // still wind up its own cable and cannot trigger a parked tap.
+                let ready = parking == 0. && longitudinal_speed >= 7. && local_velocity.x.abs() < longitudinal_speed * 0.14
                     && vehicle.powertrain.running
                     && vehicle.powertrain.gear > 0 && vehicle.cockpit.manual_gear().is_none_or(|g| g > 0)
                     && !guarding && !vehicle.ram.active() && vehicle.brake < 0.1
                     && wheels.iter().all(|w| w.grounded);
                 vehicle.cockpit.drift.advance(dt, vehicle.handbrake, steer_input.abs() >= 0.14, ready);
-                vehicle.cockpit.drift.pressure
+                vehicle.cockpit.drift.pressure.max(parking)
             };
+            // Keep the same rear grip and drive torque across the handoff
+            // from a momentary pull to the lever's retained pressure.
+            let cable = if road_cable { handbrake } else { vehicle.cockpit.drift.pressure };
+            let cable_hold = road_cable && cable >= 1. && (vehicle.handbrake >= 1. || parking >= 1.);
             let brake = pedal.max(vehicle.cockpit.drift.pitch);
             vehicle.powertrain.manual_gear = vehicle.cockpit.manual_gear();
             vehicle.vehicle_flags.set(VehicleStateFlags::TCS, vehicle.cockpit.tcs_enabled(vehicle.vehicle_flags.contains(VehicleStateFlags::TCS)));
@@ -513,14 +520,14 @@ impl PhysicsWorld {
                     let support_body = &self.bodies[ground];
                     let ship_deck = decks.contains(&ground)
                         && contact.ground_normal.dot(&(support_body.rotation() * Vector::y())) > 0.7;
-                    if ship_deck || in_park {
+                    if ship_deck || in_park || cable_hold {
                         contact.point_vel -= support_body.velocity_at_point(&contact.hit_point);
                         contact.v_long = contact.point_vel.dot(&contact.forward);
                         contact.v_lat = contact.point_vel.dot(&contact.side);
                     }
                     if ship_deck && !disabled && contact.normal_force > 0.0 {
                         vehicle.vehicle_flags.insert(VehicleStateFlags::DECK_HOLD);
-                        if !in_park {
+                        if !in_park && !(cable_hold && !id.is_front()) {
                             let normal_speed = contact.point_vel.dot(&contact.ground_normal);
                             let tangent = contact.point_vel - contact.ground_normal * normal_speed;
                             impulses.at_points.push((-tangent * wheel_mass * deck_response, contact.hit_point));
@@ -662,10 +669,10 @@ impl PhysicsWorld {
                 // A locked rear tire slides along the direction of travel.
                 // Fade out rolling cornering grip as the cable saturates this
                 // wheel's loaded longitudinal capacity. Keep the front free.
-                if !contact.wheel.is_front() && vehicle.cockpit.drift.pressure > 0.
+                if !contact.wheel.is_front() && cable > 0.
                     && !guarding && contact.grounded && contact.normal_force > 100. {
                     let capacity = (contact.mu_long * contact.normal_force).max(1.);
-                    let demand = vehicle.config.brake_force * vehicle.cockpit.drift.pressure * 0.5 * share;
+                    let demand = vehicle.config.brake_force * cable * 0.5 * share;
                     let lock = ((demand / capacity - 0.72) / 0.28).clamp(0.,1.);
                     let rolling = ((contact.v_long.abs() - 3.) / 4.).clamp(0.,1.);
                     // A high-speed entry needs much less provocation. Leave
@@ -770,7 +777,7 @@ impl PhysicsWorld {
             } else { service };
             let control = ControlInput {
                 throttle: if pivot_demand {0.0}else{
-                    vehicle.powertrain.drive_throttle * (1.-vehicle.cockpit.drift.pressure)
+                    vehicle.powertrain.drive_throttle * (1. - cable)
                 },
                 brake: pressure.max(vehicle.cockpit.drift.pitch), handbrake, steer: steer_input,
             };
@@ -826,14 +833,15 @@ impl PhysicsWorld {
             } else {
                 vehicle.windup = Default::default();
             }
-            // Park locks the driven wheels and engages the rear cable. Replace
-            // their rolling tire impulse at walking speed, retaining the same
-            // road frame, grip ellipse and contact point. Missed contacts release.
-            if in_park {
+            // A sustained full pull can hold the rear contact patches on a
+            // grade. Only transmission P also locks driven front wheels.
+            // A drift pulse never parks the car. Anchor checks wheel speed,
+            // load and available grip before replacing a rolling impulse.
+            if in_park || cable_hold {
                 let loaded = contacts.iter().zip(&suspension_contacts)
                     .filter(|(p, _)| p.grounded && p.normal_force >= 50.);
                 for ((patch, &(i, _)), impulse) in loaded.zip(&mut tire_impulses) {
-                    if patch.wheel.is_front() && !patch.drive { continue; }
+                    if patch.wheel.is_front() && !(in_park && patch.drive) { continue; }
                     let Some(ground) = parking_ground[i] else { continue };
                     let support = &self.colliders[ground];
                     let point = Point::from(patch.hit_point);
@@ -965,7 +973,7 @@ impl PhysicsWorld {
                 impulses.linear.push(vector![-velocity.x/planar_speed*impulse,0.0,-velocity.z/planar_speed*impulse]);
             }
             let speed = (velocity.x * velocity.x + velocity.z * velocity.z).sqrt();
-            let brake_hold = !in_park && service.max(vehicle.cockpit.drift.pitch).max(control.handbrake) > 0.8
+            let brake_hold = !in_park && !cable_hold && service.max(vehicle.cockpit.drift.pitch).max(control.handbrake) > 0.8
                 && control.throttle.abs() < 0.001 && speed < 0.08;
             if brake_hold {
                 // A near-rest brake hold only removes planar drift/yaw. It does
