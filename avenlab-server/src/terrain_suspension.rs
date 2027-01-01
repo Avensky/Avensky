@@ -5,10 +5,10 @@ use crate::{
 };
 
 #[derive(Clone, Copy, Default)]
-pub(super) struct Response(f32);
+pub(crate) struct Response(f32);
 
 impl Response {
-    pub(super) fn update(&mut self, surface: Surface, all_terrain: bool, aired: bool, dt: f32) {
+    pub(crate) fn update(&mut self, surface: Surface, all_terrain: bool, aired: bool, dt: f32) {
         let terrain = match surface {
             Surface::Firm => 0.,
             Surface::Grass => 0.35,
@@ -30,7 +30,7 @@ impl Response {
         }
     }
 
-    pub(super) fn airborne(&mut self, dt: f32) {
+    pub(crate) fn airborne(&mut self, dt: f32) {
         self.update(Surface::Firm, false, false, dt);
     }
 
@@ -49,7 +49,7 @@ impl Response {
         (config.spring_compression(stroke), scale * factor)
     }
 
-    fn adjust(self, sag: f32, travel: f32, stroke: f32, velocity: f32) -> (f32, f32) {
+    pub(crate) fn adjust(self, sag: f32, travel: f32, stroke: f32, velocity: f32) -> (f32, f32) {
         if self.0 == 0. {
             return (stroke, 1.);
         }
