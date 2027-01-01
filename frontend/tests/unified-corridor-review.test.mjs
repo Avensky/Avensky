@@ -77,6 +77,25 @@ test("The street review generates each I-5 approach and Palm to Orange on demand
     assert.deepEqual([...review.querySelectorAll("svg text")].map(t=>t.textContent),["9th","Orange"]);
     assert.deepEqual([...review.querySelectorAll("tbody tr")].map(tr=>[...tr.cells].map(c=>c.textContent)),
       strand.sections.map(s=>[s.name,(s.startM/1000).toFixed(2),(s.lengthM/1000).toFixed(2)]));
+    for (const [label,direction,turn,count] of [["Orange → Bridge","toBridge","Orange & 4th Street",23],
+      ["Bridge → Orange","fromBridge","Orange & 3rd Street",24]]) {
+      await act(async()=>click(label));
+      await act(async()=>{
+        click("Generate corridor");
+        await load("roads/coronadoIslandPavement.ts");
+      });
+      assert.match(review.textContent,/mapped stops/);
+      assert.match(review.textContent,/gap in the installed pavement/);
+      const select=review.querySelector("select");
+      assert.equal(select.options.length,count);
+      assert.equal(select.selectedOptions[0].textContent,turn);
+      const initial=select.selectedIndex;
+      await act(async()=>click("Next"));
+      assert.equal(select.selectedIndex,initial+1);
+      await act(async()=>click("Previous"));
+      assert.equal(select.selectedIndex,initial);
+      assert.ok(review.querySelectorAll(".ww-joint-plan polygon").length>3,direction);
+    }
     await act(async()=>click("I-5 North"));
     assert.equal(review.querySelector("svg"),null);
     assert.equal(JSON.stringify(localStorage),before);

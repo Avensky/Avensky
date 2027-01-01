@@ -40,6 +40,8 @@ on:
       - 'frontend/src/worldBuilder/roads/streetSection.ts'
       - 'frontend/src/worldBuilder/roads/curbParking.ts'
       - 'frontend/src/worldBuilder/roads/strand*'
+      - 'frontend/src/worldBuilder/roads/coronadoIsland*'
+      - 'frontend/build-coronado-island-audit.mjs'
       - 'avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs'
 permissions: {}
 jobs:
@@ -92,6 +94,7 @@ jobs:
         run: |
           node --input-type=module -e "import {palmLane} from './frontend/src/world/palmFreeDrive.ts'; console.log(JSON.stringify([palmLane('inside'),palmLane('outside')]))" > "$RUNNER_TEMP/exit5a-lanes.json"
           node --input-type=module -e "import {buildStrandCorridor} from './frontend/src/worldBuilder/roads/strandCorridor.ts'; console.log(JSON.stringify(buildStrandCorridor()))" > "$RUNNER_TEMP/strand-north.json"
+          node frontend/build-coronado-island-audit.mjs > "$RUNNER_TEMP/island-approaches.json"
       - name: Build the locked server tests before reading private data
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
@@ -220,6 +223,15 @@ jobs:
             LC_ALL=C grep -aoE 'src/world/regional_mixed_room/palm(/tests/corridor)?\.rs:[0-9]+:[0-9]+' "$log" || true
             failed=1
           fi
+          # Record gaps as review findings. The report whitelists each public
+          # stop ID and exactly five counts; keep all unsanitized output local.
+          status=0
+          AVENLAB_ISLAND_AUDIT="$RUNNER_TEMP/island-approaches.json" cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_island_intersection_pavement_audit -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log" ||
+              ! node frontend/build-coronado-island-audit.mjs "$log"; then
+            echo '::error::Coronado intersection pavement audit did not return all 47 approach results.'
+            failed=1
+          fi
           status=0
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_exit_drive -- --ignored --nocapture >"$log" 2>&1 || status=$?
           # On failure keep the same strict output filter. Never upload or dump the raw log.
@@ -253,4 +265,4 @@ jobs:
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
-        run: rm -rf -- "$RUNNER_TEMP/strand-north.json" "$RUNNER_TEMP/palm-5a-native" "$RUNNER_TEMP/exit5a-lanes.json"
+        run: rm -rf -- "$RUNNER_TEMP/island-approaches.json" "$RUNNER_TEMP/strand-north.json" "$RUNNER_TEMP/palm-5a-native" "$RUNNER_TEMP/exit5a-lanes.json"
