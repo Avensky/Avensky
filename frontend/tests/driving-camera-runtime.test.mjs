@@ -122,6 +122,41 @@ test("production driving camera follows a translated and rotated vehicle across 
     };
     await frames(); report("default initial");
     close(localEye(), [0, 2.25, -5.6], "chase starts at the translated, rotated car");
+    await t.test("parking chase clears a rotated garage immediately and restores once the opening is clear", async () => {
+      const { registerGarageShell } = await vite.ssrLoadModule("/src/utils/garageChase.ts");
+      const scene = store.getState().scene;
+      const garage = new THREE.Group();
+      garage.position.fromArray(entity.position);
+      garage.quaternion.fromArray(entity.rotation);
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(8, 6, .2), new THREE.MeshBasicMaterial());
+      wall.name = "Back_wall";
+      wall.position.set(0, 1, -3.5);
+      garage.add(wall);
+      scene.add(garage);
+      const release = registerGarageShell(garage);
+      try {
+        await frames();
+        const stopped = localEye().z;
+        assert(stopped > -3.35 && stopped < -2.9, "eye stays on the vehicle side of the wall");
+        wall.visible = false;
+        await frames();
+        assert(localEye().z < stopped && localEye().z > -5.6, "return is eased");
+        await frames(90);
+        close(localEye(), [0, 2.25, -5.6], "unobstructed chase recovers its factory offset");
+
+        wall.visible = true;
+        wall.position.z = -2.6;
+        await frames();
+        assert(localEye().z > -2.5, "a closer obstruction wins before the very next draw");
+      } finally {
+        release();
+        scene.remove(garage);
+        wall.geometry.dispose();
+        wall.material.dispose();
+      }
+      await frames();
+      close(localEye(), [0, 2.25, -5.6], "unloaded rooms do not hold the camera");
+    });
     const fallback = starterDriverCameraPreset("FIRST_PERSON", "brz");
     let eye = fallback.offset.map((value, index) => value + sourceTranslation[index]);
     const pitch = 15 * Math.PI / 180, yaw = 0;
@@ -637,4 +672,49 @@ test("production driving camera follows a translated and rotated vehicle across 
     else process.env.AVENSKY_LOCAL_HUB_PREVIEW = localPreview;
     for (const [name, value] of previous) value ? Object.defineProperty(globalThis, name, value) : delete globalThis[name];
   }
+});
+
+test("garage chase respects separate piers, a low lintel, camera corners and scene lifetimes", async () => {
+  const { GarageChase, registerGarageShell } = await import("../src/utils/garageChase.ts");
+  const scene = new THREE.Scene();
+  const room = new THREE.Group();
+  scene.add(room);
+  const boxes = [];
+  function panel(name, x, y, w, h) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, .2), new THREE.MeshBasicMaterial());
+    mesh.name = name;
+    mesh.position.set(x, y, -3);
+    room.add(mesh);
+    boxes.push(mesh);
+    return mesh;
+  }
+  panel("Bay_piers", -2, 1, .5, 4);
+  panel("Bay_piers", 2, 1, .5, 4);
+  panel("Header", 0, 4, 5, 2);
+  panel("Plant", 0, 1, 1, 4);
+  // Below the pivot but between the chassis and the eye.
+  const step = panel("Stair", -1, .4, .48, .8);
+  step.position.z = -1.2;
+  const release = registerGarageShell(room);
+  function sample(x, height, world = scene) {
+    const eye = new THREE.Vector3(x, height, -6.5);
+    const target = new THREE.Vector3(x, .4, .5);
+    new GarageChase().constrain(world, [x, 0, 0], eye, target, 1 / 60);
+    return eye.z;
+  }
+  try {
+    assert.ok(sample(-1, 2.8) > -1.2, "a low step must not hide the chassis below the pivot");
+    assert.equal(sample(0, 2.8), -6.5, "a clear bay stays open");
+    assert.ok(sample(2, 2.8) > -2.9, "pier blocks the center");
+    assert.ok(sample(1.72, 2.8) > -2.9, "a near-plane corner grazes the pier");
+    assert.ok(sample(0, 5.8) > -2.9, "a high boom cannot cross the lintel");
+    assert.equal(sample(-2, 2.8, new THREE.Scene()), -6.5, "other canvas");
+    room.visible = false;
+    assert.equal(sample(-2, 2.8), -6.5, "hidden parent");
+    room.visible = true;
+  } finally {
+    release();
+    for (const mesh of boxes) { mesh.geometry.dispose(); mesh.material.dispose(); }
+  }
+  assert.equal(sample(2, 2.8), -6.5, "unmount releases even a still-attached root");
 });
