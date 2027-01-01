@@ -102,7 +102,7 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
       world_id: world.id, vehicle: id,
       ...(regional ? { garage_start: "home", garage_departure: admission.ticket } : fleetBottleSelection(id)),
       ...((regional || id === "stage-supra-1998") && fleetSuspension(id)),
-    });
+    }, timeout);
     if (!active()) return false;
     if (launched.world_id !== world.id || launched.vehicle !== id)
       throw new Error("The server did not confirm your selected vehicle.");
