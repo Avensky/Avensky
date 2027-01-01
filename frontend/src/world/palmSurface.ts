@@ -37,7 +37,7 @@ export function supersededPalm(x:number,y:number,z:number) {
 // overlapping verges don't deepen the cut. Round off the ends in plan.
 function freewayBank(x:number,y:number,z:number) {
   const run=32, start=14676;
-  if(z<=start || z>=plan.north[plan.north.length-1][0]+run || x<7000 || x>7260)return y;
+  if(z<=start || z>=plan.north[plan.north.length-1][0]+run || x<7000 || x>7284)return y;
   const t=Math.min(1,(z-start)/run);
   const fade=t*t*(3-2*t);
   let floor=y;
@@ -57,7 +57,7 @@ function freewayBank(x:number,y:number,z:number) {
 // Shared street scenes without the installed Coronado exit never opt in.
 export function interchangeInfill(x:number,y:number,z:number) {
   if(x<6900 || x>8052 || z<14500 || z>16172)return y;
-  if(x<=7260 && z<=15122)y=palmEarth(x,crossingY(x,y,z,false),z);
+  if(x<=7284 && z<=15122)y=palmEarth(x,crossingY(x,y,z,false),z);
   return exit4Earth(x,y,z);
 }
 

@@ -6,8 +6,8 @@ mod baja_drive;
 #[test]
 fn regional_palm_freeway_banks_match_client_samples_on_both_exits() {
     let (p, n) = (plan(), north_plan());
-    for [x,z,expected] in [[7050_f32,14911.,7.475],[7120.,14800.,2.485],[7140.,14800.,5.9397],
-        [7160.,14800.,5.155],[7200.,14980.,8.5478],[7250.,15090.,12.9944]]
+    for [x,z,expected] in [[7050_f32,14911.,7.475],[7120.,14800.,4.0828],[7140.,14800.,7.0125],
+        [7160.,14800.,5.94],[7200.,14980.,8.2],[7250.,15090.,7.4625]]
     {
         let base = grade(x.into(),13.,z.into(),false) as f32;
         let ground = freeway_bank(&p,&n,x,base,z);
@@ -16,7 +16,7 @@ fn regional_palm_freeway_banks_match_client_samples_on_both_exits() {
     }
     let exit = exit4::load();
     let trim = exit.terrain();
-    for (x,h) in [(7436.5,4.9206),(7446.5,7.9543),(7456.5,11.1104),(7470.5,13.)] {
+    for (x,h) in [(7436.5,9.4039),(7446.5,12.2336),(7456.5,13.0),(7470.5,13.)] {
         assert!((trim(x,13.,15300.)-h).abs()<0.003, "Coronado at {x}");
         assert_eq!(trim(x,1.,15300.),1.);
     }
@@ -74,11 +74,14 @@ fn regional_coronado_avenue_blends_high_ground_to_the_untouched_survey() {
 #[test]
 fn regional_palm_north_bank_clears_old_ground_across_tile_seam() {
     let (p,n) = (plan(),north_plan());
-    for [x,z,height] in [[7095.635,14451.387,6.8554],[7095.635,14525.387,3.3352],
+    for [x,z,height] in [[7095.635,14451.387,8.21095],[7095.635,14525.387,3.3352],
         [7115.635,14555.137,4.5036],[7115.635,14575.387,3.6605],[7105.635,14605.387,3.172]]
     {
         assert!((planted_height(&n.banks,x,z).unwrap()-height).abs()<0.002);
-        assert!((north_bank(&p,&n,x,10.,z)-(height-0.35)).abs()<0.002);
+        // Under the corrected east shoulder the existing underpass cut
+        // protects the approach as well as the lower paved lane.
+        let expected = if z == 14555.137 { 2. } else { height - 0.35 };
+        assert!((north_bank(&p,&n,x,10.,z)-expected).abs()<0.002);
         assert_eq!(north_bank(&p,&n,x,1.,z),1.);
     }
     for x in [7083.,7159.] {
@@ -181,8 +184,8 @@ fn regional_palm_separates_all_three_levels() {
     assert!(!replace_road(7035., 11.6, 14659.));
     assert!(!replace_road(7070., 2.5, 14634.));
     for [x,z,r,top] in p.piers {
-        assert!(r > 1. && top > 19.);
-        let [_,_,_,_,_,n,s,_] = at(&p.stations, x).unwrap();
+        let [_,pavement,_,_,_,n,s,_] = at(&p.stations, x).unwrap();
+        assert!(r > 1. && top-pavement > 6.);
         assert!(z-r > n && z+r < s || z-r > s + 3.5);
     }
 }
@@ -448,7 +451,8 @@ fn regional_palm_avenue_wheel_support() {
             }
         }
     }
-    sample([6935.635,20.47,14692.32],[1.,0.]);
+    let [seat_x, seat_y, seat_z, _] = *p.flyover.last().unwrap();
+    sample([seat_x, seat_y, seat_z], [1., 0.]);
     let [x,y,z,_,_] = p.low_join[0];
     let mut last = [x,y,z];
     for &[x,y,z,_,_] in &p.low_join[1..] {

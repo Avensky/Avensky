@@ -89,7 +89,7 @@ fn regional_palm_street_rows_and_guides_follow_the_ground() {
             assert!(bank(x,h,z) <= h-0.57);
         }
     }
-    for name in ["saturnNorth","saturnSouth","donaxEast","coronadoWest"] {
+    for name in ["saturnNorth","saturnSouth","donaxEast","coronadoWest","coronadoEast"] {
         let guide = &plan().routes[name];
         assert!(guide.len() > 40);
         for pair in guide.windows(2) {

@@ -1,3 +1,4 @@
+import {i5NorthGrade} from "./i5NorthGrade.ts";
 import {outerJunction as layout} from "./splitRampIntersection.ts";
 import trace from "./palmGridTrace.json" with {type:"json"};
 import {gradeStreet} from "./palmStreets.ts";
@@ -26,6 +27,8 @@ export function buildNorthExit(seam:Row,westbound:P[],quad:Quad,tri:Tri,rim:P[])
   const survey=trace.i5CoronadoApproachNB;
   const highway=gradeStreet([section(z,x),section(z+15,x+.87*15),
     ...survey.filter(([,s])=>s>=15637).reverse().map(([u,s])=>section(s,u,low+.46*ease(15800,16110,s)))],5);
+  // Return to the untouched southern approach upstream of the split.
+  for(const r of highway)r[2]+=(i5NorthGrade(r[0])-low)*ease(15780,15592,r[0]);
   const fork=at(highway,split),cx=layout.exit.center;
   const ramp=gradeStreet([section(lip,cx,high),section(15510,cx,high),
     ...trace.exitCoronadoNB.filter(([,s])=>s>15510&&s<split).reverse()

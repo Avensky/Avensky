@@ -4,13 +4,14 @@
 import { elevation } from "../../world/palmNorthGarden.ts";
 import { samplePalm } from "../../world/palmAvenue.ts";
 
+import rise from "./ibRoadRise.json" with {type:"json"};
 import trace from "./palmGridTrace.json" with {type:"json"};
 import { coastHeight } from "../../world/regionalRelief.ts";
 import { centerFactor, coronadoCenter, turnsAt, type CenterLane, type TurnSite } from "./centerTurnLane.ts";
 import { saturnLanes, saturnQueue, saturnSouth, saturnStop, saturnThroat } from "./saturnApproach.ts";
 import { ease } from "./exitApproach.ts";
 import { northExits, northLanding } from "./lotExit.ts";
-import { gridCrossings } from "./palmGridLinks.ts";
+import { gridCrossings, southAxis } from "./palmGridLinks.ts";
 
 type Row = number[]; // station, transverse center, crown height, half-width, fall
 type Approach = { name:string; x:number; y:number; z:number; half:number; north:number; south:number };
@@ -83,22 +84,35 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     return point(z,c[0],c[1],w,(c[1]-edge[1])/w);
   }
   // [X, Z, elevation, street half width, cross street half width].
-  // Heights between the V52 Palm profile and the 9th Street road samples
-  // are estimates using the broad South Bay relief as a guide.
+  // The native 9th Street apron pins the vertical reference. Use the
+  // measured rise from that apron, independent of the local water plane.
+  const ninth=[4546.55,15462.2,3.09,6.65,6.35];
+  const crossings=gridCrossings();
+  const saturnSite=crossings.find(c=>c.name==="Saturn");
+  if(!saturnSite?.south) throw Error("Missing Saturn / Coronado junction");
+  const [saturnX,saturnZ]=saturnSite.south;
+  const [donaxX,donaxZ]=saturnSite.donax;
   const donax=[
     [4546.8,14815.387,4.36,6.8,5.2],[4894,14817,5.62,6,5.2],
     [5354,14820,6.21,6,5.2],[5932,14848,5.26,6,5.2],
-    [6152,14850,4.96,6.3,5.2],[6541,14853,3.88,8.2,5.2],
+    [6152,14850,4.96,6.3,5.2],[donaxX,donaxZ,ninth[2]+rise.saturn[0][1],8.2,5.2],
   ];
-  const crossings=gridCrossings();
-  const saturnNode=crossings.find(c=>c.name==="Saturn")?.south;
-  if(!saturnNode) throw Error("Missing Saturn / Coronado junction");
-  const [saturnX,saturnZ]=saturnNode;
-  const ib=[
-    [4546.55,15462.2,3.09,6.65,6.35],[4890,15455,6.15,6,7.25],
-    [5349,15446,8.25,6,7.4],[6146,15425,8.65,6.3,10.5],
-    [saturnX,saturnZ,8.21,8.2,10.5],
-  ];
+  // Keep one flat, shared landing per crossing. Using the displacement of
+  // a Palm approach here would carry that displacement into the next road.
+  const junctions=new Map<string,Row>();
+  const sourceAxis=southAxis.slice().reverse();
+  const widths=[[ninth[0],ninth[4]],[4712,7.25],[4893.83,7.25],[5355.05,7.4],
+    [5520,8.7],[5736,10.5],[saturnX,10.5]];
+  for(const {name,south} of crossings) {
+    if(!south) continue;
+    if(name==="9th") {junctions.set(name,ninth);continue;}
+    const [x,z]=south;
+    const tie=rise.boulevard.find(([s])=>Math.abs(s-x)<.4);
+    if(!tie) throw Error("Missing IB grade tie at "+name);
+    const half=name==="Saturn"?8.2:name==="Thermal"?6.3:["11th","13th"].includes(name)?6:5;
+    junctions.set(name,[x,z,ninth[2]+tie[1],half,samplePalm(widths,x)[1]]);
+  }
+  const ib=["9th","11th","13th","Thermal","Saturn"].map(name=>junctions.get(name)!);
   const pad=([x,z,y,w,h]:Row)=>[point(x-w,z,y,h,0),point(x+w,z,y,h,0)];
   const end=([x,z,y,w,h]:Row,d:number)=>point(z+d*h,x,y,w,0);
   const plaza=[6514,14466,1.97,10.5,6.4];
@@ -115,12 +129,17 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     point(14568,6506,1.53,10.1),lip("Saturn",-1),
   ],[opening(westSaturn,-1),[plaza[1],plaza[4],0,1,1],opening(dorisSaturn,-1)]);
   north.queue=saturnQueue;
+  // Transition from the installed Palm bridge throat to the measured
+  // Donax node. South of Donax, follow the surveyed axis and hill.
+  const saturnAxis=trace.saturn.map(([x,z])=>[z,x]);
+  const southRows=rise.saturn.filter(([z])=>z>donaxZ+18 && z<saturnZ-58)
+    .map(([z,dy])=>point(z,samplePalm(saturnAxis,z)[1],ninth[2]+dy,8.4));
   const saturn=street(roads,"Saturn",3,[
-    lip("Saturn"),point(saturnSouth.full,6507,1.71,10),point(saturnSouth.start,6524,2.94,8.2),
-    end(donax[5],-1),end(donax[5],1),point(14940,6550,4.9,8.2),
-    point(15024,6556,5.54,8.2),point(15142,6562,6.94,8.4),
-    point(15252,6567,7.85,8.4),point(15362,saturnX,8.19,8.4),end(ib[4],-1),
-  ],[[donax[5][1],donax[5][4],1,0,0]]);
+    lip("Saturn"),point(saturnSouth.full,6510,1.71,10.4),
+    point(saturnSouth.start,6542,2.43,9.9),point(14830,6566,2.68,9.1),
+    end(donax[5],-1),end(donax[5],1),...southRows,
+    point(saturnZ-27,saturnX,ib[4][2],8.2,0),end(ib[4],-1),
+  ],[[donaxZ,donax[5][4],1,0,0]]);
   saturn.queue=saturnSouth;
   street(links,"Southland Plaza",2,[
     point(plaza[0]+plaza[3],plaza[1],plaza[2],plaza[4],0),
@@ -149,22 +168,25 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     ...pad(donax[0]),point(4690,14816,5.06,5.2),...pad(donax[1]),
     point(5148,14818,6.51,5.2),...pad(donax[2]),point(5520,14821,4.42,5.2),
     point(5674,14823,3.45,5.2),point(5785,14827,4.46,5.2),point(5863,14846,5.11,5.2),
-    ...pad(donax[3]),...pad(donax[4]),point(6370,14851,4.05,5.2),pad(donax[5])[0],
+    ...pad(donax[3]),...pad(donax[4]),point(6370,14851,4.05,5.2),
+    point(donaxX-26,donaxZ,donax[5][2],5.2,0),pad(donax[5])[0],
   ],donax.slice(0,-1).map(([x,,,w],i)=>[x,w,1,+(i!==3),+(i===2)]));
+  const landingRows=[...junctions.values()];
+  const signals=new Set(["9th","13th","Thermal","Saturn"].map(name=>junctions.get(name)![0]));
+  const stations=landingRows.flatMap(pad);
+  // Keep an entire vehicle on the Saturn stop apron before the crosswalk.
+  const stopX=saturnX-ib[4][3]-7.5;
+  stations.push(point(stopX-4,saturnZ,ib[4][2],10.5,0));
+  for(const [x,dy] of rise.boulevard) {
+    if(x>=stopX-18 || landingRows.some(([s,,,w])=>Math.abs(s-x)<w+12))continue;
+    stations.push(point(x,samplePalm(sourceAxis,x)[1],ninth[2]+dy,samplePalm(widths,x)[1]));
+  }
   const boulevard=street(links,"Imperial Beach / Coronado",4,[
-    // Ease out of the surveyed west seam before the 9th Street junction.
-    // The former continuous downhill crossfall let a BRZ roll through
-    // its stop. Keep the wheelbase on a level apron, retaining both lips.
+    // Ease out of the surveyed west seam. The level apron holds the BRZ at rest.
     point(4515.635,15462.16,2.86,5.82,.021),
     point(4520,15462.17,2.93,5.94,0),point(4529,15462.19,2.93,6.16,0),
-    ...pad(ib[0]),point(4712,15459,4.9,7.25),
-    ...pad(ib[1]),point(5086,15451,7.53,7.25),...pad(ib[2]),
-    point(5520,15442,7.54,8.7),point(5736,15433,7.88,10.5),
-    // Rejoin the existing Thermal block west of Saturn. Keep the 18th
-    // Street landing level between the two transitions.
-    ...pad(ib[3]),point(6340,(ib[3][1]+saturnZ)/2,8.42,10.5),
-    point(6395,(ib[3][1]+saturnZ)/2,8.42,10.5),...pad(ib[4]),
-  ],ib.map(([x,,,w],i)=>[x,w,1,0,+(i!==1)]));
+    ...stations.sort((a,b)=>a[0]-b[0]),
+  ],landingRows.map(([x,,,w])=>[x,w,1,0,+signals.has(x)]));
 
   // End one intersection half-width short of the Exit 4 southbound
   // terminal. Neither the ramp nor the grade-separated I-5 crossing is a
@@ -211,7 +233,7 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     const mid=insert(donaxRoad,fit(middle),!!south);
     street(roads,name,2,[first,end(mid,-1)]);
     if(!south) continue;
-    const last=insert(boulevard,fit(south),false);
+    const last=junctions.get(name)!;
     const a=end(mid,1), b=end(last,-1);
     street(roads,name,2,[a,point((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,5),b]);
   }
@@ -357,7 +379,8 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
         const offset=q.dir*saturnLanes(z,half,q).centers[q.dir>0?4:1];
         return palm(6506+offset,z);
       }),...line(north,saturnQueue.lip,14312,northOffset)],
-    donaxEast:line(donaxRoad,4543,6530,1.75),
+    donaxEast:line(donaxRoad,4543,donaxX-14,1.75),
+    coronadoEast:line(boulevard,4524,stopX,2.1),
     coronadoWest:line(boulevard,saturnX-1,4521,-2.1),
     coronadoApproach:line(boulevard,endX-11,4521,s=>{
       // Exit 4 lands in the curb lane. Move to the inside through lane

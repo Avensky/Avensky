@@ -271,6 +271,28 @@ existing Palm intersection positions, adjusts survey offsets and preserves the i
 at each join. Six more streets cross Donax, including Emory, 10th, Florida, 12th, Georgia and 18th.
 Florence and 16th stop at Donax in the fitted grid. Do not infer through connections from partial traces.
 
+### IB Boulevard and Coronado Avenue grade check
+
+Drive east from 9th along Imperial Beach Boulevard and Coronado Avenue to
+the Saturn stop. Return west on the existing route. Check the descent
+east of 13th, the Thermal crossing, braking on the Saturn approach and
+both directions on Saturn between Donax and Coronado. The eastbound BRZ
+fixture starts on the 9th apron and stops before the Saturn crosswalk.
+It does not exercise the shore side of 9th.
+
+The road uses the relative rise of the LiDAR ground profile, anchored at
+the installed 3.09 m crown at 9th. The Saturn landing is 8.591 m higher.
+Intersection pads are level and the transitions are smoothed. The block
+interiors are estimates constrained by pavement, sidewalks and the shared
+coast and channel edges. Palm's bridge approach remains fixed. This pass
+does not establish absolute curb heights, bridge grades or lane counts.
+
+Check the reviewed input with `python3 scripts/gis/ib-road-profile.py /path/to/Street-controls.csv --check`.
+Run `node frontend/build-palm-blocks.mjs --check` for street geometry and
+`node scripts/gis/street-ground.mjs /path/to/collision.bin --check` for terrain.
+Run `node --test tests/regional-palm-ib-profile.test.mjs` from the frontend directory
+to check crossings, drive guides and shared edge controls.
+
 ### Saturn to the shore and back to Palm
 
 In the same grid choose **Review shore route**. Use **Next block** to go west from
