@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Texture, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, ShaderLib, Texture, Vector3 } from "three";
 import { createServer } from "vite";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
+import { prepareLampLenses } from "../src/vehicles/tools/lampLenses.ts";
+import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
 import { fitAdventureSurfaces } from "../src/vehicles/tools/adventureSurfaces.ts";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
 
@@ -43,6 +45,50 @@ async function loadTimecar(t) {
   }
   return (await loadVehicleGeometry(bytes)).scene;
 }
+
+test("Timecar retains its fitted lenses in garage and road initialization order", async t => {
+  const scene = await loadTimecar(t);
+  if (!scene) return;
+  const slot = (root, id) => root.getObjectByName("Mesh046_" + id);
+  const original = new Map([2, 16, 22, 23, 24].map(id => [id, slot(scene, id).material]));
+  // These two overlapping triangles are the only faces using the six
+  // pinned vertices. Moving door trim must not share any of them.
+  const trim = slot(scene, 2).geometry;
+  const overlap = trim.index.array.filter(i => i >= 8458 && i <= 8463);
+  assert.deepEqual([...overlap], [8458, 8459, 8460, 8461, 8462, 8463]);
+  for (const v of overlap) {
+    assert.ok(trim.attributes.position.getZ(v) > 2.08 && Math.abs(trim.attributes.position.getX(v)) < .352);
+  }
+  const garage = prepareVehicleVisual(scene, "timecar");
+  const releaseLights = prepareGaragePointLights(garage.root, "vehicle");
+  const road = scene.clone(true);
+  const release = fitAdventureSurfaces("timecar", road);
+  const covers = [22, 23, 24].map(id => slot(road, id).material);
+  const undo = prepareLampLenses(road, "timecar");
+  for (const root of [garage.root, road]) {
+    for (const id of [22, 23, 24]) {
+      const pane = slot(root, id);
+      assert.ok(pane.material !== original.get(id));
+      assert.ok(pane.material.userData.opticalCover && pane.material.transparent && !pane.material.depthWrite);
+      assert.ok(pane.geometry === slot(scene, id).geometry);
+      if (root === road) assert.ok(pane.material === covers[id-22], "fallback replaced a fitted cover");
+    }
+    const shader = { ...ShaderLib.physical, uniforms: {} };
+    slot(root, 16).material.onBeforeCompile(shader);
+    assert.match(shader.fragmentShader, /tcHead/);
+    assert.match(shader.fragmentShader, /conduit/);
+    assert.equal(shader.fragmentShader.match(/#include <lights_physical_fragment>/g)?.length, 1);
+    if (root === garage.root) assert.match(shader.fragmentShader, /vehicleNormal/);
+  }
+  undo();
+  release();
+  releaseLights();
+  garage.dispose();
+  for (const [id, material] of original) {
+    assert.ok(slot(road, id).material === material && slot(scene, id).material === material);
+    assert.equal(material.userData.opticalCover, undefined);
+  }
+});
 
 test("Timecar renders one exhaust shell with three folded baffles on either side through a full turn", async t => {
   const scene = await loadTimecar(t);
