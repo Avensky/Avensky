@@ -188,6 +188,10 @@ test("Strand and Palm previews coexist with a busy player session and survive a 
   assert.match(survey.textContent,/Through \/ Through \/ Through \/ Right/);
   await act(async()=>surveyButton("Cays").click());
   assert.match(survey.textContent,/Northbound handoff/);
+  assert.ok(survey.querySelector('svg image[href]'),"the review carries a local aerial image");
+  const bayLane=surveyButton("Bay-side lane");
+  await act(async()=>bayLane.click());
+  assert.equal(bayLane.getAttribute("aria-pressed"),"true");
   await act(async()=>surveyButton("Inspect the other end").click());
   assert.deepEqual(connections,[],"the full street survey must leave active player sessions alone");
   assert.equal(sessionStorage.length,0);

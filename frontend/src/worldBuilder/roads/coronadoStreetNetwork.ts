@@ -1,4 +1,7 @@
 import grid from "./coronadoStreetGrid.json" with { type: "json" };
+import { buildCaysAlignment } from "./caysNorthAlignment.ts";
+import { caysNorthGradeProfile } from "./caysNorthGrade.ts";
+import { buildCoastalItineraries } from "./coastalItineraries.ts";
 import { buildNetworkMovements, roundRoadTrace } from "./coronadoNetworkGeometry.ts";
 import gradeData from "./coronadoStreetGrades.json" with { type: "json" };
 import { roadGradeBreaks, roadGradeSources, roadGradeSpans, roadNavd88At } from "./coronadoStreetGrades.ts";
@@ -62,6 +65,13 @@ export function buildSurveyRoad(road: SurveyRoad) {
 
 export function buildCoronadoStreetNetwork() {
   const movements=buildNetworkMovements(grid);
+  const alignment=buildCaysAlignment(grid);
+  const caysPassage=alignment ? {...alignment,ground:{
+    points:caysNorthGradeProfile("points",alignment.points),
+    innerLane:caysNorthGradeProfile("innerLane",alignment.innerLane),
+    outerLane:caysNorthGradeProfile("outerLane",alignment.outerLane),
+  }} : null;
+  const routes=buildCoastalItineraries(movements.turns,alignment);
   const inventory=new Map(movements.laneInventory.edges.map(e=>[e.tlid,e]));
   const codes:Record<string,(string|number)[]>=grid.county.countyRows;
   const directionField=grid.county.sourceFields.indexOf("ONEWAY");
@@ -83,7 +93,7 @@ export function buildCoronadoStreetNetwork() {
     return [{tlid:road.tlid,profile:"oneWayArterial" as const,direction,
       source:`FHWA HPMS 2023 ${section.objects.join(",")}; SanGIS ROADSEGID ${road.county.segments.map(Math.abs).join(",")}; Coronado Third/Fourth one-way pair`}];
   });
-  return {version:1, sectionCandidates, sources:grid.sources, county:grid.county, elevation:{reference:gradeData.reference,source:gradeData.source,statistics:gradeData.statistics}, frame:"Avensky native X east, Z south; heights NAVD88 in metres",
+  return {version:1, routes, caysPassage, sectionCandidates, sources:grid.sources, county:grid.county, elevation:{reference:gradeData.reference,source:gradeData.source,statistics:gradeData.statistics}, frame:"Avensky native X east, Z south; heights NAVD88 in metres",
     roads:grid.roads.map(buildSurveyRoad), nodes:grid.nodes, ...movements};
 }
 

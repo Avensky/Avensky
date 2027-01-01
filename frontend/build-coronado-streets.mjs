@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { buildCoronadoStreetNetwork, makeGradeGuides } from "./src/worldBuilder/roads/coronadoStreetNetwork.ts";
+import { buildCaysNorthPavement } from "./src/worldBuilder/roads/caysNorthPavement.ts";
 import { buildReviewedSections } from "./src/worldBuilder/roads/coronadoStreetSections.ts";
 
 const args=process.argv.slice(2);
@@ -20,6 +21,8 @@ if (args.length===1 && args[0]==="--help") {
     const sections=args.length===4 ? network.sectionCandidates : JSON.parse(readFileSync(args[4],"utf8"));
     if(!Array.isArray(sections))throw Error("Expected an array of reviewed street sections");
     output.pavement=buildReviewedSections(network.roads,sections,output.navd88AtZero);
+    if(args[3]==="--inventoried-sections" && network.caysPassage)
+      output.caysPavement=buildCaysNorthPavement(network.caysPassage,output.navd88AtZero);
   }
   writeFileSync(args[0],JSON.stringify(output));
   console.log(network.roads.length,"street segments;",network.nodes.length,"source nodes;",network.turns.length,"reviewed connections");

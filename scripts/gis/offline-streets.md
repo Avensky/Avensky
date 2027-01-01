@@ -85,3 +85,11 @@ The regular editor profile supplies estimated lane and shoulder widths. Turn
 pockets, stop lines, intersection surfaces and the remaining approaches need
 separate geometry. Two-way inventory totals are retained for inspection.
 The original federal source and query are in `coronado-through-lanes.py`.
+
+At the Cays checkpoint, the aerial review follows either northbound lane across a
+419 m measured segment. The export includes signed street itineraries and the
+source station on either side of the overlap. An itinerary can cross from one
+reference to the other without making them share an artificial road junction.
+The adjacent lane connections are still held. With an explicit datum and
+`--inventoried-sections`, `caysPavement` contains two firm one-way lane strips,
+navigation on each strip, and the measured lane-center height residual.

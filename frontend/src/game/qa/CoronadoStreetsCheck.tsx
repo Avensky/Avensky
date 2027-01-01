@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { buildCoronadoStreetNetwork, streetGrid } from "../../worldBuilder/roads/coronadoStreetNetwork.ts";
+import CaysPassageMap from "./CaysPassageMap.tsx";
+import installedCays from "../../worldBuilder/roads/caysNativeSurfaceAudit.json" with {type:"json"};
 import "./coronadoStreets.css";
 
 const network = buildCoronadoStreetNetwork();
@@ -65,8 +67,11 @@ function GradeProfile({road}: {road:Road}) {
 }
 
 export default function CoronadoStreetsCheck() {
-  const [id,select] = useState(first.id), [street,setStreet] = useState(""), [wide,setWide] = useState(false);
+  const [id,select] = useState(()=>new URLSearchParams(location.search).get("checkpoint")==="cays"?423354204:first.id), [street,setStreet] = useState(""), [wide,setWide] = useState(false);
   const node=nodes.get(id)!, local=nodeRoads(node);
+  const cays=id===423354204 || id===5349401;
+  const photo=cays && !wide && network.caysPassage;
+  const caysTraces=streetGrid.roads.filter(r=>r.tlid===636005456 || r.tlid===195709648).map(r=>r.points);
   const [profileId, setProfile] = useState<number>();
   const selectedRoad=local.find(r=>r.tlid===profileId) ?? local[0];
   const inventory=network.laneInventory.edges.find(e=>e.tlid===selectedRoad.tlid);
@@ -108,7 +113,7 @@ export default function CoronadoStreetsCheck() {
     <div className="cs-layout"><section className="cs-map-pane" aria-label="Street alignment">
       <div className="cs-mapbar"><span>Silver Strand &amp; Coronado</span>
         <button aria-pressed={wide} onClick={()=>setWide(!wide)}>{wide ? "Zoom to junction" : "Show area"}</button></div>
-      <svg aria-label="Surveyed street alignments. Select a street node on the map." viewBox={wide?area:[x-185,z-185,370,370].join(" ")}
+      {photo ? <CaysPassageMap key={id} passage={photo} traces={caysTraces} sourceZ={z}/> : <svg aria-label="Surveyed street alignments. Select a street node on the map." viewBox={wide?area:[x-185,z-185,370,370].join(" ")}
         onClick={e=>{
           const matrix=e.currentTarget.getScreenCTM();
           if(!matrix)return;
@@ -126,8 +131,8 @@ export default function CoronadoStreetsCheck() {
         {!wide && paths.map(t=><path key={t.from+"-"+t.to} className="cs-turn" d={svgPath(t.points)}/>)}
         {!wide && [...labels].map(([name,p])=><text key={name} x={p.x} y={p.z} textAnchor="middle" className="cs-roadlabel">{name}</text>)}
         <circle cx={x} cy={z} r={wide?Math.max(5,Number(area.split(" ")[3])/145):5} className="cs-marker"/>
-      </svg>
-      <footer><span><i/> Street trace</span><span><i/> Selected arms</span><span><i/> Reviewed movement</span><b>↑ N</b></footer>
+      </svg>}
+      {!photo && <footer><span><i/> Street trace</span><span><i/> Selected arms</span><span><i/> Reviewed movement</span><b>↑ N</b></footer>}
     </section>
     <section className="cs-detail" aria-label="Junction details">
       <nav aria-label="Route checkpoints" className="cs-checkpoints">{[
@@ -139,11 +144,20 @@ export default function CoronadoStreetsCheck() {
         {streetNames.map(name=><option key={name}>{name}</option>)}</select></label>
       {options.length>0 && <label>Junction on {street}<select value={options.some(n=>n.id===id)?id:""} onChange={e=>pick(Number(e.target.value))}>
         <option value="" disabled>Choose a junction</option>{options.map(n=><option key={n.id} value={n.id}>{title(n)} · {n.id}</option>)}</select></label>}
-      <p className="cs-kicker">Selected junction</p><h2>{title(node)}</h2>
+      <p className="cs-kicker">{cays?"Silver Strand Boulevard":"Selected junction"}</p><h2>{cays?"Coronado Cays":title(node)}</h2>
       <dl><dt>Ground elevation</dt><dd>{elevations.length ? Math.min(...elevations).toFixed(2)+" m NAVD88" : "Held for surface survey"}</dd>
-        <dt>Reviewed movements</dt><dd>{paths.length}</dd></dl>
-      {(id===423354204 || id===5349401) && <aside className="cs-hold">Northbound handoff at the Cays needs a lane-level trace. County road records connect here, but the mapped carriageways overlap on different alignments.
+        {cays && network.caysPassage ? <><dt>Northbound through lanes</dt><dd>2</dd></> : <><dt>Reviewed movements</dt><dd>{paths.length}</dd></>}</dl>
+      {cays && <aside className="cs-hold"><strong>Northbound handoff at the Cays</strong>
+        <p>{network.caysPassage && network.routes.ninthToOrange
+          ? "The aerial trace follows two through lanes across the overlap. The northbound route from 9th to Orange uses this measured passage. Lane alignment beyond its two ends still needs a survey."
+          : "The northbound carriageway needs a verified lane trace to connect the two source records."}</p>
         <button onClick={()=>pick(id===423354204?5349401:423354204)}>Inspect the other end</button></aside>}
+      {cays && <details className="cs-installed"><summary>Installed Free Drive surface</summary>
+        <p>At one-metre intervals, the tagged pavement covered the lane center at these sample points.</p>
+        <dl>{([["Median-side lane",installedCays.profiles.innerLane.center],["Bay-side lane",installedCays.profiles.outerLane.center]] as const)
+          .map(([label,record])=><div key={label}><dt>{label}</dt><dd>{record.road} / {record.probes}</dd></div>)}</dl>
+        <small>Frozen room {installedCays.normalManifestSha256.slice(0,8)} · Other samples encountered terrain or an opening.</small>
+      </details>}
       <h3>Inspect adjoining streets</h3>
       <div className="cs-neighbors">{local.map(r=>{
         const dest=inspectAlong(node,r), next=r.from===id?r.samples[1]:r.samples.at(-2)!;
@@ -151,7 +165,7 @@ export default function CoronadoStreetsCheck() {
           <small>{title(dest)}</small></span><b>{compass(next.x-x,next.z-z)}</b></button>;
       })}</div>
       <h3>Lanes and turns</h3>
-      {approaches.length ? approaches.map((a,i)=><p className="cs-evidence" key={i}><strong>{a.road==="75"?"SR 75":a.road} · {a.direction}</strong><br/>
+      {cays && network.caysPassage ? <p className="cs-evidence">Both measured lanes continue north through this section. The next ramps and turns have separate connections.</p> : approaches.length ? approaches.map((a,i)=><p className="cs-evidence" key={i}><strong>{a.road==="75"?"SR 75":a.road} · {a.direction}</strong><br/>
         {a.lanes ? a.lanes.map(code=>(laneNames[code] ?? code)).join(" / ") : "Lane count requires review"}{a.auxiliary ? " · "+(a.junction==="7th" && a.direction==="SB"?"Exit toward Old Palm":a.auxiliary) : ""}
         {a.forbidden.length>0 && <><br/>Prohibited: {a.forbidden.join(", ")}</>}
         {a.node===null && <><br/>Nearby reference; source-node match pending</>}</p>) :
