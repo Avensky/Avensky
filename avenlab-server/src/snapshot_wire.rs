@@ -12,19 +12,25 @@ pub const AUX_DIVISOR: u64 = 6; // 10 Hz inspection / private slow readings.
 pub struct DriverLane {
     pub world:usize, seq:Option<u32>, cockpit:u32, cabin:u32, brake:f32,
     cruise:Option<f32>, fuel:f32, temp:f32, torque:f32,
+    tires:Option<crate::tire_thermals::Readings>,
 }
 impl DriverLane {
     pub fn sample(world:usize,e:&PhysicsEntitySnapshot<'_>)->Self {
         Self{world,seq:e.last_input_seq,cockpit:e.cockpit_mask,cabin:e.cabin_mask,brake:e.parking_brake,
-            cruise:e.cruise_target_kph,fuel:e.fuel,temp:e.temp,torque:e.engine_torque}
+            cruise:e.cruise_target_kph,fuel:e.fuel,temp:e.temp,torque:e.engine_torque,tires:e.tire_condition}
     }
     pub fn edge(self,old:Self)->bool {self.world!=old.world || self.cockpit!=old.cockpit ||
-        self.cabin!=old.cabin || self.brake!=old.brake || self.cruise!=old.cruise}
+        self.cabin!=old.cabin || self.brake!=old.brake || self.cruise!=old.cruise ||
+        self.tires.map(|r|r.mounted)!=old.tires.map(|r|r.mounted)}
     pub fn encode(self)->String {
         #[derive(Serialize)]
-        struct Packet<T>{#[serde(rename="type")]kind:&'static str,world_id:usize,data:T}
+        struct Packet<T>{
+            #[serde(rename="type")] kind:&'static str, world_id:usize, data:T,
+            #[serde(skip_serializing_if="Option::is_none")]
+            tire_condition: Option<crate::tire_thermals::Readings>,
+        }
         serde_json::to_string(&Packet{kind:"driver",world_id:self.world,data:(self.seq,self.cockpit,self.cabin,
-            self.brake,self.cruise,self.fuel,self.temp,self.torque)}).expect("driver telemetry")
+            self.brake,self.cruise,self.fuel,self.temp,self.torque),tire_condition:self.tires}).expect("driver telemetry")
     }
 }
 pub const SNAPSHOT_DIVISOR: u64 = 2; // Physics stays 60 Hz; compact publication is 30 Hz.
@@ -118,6 +124,8 @@ struct FrameMetadata<'a>{
     #[serde(skip_serializing_if="Vec::is_empty")] bus_riders: Vec<(usize, &'a str, u8, bool)>,
     #[serde(skip_serializing_if="Vec::is_empty")] work_poses: Vec<(usize, u8)>,
     #[serde(skip_serializing_if="Vec::is_empty")] emergency_signals: Vec<(usize, crate::emergency_vehicle::Signal)>,
+    #[serde(skip_serializing_if="Vec::is_empty")] semi_states: Vec<(usize,Option<[f32;7]>,Option<&'static str>)>,
+    #[serde(skip_serializing_if="Vec::is_empty")] semi_hitches: Vec<(usize,[f32;3])>,
     #[serde(skip_serializing_if="Vec::is_empty")] trailers: Vec<(usize,[f32;3])>,
     #[serde(skip_serializing_if="Vec::is_empty")] trailer_owners: Vec<(usize, &'a str)>,
     #[serde(skip_serializing_if="Vec::is_empty")] paddle_strokes: Vec<(usize,[f32;3])>,
@@ -142,8 +150,22 @@ impl Compact for PhysicsSnapshot<'_> {
         }).collect();
         let drafting = self.entities.iter().enumerate()
             .filter_map(|(row, entity)| entity.drafting.map(|draft| (row, draft))).collect();
-        let trailers = self.entities.iter().enumerate()
-            .filter_map(|(i,e)| e.trailer.map(|angles| (i,angles))).collect();
+        // Older clients validate the flatbed table as Sierra-only.
+        let mut trailers = Vec::new();
+        let mut semi_hitches = Vec::new();
+        let mut semi_states = Vec::new();
+        for (i, e) in self.entities.iter().enumerate() {
+            if e.parked_semi.is_some() || e.semi_load.is_some() {
+                semi_states.push((i, e.parked_semi, e.semi_load));
+            }
+            if let Some(angles) = e.trailer {
+                if matches!(e.vehicle_id, Some("stage-heavy-truck-01" | "stage-semi-truck-white-trailer")) {
+                    semi_hitches.push((i, angles));
+                } else {
+                    trailers.push((i, angles));
+                }
+            }
+        }
         let sail_trims = self.entities.iter().enumerate()
             .filter_map(|(i,e)| e.sail_trim.map(|trim| (i,trim))).collect();
         let paddle_strokes = self.entities.iter().enumerate()
@@ -161,7 +183,7 @@ impl Compact for PhysicsSnapshot<'_> {
         let emergency_signals = self.entities.iter().enumerate()
             .filter_map(|(row, entity)| entity.emergency.map(|signal| (row, signal))).collect();
         row!(s; self.tick, self.simulation_time_s, self.tick_dt_s,
-            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{road_parts,hood,drafting,paddle_crews,bus_riders,work_poses,emergency_signals,trailers,trailer_owners,paddle_strokes,sail_trims,timing:self.server_timing,logan_trolley:self.logan_trolley,drawbridge:self.drawbridge,storm_works:self.storm_works,construction:self.construction.as_ref()})
+            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{road_parts,hood,drafting,paddle_crews,bus_riders,work_poses,emergency_signals,semi_states,semi_hitches,trailers,trailer_owners,paddle_strokes,sail_trims,timing:self.server_timing,logan_trolley:self.logan_trolley,drawbridge:self.drawbridge,storm_works:self.storm_works,construction:self.construction.as_ref()})
     }
 }
 pub fn encode(world_id: usize, data: &PhysicsSnapshot<'_>) -> String {

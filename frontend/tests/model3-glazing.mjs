@@ -1,8 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial } from "three";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial,
+  Raycaster, Vector3 } from "three";
+import fleet from "../scripts/pending-fleet.json" with { type: "json" };
+import packed from "../scripts/staging-fleet-geometry.json" with { type: "json" };
 import { orderFleetMaterials } from "../src/assets/model3MaterialOrder.ts";
 import { applyTrialPaint } from "../src/vehicles/cosmetics/trialFinish.ts";
+import { prepareReviewLampDraw } from "../src/vehicles/tools/reviewLampDraw.ts";
+import { reviewBeamMounts } from "../src/vehicles/tools/reviewLamps.ts";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 
 function piece(name, material, vertices, indices) {
@@ -77,6 +85,112 @@ for (const base of [true, false]) {
     assert.ok(panel.material.userData.cabinWindow);
     release();
   });
+}
+
+test("an unmeasured single sheet stays visible on both sides even with a matching name and size", () => {
+  const mesh = piece("Object_303", new MeshStandardMaterial({ name: "glass.0" }), 458, 2736);
+  const geometry = mesh.geometry;
+  const release = prepareTrialSurfaces("review-model-3-realistic-graphics", mesh);
+  assert.equal(mesh.geometry, geometry);
+  assert.equal(mesh.material.side, DoubleSide);
+  release();
+});
+
+for (const slug of ["model-3-standard-source", "model-3-realistic-graphics"]) {
+  const standard = slug.endsWith("standard-source");
+  const id = "review-" + slug;
+  for (const pin of [fleet.find(row => row.id === id), packed.find(row => row.url.endsWith("/" + slug + "-packed.glb"))]) {
+    const path = new URL("../public" + pin.url, import.meta.url);
+    test(slug + (pin.url.includes("-packed.") ? " road" : " garage") + " smooths both roof panels and tints each pane once", {
+      skip: !existsSync(path),
+    }, async () => {
+      const bytes = await readFile(path);
+      assert.equal(bytes.length, pin.size);
+      assert.equal(createHash("sha256").update(bytes).digest("hex"), pin.sha256);
+      const { loadVehicleGeometry } = await import("../scripts/load-vehicle-geometry.mjs");
+      const { scene } = await loadVehicleGeometry(bytes);
+      const copy = scene.clone(true);
+      copy.updateMatrixWorld(true);
+      // Standard saves can load either export, depending on availability.
+      const release = prepareTrialSurfaces("review-model-3-standard-source", copy);
+      const panes = [];
+      let windows = 0, roofs = 0;
+      copy.traverse(mesh => {
+        if (!mesh.isMesh) return;
+        for (const m of [mesh.material].flat()) {
+          if (!m.userData.cabinWindow && !m.userData.opaqueRoof) continue;
+          assert.equal(m.flatShading, false);
+          if (m.userData.cabinWindow) {
+            assert.equal(m.side, FrontSide);
+            assert.ok(m.transparent && !m.depthWrite && !m.map);
+            windows++;
+          } else {
+            assert.ok(!m.transparent && m.depthWrite && m.opacity === 1);
+            roofs++;
+          }
+          if (!panes.includes(mesh)) panes.push(mesh);
+        }
+      });
+      assert.equal(windows, standard ? 8 : 7);
+      assert.equal(roofs, standard ? 2 : 1);
+      for (const pane of panes) {
+        const cached = scene.getObjectByName(pane.name);
+        assert.notEqual(pane.geometry, cached.geometry);
+        const normal = pane.geometry.attributes.normal;
+        assert.equal(normal.count, pane.geometry.attributes.position.count);
+        const n = new Vector3();
+        for (let i = 0; i < normal.count; i++)
+          assert.ok(Math.abs(n.fromBufferAttribute(normal, i).lengthSq() - 1) < 1e-5);
+      }
+
+      // Camera rays from the street and the cabin through the windshield,
+      // backlight, four doors and both quarter windows.
+      const ray = new Raycaster();
+      for (const d of [-1, 1]) {
+        for (const z of [.7, -1.76]) {
+          ray.set(new Vector3(.28, d === 1 ? .74 : 2, z), new Vector3(0, d, 0));
+          assert.equal(ray.intersectObjects(panes, false).length, 1);
+        }
+        for (const z of [.2, -.8, -1.43]) for (const inside of [true, false]) {
+          ray.set(new Vector3(inside ? 0 : d * 2, 1.12, z), new Vector3(inside ? d : -d, 0, 0));
+          const hits = ray.intersectObjects(panes, false).filter(hit => hit.point.x * d > 0);
+          assert.equal(hits.length, 1);
+        }
+      }
+      // Both saved routes use the same emitters, even if a Standard save
+      // falls back to its older asset. The projector is behind the cover.
+      const cover = copy.getObjectByName(standard ? "AL_UNCLASSIFIED_00022" : "Object_425");
+      for (const [x,y,z] of reviewBeamMounts.get(id)) {
+        ray.set(new Vector3(x,y,z), new Vector3(0,0,-1));
+        const [hit] = ray.intersectObject(cover, false);
+        assert.ok(hit.distance > .006 && hit.distance < .014);
+      }
+      const marks = standard ? ["AL_UNCLASSIFIED_00172","AL_UNCLASSIFIED_00005"] : ["Object_448","Object_258"];
+      for (const name of marks) assert.equal(copy.getObjectByName(name).visible, false);
+      for (const route of new Set([id, "review-model-3-standard-source"])) {
+        const draw = prepareReviewLampDraw(route, copy);
+        const { index, attributes: { lensRole } } = draw.mesh.geometry;
+        const counts = {};
+        for (let i = 0; i < index.count; i += 3) {
+          const role = lensRole.getX(index.getX(i));
+          counts[role] = (counts[role] ?? 0) + 1;
+        }
+        assert.deepEqual(counts, {1:579,3:768,5:1356,6:1084,7:1084,11:232,13:3328,14:3040});
+        draw.update(0, 0, 0, true);
+        assert.ok(draw.mesh.visible);
+        draw.update(0, 0, 0, false);
+        assert.ok(!draw.mesh.visible);
+        draw.dispose();
+      }
+      release();
+      for (const name of marks) assert.equal(copy.getObjectByName(name).visible, true);
+      for (const pane of panes) {
+        const cached = scene.getObjectByName(pane.name);
+        assert.equal(pane.geometry, cached.geometry);
+        assert.equal(pane.material, cached.material);
+      }
+    });
+  }
 }
 
 test("the standard Model 3 starts all texture dependencies once and preserves material order", async () => {

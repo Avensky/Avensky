@@ -89,5 +89,83 @@
     "loadFront": 0.22,
     "loadHeight": 0.85,
     "loadLength": 2.75
+  },
+  "review-lightbody-85": {
+    "front": 0.56,
+    "sagMm": 105,
+    "bumpMm": 118,
+    "damping": 0.93,
+    "cgHeight": 0.63,
+    "frontBar": 15800,
+    "rearBar": 9200,
+    "helper": 1.35,
+    "loadFront": 0.06,
+    "loadHeight": 1.1,
+    "loadLength": 1.2
+  },
+  "review-valley-32": {
+    "front": 0.54,
+    "sagMm": 96,
+    "bumpMm": 100,
+    "damping": 0.95,
+    "cgHeight": 0.61,
+    "frontBar": 20600,
+    "rearBar": 14100,
+    "helper": 0.90,
+    "loadFront": 0.31,
+    "loadHeight": 0.82,
+    "loadLength": 1.20
+  },
+  "review-tactical-44": {
+    "front": 0.515,
+    "sagMm": 105,
+    "bumpMm": 120,
+    "damping": 1.02,
+    "cgHeight": 1.03,
+    "frontBar": 59000,
+    "rearBar": 48500,
+    "helper": 1.18,
+    "loadFront": 0.28,
+    "loadHeight": 1.32,
+    "loadLength": 2.8
+  },
+  "review-s730-2016": {
+    "front": 0.57,
+    "sagMm": 95,
+    "bumpMm": 50,
+    "damping": 0.88,
+    "cgHeight": 0.9,
+    "frontBar": 69000,
+    "rearBar": 52000,
+    "helper": 2.0,
+    "loadFront": 0.124298,
+    "loadHeight": 1.2,
+    "loadLength": 0.7
+  },
+  "review-vito-ambulance": {
+    "front": 0.54,
+    "sagMm": 95,
+    "bumpMm": 40,
+    "damping": 0.93,
+    "cgHeight": 0.73,
+    "frontBar": 21600,
+    "rearBar": 16300,
+    "helper": 1.55,
+    "loadFront": 0.28,
+    "loadHeight": 1.01,
+    "loadLength": 2.12
+  },
+  "review-shvan-92": {
+    "front": 0.505,
+    "sagMm": 95,
+    "bumpMm": 20,
+    "damping": 0.96,
+    "cgHeight": 0.75,
+    "frontBar": 23900,
+    "rearBar": 18400,
+    "helper": 2.05,
+    "loadFront": 0.26,
+    "loadHeight": 1.06,
+    "loadLength": 2.24
   }
 }

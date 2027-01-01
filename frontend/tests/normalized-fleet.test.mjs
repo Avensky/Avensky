@@ -126,7 +126,7 @@ test('the private release matches each approved workshop truck', () => {
   for (const row of trucks) assert.deepEqual(assets[row.url], paths[row.url]);
 });
 
-test('only measured workshop pickups join the released garage fleet and stay out of the marina', async t => {
+test('only measured workshop vehicles join the released garage fleet and stay out of the marina', async t => {
   const paths = collectApprovedPrivateAssets([trucks]);
   const vite = await createServer({configFile:false, server:{middlewareMode:true,watch:null,hmr:false,ws:false},
     optimizeDeps:{noDiscovery:true,include:[]}, define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'trucks',paths})}});
@@ -140,7 +140,7 @@ test('only measured workshop pickups join the released garage fleet and stay out
   const fitted = availableGarageFleet();
   const ids = new Set(fitted.map(row=>row.id));
   assert.equal(availableFleet().length, 0);
-  assert.equal(fitted.length,9);
+  assert.equal(fitted.length,15);
   assert.deepEqual(previews.map(row=>row.id),['review-w09-wrecker','review-w09-trx-recovery']);
   for (const row of previews) {
     assert.equal(stagingTestVehicle(row.id),undefined);
@@ -154,13 +154,34 @@ test('only measured workshop pickups join the released garage fleet and stay out
     assert.ok(row.mass>0 && row.frontAxle>row.rearAxle);
   }
   const entries = [...vehicleDirectory([],fitted,ids),...previews];
-  assert.equal(new Set(entries.map(row=>row.id)).size,11);
+  assert.equal(new Set(entries.map(row=>row.id)).size,17);
   const filter={mode:'Class',group:'Work pickups',query:'work truck',access:'trial',anchor:0};
   const utility=workshopResults(entries,'trucks',filter);
   const ford = "review-cars3-ford-f-150-raptor";
-  assert.equal(utility.results.length,7);
-  assert.equal(utility.groups.find(row=>row.value===filter.group).count,7);
+  assert.equal(utility.results.length,8);
+  assert.equal(utility.groups.find(row=>row.value===filter.group).count,8);
+  const valley = "review-valley-32";
+  assert.equal(entries.filter(item=>item.id===valley).length,1);
+  assert.equal(entries.find(item=>item.id===valley).category,"suvs");
+  assert(!utility.results.some(item=>item.id===valley));
+  for(const section of ["cars","law"]) {
+    const search=workshopResults(entries,section,{...filter,group:"",query:"Valley 32"});
+    assert.deepEqual(search.results.map(item=>item.id),[valley]);
+  }
+  const transport = "review-tactical-44";
+  assert.equal(entries.filter(item=>item.id===transport).length,1);
+  assert.equal(entries.find(item=>item.id===transport).category,"trucks");
+  assert.equal(workshopMetadata.get(transport).kind,"Truck");
+  assert(!utility.results.some(item=>item.id===transport));
+  for (const [section,group] of [["trucks","Service"],["law","Patrol"]]) {
+    const search=workshopResults(entries,section,{...filter,group,query:"Sentinel 44"});
+    assert.deepEqual(search.results.map(item=>item.id),[transport]);
+  }
+  const tractor = "review-s730-2016";
+  const freight = workshopResults(entries,"trucks",{...filter,group:"Freight",query:"S730"});
+  assert.deepEqual(freight.results.map(row=>row.id),[tractor]);
   for(const id of ids) {
+    if (id===valley || id===transport || id===tractor || id==="review-vito-ambulance" || id==="review-shvan-92") continue;
     const group = workshopResults(entries,'trucks',filter,id).results.map(row=>row.id);
     assert.ok(group.includes(id) && group.includes(ford));
   }
@@ -176,8 +197,14 @@ test("work pickup paint follows the measured shell through restoration and leave
   const { applyTrialPaint } = await import("../src/vehicles/cosmetics/trialFinish.ts");
   const { workshopTrucks } = await import("../src/vehicles/stagingTestVehicles.ts");
   for (const { id } of workshopTrucks) {
+    // The two EMS skins require their printed materials and are tested on their fitted geometry.
+    if (id === "review-vito-ambulance" || id === "review-shvan-92") continue;
     const root = new Group();
     const material = new MeshStandardMaterial({name: id === "review-cars3-2021-ram-1500-trx" ? "TRX_Paint" :
+      id === "review-s730-2016" ? "carpaint" :
+      id === "review-tactical-44" ? "Tactical Paint" :
+      id === "review-valley-32" ? "Paint" :
+      id === "review-lightbody-85" ? "Lightbody Paint" :
       id === "review-silverado-centennial" ? "CEN_Paint" :
       ["review-colorado-z71","review-f150-raptor-crew","review-cars3-ford-f-150-raptor","review-f450-platinum"].includes(id) ? "Street_Paint" :
       (id === "review-strand-rescue-08" ? "Strand yellow" : "Deep Ocean Blue") + " | Metallic flake + clearcoat"});

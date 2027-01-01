@@ -379,6 +379,58 @@ impl Catalog {
         Ok(())
     }
 
+    /// Cut only the part of the old road and ground occupied by a measured
+    /// replacement. The caller is building a fresh catalog before admission.
+    pub(crate) fn trim_survey_window(
+        &mut self, [west,east,north,south]: [f32;4],
+        trim: impl Fn([[f32;3];3]) -> Option<Vec<[[f32;3];3]>>,
+    ) -> Result<()> {
+        let [ox, oz] = self.frame;
+        let index = |n:f32,o:f64| ((f64::from(n)+o)/10.).floor() as i32;
+        for i in index(west,ox)..=index(east,ox) {
+            for j in index(north,oz)..=index(south,oz) {
+                let key = (10*i,-10*j);
+                let Some(tile) = self.tiles.get_mut(&key) else { continue };
+                let mut road = tile.kind != TileKind::Ground;
+                let last = tile.colliders.len()-1;
+                for (n, layer) in tile.colliders.iter_mut().enumerate() {
+                    let TileMesh::Indexed(mesh) = layer else { return Err("expected paged survey mesh") };
+                    let mut points = Vec::new();
+                    let mut faces = Vec::new();
+                    let mut ids = Map::new();
+                    let mut changed = false;
+                    for indices in &mesh.faces {
+                        let original = indices.map(|k| mesh.points[k as usize].coords.into());
+                        let fragments = trim(original);
+                        changed |= fragments.is_some();
+                        let triangles = fragments.as_deref().unwrap_or(std::slice::from_ref(&original));
+                        for &tri in triangles {
+                            if fragments.is_some() && deck_area(tri).abs() <= 1e-7 { continue; }
+                            faces.push(tri.map(|p| *ids.entry(p.map(f32::to_bits)).or_insert_with(|| {
+                                let k = points.len() as u32;
+                                points.push(point![p[0],p[1],p[2]]);
+                                k
+                            })));
+                        }
+                    }
+                    if changed {
+                        if faces.len()>MAX_FACES || points.len()>MAX_VERTICES {return Err("survey page cap");}
+                        mesh.points = points;
+                        mesh.faces = faces;
+                    }
+                    if n==last && mesh.faces.is_empty() {road = false;}
+                }
+                tile.colliders.retain(|layer| layer.faces()>0);
+                tile.faces = tile.colliders.iter().map(TileMesh::faces).sum();
+                if tile.colliders.is_empty() { self.tiles.remove(&key); }
+                else {tile.kind=match (road,tile.colliders.len()) {
+                    (false,_)=>TileKind::Ground, (true,1)=>TileKind::DeckOnly, _=>TileKind::GroundRoad,
+                };}
+            }
+        }
+        Ok(())
+    }
+
     // Authoritative additions are installed once before MixedRing snapshots
     // the overview. Each cell keeps one paged road mesh, including lower
     // pavement. Never alter terrain or publish a partially clipped deck.
@@ -408,6 +460,7 @@ impl Catalog {
                 && !inside(2600., 4270., 13300., 14700.) // Rainbow, beach and bay paths
                 && !inside(4480., 6680., 14200., 15530.)
                 && !CORONADO_BOUNDS.into_iter().any(|([w,e,n,s],_)| inside(w,e,n,s))
+                && !inside(2100., 2230., 9280., 9490.) // Coronado Bay Road northbound repair
                 && !inside(6880., 7100., 13200., 14110.)
             {
                 return Err("deck bounds");
@@ -719,6 +772,12 @@ impl MixedRing {
     pub fn new(catalog: Catalog)->Self {
         let road_overview = catalog.road_overview();
         Self { catalog, road_overview, live:Map::new(), epoch:0, room_limit:MAX_KEYS }
+    }
+    // The offline island audit distinguishes an unsurveyed footprint from a
+    // failed page installation. The latter must still fail the check.
+    #[cfg(test)]
+    pub(super) fn has_reviewed_tile(&self, key: Key) -> bool {
+        self.catalog.kind(key).is_some()
     }
     pub(crate) fn enable_free_drive(&mut self) {
         self.room_limit = FREE_DRIVE_KEYS;

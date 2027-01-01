@@ -2,7 +2,7 @@
 //! config, so restoring a preset cannot retain hidden values from an old tune.
 #[path = "road_tire_setup.rs"]
 mod road_tire_setup;
-pub(crate) use road_tire_setup::TireSetup;
+pub(crate) use road_tire_setup::{Compound, TireSetup};
 use crate::vehicle_state::VehicleConfig;
 use serde_json::{Map, Value};
 
@@ -165,6 +165,12 @@ struct Ride {
 impl Ride {
     fn road_height(&self, c: &VehicleConfig) -> Result<f32, String> {
         let Some(mode) = self.air_preset else {
+            // The short rear liner on the Shvan allows just 20 mm of bump.
+            // Use two 5 mm lowering steps so loaded braking retains travel.
+            if self.height < 0 && c.pickup.is_some_and(|p| p.work.is_some()) &&
+                c.suspension_max_length - c.suspension_sag < 0.030 {
+                return Ok(0.005 * f32::from(self.height));
+            }
             // Keep the six saved detents independent of the measured shell limit.
             let drop = c.suspension_fit.map_or(20, |fit| fit.air_out_mm);
             return Ok((0.01 * f32::from(self.height)).max(-f32::from(drop) / 1000.));

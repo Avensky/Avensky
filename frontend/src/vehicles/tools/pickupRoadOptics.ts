@@ -1,3 +1,4 @@
+import { addFordRearLamps } from "./fordRearLamps.ts";
 import {Box3, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, SkinnedMesh, Vector3, type Object3D} from "three";
 
 // Per-side face counts are in negative-X, positive-X order. Match the fitted
@@ -89,8 +90,21 @@ const crew: Source[] = [
   ]],
 ];
 
+const lightbody: Source[] = [
+  ["LB85_Cab_Headlamp","Headlamp",26,66,[
+    {role:1, left:11, right:11, min:[.375,.7795,2.24069], max:[.66988,.9333,2.27651]},
+  ]],
+  ["LB85_Cab_Tail","Tail",28,72,[
+    {role:4, left:12, right:12, min:[.6929,.82149,-2.33246], max:[.80021,.97687,-2.22648]},
+  ]],
+  ["LB85_Cab_Reverse","Reverse",20,48,[
+    {role:11, left:8, right:8, min:[.6941,.97916,-2.33144], max:[.80222,1.03234,-2.22545]},
+  ]],
+];
+
 const projectors = /^(Headlamp_Projectors|Brake_Lights|Reverse_Insert|Center_Stop|Auxiliary_roofSpots|Auxiliary_brushSpots)$/;
 const plans = new Map<string,{cab:string; sources:Source[]; covers:RegExp; emitters:RegExp}>([
+  ["review-lightbody-85", {cab:"Lightbody_85", sources:lightbody, covers:/^$/, emitters:/^(Headlamp|Tail|Reverse)$/}],
   ["review-f450-platinum", {cab:"F450_Platinum", sources:heavy, covers:/^Clear_Optics$/, emitters:projectors}],
   ["review-cars3-2021-ram-1500-trx", {cab:"TRX_Crew_Cab", sources:nearRam,
     covers:/^(Lens|Ruby lens|Amber lens)$/, emitters:/^(Headlamp|Taillamp|Running light)$/}],
@@ -112,6 +126,7 @@ export function measurePickupOptics(id:string, root:Object3D) {
   const sources=cover instanceof Mesh && cover.geometry.index?.count===1785 ? farRam : plan.sources;
   const xyz:number[]=[], roles:number[]=[], faces:number[]=[];
   let headlights=0, brakes=0;
+  let crewTail: Mesh | undefined;
   root.updateWorldMatrix(true,true);
   const local=root.matrixWorld.clone().invert();
   const point=new Vector3();
@@ -121,6 +136,7 @@ export function measurePickupOptics(id:string, root:Object3D) {
     const mesh=found[0];
     if (found.length!==1 || mesh.parent!==cab || mesh instanceof InstancedMesh || mesh instanceof SkinnedMesh ||
         Array.isArray(mesh.material) || !mesh.material.visible || mesh.material.name!==material) return;
+    if (sources===crew && name==="F150_Tail") crewTail=mesh;
     const g=mesh.geometry, p=g.getAttribute("position"), idx=g.index;
     if (p?.itemSize!==3 || p.count!==vertices || idx?.count!==indices ||
         g.drawRange.start || g.drawRange.count<indices) return;
@@ -170,6 +186,11 @@ export function measurePickupOptics(id:string, root:Object3D) {
     }
   }
   const geometry = new BufferGeometry();
+  if (crewTail) {
+    const extra = addFordRearLamps(root,local,crewTail,true,xyz,roles,faces);
+    brakes += extra.brakes;
+    geometry.userData.fordRearComplete = extra.complete;
+  }
   geometry.setAttribute("position",new BufferAttribute(new Float32Array(xyz),3));
   geometry.setAttribute("lensRole",new BufferAttribute(new Uint8Array(roles),1));
   geometry.setIndex(faces);

@@ -1,33 +1,53 @@
 import { finishRegisteredAlloy } from "./fleetFinish.ts";
-import { Mesh, MeshStandardMaterial, type Object3D } from "three";
+import { Mesh, MeshStandardMaterial, type Object3D, Vector3 } from "three";
 import { sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
 
-// This export spins each staggered wheel about local X. Texture coordinates
-// in metres stay on the wheel when steering, rolling or moving the carrier.
-const rubber = (width: number) => `
+// Contact patch half-widths measured on the rolling surface, inside the
+// bulged sidewalls. Fade small features as soon as their pitch is subpixel.
+const rubber = (halfTread: number) => `
   float radius = length(p.yz);
-  float u = abs(p.x) / ${width};
-  float wall = smoothstep(.76,.94,u);
-  float channel = abs(abs(u-.36)-.18);
-  float angular = atan(p.z, p.y)*58. + u*9.;
-  float slots = smoothstep(.78,.98,cos(angular)) * (1.-smoothstep(.65,3.,fwidth(angular)));
-  float grooves = (1.-smoothstep(.014,.04,channel)) * (1.-smoothstep(.05,.20,fwidth(u)));
-  float cuts = max(grooves,slots*smoothstep(.24,.72,u));
-  float rings = cos(radius*1640.)*(1.-smoothstep(.001,.004,fwidth(radius)));
+  float u = abs(p.x) / ${halfTread};
+  float wall = 1.-smoothstep(.322,.344,radius);
+  float channel = abs(abs(u-.45)-.22);
+  float angular = atan(p.z,p.y)*58. + u*8.;
+  float slots = smoothstep(.74,.96,cos(angular)) * (1.-smoothstep(.9,3.,fwidth(angular)));
+  float grooves = (1.-smoothstep(.015,.048,channel)) * (1.-smoothstep(.05,.18,fwidth(u)));
+  float cuts = max(grooves,slots*smoothstep(.17,.79,u));
+  float rings = cos(radius*1310.)*(1.-smoothstep(.001,.003,fwidth(radius)));
   float bead = 1.-smoothstep(.001,.004,abs(abs(radius-.267)-.043));
-  diffuseColor.rgb *= mix(1.22-.90*cuts,.82+.09*rings+.48*bead,wall);
-  roughnessFactor *= mix(.94+.06*cuts,.83+.04*rings-.08*bead,wall);`;
+  float rib = 1.-smoothstep(.001,.003,abs(abs(radius-.267)-.036));
+  diffuseColor.rgb *= mix(2.08-1.75*cuts,.96+.08*rings+.56*bead-.38*rib,wall);
+  roughnessFactor *= mix(.95+.08*cuts,.88+.03*rings-.12*bead,wall);
+  // The rear-right tire slot also contains part of the inner metal barrel.
+  if (radius < .193) {
+    diffuseColor.rgb = vec3(.105,.111,.117);
+    metalnessFactor = .68;
+    roughnessFactor = .38;
+  }`;
 
 const finishes = {
-  front: rubber(.140),
-  rear: rubber(.175),
+  front: rubber(.108),
+  rear: rubber(.121),
   rim: `
     float radius = length(p.yz);
-    float face = smoothstep(.029,.075,abs(p.x));
-    float cut = max(smoothstep(.173,.196,radius),1.-smoothstep(.052,.062,radius));
-    float grain = cos(radius*2590.) * (1.-smoothstep(.0008,.002,fwidth(radius)));
-    diffuseColor.rgb *= mix(.24,1.32,cut) * (.22+.78*face) * (1.+.11*grain);
-    roughnessFactor = mix(.40,.22,cut) + .046*grain + .12*(1.-face);`,
+    // The center, fasteners, five raised spokes and rolled lip share one
+    // primitive with the recessed painted pockets and the brake disc.
+    float spoke = smoothstep(.082,.092,p.x);
+    float fastener = (1.-smoothstep(.068,.074,radius))*smoothstep(.066,.071,p.x);
+    float cut = max(spoke,fastener)*smoothstep(.020,.023,radius);
+    float rotor = (1.-smoothstep(.039,.043,p.x))*smoothstep(.076,.081,radius)
+                  *(1.-smoothstep(.130,.137,radius));
+    float grain = cos(radius*1530.) * (1.-smoothstep(.001,.003,fwidth(radius)));
+    // Favor the selected pigment and baked occlusion over the shared
+    // straight brushing so it doesn't crosshatch the turned finish.
+    #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+      diffuseColor.rgb = mix(diffuseColor.rgb,diffuse*vColor.rgb*.89,.86);
+    #endif
+    diffuseColor.rgb *= mix(.15,1.41,cut)*(1.+.035*grain);
+    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.147,.155,.163)*(1.+.12*grain),rotor);
+    totalEmissiveRadiance *= .12+.88*cut+.10*rotor;
+    metalnessFactor = mix(.48,.83,cut)+.18*rotor;
+    roughnessFactor = mix(.42,.225,cut)+.022*grain-.07*rotor;`,
   // The atlas contains all four sealed beams, the amber markers, the rear
   // red strips and the plate bulb. Keep its real fluting on the glass heads.
   reflector: `
@@ -51,8 +71,8 @@ const finishes = {
     roughnessFactor = .17+.044*stripe.x;`,
 };
 
-type Finish = keyof typeof finishes | "caliper" | "backing";
-const parts = new Map<string, [string, number, number, Finish]>([
+type Finish = keyof typeof finishes | "caliper" | "clip" | "backing";
+const parts = new Map<string, [string, number, number, Finish, Vector3?]>([
   ["Interior_Geo_lodA003_4", ["GlassRed", 579, 615, "lens"]],
   ["Interior_Geo_lodA003_5", ["GlassAmber", 2050, 2250, "lens"]],
   ["Interior_Geo_lodA003_7", ["LightA", 4470, 4866, "reflector"]],
@@ -66,26 +86,38 @@ for (const [id, vertices, indices, rimVertices, rimIndices] of [
   [4012, 3067, 4470, 11601, 15183], [4010, 3413, 5196, 11238, 14412],
 ]) {
   const wheel = wheelName + id;
-  parts.set(wheel, ["Wheel1A", vertices, indices, id === 4011 || id === 4009 ? "front" : "rear"]);
-  parts.set(wheel + "_1", ["rim", rimVertices, rimIndices, "rim"]);
+  // Match the one-degree camber baked into the socket rig. Both rear
+  // spoke faces are recessed a further 12 mm relative to the front pair.
+  const front = id === 4011 || id === 4009, left = id === 4011 || id === 4012;
+  const angle = (front ? 1 : -1) * Math.PI / 180;
+  const axle = new Vector3((left ? -1 : 1) * Math.cos(angle), Math.sin(angle), 0);
+  parts.set(wheel, ["Wheel1A", vertices, indices, front ? "front" : "rear", axle]);
+  parts.set(wheel + "_1", ["rim", rimVertices, rimIndices, "rim", axle.clone().setZ(front ? 0 : .012)]);
 }
 
 for (const [id, vertices, indices, bodyVertices, bodyIndices] of [
   [4007, 104, 120, 632, 714], [4005, 100, 120, 654, 714],
   [4008, 80, 90, 577, 645], [4006, 74, 90, 571, 645],
 ]) {
-  parts.set(wheelName + id, ["CaliperGloss", vertices, indices, "caliper"]);
+  parts.set(wheelName + id, ["CaliperGloss", vertices, indices, "clip"]);
   parts.set(wheelName + id + "_1", ["CaliperGloss", bodyVertices, bodyIndices, "caliper"]);
 }
 
-function finish(source: MeshStandardMaterial, role: Finish) {
+function finish(source: MeshStandardMaterial, role: Finish, axle?: Vector3) {
   const m = source.clone();
-  m.userData.chargerFinish = role;
+  m.userData.chargerFinish = role === "clip" ? "caliper" : role;
+  if (role === "clip") {
+    m.vertexColors = false;
+    m.color.setHex(0xaaa9a4);
+    m.metalness = .74;
+    m.roughness = .33;
+    return m;
+  }
   if (role === "caliper" || role === "backing") {
     // The magenta donor plate can bleed around rounded registration corners.
     m.vertexColors = false;
     m.map = null;
-    m.color.setHex(role === "caliper" ? 0x596169 : 0x25292e);
+    m.color.setHex(role === "caliper" ? 0x777775 : 0x25292e);
     m.metalness = .59;
     m.roughness = .42;
     return m;
@@ -99,7 +131,6 @@ function finish(source: MeshStandardMaterial, role: Finish) {
     m.metalness = 0;
   } else if (role === "rim") {
     m.color.setHex(0xb8bfc5);
-    m.metalness = .84;
   } else if (role === "lens") {
     m.userData.opticalCover = true;
     m.color.setHex(m.name === "GlassRed" ? 0x9f0710 : 0xad4d04);
@@ -111,12 +142,24 @@ function finish(source: MeshStandardMaterial, role: Finish) {
   } else {
     m.userData.opticalInsert = true;
   }
-  const prior = source.onBeforeCompile, key = source.customProgramCacheKey();
+  // The garage already applies the shared alloy shader. Run it once in
+  // either path before masking its reflections on the disc and painted areas.
+  const sourceKey = source.customProgramCacheKey();
+  m.onBeforeCompile = source.onBeforeCompile;
+  m.customProgramCacheKey = () => sourceKey;
+  if (role === "rim") finishRegisteredAlloy(m);
+  const prior = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.customProgramCacheKey = () => key + "|charger70-" + role;
   m.onBeforeCompile = function (shader, renderer) {
     prior.call(this, shader, renderer);
-    shader.vertexShader = "varying vec3 chargerPoint;\n" + shader.vertexShader.replace(
-      "#include <begin_vertex>", "#include <begin_vertex>\n chargerPoint = position;");
+    if (axle) shader.uniforms.chargerAxle = { value: axle };
+    const point = axle ? `
+      chargerPoint = vec3(dot(position.xy,chargerAxle.xy)+chargerAxle.z,
+        dot(position.xy,vec2(-chargerAxle.y,chargerAxle.x))*sign(chargerAxle.x),position.z);`
+      : "chargerPoint = position;";
+    shader.vertexShader = (axle ? "uniform vec3 chargerAxle;\n" : "") +
+      "varying vec3 chargerPoint;\n" + shader.vertexShader.replace(
+        "#include <begin_vertex>", "#include <begin_vertex>\n" + point);
     shader.fragmentShader = "varying vec3 chargerPoint;\n" + shader.fragmentShader.replace(
       "#include <lights_physical_fragment>", `
         {
@@ -125,7 +168,6 @@ function finish(source: MeshStandardMaterial, role: Finish) {
         }
         #include <lights_physical_fragment>`);
   };
-  if (role === "rim") finishRegisteredAlloy(m);
   return m;
 }
 
@@ -139,8 +181,8 @@ export function fitCharger70Surfaces(model: string, root: Object3D, carriers: re
     if (!part || !(source instanceof MeshStandardMaterial) || source.name !== part[0] ||
         source.userData.chargerFinish || mesh.geometry.attributes.position?.count !== part[1] ||
         mesh.geometry.index?.count !== part[2]) return;
-    const key = source.uuid + part[3];
-    if (!copies.has(key)) copies.set(key, finish(source, part[3]));
+    const key = source.uuid + (part[4] ? mesh.name : part[3]);
+    if (!copies.has(key)) copies.set(key, finish(source, part[3], part[4]));
     originals.set(mesh, source);
     mesh.material = copies.get(key)!;
   });

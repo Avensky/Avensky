@@ -23,7 +23,7 @@ export function fitLensCoordinates(geometry: BufferGeometry) {
   const faces = new Map<number, number[]>();
   for (let i = 0; i < index.length; i += 3) {
     const code = role.getX(index[i]);
-    if (code !== 1 && code !== 12 && code !== 4 && code !== 5 && code !== 8 && code !== 9) continue;
+    if (code !== 1 && code !== 12 && code !== 13 && code !== 4 && code !== 5 && code !== 8 && code !== 9) continue;
     const id = root(index[i]);
     if (!faces.has(id)) faces.set(id, []);
     faces.get(id)!.push(index[i], index[i + 1], index[i + 2]);

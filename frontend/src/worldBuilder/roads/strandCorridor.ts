@@ -14,7 +14,10 @@ const silverStrand=[
   [12570,-2],[12612,-3.8],[12620,-4.8],[12660,-8.1],[12710,-7.45],
 ];
 const cays=[
-  [9610,-10.15],[9655,-9.6],[9693,-9.95],[9710,-7.8],[9720,-8],
+  // Keep the right wheel track inside the joined pavement at the Cays
+  // merge. Three controls carry the offset through the bend before the
+  // normal steering filter rounds the approach and departure.
+  [9610,-10.15],[9655,-9.6],[9684,-10.95],[9693,-11.1],[9702,-9.8],[9720,-8],
   [9780,-9],[9840,-5],[9960,-6],[10040,-5.6],[10083,-1],[10120,0],
   [10400,0],[10470,-1],[10520,-1.9],[10540,-.44],[10570,-1.4],[10650,-4.5],
 ];

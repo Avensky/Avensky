@@ -40,11 +40,11 @@ test("The lower I-5 lanes and the Palm exit stay clear as they bend away from th
 });
 
 test("Palm and Coronado shoulder samples match the native terrain checks",()=>{
-  for(const [x,z,h] of [[7050,14911,7.475],[7120,14800,2.485],[7140,14800,5.9397],
-      [7160,14800,5.155],[7200,14980,8.5478],[7250,15090,12.9944]]) {
+  for(const [x,z,h] of [[7050,14911,7.475],[7120,14800,4.0828],[7140,14800,7.0125],
+      [7160,14800,5.94],[7200,14980,8.2],[7250,15090,7.4625]]) {
     assert.ok(Math.abs(grade(x,z,13)-h)<.002,`Palm at ${x},${z}`);
   }
-  for(const [x,h] of [[7436.5,4.9206],[7446.5,7.9543],[7456.5,11.1104],[7470.5,13]]) {
+  for(const [x,h] of [[7436.5,9.4039],[7446.5,12.2336],[7456.5,13.0],[7470.5,13]]) {
     assert.ok(Math.abs(exit4Earth(x,13,15300)-h)<.003,`Coronado at ${x}`);
   }
 });

@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {exit4Earth,exit4KeyAt,exit4PlantHeight} from "../src/world/palmExit4Surface.ts";
+import bank from "../../avenlab-server/tests/fixtures/hollister-bank.json" with {type:"json"};
 import {coastHeight} from "../src/world/regionalRelief.ts";
+
+test("The Hollister verge shares the server's three terrain samples beside the new returns",()=>{
+  for(const [x,z,height] of bank){
+    assert.equal(exit4KeyAt(x,z),null);
+    assert.ok(Math.abs(exit4Earth(x,18,z)-height)<.00001,`Hollister bank at ${x},${z}`);
+  }
+});
 
 test("The east shoulder matches the native blend and stops at 20 m",()=>{
   const z=15475;

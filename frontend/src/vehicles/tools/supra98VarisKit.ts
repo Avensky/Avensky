@@ -1,4 +1,4 @@
-import { Box3, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3, type Material, type Object3D } from "three";
+import { Box3, DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3, type Material, type Object3D } from "three";
 import {registerHoodHingeAccessory} from "../damage/roadParts.ts";
 import {applyTrialPaint, finishes, type TrialStyle} from "../cosmetics/trialFinish.ts";
 
@@ -116,6 +116,29 @@ export function createVarisFinishLease(root:Object3D) {
 }
 
 
+// The four painted pieces share a finish, but all have exposed back faces
+// when lifted. Keep the stock paint values without its stock-only UV masks.
+// The insert retains its own two texture references and never takes body dye.
+export function createVarisKitFinish(factory: MeshStandardMaterial) {
+  const paint = new MeshStandardMaterial({
+    name: "wigeon", color: factory.color, roughness: factory.roughness,
+    metalness: factory.metalness, side: DoubleSide,
+  });
+  return {
+    paint,
+    forPart(role: typeof PARTS[number][2], source: MeshStandardMaterial) {
+      if (role === "selected-body-paint") {
+        if (source.side !== DoubleSide) throw new Error("Unexpected A80 panel sidedness");
+        return paint;
+      }
+      if (role === "carbon-insert" &&
+          (!source.map?.isTexture || !source.normalMap?.isTexture || source.map === source.normalMap))
+        throw new Error("Incomplete A80 carbon finish");
+      return source.clone();
+    },
+  };
+}
+
 /** Assemble only into an explicitly isolated review clone. Callers may not
  * treat a successful mount or review motion as driving admission or an OEM/
  * live gameplay hatch joint.
@@ -155,7 +178,7 @@ export function prepareSupra98VarisKitCandidate(root:Object3D,kit:Object3D) {
   const fittedSupportGeometry=fitVarisSeatSupports(root,seatSupport);
   const fittedSupport=new Mesh(fittedSupportGeometry,supportMaterial);
   fittedSupport.name="varis-fitted-seat-supports";fittedSupport.castShadow=seatSupport.castShadow;fittedSupport.receiveShadow=seatSupport.receiveShadow;
-  const paint=new MeshStandardMaterial({name:"wigeon",color:hoodMaterial.color,roughness:hoodMaterial.roughness,metalness:hoodMaterial.metalness});
+  const {paint,forPart}=createVarisKitFinish(hoodMaterial);
   const maskHood=hoodMaterial.clone(),maskHatch=hatchMaterial.clone(),maskSupport=supportMaterial.clone();
   maskHood.visible=false;maskHatch.visible=false;maskSupport.visible=false;
   const owned=[paint,maskHood,maskHatch,maskSupport],hoodGroup=new Group(),hatchGroup=new Group();hoodGroup.name="A80 Varis shallow hood candidate";hatchGroup.name="A80 Varis clean hatch candidate";
@@ -164,7 +187,7 @@ export function prepareSupra98VarisKitCandidate(root:Object3D,kit:Object3D) {
   attachBasis(hood,hoodGroup);attachBasis(hatch,hatchGroup);
   try{
     for(const {name,role,mesh} of inputs){
-      const material=role==="selected-body-paint"?paint:(mesh.material as MeshStandardMaterial).clone();
+      const material=forPart(role,mesh.material as MeshStandardMaterial);
       if(material!==paint)owned.push(material);
       const part=new Mesh(mesh.geometry,material);part.name=name;part.userData.partRole=role;part.matrixAutoUpdate=false;
       part.matrix.copy(kitInverse).multiply(mesh.matrixWorld);part.castShadow=true;part.receiveShadow=true;

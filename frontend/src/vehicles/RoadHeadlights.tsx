@@ -1,5 +1,9 @@
+import { emsBeamX } from "./ems/beams";
+import { isEmsVan } from "./emergency/emergencyLenses";
+import { valleyId } from "./valley/optics";
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { bindFocus } from './lightbody/runtime.mjs';
 import { Group, SpotLight, Vector3 } from 'three';
 import { useFleetPoseReader } from '../hooks/usePhysicsInterpolator';
 import { VehicleFlags } from '../store/input/protocol/inputMasks';
@@ -10,7 +14,8 @@ import { supra98Ground } from './tools/factoryWheelFit';
 import { stagingModelScale } from './stagingModelScale';
 import { fittedBeamHeight, fittedBeamMounts, subscribeLampFit } from './tools/completeRoadLamps';
 import { reviewBeamMounts } from './tools/reviewLamps';
-import { stagingTestVehicle } from './stagingTestVehicles';
+import { stagingTestVehicle, tacticalId } from './stagingTestVehicles';
+import { popupBeamPower } from "./tools/popupWink";
 import { ae86BeamPower, setAe86BeamOrigin } from './tools/ae86Beam';
 import { lensProfiles, placeModel } from './tools/roadLamps';
 import { useRenderSettingsStore } from '../store/presentation/renderSettingsStore';
@@ -40,12 +45,13 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
       root.add(lamp,lamp.target);
       return lamp;
     });
-    return {root, lights, offset:new Vector3(),
+    const lens = model === "review-lightbody-85" || model === valleyId || model === tacticalId || isEmsVan(model) ? bindFocus(lights) : undefined;
+    return {root, lights, lens, offset:new Vector3(),
       setShadows(enabled: boolean) { for (const light of lights) light.castShadow = enabled; },
     };
-  },[mounts,modelScale]);
+  },[mounts,modelScale,model]);
   useLayoutEffect(() => { rig.setShadows(shadows); }, [rig, shadows]);
-  useEffect(() => () => rig.lights.forEach(light=>light.dispose()),[rig]);
+  useEffect(() => () => { rig.lens?.dispose(); rig.lights.forEach(light=>light.dispose()); },[rig]);
   useFrame(({clock},dt) => {
     const pose = read(car.id);
     if (!pose || !mounts) {
@@ -62,11 +68,17 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
     else placeModel(rig.root,car,rig.offset);
     const high = Boolean((pose.cluster_mask ?? 0) & 8);
     const on = high || Boolean((pose.vehicle_mask ?? 0) & VehicleFlags.HEADLIGHTS);
-    const lift = car.ae86Lights?.lift(clock.elapsedTime,dt,on,high) ?? 0;
-    const power = model === "ae86" ? ae86BeamPower(lift) : 1;
+    rig.lens?.apply(true, high);
+    car.ae86Lights?.lift(clock.elapsedTime,dt,on,high,pose.player_mask);
     for (const [i,lamp] of rig.lights.entries()) {
+      const lids = car.ae86Lights?.lids;
+      const lift = (mounts[i][0] > 0 ? lids?.left : lids?.right) ?? 0;
+      const power = model === "ae86" ? ae86BeamPower(lift) : popupBeamPower(car.id, model, mounts[i][0]);
       if (model === "ae86") {
         setAe86BeamOrigin(lamp.position, mounts[i], lift).multiplyScalar(modelScale);
+      } else if (isEmsVan(model)) {
+        lamp.position.x = emsBeamX(model, mounts[i][0], high) * modelScale;
+        lamp.target.position.x = lamp.position.x + Math.sign(lamp.position.x) * .65;
       } else if (model === "stage-supra-1998") {
         setSupra98BeamOrigin(lamp, mounts[i], high);
       }

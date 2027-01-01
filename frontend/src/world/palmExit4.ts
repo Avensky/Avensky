@@ -1,3 +1,4 @@
+import {exit4Axis} from "./palmExit4Sign.ts";
 import {coronadoPlanting} from "./coronadoPlanting.ts";
 import {gardenBrush} from "./palmGarden.ts";
 import {bridgeFixtures, bridgeEdge} from "./coronadoBridgeFixtures.ts";
@@ -19,12 +20,7 @@ const paint=details.paint as [number,number[],number[],number[]][];
 // behind its face. The placement follows the actual slant of southbound I-5.
 function exitSign(add:(x:number,z:number,draw:Part)=>void) {
   // Only the dedicated exit lane gets the down arrow, beyond the taper.
-  const route=plan.routes.exit4West,z=15095;
-  const i=route.findIndex(p=>p[2]>=z);
-  if(i<1)return;
-  const a=route[i-1],b=route[i],t=(z-a[2])/(b[2]-a[2]);
-  const x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;
-  const length=Math.hypot(b[0]-a[0],b[2]-a[2]),dx=(b[0]-a[0])/length,dz=(b[2]-a[2])/length;
+  const {x,y,z,dx,dz}=exit4Axis();
   add(x,z,(g,full)=>{
     if(!full)return;
     const u=x-6.5*dz,v=z+6.5*dx;
@@ -65,6 +61,10 @@ export function exit4Blocks() {
     add(x,z,(g,full)=>{if(full)g.lamp(x,y,z,dx,dz);});
   for(const panels of [details.walks,details.curbs])for(const edge of panels)
     add(...exit4Center(edge),(g,full)=>bridgeEdge(g,edge,full));
+  for(const [a,b] of details.walkEnds) {
+    const lower=([x,y,z]:number[])=>[x,y-.51,z];
+    add((a[0]+b[0])/2,(a[2]+b[2])/2,g=>g.quad(7,a,b,lower(b),lower(a)));
+  }
   freewayDivider(add);
   bridgeFixtures(add);
   for(const site of coronadoPlanting())add(site.x,site.z,(g,full,plants,instances)=>{

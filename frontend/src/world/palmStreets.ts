@@ -302,9 +302,9 @@ function schedule(trail:boolean,add:Register) {
   for(const r of plan.roads) scheduleStreet(add,r,false);
   const links=streetLinks(trail);
   links.forEach((curb,i)=>scheduleStreet(add,plan.links[i],true,curb));
-  const {runs,corners}=trail?walks.side:palmStreetWalks(links);
+  const {runs,corners,caps}=trail?walks.side:palmStreetWalks(links);
+  const low=([x,y,z]:Row)=>[x,y-.51,z];
   function walk(run:Row[],origin?:Row) {
-    const low=([x,y,z]:Row)=>[x,y-.51,z];
     for(let i=1;i<run.length;i++) {
       const start=run[i-1],end=run[i];
       add((start[0]+end[0])/2,(start[2]+end[2])/2,g=>{
@@ -314,15 +314,20 @@ function schedule(trail:boolean,add:Register) {
         else g.quad(7,a,b,d,c);
         g.quad(7,c,d,low(d),low(c));
         if(origin) {
-          // Flush pedestrian apron on the existing shoulder. Do not add
-          // unbacked asphalt or change the installed driveable road edge.
-          if(up) g.tri(7,origin,a,b);
-          else g.tri(7,origin,b,a);
+          // Fill up to the curved curb with asphalt. Extending the walk
+          // to the old intersection point would square off its inside edge.
+          if(up) g.tri(2,origin,a,b);
+          else g.tri(2,origin,b,a);
         } else g.quad(7,a,b,low(b),low(a));
       });
     }
   }
   for(const run of runs) walk(run);
+  for(const cap of caps) {
+    walk(cap);
+    const tip=cap.at(-1)!,a=tip.slice(0,3),b=tip.slice(3);
+    add((a[0]+b[0])/2,(a[2]+b[2])/2,g=>g.quad(7,a,b,low(b),low(a)));
+  }
   for(const corner of corners) walk(corner.arc,corner.origin);
   donaxStop(add);
   northStops(add);

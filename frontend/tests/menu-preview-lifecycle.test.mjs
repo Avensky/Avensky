@@ -11,7 +11,9 @@ const surfaceId = "\0" + surface;
 // Exercise the real App, menu routing, garage handoff and FullCanvas. Replace
 // networking, controls, UI panels and the world renderer at their boundaries.
 function testSurfaces() {
-  const retained = new Set(["react", "../FullCanvas", "./store/menus/uiStore",
+  // Keep the real async lease preparation. Localhost follows its non-staging
+  // path; only the socket itself is mocked at this renderer-test boundary.
+  const retained = new Set(["react", "../FullCanvas", "./net/stagingTab", "./store/menus/uiStore",
     "./game/welcome/GarageMenuBackdrop", "./game/preview/RosterGaragePreview",
     "./modes/WorldEntryScene", "./heroes/loadGarageWorkshop", "./game/preview/garageParkingStore", "./preview/garageParkingStore", "./preview/GarageMenuFurnishings", "./store/input/inputStore"]);
   const stubs = {

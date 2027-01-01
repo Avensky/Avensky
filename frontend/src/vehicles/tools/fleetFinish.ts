@@ -49,18 +49,18 @@ export function frontCover(model:string, m:Material, part:string, single = true)
 }
 
 // Object coordinates keep the brushed finish on UV-less alloy imports.
-export function machineAlloy(m:MeshStandardMaterial, mask?: { expression: string; scale: number }){
+export function machineAlloy(m:MeshStandardMaterial, mask?: { expression: string; scale: number; rubber?: string; regionAttribute?: boolean }){
   const standard = FLEET_SURFACES['rim-alloy'];
   const key=m.customProgramCacheKey();
   // Another model-specific finish may already have composed this shader.
   if (key.includes("-turned-alloy")) return;
   const previous=m.onBeforeCompile;
-  m.customProgramCacheKey=()=>key+"-turned-alloy"+(mask ? "|masked:"+mask.expression+":"+mask.scale : "");
+  m.customProgramCacheKey=()=>key+"-turned-alloy"+(mask ? "|masked:"+mask.expression+":"+mask.scale+":"+(mask.rubber??"")+":"+!!mask.regionAttribute : "");
   m.onBeforeCompile=function(shader,renderer){
     previous.call(this,shader,renderer);
-    shader.vertexShader="varying vec3 alloyPosition;\n"+shader.vertexShader.replace("#include <begin_vertex>",
-      "#include <begin_vertex>\n alloyPosition=position;");
-    shader.fragmentShader="varying vec3 alloyPosition;\n"+shader.fragmentShader.replace("#include <lights_physical_fragment>",`
+    shader.vertexShader=(mask?.regionAttribute ? "attribute vec2 wheelFinishRegion; varying vec2 wheelFinishMask;\n" : "")+"varying vec3 alloyPosition;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\n alloyPosition=position;"+(mask?.regionAttribute ? "wheelFinishMask=wheelFinishRegion;" : ""));
+    shader.fragmentShader=(mask?.regionAttribute ? "varying vec2 wheelFinishMask;\n" : "")+"varying vec3 alloyPosition;\n"+shader.fragmentShader.replace("#include <lights_physical_fragment>",`
       float brushing=dot(alloyPosition,vec3(51.,1060.,83.))${mask ? "*"+mask.scale.toFixed(8) : ""};
       float lines=cos(brushing)*(1.-smoothstep(1.,3.,fwidth(brushing)));
       float edge=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
@@ -73,6 +73,9 @@ export function machineAlloy(m:MeshStandardMaterial, mask?: { expression: string
       roughnessFactor=mix(roughnessFactor,clamp(${standard.roughness.toFixed(2)}+.055*lines,.19,.52),alloyMask);
       metalnessFactor=mix(metalnessFactor,${standard.metalness.toFixed(2)},alloyMask);
       totalEmissiveRadiance+=diffuseColor.rgb*(.09+.32*edge*edge)*alloyMask;
+      ${mask.rubber ? `float rubberMask=clamp(${mask.rubber},0.,1.);
+      roughnessFactor=mix(roughnessFactor,0.88,rubberMask);
+      metalnessFactor=mix(metalnessFactor,0.,rubberMask);` : ""}
       ` : `
       diffuseColor.rgb*=.84+.12*lines+.14*edge;
       totalEmissiveRadiance+=vec3(.13,.15,.17)*stripe;

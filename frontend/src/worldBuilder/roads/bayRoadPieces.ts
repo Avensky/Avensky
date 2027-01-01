@@ -16,7 +16,7 @@ export type BayRoadInput = {
   guideAtLaneCenter?: boolean;
   // For an itinerary the guide can follow one retained travel lane through
   // a change of section. Neighbour points keep the joint normal shared.
-  follow?: { index: number; before?: V3; after?: V3 };
+  follow?: { index: number; before?: V3; after?: V3; centered?: boolean };
   // Authored inbound endpoints only, never inferred from an ordinary bend.
   controls?: StreetApproaches;
 };
@@ -74,7 +74,7 @@ export function generateBayRoad(input: BayRoadInput) {
     return [(a[0] + b[0]) / denominator, (a[1] + b[1]) / denominator];
   });
   const trafficWidth = (forward + backward) * laneWidth + median;
-  const edge = guide.map((_, i) => follow
+  const edge = guide.map((_, i) => follow && !follow.centered
     ? -(follow.index + .5) * laneWidth - (follow.index >= backward ? median : 0)
     : ((input.guideAtLaneCenter ? 0 : left[i] - right[i]) - trafficWidth) / 2);
   const offset = (i: number, u: number, lift = 0): V3 => [

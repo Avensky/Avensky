@@ -6,6 +6,8 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { fitTimecarDetail } from "./timecarDetails.ts";
+import { dressTimecarBumpers, repairTimecarBodyPanels } from "./timecarBodyPanels.ts";
 import { sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
 
 const equipped = "review-wrangler-unlimited-rubicon-2013";
@@ -77,14 +79,17 @@ function snorkel() {
 // and triangle order for the gullwing hinge, part masks and collision fits.
 function panelGeometry(source: BufferGeometry, steel: boolean) {
   const copy = source.clone();
-  copy.computeVertexNormals();
   if (steel) {
+    if (!repairTimecarBodyPanels(copy)) copy.computeVertexNormals();
     // This particular bare-metal draw has no UVs. Run the brushed grain
     // lengthwise on the hood, roof and doors with continuous local mapping.
     const p = copy.attributes.position;
     const uv = new BufferAttribute(new Float32Array(p.count * 2), 2);
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i) * .34, (p.getY(i) + p.getX(i)) * 8);
     copy.setAttribute("uv", uv);
+  } else {
+    copy.computeVertexNormals();
+    dressTimecarBumpers(copy);
   }
   return copy;
 }
@@ -105,11 +110,14 @@ function brushedSheet() {
   return sheet;
 }
 
-// One draw contains the whole wheel. Preserve the original tread normal,
-// but replace the old printed sidewall and chrome-white swatch. Classify
-// the physical radius around each axle so the relief spins with the wheel.
+// One draw contains the entire wheel. Its untransformed UVs separate the
+// original tread at the top of the atlas from the hardware and alloy swatches
+// at bottom right. Keep the normal relief without the printed sidewall.
 function timeWheel(material: MeshStandardMaterial, front: boolean) {
   material.map = null;
+  material.userData.timeWheelFinish = true;
+  // The export's zero factor otherwise cancels the rubber micrograin.
+  material.roughness = 1;
   material.roughnessMap = sharedFleetRoughness("rubber-micrograin");
   const before = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => key + "|time-wheel-" + (front ? "front" : "rear");
@@ -121,22 +129,42 @@ function timeWheel(material: MeshStandardMaterial, front: boolean) {
       "#include <normal_fragment_maps>", `
         vec3 timeWheelBase = normal;
         #include <normal_fragment_maps>
-        normal = mix(timeWheelBase, normal, step(${front ? ".264" : ".298"}, length(timeWheelPoint.yz)));
       `).replace("#include <lights_physical_fragment>", `
-        float wheelR = length(timeWheelPoint.yz);
-        float bead = ${front ? ".196" : ".210"};
-        float tire = smoothstep(bead-.001, bead+.001, wheelR);
-        float cut = cos(wheelR * 1640.) * (1.-smoothstep(.0007, .003, fwidth(wheelR)));
-        float lip = smoothstep(bead-.029,bead-.013,wheelR);
-        float edge = 1. - smoothstep(.001, .003, abs(wheelR-bead-.011));
-        float hardware = 1. - smoothstep(.028,.032,wheelR);
-        vec3 metal = mix(vec3(.24,.268,.29),vec3(.48,.52,.56),lip) * (1.+.075*cut);
-        metal *= mix(.45, 1., smoothstep(.05,.07,abs(timeWheelPoint.x))) * (1.-.72*hardware);
-        vec3 tread = vec3(.014,.016,.018) * (1.+.27*edge);
-        diffuseColor.rgb = mix(metal, tread, tire);
-        roughnessFactor = mix(.33-.09*lip+.035*cut, .76+.18*roughnessFactor, tire);
-        metalnessFactor = .76*(1.-tire);
-        #include <lights_physical_fragment>
+      {
+        // Isolate these locals from the garage's environment lighting.
+        // Fold both outward faces into the same half-degree camber frame.
+        vec2 wheelSide = vec2(abs(timeWheelPoint.x),timeWheelPoint.y);
+        float depth = dot(wheelSide,vec2(.999962,.008727));
+        float wheelR = length(vec2(dot(wheelSide,vec2(-.008727,.999962)),timeWheelPoint.z));
+        vec2 wheelUV = vRoughnessMapUv;
+        float tread = step(.56,wheelUV.x)*(1.-step(.127,wheelUV.y))*step(.24,wheelR);
+        float grooves = smoothstep(.11,.46,length(normal-timeWheelBase))*tread;
+        normal = mix(timeWheelBase,normal,tread);
+        float bead = ${front ? ".196" : ".208"};
+        float alloy = step(.90,wheelUV.x)*step(.76,wheelUV.y);
+        float tire = (1.-alloy)*step(.169,wheelR);
+        float hardware = alloy*(1.-step(.88,wheelUV.y));
+        // Each axle has its own conical spoke face. The slots and the disc
+        // behind them lie below it even at the same radius.
+        float face = smoothstep(-.005,.0005,depth-(${front ? ".0535+.239" : ".0455+.365"}*wheelR));
+        float lip = smoothstep(bead-.030,bead-.021,wheelR);
+        float hub = smoothstep(${front ? ".058,.071" : ".062,.075"},depth);
+        float bright = mix(hub,max(face,lip),smoothstep(.080,.094,wheelR));
+        float cap = 1.-smoothstep(.022,.025,wheelR);
+        bright *= (1.-.77*cap)*(1.-.68*hardware)*smoothstep(.035,.054,depth);
+        float grain = cos(wheelR*1370.)*(1.-smoothstep(.001,.003,fwidth(wheelR)));
+        vec3 metal = mix(vec3(.034,.041,.049),vec3(.54,.58,.62),bright)*(1.+.04*grain);
+        float rimLight = 1.-abs(dot(normal,normalize(vViewPosition)));
+        totalEmissiveRadiance += metal*(.085+.25*rimLight*rimLight)*bright*(1.-tire);
+        float rib = abs(abs(wheelR-bead-${front ? ".036" : ".047"})-${front ? ".025" : ".036"});
+        float beadRing = 1.-smoothstep(.001,.0035,rib);
+        vec3 rubber = vec3(.019,.021,.023)*(1.+.53*beadRing+.075*grain+.19*tread-.81*grooves);
+        diffuseColor.rgb = mix(metal,rubber,tire);
+        roughnessFactor = mix(.44-.205*bright+.022*grain,
+          .84*roughnessFactor+.09*tread+.05*grooves-.09*beadRing,tire);
+        metalnessFactor = (.49+.31*bright)*(1.-tire);
+      }
+      #include <lights_physical_fragment>
       `);
   };
 }
@@ -169,6 +197,11 @@ export function fitAdventureSurfaces(model: string, root: Object3D, carriers: re
       }
       role = "solid";
     } else {
+      const detail = fitTimecarDetail(mesh, source);
+      if (detail) {
+        restore.push(detail);
+        return;
+      }
       const steel = mesh.name === "Mesh046_18" && slot === "Time:BTTF_TimeMachine1_1985Paint_Material1" &&
         p === 2019 && n === 8775;
       const bumper = mesh.name === "Mesh046_17" && slot === "paint_2" && p === 486 && n === 2244;
@@ -179,7 +212,7 @@ export function fitAdventureSurfaces(model: string, root: Object3D, carriers: re
         role = steel ? "steel" : "bumper";
       } else {
         const wheel = wheels.get(mesh.name);
-        if (!wheel || wheel[0] !== p || wheel[1] !== n ||
+        if (!wheel || source.userData.timeWheelFinish || wheel[0] !== p || wheel[1] !== n ||
             slot !== "Time:BTTF_TimeMachine1_1985_Wheel1A_3D_3DWheel1A_Material1" || !original.hasAttribute("uv")) return;
         role = mesh.name.startsWith("SPIN_F") ? "front" : "rear";
       }
@@ -237,10 +270,39 @@ export function fitAdventureSurfaces(model: string, root: Object3D, carriers: re
   };
 }
 
+// The reduced trims bake opaque net sheets into the equipment draw.
+// Their contiguous run starts at the console and borders the radiator.
+// The loading seed retains just the console after the radiator.
+function removeTimecarFleetNets(geometry: BufferGeometry) {
+  const { index, attributes: { position: p, color } } = geometry;
+  if (!index || !p || !color || color.count !== p.count || geometry.groups.length) return;
+  const seed = p.count === 236;
+  const fit = seed ? [822, 4, 10] : p.count === 78755 ? [195333, 134, 295] :
+    p.count === 10982 ? [47538, 44, 93] : p.count === 4718 ? [17592, 24, 41] : undefined;
+  if (!fit || index.count !== fit[0]) return;
+  const ids = index.array;
+  const [x, y, z] = seed ? [.078, .688, -.273] : [.0805, .5585, -.5325];
+  const first = ids.findIndex((v, i) => i % 3 === 0 && Math.abs(p.getX(v) - x) < .001 &&
+    Math.abs(p.getY(v) - y) < .001 && Math.abs(p.getZ(v) - z) < .001);
+  const end = first + 3 * fit[1];
+  if (first <= 0 || end >= ids.length || Math.abs(p.getZ(ids[seed ? first - 1 : end]) - 1.914) > .001) return;
+  let net = 0;
+  for (let i = first; i < end; i++) {
+    const v = ids[i], gray = color.getX(v);
+    if (gray !== color.getY(v) || gray !== color.getZ(v)) return;
+    if (Math.round(gray * 255) === (seed ? 1 : 29)) net++;
+  }
+  if (net !== fit[2]) return;
+  const kept = ids.slice(0, ids.length - (end - first));
+  kept.set(ids.subarray(end), first);
+  geometry.setIndex(new BufferAttribute(kept, 1));
+}
+
 // Before caching distant trim, bring the two baked neutral swatches in line
 // with the full shell. Bright headlamp and exhaust inserts share this mesh.
 export function prepareAdventureFleetTrim(model: string, geometry: BufferGeometry) {
   if (model !== "timecar") return;
+  removeTimecarFleetNets(geometry);
   const { position: p, color } = geometry.attributes;
   if (!p || !color || color.count !== p.count) return;
   for (let i = 0; i < p.count; i++) {

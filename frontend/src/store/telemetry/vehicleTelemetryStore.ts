@@ -1,3 +1,4 @@
+import { isTireCondition, mountedTireCount } from "../../net/tireCondition.ts";
 import { recordReserve } from "../../vehicles/nitrousInventory.ts";
 import { create } from "zustand";
 import { VehicleFlags, hasFlag } from "../input/protocol/inputMasks";
@@ -28,6 +29,10 @@ export type VehicleTelemetry = {
   gear: number | null;
   fuelLiters: number | null;
   tempC: number | null;
+  frontTireTempC?: number | null;
+  frontTreadPct?: number | null;
+  rearTireTempC?: number | null;
+  rearTreadPct?: number | null;
   boostFraction: number | null;
   engineOn: boolean;
   boostActive: boolean;
@@ -86,7 +91,22 @@ export function projectVehicleTelemetry(
       ? rounded(Math.max(min, Math.min(max, value)), step)
       : null;
   const vehicleMask = entity?.vehicle_mask ?? 0;
+  // Keep primitive readings for the HUD change detector. The hottest tire
+  // and the least remaining tread can be on different mounts.
+  const tires = valid ? entity?.tire_condition : undefined;
+  let frontTireTempC = null, frontTreadPct = null, rearTireTempC = null, rearTreadPct = null;
+  if (isTireCondition(tires) && tires.length === mountedTireCount(entity?.wheels, entity?.parked_semi)) {
+    frontTireTempC = Math.max(tires[0][0], tires[1][0]);
+    frontTreadPct = Math.min(tires[0][1], tires[1][1]);
+    rearTireTempC = tires[2][0];
+    rearTreadPct = tires[2][1];
+    for (let i = 3; i < tires.length; i++) {
+      rearTireTempC = Math.max(rearTireTempC, tires[i][0]);
+      rearTreadPct = Math.min(rearTreadPct, tires[i][1]);
+    }
+  }
   return {
+    frontTireTempC, frontTreadPct, rearTireTempC, rearTreadPct,
     positionX:
       valid && finite(entity?.position?.[0])
         ? rounded(entity.position[0], 0.1)

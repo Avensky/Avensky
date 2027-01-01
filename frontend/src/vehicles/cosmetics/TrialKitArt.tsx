@@ -15,7 +15,8 @@ export function KitThumb({children}:{children:ReactNode}) {
 
 // The current portrait can already include fitted hardware. Draw each alternative
 // independently so fitting a kit never changes the picture on the factory card.
-export function TrialProfile({body, fit, color, desert, cab}:{
+export function TrialProfile({body, fit, color, desert, cab, children}:{
+  children?: ReactNode;
   cab?:"crew"|"rack"|"canopy"; body:"pickup"|"sedan"|"suv"; fit:"factory"|"street"|"patrol"|"rally"; color:string; desert?:boolean;
 }) {
   const truck=body==="pickup", suv=body==="suv", street=fit==="street", rally=fit==="rally";
@@ -61,6 +62,7 @@ export function TrialProfile({body, fit, color, desert, cab}:{
         </g>
         {truck && <path d="M5 33V51H14" fill="none" stroke="#7e8993" strokeWidth="4"/>}
       </>}
+      {children}
     </g>
     {[32,121].map(x=><g key={x} transform={"translate("+x+" 50)"}>
       <circle r="13" fill="#0b1018" stroke="#617080"/>
@@ -131,6 +133,16 @@ export function TrialPart({part, color, desert}:{part:Part; color:string; desert
 
 export function PickupPropArt({slot}:{slot:PickupProp}) {
   return <svg viewBox="0 0 160 80" aria-hidden="true" fill="#202f41" stroke="#adbfcc" strokeWidth="3" strokeLinejoin="round">
+    {slot==="guard" && <>
+      <path d="M37 63V31Q37 15 46 15H114Q123 15 123 31V63M37 22H16Q10 22 10 29V47H37M123 22H144Q150 22 150 29V47H123M37 38H123M37 54H123" fill="none" strokeWidth="5"/>
+      <path d="M31 33H43V62H31ZM117 33H129V62H117Z" fill="#131c22"/>
+    </>}
+    {slot==="bedBar" && <>
+      <path d="M19 68L32 32H128L141 68M31 34L60 68M129 34L100 68" strokeWidth="6" fill="none"/>
+      {[36,58,80,102,124].map(x=><g key={x}>
+        <circle cx={x} cy="21" r="10"/><circle cx={x} cy="21" r="6" fill="#ffdc87" stroke="#fff6de"/>
+      </g>)}
+    </>}
     {slot==="steps" && <>
       <path d="M18 54L118 19L144 28L44 65Z"/>
       <path d="M45 59L126 29" stroke="#458784" strokeWidth="6" strokeDasharray="5 2"/>

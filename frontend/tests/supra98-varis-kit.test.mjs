@@ -109,6 +109,14 @@ test('actual private seven-piece kit is pinned, mounted atomically, isolated, pa
     assert.equal(ctl.status,'isolated-preview-only');assert.throws(()=>prepareSupra98VarisKitCandidate(car,kit),/already owned/);
     ctl.select('varis-shallow-clean');other.select('varis-shallow-clean');
     for(const name of names){const mounted=car.getObjectByName(name),original=kit.getObjectByName(name);assert.ok(mounted);assert.equal(mounted.geometry,original.geometry);assert.ok(sameMatrix(local(car,mounted),local(kit,original)),name);}
+    for(const name of names){
+      const original=kit.getObjectByName(name).material, mounted=car.getObjectByName(name).material;
+      assert.equal(mounted.side,original.side,name+' sidedness');
+      if(name==='varis-hood-carbon'){
+        assert.ok(original.map && original.normalMap && original.map!==original.normalMap);
+        assert.equal(mounted.map,original.map);assert.equal(mounted.normalMap,original.normalMap);
+      }
+    }
     assert.equal(car.getObjectByName('bonnet_ok001_1').material.visible,false);assert.equal(car.getObjectByName('boot_ok001_2').material.visible,false);
     assert.equal(car.getObjectByName('bonnet_ok001_2').visible,false);assert.equal(stop.material,lampMat);assert.equal(glass.material,glassMat);
     const supportSource=car.getObjectByName('boot_ok001_4'),peerSource=peer.getObjectByName('boot_ok001_4'),

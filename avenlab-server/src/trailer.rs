@@ -2,6 +2,7 @@
 //! Player transport secures the original car body to a bare deck. A trailer is indexed by the tractor body, never a player name,
 //! so resuming the same truck cannot transfer or duplicate the load.
 use crate::loose_surface::Surface;
+use crate::vehicle_forces::terrain_suspension::Response as TerrainResponse;
 use crate::physics::{PhysicsWorld, vehicle_collision_groups};
 use rapier3d::prelude::*;
 
@@ -10,6 +11,9 @@ mod friend_cargo;
 #[cfg(test)]
 #[path = "sway_tests.rs"]
 mod sway_tests;
+#[cfg(test)]
+#[path = "flatbed_response_test.rs"]
+mod flatbed_response_test;
 
 #[path = "trailer_sway.rs"]
 mod trailer_sway;
@@ -21,6 +25,8 @@ const TIRES: [(f32, f32); 4] = [(-0.99, -0.95), (0.99, -0.95), (-0.99, 0.05), (0
 // At rest the deck center is 0.65 m above the road. The axle group
 // carries about 88% of 1,770 kg. 95 mm sag gives ~40 kN/m per wheel.
 const REACH: f32 = 0.745;
+const SAG: f32 = 0.095;
+const MAX_LOAD: f32 = 20_000.;
 const SPRING: f32 = 40_000.;
 const DAMPER: f32 = 5_800.;
 // Distance from the truck origin to the ball, then the ball to the tandem center.
@@ -30,6 +36,7 @@ pub(crate) struct Trailer {
     pub(crate) body: RigidBodyHandle,
     player_cargo: Option<RigidBodyHandle>,
     contacts: u8,
+    terrain: [TerrainResponse; 4],
     parking_tires: [Option<crate::parking_tire::Anchor>; 4],
     #[cfg(test)]
     pub(crate) tire_vertical_impulse: Option<f32>,
@@ -87,6 +94,7 @@ fn tire_impulse(surface: Surface, vx: f32, vz: f32, brake: f32, load: f32, dt: f
 
 struct WheelContact {
     collider: ColliderHandle,
+    surface: Surface,
     point: Point<f32>,
     normal: Vector<f32>,
     velocity: Vector<f32>,
@@ -193,6 +201,7 @@ impl PhysicsWorld {
                 body: handle,
                 player_cargo,
                 contacts: 0,
+                terrain: Default::default(),
                 parking_tires: Default::default(),
                 #[cfg(test)]
                 tire_vertical_impulse: None,
@@ -273,7 +282,11 @@ impl PhysicsWorld {
             let up = deck.rotation() * Vector::y();
             let effectiveness = trailer.brake_heat.effectiveness();
             let pedal = vehicle.brake.max(trailer.service_assist) * effectiveness;
-            let cable = vehicle.handbrake.max(vehicle.cockpit.parking_force());
+            // The truck has already advanced the cable on this substep.
+            // Limit the momentary component to the driver's actual pull so
+            // a drift pulse after release cannot lock the trailer wheels.
+            let pull = vehicle.handbrake.min(vehicle.cockpit.drift.pressure);
+            let cable = pull.max(vehicle.cockpit.parking_force());
             let mut service_work = 0.;
             let speed = deck.linvel().dot(&forward).abs();
             // A viscous coupler dissipates relative yaw at road speed without
@@ -286,28 +299,37 @@ impl PhysicsWorld {
             let mut forward_sum = 0.;
             let mut side_sum = 0.;
             let mut load_sum = 0.;
-            let contacts = TIRES.map(|(x, z)| {
+            let contacts: [_; TIRES.len()] = std::array::from_fn(|wheel| {
+                let (x, z) = TIRES[wheel];
+                let terrain = &mut trailer.terrain[wheel];
                 let ray = support_ray(deck.position(), x, z);
-                let (collider, hit) = self.query_pipeline.cast_ray_and_get_normal(
+                let Some((collider, hit)) = self.query_pipeline.cast_ray_and_get_normal(
                     &self.bodies,
                     &self.colliders,
                     &ray,
                     REACH,
                     true,
                     QueryFilter::exclude_dynamic().exclude_sensors(),
-                )?;
-                let normal = hit.normal;
-                if normal.dot(&up) < 0.6 || hit.time_of_impact <= 0. {
+                ).filter(|(_, hit)| hit.normal.dot(&up) >= 0.6 && hit.time_of_impact > 0.) else {
+                    terrain.airborne(dt);
                     return None;
-                }
+                };
+                let normal = hit.normal;
                 let point = ray.point_at(hit.time_of_impact);
                 let road_velocity = self.colliders[collider]
                     .parent()
                     .and_then(|h| self.bodies.get(h))
                     .map_or_else(Vector::zeros, |r| r.velocity_at_point(&point));
                 let velocity = deck.velocity_at_point(&point) - road_velocity;
-                let load = (SPRING * (REACH - hit.time_of_impact) - DAMPER * velocity.dot(&normal))
-                    .clamp(0., 20_000.);
+                // Each passive road tire follows its own surface. The same
+                // filtered response as the truck preserves the deck's sag
+                // and fades out at full extension and the spring load cap.
+                let surface = Surface::from_collider_tag(self.colliders[collider].user_data);
+                terrain.update(surface, false, false, dt);
+                let speed = velocity.dot(&normal);
+                let (stroke, damping) =
+                    terrain.adjust(SAG, MAX_LOAD / SPRING, REACH - hit.time_of_impact, speed);
+                let load = (SPRING * stroke - DAMPER * damping * speed).clamp(0., MAX_LOAD);
                 if load <= 0. {
                     return None;
                 }
@@ -317,7 +339,7 @@ impl PhysicsWorld {
                 side_sum += load * velocity.dot(&right);
                 load_sum += load;
                 trailer.contacts += 1;
-                Some(WheelContact { collider, point, normal, velocity, right, along, load })
+                Some(WheelContact { collider, surface, point, normal, velocity, right, along, load })
             });
             if trailer.contacts >= 2 {
                 let travel_speed = forward_sum / load_sum;
@@ -336,7 +358,7 @@ impl PhysicsWorld {
                 trailer.sway = SwayControl::default();
             }
             for (wheel, contact) in contacts.into_iter().enumerate() {
-                let Some(WheelContact { collider, point: p, normal: n, velocity, right, along, load }) = contact else {
+                let Some(WheelContact { collider, surface, point: p, normal: n, velocity, right, along, load }) = contact else {
                     continue;
                 };
                 let vz = velocity.dot(&along);
@@ -350,12 +372,13 @@ impl PhysicsWorld {
                 // The driver, sway controller and grade assist share the same
                 // electric actuator. Only the electric share heats the brakes.
                 let service_share = if brake > 0. { service / (service + cable) } else { 0. };
-                let surface = Surface::from_collider_tag(self.colliders[collider].user_data);
                 let (side, drive, brake_work) = tire_impulse(surface, vx, vz, brake, load, dt);
                 service_work += brake_work * service_share;
                 trailer.sway_braking |= correcting && brake_work > 0.;
                 let mut tangent = right * side + along * drive;
-                if vehicle.cockpit.enabled && vehicle.cockpit.gear == 8 {
+                // Transmission P also requests a full cable. Each anchor
+                // independently checks rolling speed, normal load and grip.
+                if cable >= 1. {
                     let tire = surface.tire_response(false);
                     let limits = [load * 0.72 * tire.drive_grip, load * 0.88 * tire.lateral_grip];
                     if let Some((anchor, j)) = crate::parking_tire::Anchor::impulse(
@@ -576,12 +599,13 @@ mod tests {
         let run = |pedal, cable, disabled| {
             let (mut world, truck) = flat_road();
             world.attach_trailer(truck).unwrap();
+            // This case compares sway intervention against an already full
+            // actuator. Finish winding up the cable before the tail strike.
+            world.vehicles.get_mut("driver").unwrap().handbrake = cable;
             step(&mut world, 60);
             let deck = world.trailers[&truck].body;
             world.trailers.get_mut(&truck).unwrap().sway_disabled = disabled;
-            let driver = world.vehicles.get_mut("driver").unwrap();
-            driver.brake = pedal;
-            driver.handbrake = cable;
+            world.vehicles.get_mut("driver").unwrap().brake = pedal;
             for body in [truck, deck] {
                 world.bodies[body].set_linvel(Vector::z() * 18., true);
             }

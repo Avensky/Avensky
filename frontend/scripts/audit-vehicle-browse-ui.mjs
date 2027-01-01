@@ -16,6 +16,8 @@ const viewport=option('--viewport'),selectedModel=option('--model');
 if(viewport)assert(['desktop','phone','landscape'].includes(viewport));
 if(selectedModel)assert(['brz','louisiana','hawaii-rescue'].includes(selectedModel));
 const studio=process.argv.includes('--studio');
+const cardsOnly=process.argv.includes('--cards-only');
+assert(!(cardsOnly && studio), 'Run the card sweep separately from --studio');
 const {chromium}=process.env.PLAYWRIGHT_PATH ? createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH) : createRequire(process.env.PLAYWRIGHT_MODULE_PATH||import.meta.url)('playwright');
 let vite,browser,createdFixture=false;
 try {
@@ -352,8 +354,8 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
   // Page through the current grouped catalog, including any installed trials.
   const expected=await page.evaluate(()=>window.fixtureIds());
   const strip=await page.evaluate(async()=>{
-   const ids=[];
-   let pages=0, maximum=0, images=0, vectors=0;
+   const ids=[], vectorIds=[];
+   let pages=0, maximum=0, images=0;
    const query=selector=>document.querySelector(selector);
    const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    const id=card=>card.dataset.hero||card.dataset.fleetCraft||card.dataset.fleetReference;
@@ -366,7 +368,7 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
     for(const card of cards){
      ids.push(id(card));
      const image=card.querySelector('img');
-     if(!image && card.querySelector('svg.fleet-profile')?.getBoundingClientRect().height>=20){ vectors++; continue; }
+     if(!image && card.querySelector('svg.fleet-profile')?.getBoundingClientRect().height>=20){ vectorIds.push(id(card)); continue; }
      if(!image)throw Error('Missing portrait '+id(card));
      await image.decode();
      images++;
@@ -378,12 +380,16 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
     next.click();
     await frame();
    }while(id(query('[data-grid-item]'))!==first);
-   return {pages, maximum, total:ids.length, unique:new Set(ids).size, images, vectors, ids};
+   return {pages, maximum, total:ids.length, unique:new Set(ids).size, images, vectors:vectorIds.length, vectorIds, ids};
   });
   assert.deepEqual(strip.ids.slice().sort(),expected.sort(),name+' all selectable IDs have a portrait');
   assert.equal(strip.unique,strip.total,name+' each vehicle appears once');
   assert([2,4,6].includes(strip.maximum),name+' catalog pages use whole rows');
   views.push({name,strip});
+  if(cardsOnly){
+   await page.close();
+   continue;
+  }
   for(const model of ['brz','louisiana','hawaii-rescue']){
    if(selectedModel&&selectedModel!==model)continue;
    if(model!=='brz'){
@@ -448,10 +454,10 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
  }
  assert.deepEqual(failures,[]);assert.deepEqual(models,[],'static chooser must not request a full model');
  const sources=['src/game/heroes/VehicleBrowser.tsx','src/game/heroes/workshopGroups.ts','src/game/heroes/workshopCatalog.ts','src/game/heroes/HeroWorkshop.tsx','src/game/heroes/VehicleStudio.tsx','src/game/heroes/VehicleAppearance.tsx','src/theme/vehicleStudio.css','src/game/heroes/heroWorkshop.css','src/game/characters/characterTabs.ts','src/game/preview/vehicleBrowsePreviewStore.ts'];
- sources.push('src/game/heroes/VehicleActions.tsx','src/game/heroes/HoldMainButton.tsx','src/game/heroes/VehicleLayers.tsx','src/game/heroes/vehicleMenuFlow.ts','src/game/heroes/vehicleFilters.css',
+ sources.push('src/game/heroes/FleetProfile.tsx','src/game/heroes/VehicleActions.tsx','src/game/heroes/HoldMainButton.tsx','src/game/heroes/VehicleLayers.tsx','src/game/heroes/vehicleMenuFlow.ts','src/game/heroes/vehicleFilters.css',
   'src/game/preview/PreviewZoom.tsx','src/game/preview/PreviewZoomSlider.tsx','src/game/preview/previewZoomSlider.css');
  const sourceSha256=Object.fromEntries(await Promise.all(sources.map(async path=>[path,createHash('sha256').update(await readFile(resolve(frontend,path))).digest('hex')])));
- const report={head:execFileSync('git',['rev-parse','HEAD'],{cwd:frontend,encoding:'utf8'}).trim(),node:process.version,browser:browser.version(),harnessSha256:createHash('sha256').update(await readFile(fileURLToPath(import.meta.url))).digest('hex'),sourceSha256,fixture:'Real HeroWorkshop UI and styles; shared 3D garage omitted. Character module is deliberately rejected once and replaced only for Retry hit testing. No device/GPU timing claims.',views,failures,modelRequests:models};
+ const report={cardsOnly,head:execFileSync('git',['rev-parse','HEAD'],{cwd:frontend,encoding:'utf8'}).trim(),node:process.version,browser:browser.version(),harnessSha256:createHash('sha256').update(await readFile(fileURLToPath(import.meta.url))).digest('hex'),sourceSha256,fixture:'Real HeroWorkshop UI and styles; shared 3D garage omitted. Character loading is simulated. No device/GPU timing claims.',views,failures,modelRequests:models};
  await mkdir(dirname(reportPath),{recursive:true});
  await writeFile(reportPath,JSON.stringify(report,null,2)+'\n');
  console.log(JSON.stringify({browser:browser.version(),views:views.length,failures,modelRequests:models,output}));

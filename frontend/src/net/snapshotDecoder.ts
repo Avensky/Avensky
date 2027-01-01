@@ -1,3 +1,4 @@
+import { isTireCondition, mountedTireCount, type TireCondition } from './tireCondition.ts';
 import { decodeCompactSnapshot, isSnapshotVersion, isWireObject } from './compactSnapshot.ts';
 
 type Wire = Record<string, unknown>;
@@ -42,13 +43,16 @@ function apply(base:unknown, patch:unknown, depth=0):unknown {
  */
 export class SnapshotDecoder {
   private base:Wire|null=null;
-  private owner:{world:number, values:unknown[]}|null=null;
+  private owner:{world:number, values:unknown[], tires:TireCondition | undefined}|null=null;
   receiveDriver(wire:Wire):boolean {
     const v=wire.data;
     if(wire.type!=='driver'||typeof wire.world_id!=='number'||!Number.isSafeInteger(wire.world_id)||!Array.isArray(v)||v.length!==8 ||
       !(v[0]===null||word(v[0])) || !word(v[1]) || !word(v[2]) || !Number.isFinite(v[3]) ||
       !(v[4]===null||Number.isFinite(v[4])) || !v.slice(5).every(Number.isFinite))return false;
-    this.owner={world:wire.world_id,values:v};
+    // The optional readings travel alongside the original eight driver fields.
+    // A missing or invalid tire sample clears the previous one without dropping controls.
+    this.owner={world:wire.world_id,values:v,
+      tires:isTireCondition(wire.tire_condition) ? wire.tire_condition : undefined};
     return true;
   }
   private project(decoded:Decoded,playerId?:string):Decoded {
@@ -56,6 +60,10 @@ export class SnapshotDecoder {
       if(entity.cockpit_mask!==null)continue; // unscoped full fixture/older format
       if(entity.id===playerId && this.owner?.world===decoded.world_id) {
         for(let i=0;i<DRIVER_KEYS.length;i++)entity[DRIVER_KEYS[i]]=this.owner!.values[i];
+        const tires = this.owner!.tires;
+        if (tires && tires.length === mountedTireCount(entity.wheels, entity.parked_semi)) {
+          entity.tire_condition = tires;
+        }
       } else {for(const key of DRIVER_KEYS)delete entity[key];}
     }
     return decoded;

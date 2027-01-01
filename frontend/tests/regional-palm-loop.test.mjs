@@ -35,7 +35,8 @@ test("The hill ends before the bike crossing and the ground stays low under both
   const lip=n.hill.findLast(row=>row[7]!==undefined)[0];
   assert.equal(lip,n.span[0][0]);
   assert.ok(lip<start && start-lip<=15);
-  assert.ok(height(lip)-height(6950)>8 && height(6950)-height(pier)<.1);
+  assert.ok(Math.abs(height(lip)-(n.span[0][1]-1.2))<.001);
+  assert.ok(height(lip)-height(6950)>5 && height(6950)-height(pier)<.1);
   let prior=height(lip);
   for(const row of n.grid) {
     const [x,y]=row[5];

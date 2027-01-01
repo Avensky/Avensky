@@ -307,7 +307,7 @@ fn planted_height(faces: &[[Vertex; 3]], x: f32, z: f32) -> Option<f32> {
 fn freeway_bank(p: &Crossing, n: &North, x: f32, y: f32, z: f32) -> f32 {
     const START: f32 = 14676.;
     const RUN: f32 = 32.;
-    if z <= START || z >= p.north.last().unwrap()[0]+RUN || !(7000.0..=7260.).contains(&x) {
+    if z <= START || z >= p.north.last().unwrap()[0]+RUN || !(7000.0..=7284.).contains(&x) {
         return y;
     }
     let fade = ease(((z-START)/RUN).into()) as f32;

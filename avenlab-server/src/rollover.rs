@@ -182,6 +182,11 @@ mod tests {
         body.set_rotation(basis, true);
         body.set_translation(vector![0., height - low, -60.], true);
         body.set_linvel(vector![0., 0., speed], true);
+        let pose = *body.position();
+        w.align_semi(h, pose);
+        if let Some(&deck) = w.semis.get(&h) {
+            w.bodies[deck].set_linvel(vector![0., 0., speed], true);
+        }
         (w, h)
     }
 

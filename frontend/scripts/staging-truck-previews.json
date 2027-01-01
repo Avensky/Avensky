@@ -141,5 +141,83 @@
     "url": "/models/staging-detail/trucks/f150-raptor-crew.glb",
     "size": 16235080,
     "sha256": "1147a416863930689009ac2d6d82da1e8ad7812200c1b19f80182e2561e6c553"
+  },
+  {
+    "id": "review-lightbody-85",
+    "label": "Lightbody Pickup \u201985",
+    "kind": "Pickup",
+    "dimensions": [
+      2.14507,
+      1.9181,
+      4.92622
+    ],
+    "url": "/models/staging-detail/trucks/lightbody-85.glb",
+    "size": 3077256,
+    "sha256": "69f07e13d3da4405e322ad55f9950db6137557cce96d3e6be13bb8537852d841"
+  },
+  {
+    "id": "review-valley-32",
+    "label": "Service SUV",
+    "kind": "SUV",
+    "dimensions": [
+      2.091456,
+      1.746866,
+      4.891407
+    ],
+    "url": "/models/staging-detail/trucks/valley-32.glb",
+    "size": 4005264,
+    "sha256": "2c30f8c6635655c43c8bfc223701c6350dbe0430abf6aebc597ffd117bb5cc85"
+  },
+  {
+    "id": "review-tactical-44",
+    "label": "Tactical Transport",
+    "kind": "Truck",
+    "dimensions": [
+      3.10112,
+      2.94911,
+      7.38386
+    ],
+    "url": "/models/staging-detail/trucks/tactical-44.glb",
+    "size": 2416532,
+    "sha256": "6ffaaef97569756d5cca89f0e52b75dafa63d2a82b92cf72f9c465efce878496"
+  },
+  {
+    "id": "review-s730-2016",
+    "label": "Scania S730",
+    "kind": "Truck",
+    "dimensions": [
+      3.043128,
+      4.131989,
+      6.236112
+    ],
+    "url": "/models/staging-detail/trucks/s730-2016.glb",
+    "size": 10833872,
+    "sha256": "e0dd77ea6c9c3626b42a6a3bd0818c628a31809a608a277b8a77d82dcda8cf66"
+  },
+  {
+    "id": "review-vito-ambulance",
+    "label": "Mercedes-Benz Vito Ambulance",
+    "kind": "Truck",
+    "dimensions": [
+      2.208822,
+      2.467468,
+      5.289609
+    ],
+    "url": "/models/staging-detail/trucks/vito-ambulance.glb",
+    "size": 7985988,
+    "sha256": "d825bafc11367906c09d239788836845e019845c490a5d475daa310cc5287fe3"
+  },
+  {
+    "id": "review-shvan-92",
+    "label": "Shvan 92 Ambulance",
+    "kind": "Truck",
+    "dimensions": [
+      2.348723,
+      2.26121,
+      5.01917
+    ],
+    "url": "/models/staging-detail/trucks/shvan-92.glb",
+    "size": 3922424,
+    "sha256": "ddebb6fcb21c9be8345e66dc58058ee2b07e1f160c64e543e6dba49b144eb9b5"
   }
 ]

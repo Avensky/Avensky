@@ -74,7 +74,7 @@ test("Both Exit 4 detail levels use the native lane and bank triangles exactly o
     assert.ok(exit && exit.text==="Coronado Ave" && Math.cos(exit.yaw)<0);
     // The down arrow must point at the separate ramp, clear of all four through lanes.
     const [sx,,sz]=exit.position;
-    assert.ok(Math.abs(sz-15095)<.2 && Math.abs(sx-7174.41)<.2);
+    assert.ok(Math.abs(sz-15095)<.2 && Math.abs(sx-7199.81)<.2);
     const foot=[sx+6.5*Math.cos(exit.yaw),sz-6.5*Math.sin(exit.yaw)];
     assert.equal(exit4KeyAt(...foot),null);
     assert.ok(Number.isFinite(elevation(plan.soil,...foot)));

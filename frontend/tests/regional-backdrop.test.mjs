@@ -65,6 +65,44 @@ test("bridge spans retain bay water while submerged roads and ground stay clear"
   }
 });
 
+test("Strand banks follow the Pacific, bay and Cays inlets on the installed coastal frame", () => {
+  // Native X/Z in metres. The coarse survey puts some of these dry banks
+  // below sea level and fills part of the bay just south of the Cays.
+  for (const [x,z,wet] of [
+    [2200,11000,true], [2600,11000,false], [3600,11000,true],
+    [3056,10104,false], [2952,11000,false], [3024,12000,true],
+  ]) {
+    const layers = buildBackdrop(Math.round(x/64)*64, Math.round(z/64)*64, [], false);
+    try {
+      assert.equal(vertices(layers,5)(x,z) < 0,wet,`bank at ${x},${z}`);
+      assert.equal(vertices(layers,6)(x,z) === 0,wet,`water at ${x},${z}`);
+      if (x===3024) {
+        const sea = layers.find(l=>l.layer===6).geometry;
+        const colors = sea.getAttribute("color");
+        assert.equal(colors.count, sea.getAttribute("position").count);
+        assert.ok(colors.array.some(c=>c>1.1),"missing shallow-water tint");
+      }
+    } finally {
+      for (const {geometry} of layers) geometry.dispose();
+    }
+  }
+});
+
+test("island relief follows mapped water north of the Strand through Glorietta Bay and the Ferry Landing", () => {
+  for (const [x,z,wet] of [
+    [-640,1632,true], [-672,2072,false], [-976,4024,true], [-640,3968,false],
+    [-4160,-144,true], [-4160,1800,false],
+  ]) {
+    const layers = buildBackdrop(Math.round(x/64)*64, Math.round(z/64)*64, [], false);
+    try {
+      assert.equal(vertices(layers,5)(x,z) < 0, wet, `ground at ${x},${z}`);
+      assert.equal(vertices(layers,6)(x,z) === 0, wet, `water at ${x},${z}`);
+    } finally {
+      for (const {geometry} of layers) geometry.dispose();
+    }
+  }
+});
+
 test("the CPU patch and distant lattice share world-locked vertices and upward faces", () => {
   const near = buildBackdrop(64, 0, [], false);
   const far = buildBackdrop(0, 0, [], true);

@@ -1,3 +1,4 @@
+import { ValleyControls } from "./ValleyControls";
 import { KitCard, KitGrid } from "../../game/heroes/KitCard";
 import { RimIcon } from "../../game/heroes/WheelStudioPanel";
 import { KitThumb, TrialPart, TrialProfile, PickupPropArt } from "./TrialKitArt";
@@ -5,7 +6,7 @@ import { pickupEquipment, togglePickupProp } from "./pickupEquipment";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { crewEquipmentUrl } from "./crewEquipment";
 import { centennialPatrolId, crewPatrolId, f450PatrolId, fullPatrol, patrolSelected, patrolSlots,
-  pickupPatrol, policeStyle, togglePatrolPart } from "./pickupPatrol";
+  pickupPatrol, policeStyle, togglePatrolPart, transportId, valleyId } from "./pickupPatrol";
 import { borderPatrolLabel, kitLayers, policeEquipmentLabel, streetKitLabel } from "../../game/heroes/vehicleMenuFlow";
 import { factoryStreet, streetPackage, streetRims, streetSlots, streetSlotsFor, type StreetLook } from "./streetParts";
 import type { useStreetEditor } from "./useStreetParts";
@@ -20,24 +21,18 @@ const rimColor = { factory:"#8292a3", polished:"#dfe4ed", bronze:"#b68158" };
 type Editor = NonNullable<ReturnType<typeof useStreetEditor>>;
 
 export function StreetControls({id,look,editor}:{id:string; look:StreetLook; editor:Editor}) {
+  if (id===valleyId || id===transportId) return <ValleyControls tactical={id===transportId} look={look} preview={editor.preview}/>;
   const kit = streetPackage(id);
   const patrol = pickupPatrol(id);
-  if (!patrol) return null;
   const {parts,paint} = look;
-  const update = (patch:Partial<StreetLook["parts"]>) => editor.preview({...look,parts:{...parts,...patch}});
-  const gear = parts.patrol ?? { graphics:false, lightbar:false, guard:false };
-  const desert=id!=="review-tacoma-single-cab";
-  const cab=kit ? undefined : id===f450PatrolId ? "rack" : id===centennialPatrolId ? "canopy" : "crew";
-  const stock=patrol.stock ?? (cab==="rack" ? "#335469" : "#993d29");
+  const update = (patch:Partial<StreetLook["parts"]>) => {
+    const next={...parts,...patch};
+    // Keep reset state identical in memory and after a JSON round trip.
+    if (!next.removed) delete next.removed;
+    editor.preview({...look,parts:next});
+  };
   const equipment=pickupEquipment(id);
-  const samePaint=(other:StreetLook["paint"])=>paint.color===other.color && paint.finish===other.finish;
-  const matches=(other:StreetLook)=>samePaint(other.paint) && look.tone===other.tone &&
-    parts.rims===other.parts.rims && streetSlots.every(slot=>parts[slot]===other.parts[slot]) &&
-    !parts.removed?.length && !patrolSlots.some(slot=>gear[slot]);
-  const full=kit && <TrialProfile body="pickup" fit="street" color={kit.look.paint.color} desert={desert}/>;
-  const marked=<TrialProfile cab={cab} body="pickup" fit="patrol" color={patrol.paint.color} desert={desert}/>;
-  return <>
-  {equipment.length>0 && <details name="trial-finish" className="work-print street-kit">
+  const trail=equipment.length>0 && <details name="trial-finish" className="work-print street-kit">
     <summary style={{minHeight:44}}><KitThumb><PickupPropArt slot={equipment[0].slot}/></KitThumb>{kitLayers.trail}</summary>
     <div>
       <KitGrid label={kitLayers.trail}>
@@ -49,7 +44,20 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
         })}
       </KitGrid>
     </div>
-  </details>}
+  </details>;
+  if (!patrol) return trail || null;
+  const gear = parts.patrol ?? { graphics:false, lightbar:false, guard:false };
+  const desert=id!=="review-tacoma-single-cab";
+  const cab=kit ? undefined : id===f450PatrolId ? "rack" : id===centennialPatrolId ? "canopy" : "crew";
+  const stock=patrol.stock ?? (cab==="rack" ? "#335469" : "#993d29");
+  const samePaint=(other:StreetLook["paint"])=>paint.color===other.color && paint.finish===other.finish;
+  const matches=(other:StreetLook)=>samePaint(other.paint) && look.tone===other.tone &&
+    parts.rims===other.parts.rims && streetSlots.every(slot=>parts[slot]===other.parts[slot]) &&
+    !parts.removed?.length && !patrolSlots.some(slot=>gear[slot]);
+  const full=kit && <TrialProfile body="pickup" fit="street" color={kit.look.paint.color} desert={desert}/>;
+  const marked=<TrialProfile cab={cab} body="pickup" fit="patrol" color={patrol.paint.color} desert={desert}/>;
+  return <>
+  {trail}
   {kit && <details name="trial-finish" className="work-print street-kit">
     <summary style={{minHeight:44}}><KitThumb>{full}</KitThumb>{streetKitLabel} · {kit.label}</summary>
     <div>
@@ -116,7 +124,7 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
 export function StreetActions({editor}:{editor:Editor}) {
   return <div className="street-actions">
     <small role="status">{!editor.canApply ? "Preview only" : editor.pending ? "Preview · Apply to keep changes" :
-      editor.session ? "This session only" : "Saved per truck on this device"}</small>
+      editor.session ? "This session only" : "Saved per vehicle on this device"}</small>
     {editor.pending && <div role="group" aria-label="Preview changes" data-controller-row data-controller-columns="2">
       {editor.canApply && <button type="button" className="menu-control" data-street-apply onClick={editor.apply}>Apply</button>}
       <button type="button" className="menu-control" data-street-discard onClick={editor.discard}>Discard</button>

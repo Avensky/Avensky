@@ -15,6 +15,9 @@ pub(crate) async fn run() -> anyhow::Result<()> {
     if let Err(error) = server.ensure_staging_regional_main().await {
         eprintln!("[maps] Regional main world initialization failed: {error}");
     }
+    if let Err(error) = server.ensure_staging_regional_tires().await {
+        eprintln!("[maps] Regional tire setting left unchanged: {error}");
+    }
     println!(
         "AvenLab: {} active world(s), {} total players maximum",
         server.max_active_worlds, server.max_players

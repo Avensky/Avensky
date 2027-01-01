@@ -14,30 +14,110 @@ const confidence = {
   selected:"Your estimate", verified:"Verified in person",
 };
 
-function GridPlan({segments,current,choose}:{segments:Segment[]; current:Segment; choose:(id:string)=>void}) {
+function GridPlan({grid,current,choose}:{grid:Grid; current:Segment; choose:(id:string)=>void}) {
+  const {segments,shore}=grid;
+  const {center,profile,ring,arms,lane,island}=shore.eighth;
+  const stops=shore.busStops.filter(stop=>stop.block===current.id);
+  const detail=current.id.startsWith("shore-eighth") || current.id==="shore-elmEast";
+  const low=Math.min(...profile.map(p=>p[1])), high=Math.max(...profile.map(p=>p[1]));
+  const plot=profile.map(([d,h])=>(10+310*d/profile.at(-1)![0])+","+(56-42*(h-low)/Math.max(.1,high-low))).join(" ");
+  const here=shore.blocks.findIndex(b=>b.id===current.id);
+  const step=shore.blocks[here];
+  const next=shore.blocks[here+1];
+  const verified=shore.blocks.filter(b=>segments.some(s=>s.id===b.id && s.source==="verified")).length;
+  const length=next?.startM??shore.returnM;
+  const stations=step?shore.stations.filter(j=>j.distanceM>step.startM && j.distanceM<=length):[];
   // Keep both axes in metres. Labels sit clear of the traces on small screens.
-  const X=(x:number)=>12+(x-3800)*.075, Z=(z:number)=>19+(z-14000)*.075;
-  const points=(s:Segment)=>s.points.map(([x,z])=>X(x).toFixed(2)+","+Z(z).toFixed(2)).join(" ");
+  const X=(x:number)=>18+(x-2900)*.06, Z=(z:number)=>24+(z-14000)*.06;
+  const points=(s:Pick<Segment,"points">)=>s.points.map(([x,z])=>X(x).toFixed(2)+","+Z(z).toFixed(2)).join(" ");
   return <>
-    <svg viewBox="0 0 334 177" role="img" aria-label="Palm and Coronado Avenue street plan, north up">
+    <svg viewBox="0 0 334 177" role="img" aria-label="Palm, Seacoast and Coronado Avenue street plan, north up">
       <g fill="none" strokeLinejoin="round">
         {segments.map(s=><polyline key={s.id} points={points(s)}
           stroke={s.installed?"#6ad9c3":"#ffbd74"} strokeDasharray={s.installed?undefined:"4 2"}
           strokeWidth={s.kind==="local"?1:2} onClick={()=>choose(s.id)}>
           <title>{s.street} · {s.from} → {s.to}</title>
         </polyline>)}
+        {step && <polyline points={points({points:shore.returnGuide})} stroke="#ffbd74" strokeDasharray="2 1" pointerEvents="none"/>}
         <polyline points={points(current)} stroke="#fff" strokeWidth="4" strokeLinecap="round"/>
       </g>
+      {shore.busStops.filter(b=>b.active).map(b=>
+        <rect key={b.street+b.route} x={X(b.pole[0])-1.6} y={Z(b.pole[1])+(b.route===933?2:-5)}
+          width="3.2" height="3" fill="#71cfff" onClick={()=>choose(b.block)}>
+          <title>MTS {b.route} · {b.street}</title>
+        </rect>)}
       {[current.points[0],current.points.at(-1)!].map(([x,z],i)=>
-        <circle key={i} cx={X(x)} cy={Z(z)} r="3.5" fill="#fff" stroke="#091623"/>)}
-      <g fill="#edf4fb" stroke="#091623" strokeWidth="3" paintOrder="stroke" fontSize="13" fontWeight="600">
-        <text x="9" y="19">Strand</text><text x="53" y="54">9th</text>
-        <text x="104" y="54">Palm Ave</text><text x="171" y="29">Saturn Blvd</text>
-        <text x="273" y="21">I-5</text><text x="9" y="154">Imperial Beach Blvd</text>
-        <text x="163" y="154">Coronado Ave</text>
+        <circle key={i} data-endpoint={i} cx={X(x)} cy={Z(z)} r="3.5" fill="#fff" stroke="#091623"/>)}
+      <circle data-traffic-circle="Elm" cx={X(center[0])} cy={Z(center[1])} r="3.6" fill="#152b32" stroke="#f9dd88" strokeWidth="2"
+        onClick={()=>choose("shore-eighth-elm")}><title>Elm at 8th · Traffic circle</title></circle>
+      <g fill="#edf4fb" stroke="#091623" strokeWidth="3" paintOrder="stroke" fontSize="12" fontWeight="600" pointerEvents="none">
+        <text x="22" y="20">Strand</text><text x="107" y="54">9th</text>
+        <text x="138" y="54">Palm Ave</text><text x="187" y="23">Saturn</text>
+        <text x="269" y="25">I-5</text><text x="19" y="133">Imperial Beach Blvd</text>
+        <text x="164" y="133">Coronado Ave</text>
+        <text transform="translate(12 111) rotate(-90)" fontSize="11">Seacoast</text>
       </g>
     </svg>
     <div className="ww-palm-key"><span>Fitted</span><span>Planned</span><span>Selected</span></div>
+    <div className="ww-action-row">
+      <WorldButton onPress={()=>choose("shore-eighth-elm")}>Elm &amp; 8th circle</WorldButton>
+      <WorldButton onPress={()=>choose("ib-9th")}>MTS stops at 8th</WorldButton>
+    </div>
+    {detail && <>
+      <svg viewBox="-20 -11 40 32" role="img" aria-label="Proposed one-lane traffic circle at Elm and 8th, north up">
+        <g transform={"translate("+(-center[0])+" "+(-center[1])+")"} fill="none" stroke="#617482" strokeWidth={lane}>
+          {arms.flatMap(({entry,exit})=>[entry,exit]).map(([a,b,c,d],i)=>
+            <path key={i} d={"M"+a+" C"+b+" "+c+" "+d}/>)}
+          <path d={"M"+ring.join(" L")+" Z"} strokeLinejoin="round"/>
+          <circle cx={center[0]} cy={center[1]} r={island} fill="#367061" stroke="#f7eac7" strokeWidth=".22"/>
+        </g>
+        <path d="M-1 -5.6 L1 -6.6 V-4.6 Z M1 5.6 L-1 4.6 V6.6 Z" fill="#fff"/>
+        <g fill="#edf4fb" fontSize="1.8"><text x="-18" y="-5">Elm</text><text x="5" y="16">8th</text></g>
+      </svg>
+      <p>8th Street · Elm to IB Blvd · {Math.round(profile.at(-1)![0])} m</p>
+      <svg viewBox="0 0 334 82" role="img" aria-label="LiDAR-derived ground along 8th from Elm to Imperial Beach Boulevard">
+        <path d={"M10 58 L"+plot+" L320 58 Z"} fill="#215358"/>
+        <polyline points={plot} stroke="#6ad9c3" strokeWidth="2" fill="none"/>
+        <g fill="#edf4fb" fontSize="11">
+          <text x="10" y="74">Elm · {profile[0][1].toFixed(2)} m</text>
+          <text x="320" y="74" textAnchor="end">IB Blvd · {profile.at(-1)![1].toFixed(2)} m</text>
+        </g>
+      </svg>
+      <p>LiDAR-derived ground, vertically exaggerated. Check the inferred approach from Encina and the island radius before fitting pavement.</p>
+    </>}
+    {stops.map(b=><p key={b.route}>MTS {b.route} · {b.street} · {b.route===933?"Eastbound · south curb":"Westbound · north curb"}
+      {b.active?" · Proposed 18 m boarding zone, sign, bench and lamp":" · Check blocked direction"}</p>)}
+    {stops.some(b=>b.active) && <svg viewBox="0 0 334 122" role="img" aria-label="Proposed curb layout with boarding zones, signs, benches and lights">
+      <rect x="8" y="42" width="318" height="38" fill="#344859"/>
+      <path d="M8 61 H326" stroke="#f1ce74" strokeDasharray="7 5"/>
+      {stops.filter(b=>b.active).map(b=>{
+        const x=(p:number[])=>18+7*(p[0]-b.point[0]);
+        const y=b.route===933?82:40, side=b.route===933?1:-1;
+        return <g key={b.route}>
+          <path d={"M"+x(b.berth[0])+" "+y+" h126"} stroke="#71cfff" strokeWidth="4"/>
+          <rect x={x(b.bench)-10} y={y+side*23-3} width="20" height="6" rx="2" fill="#cb9a68"/>
+          <circle cx={x(b.lamp)} cy={y+side*9} r="4" fill="#ffe590"/>
+          <rect x={x(b.pole)-4} y={y+side*9-4} width="8" height="8" fill="#71cfff"/>
+          <text x="12" y={y+side*16+4} fontSize="12" fill="#edf4fb">MTS {b.route}</text>
+        </g>;
+      })}
+    </svg>}
+    {step ? <>
+      <p>Shore route · Block {here+1} of {shore.blocks.length} · {(step.startM/1000).toFixed(2)} km from Saturn · {verified} verified</p>
+      <div className="ww-action-row">
+        <WorldButton disabled={here===0} onPress={()=>choose(shore.blocks[here-1].id)}>Previous block</WorldButton>
+        <WorldButton onPress={()=>choose((next??shore.blocks[0]).id)}>{next?"Next block":"Back to Saturn"}</WorldButton>
+      </div>
+      {stations.length>0 && <p>Mapped junctions · {stations.map(j=>{
+        const names=[...new Set(j.arms.map(a=>a[0]).filter(name=>name!==current.street))];
+        return names.join(" / ")+" ("+j.shape+")";
+      }).join(" · ")}</p>}
+      <p>{current.fieldCheck??"Check lane changes and turn pockets west of Saturn."}</p>
+      {current.street==="Imperial Beach Blvd" && current.to==="Seacoast Dr" && <p>Turn right onto Seacoast Drive before the beach access.</p>}
+      {current.street==="Seacoast Dr" && current.to==="Palm Ave" && <p>Turn right onto Palm Avenue. Check the join at the beach.</p>}
+      {!next && <p>Check the return north on 7th to eastbound SR 75 and Palm at 9th. The beach fork runs west only.</p>}
+      {shore.blocked.length>0 && <p role="alert">Check travel direction on {shore.blocked.length} route segments.</p>}
+    </> : <WorldButton onPress={()=>choose(shore.blocks[0].id)}>Review shore route · {(shore.lengthM/1000).toFixed(2)} km</WorldButton>}
   </>;
 }
 
@@ -148,8 +228,8 @@ export function PalmGridReview() {
     <summary>Palm &amp; Coronado Avenue grid</summary>
     {busy && <p role="status">Loading street plan…</p>}
     {error && <p role="alert">{error}</p>}
-    {road && <div className="ww-palm-tools">
-      <GridPlan segments={segments} current={road} choose={choose}/>
+    {road && review && <div className="ww-palm-tools">
+      <GridPlan grid={review.grid} current={road} choose={choose}/>
       <label>Street
         <select value={road.street} onChange={e=>choose(segments.find(s=>s.street===e.target.value)!.id)}>
           {[...new Set(segments.map(s=>s.street))].map(name=><option key={name}>{name}</option>)}

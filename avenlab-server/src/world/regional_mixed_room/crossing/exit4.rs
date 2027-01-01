@@ -151,19 +151,7 @@ fn regional_palm_exit4_preserves_clearance_over_the_freeway_and_both_returns() {
     let (mut world, mut room) = palm_fixture();
     // Sample the same XZ from above the bridge and inside its opening.
     // The lower ray must first hit pavement, never a bank or the upper deck.
-    let z = 15472.;
-    for (lane, direction) in [
-        ("coronadoUnderNorth", -1.), ("coronadoLoopNorth", -1.),
-        ("coronadoUnderSouth", 1.), ("coronadoLoopSouth", 1.),
-    ] {
-        let segment = exit.routes[lane].windows(2).find(|w| {
-            direction * (w[0][2] - z) <= 0. && direction * (w[1][2] - z) > 0.
-                && w[0][1] < 7.
-        }).unwrap_or_else(|| panic!("{lane} does not pass beneath the bridge"));
-        let [a, b] = [segment[0], segment[1]];
-        let t = (z - a[2]) / (b[2] - a[2]);
-        let x = a[0] + t * (b[0] - a[0]);
-        let y = a[1] + t * (b[1] - a[1]);
+    let mut check = |lane: &str, x: f32, y: f32, z: f32| {
         let mut keys = room.pins.clone();
         keys.extend(race_pages(x, z, 0., 0.).unwrap());
         room.swap(&mut world, &keys).unwrap();
@@ -178,5 +166,32 @@ fn regional_palm_exit4_preserves_clearance_over_the_freeway_and_both_returns() {
         let upper = hit(22.);
         let lower = hit(y + 5.);
         assert!((lower - y).abs() < 0.1 && upper - lower > 5., "{lane}: {lower}, {upper}");
+    };
+    let z = 15472.;
+    for (lane, direction) in [
+        ("coronadoUnderNorth", -1.), ("coronadoLoopNorth", -1.),
+        ("coronadoUnderSouth", 1.), ("coronadoLoopSouth", 1.),
+    ] {
+        // Select the lower crossing by direction, even when a regraded
+        // return is higher than the former seven-metre height cutoff.
+        let segment = exit.routes[lane].windows(2).find(|w| {
+            direction * (w[0][2] - z) <= 0. && direction * (w[1][2] - z) > 0.
+        }).unwrap_or_else(|| panic!("{lane} does not pass beneath the bridge"));
+        let [a, b] = [segment[0], segment[1]];
+        let t = (z - a[2]) / (b[2] - a[2]);
+        let x = a[0] + t * (b[0] - a[0]);
+        let y = a[1] + t * (b[1] - a[1]);
+        for side in [-0.96, 0., 0.96] {
+            check(lane, x + side, y, z);
+        }
+    }
+    // Stay on the rightmost through lane below Palm Avenue and then
+    // below its curved northbound entrance. These are different decks.
+    let palm = super::plan();
+    for (lane, z) in [("palmAvenue", 14655.5), ("palmFlyover", 14603.)] {
+        let [_, center, y] = super::at(&palm.north, z).unwrap();
+        for side in [-0.96, 0., 0.96] {
+            check(lane, center + 5.475 + side, y, z);
+        }
     }
 }

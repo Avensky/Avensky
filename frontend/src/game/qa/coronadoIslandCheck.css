@@ -1,0 +1,79 @@
+.coronado-review {
+  position:fixed;inset:0;z-index:1;box-sizing:border-box;overflow:auto;
+  display:grid;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto minmax(180px,1fr) auto;gap:10px;
+  background:#101e25;color:#eef3ee;font:500 15px/1.35 system-ui,sans-serif;
+  padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+}
+.coronado-review * {box-sizing:border-box}
+.coronado-review button,.ci-header a {
+  background:#20323a;border:1px solid #455b62;color:inherit;cursor:pointer;
+  min-height:42px;border-radius:9px;padding:7px 12px;font:inherit;font-weight:600;
+}
+.coronado-review button:hover:not(:disabled),.coronado-review a:hover {border-color:#9cd9c7}
+.coronado-review :is(a,button,g[role=button]):focus-visible {outline:3px solid #fff0bb;outline-offset:2px}
+.ci-header {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ci-header span,.ci-progress,.ci-panel footer {font-size:12px;color:#a9c4c5}
+.ci-header span {text-transform:uppercase;letter-spacing:.16em;color:#8ddac3;font-weight:700}
+.ci-header h1 {font:600 clamp(25px,4vw,36px)/1.1 Georgia,serif;margin:2px 0 0}
+.ci-header a {width:42px;text-decoration:none;display:grid;place-items:center;padding:0;font-size:24px}
+.ci-modes,.ci-directions {display:flex;gap:4px;flex-wrap:wrap}
+.ci-modes button {flex:1;min-width:0}
+.ci-modes button[aria-pressed=true],.ci-directions button[aria-pressed=true] {background:#b8e9d5;border-color:#b8e9d5;color:#132b27}
+.ci-map,.ci-elevation {position:relative;min-height:0;min-width:0;border-radius:12px;border:1px solid #3b5358;overflow:hidden}
+.ci-map {background:#31443e}
+.ci-chart {position:absolute;width:100%;height:100%;inset:0}
+.ci-chart polyline,.ci-chart .ci-water,.ci-chart .ci-hotel-footprint {vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.ci-water {fill:#153d4d;stroke:#739a97;stroke-width:.8}
+.ci-chart polyline {fill:none}
+.ci-street {stroke:#9baca2;stroke-width:1.1;opacity:.63}
+.ci-bridge {stroke:#d3dce0;stroke-width:2}
+.ci-route-shadow {stroke:#101d20;stroke-width:6}
+.ci-route {stroke:#8ff1cb;stroke-width:3}
+.ci-hotel-footprint {fill:#ce8876;stroke:#ffc9a5;stroke-width:1}
+.ci-pin {cursor:pointer}
+.ci-marker,.ci-hotel-pin {fill:#152b30;stroke:#cdede1;stroke-width:1.5}
+.ci-hotel-pin,.ci-marker.active {fill:#ffd18c;stroke:#392c21}
+.ci-focus {fill:none;stroke:#ffdb9a;stroke-width:1.3}
+.ci-zoom {position:absolute;left:10px;top:10px;background:#162931ed!important;font-size:13px!important}
+.ci-compass,.ci-map-scale,.ci-map-label {fill:#eef7ed;stroke:#162b33;stroke-width:3px;paint-order:stroke;font:600 12px system-ui}
+.ci-compass path {stroke-width:1px}
+.ci-map-scale path {fill:none;stroke:#d1e3dc;stroke-width:1.5px}
+.ci-map-label {font-size:13px;stroke-width:4px}
+.ci-panel {min-width:0;align-self:center}
+.ci-directions {margin:0 0 12px}
+.ci-directions button {min-height:36px;font-size:13px}
+.ci-progress,.ci-panel footer {display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ci-progress-line {height:3px;background:#33484e;margin:5px 0 9px}
+.ci-progress-line i {height:100%;display:block;background:#8ce1c4}
+.ci-stop h2 {font:600 clamp(19px,4vw,27px)/1.15 Georgia,serif;margin:0 0 5px}
+.ci-stop p {margin:0;color:#c5d6d4;max-width:54ch}
+.ci-control {display:flex;align-items:center;gap:7px;color:#a6e3c9;margin-top:5px}
+.ci-control i {background:#8ae6ab;border-radius:100%;width:7px;height:7px}
+.ci-steps {display:grid;grid-template-columns:46px minmax(0,1fr);gap:8px;margin:12px 0}
+.ci-steps button:first-child {font-size:20px}
+.ci-steps button:last-child {display:flex;align-items:center;justify-content:space-between;background:#b8e9d5;border-color:#b8e9d5;color:#132b27;text-align:left}
+.ci-steps button:disabled {opacity:.35;cursor:default}
+.ci-panel footer a {color:#abdccf;text-underline-offset:3px}
+.ci-elevation {display:grid;align-items:center;justify-items:center;background:#f2e9d4}
+.ci-elevation>svg {display:block;width:100%;height:100%}
+@media (min-width:750px), (orientation:landscape) and (min-width:565px) {
+  .coronado-review {grid-template-columns:minmax(0,1fr) minmax(248px, min(36vw,390px));grid-template-rows:auto auto 1fr;column-gap:18px}
+  .ci-header,.ci-modes,.ci-panel {grid-column:2}
+  .ci-header {grid-row:1}.ci-modes {grid-row:2}.ci-panel {grid-row:3}
+  .ci-map,.ci-elevation {grid-column:1;grid-row:1/4}
+  .ci-stop p {font-size:15px}
+}
+@media (max-height:520px) and (orientation:landscape) {
+  .coronado-review {gap:5px 10px;padding-block:7px}
+  .ci-header span {display:none}.ci-header h1 {font-size:24px}
+  .ci-modes button,.ci-directions button {min-height:34px;font-size:12px;padding:4px 6px}
+  .ci-directions {margin:0 0 6px}.ci-steps {margin:7px 0}.ci-stop p {font-size:13px}
+}
+.ci-shore-outline {stroke:#f0d49b;stroke-width:2}
+.ci-marker.signal {fill:#a9efc1;stroke:#244538}
+.ci-water-label {font:italic 13px Georgia,serif;fill:#a9cfce;stroke:#153d4d;stroke-width:3px;paint-order:stroke}
+.ci-unconfirmed {display:block;margin-top:5px;color:#a6b9b9}
+.ci-heading {fill:#ecffef;stroke:#21483d;stroke-width:1.2;pointer-events:none}
+.coronado-review .ci-place-link {padding:4px 0 1px;min-height:32px;background:none;border:0;color:#aae4d3;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.ci-street-label {font:600 11px system-ui;fill:#d2ddd1;stroke:#31443e;stroke-width:3px;paint-order:stroke}

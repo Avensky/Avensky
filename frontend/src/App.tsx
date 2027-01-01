@@ -1,3 +1,5 @@
+import { prepareStagingTabLease } from "./net/stagingTab";
+import { returnToStagingSignIn } from "./net/stagingAccount";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { addEffect } from "@react-three/fiber";
 import { Keyboard } from "./controls/Keyboard";
@@ -67,7 +69,15 @@ export default function App() {
 
   // Connect to Rust server on mount
   useEffect(() => {
-    connectRustServer();
+    let current = true;
+    void prepareStagingTabLease().then(ready => {
+      if (!current) return;
+      if (ready) connectRustServer();
+      else void returnToStagingSignIn(false, "other-tab").catch(() => {
+        // Fail closed. Do not start a socket with another tab's grant.
+      });
+    });
+    return () => { current = false; };
   }, []);
 
   // Fiber often queues its next paint before a movement packet arrives.
@@ -111,3 +121,4 @@ export default function App() {
     </div>
   );
 }
+

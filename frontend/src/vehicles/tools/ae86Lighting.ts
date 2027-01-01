@@ -1,13 +1,18 @@
+import { createPopupWink } from "./popupWink.ts";
+
 // Owned by one car. The detailed body, projected beams and batched lens faces
 // can mount independently. All three see the same R3F clock and hinge angle.
 export function createAe86Lighting() {
+  const lids = createPopupWink(-Math.PI / 3);
   let angle = 0, lastFrame = -1;
   let fogs: ((powered: boolean) => void) | undefined;
   return {
-    lift(frame: number, dt: number, on: boolean, high: boolean) {
+    lids,
+    lift(frame: number, dt: number, on: boolean, high: boolean, playerMask = 0) {
       if (frame !== lastFrame) {
         const target = on || high ? -Math.PI / 3 : 0;
         angle += (target - angle) * (1 - Math.exp(-(high ? 22 : 5) * Math.max(0, dt)));
+        lids.step(dt, angle, playerMask);
         lastFrame = frame;
       }
       return angle;
