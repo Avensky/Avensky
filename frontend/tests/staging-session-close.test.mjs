@@ -44,7 +44,7 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     transport = await vite.ssrLoadModule("/src/net/rustSocket.ts");
     const { useSocialStore: social } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
     const { useUIStore: ui } = await vite.ssrLoadModule("/src/store/menus/uiStore.ts");
-    window.avenskyPortalNavigation = { async showSignIn(...args) { formRequests.push(args); } };
+    window.avenskyPortalNavigation = { async showSignIn(...args) { formRequests.push(args); }, hasTabLease(slot) { return slot === "a".repeat(32); } };
     t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
     const stayPaused = () => {
       const count = sockets.length;
@@ -101,6 +101,30 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     transport.connectRustServer().close(4003);
     assert.deepEqual(formRequests[2], formRequests[1], "explicit revocation and confirmed HTTP expiry use the same public form");
     stayPaused();
+    await new Promise(resolve => setImmediate(resolve));
+
+    const slot = "a".repeat(32);
+    window.sessionStorage.setItem("avensky.staging.tab-slot.v1", slot);
+    window.sessionStorage.removeItem("avensky:staging-tab-profile-v1");
+    const scoped = transport.connectRustServer();
+    assert.equal(scoped.url, first.url);
+    assert.equal(scoped.protocols, "avensky-tab-v1." + slot);
+    scoped.close(4002);
+    transport.retryEntryConnection();
+    const scopedReconnect = sockets.at(-1);
+    assert.equal(scopedReconnect.protocols, "avensky-tab-reconnect-v1." + slot);
+    scopedReconnect.protocol = scopedReconnect.protocols;
+    scopedReconnect.open();
+    scopedReconnect.receive({ type: "welcome", player_id: "scoped", server_id: "stage", social_version: 1, staging_sign_in: true });
+    scopedReconnect.receive({ type: "social_state", data: { profile: { id: "tab-a", name: "Player A" },
+      limits: { max_active_worlds: 1 }, players: [], teammates: [], requests: [], groups: [], worlds: [], world_invites: [], maps: [] } });
+    assert.equal(social.getState().view?.profile.id, "tab-a");
+    scopedReconnect.receive({ type: "social_state", data: { profile: { id: "tab-b", name: "Player B" },
+      limits: { max_active_worlds: 1 }, players: [], teammates: [], requests: [], groups: [], worlds: [], world_invites: [], maps: [] } });
+    assert.equal(social.getState().entryIssue?.kind, "session-expired");
+    assert.notEqual(social.getState().view?.profile.id, "tab-b");
+    assert.equal(formRequests.at(-1)[0], false);
+    stayPaused();
   } finally {
     transport?.disconnectRustServer();
     t.mock.timers.reset();
@@ -112,3 +136,4 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     }
   }
 });
+

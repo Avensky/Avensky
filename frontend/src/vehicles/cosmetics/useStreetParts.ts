@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { garageCopyKey, subscribeGarageCopies } from "../../net/garageCopyContext.ts";
 import { useSocialStore } from "../../store/social/socialStore.ts";
-import { pickupPatrol } from "./pickupPatrol.ts";
+import { hasPickupEditor } from "./pickupEquipment.ts";
 import { factoryStreet, parseStreetLook, type StreetLook, type StreetParts } from "./streetParts.ts";
 
 type Account = ReturnType<typeof useSocialStore.getState>;
@@ -18,7 +18,7 @@ function rememberReview({view,profileOwner}:Account) {
 // The same selected-copy context as the other garage settings survives a reconnect.
 // Only a live title authorizes Apply. The full-fleet tester gets a separate memory slot.
 function scope(id:string, state:Account) {
-  if (!pickupPatrol(id)) return "";
+  if (!hasPickupEditor(id)) return "";
   if (typeof window !== "undefined" && window.location.search.includes("vehicle-review") &&
       new URLSearchParams(window.location.search).has("vehicle-review")) return "preview."+id;
   const {view,profileOwner} = state;

@@ -102,7 +102,10 @@ fn regional_work_fleet_trail_struts_keep_hub_limits_and_rate_through_damper_edit
                 "rebound":1,"front":-1,"rear":-1});
             let c = regional_ride(base, Some(&ride)).unwrap();
             let full_drop = c.suspension_sag + 0.020;
-            if strapped {
+            if id == crate::vehicle_setup::LIGHTBODY_85 {
+                assert!((full_drop - 0.125).abs() < 1e-6, "{id}");
+                assert!((c.suspension_max_length - 0.243).abs() < 1e-6, "{id}");
+            } else if strapped {
                 assert!((full_drop - 0.125).abs() < 1e-6, "{id}");
                 assert!((c.suspension_max_length - 0.250).abs() < 1e-6, "{id}");
             } else {

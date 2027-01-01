@@ -1,4 +1,5 @@
 import { alongStrand, strandCrossing, strandSlope } from "./strandAlignment.ts";
+import { rainbowBend } from "../worldBuilder/roads/strandJunctions.ts";
 import { palmHeight, palmTurn, rampStripe } from "./palmFreeDrive.ts";
 import { bayLaneProfiles } from "../worldBuilder/roads/bayLaneProfiles.ts";
 import { BufferGeometry, Float32BufferAttribute } from "three";
@@ -325,6 +326,15 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
     const withinStrandEnd = coastal && !east && Math.abs(slope)<.5 &&
       (Math.hypot(x+372, z-4812)<45 || Math.hypot(x-4040, z-14645)<45);
     const site = coastal && (withinStrandEnd && strandShoulder(w) !== null ? "strand" : paintSite(x, z, east, slope));
+    // The signed extension owns markings inside both skew junctions and
+    // through their taper. Do not infer another centreline underneath.
+    if(rainbow && x>=3880 && x<4216 && z>=14318 && z<=14633 &&
+        Math.abs(elevation(a,center(a))-(4.45+.0055*(z-14398)))<.65) {
+      const u=rainbowBend.station(x,z);
+      if((u>=-88 && u<=74 && Math.abs(rainbowBend.offset(x,z))<=13) ||
+        (x>=4002 && Math.abs(z-14578-.59*(x-4184))<36) ||
+        (Math.abs(x-4183.635)<6.5 && z>=14520)) continue;
+    }
     // The authored branch supplies its own traffic-side edge all the way
     // through the shoulder transition. Leave its cycle crossings clear.
     const bikeEdge = rainbow && site==="strand" && x>=3970 && x<=4216 && z>=14390 && z<=14601;

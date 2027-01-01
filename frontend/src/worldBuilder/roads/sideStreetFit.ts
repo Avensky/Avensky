@@ -2,11 +2,12 @@ import { inSaturnApproach, saturnSouth, type SaturnApproach } from "./saturnAppr
 import plan from "../../../../avenlab-server/src/world/palmStreets.json" with { type:"json" };
 import trailPlan from "../../../../avenlab-server/src/world/bajaTrail.json" with { type:"json" };
 import { curbReturn } from "./curbReturn.ts";
+import { roundWalkEnd } from "./roundWalkEnd.ts";
 import { centerFactor, terminalCrossing, type CenterLane } from "./centerTurnLane.ts";
 import { streetStandards } from "./streetSection.ts";
 
 type Row = number[];
-type Street = { rows: Row[]; openings: Row[]; centerLane?:CenterLane; queue?:SaturnApproach };
+type Street = { rows: Row[]; openings: Row[]; centerLane?:CenterLane; queue?:SaturnApproach; roundWalkAt?:number };
 const {walk, rise, radius, bike, buffer} = streetStandards;
 
 // A side is one half of a crowned street. On a four-lane street the
@@ -73,6 +74,7 @@ export function streetOpening(street:Street, station:number, side:number) {
 // A driveway or a broken/grade-separated street gets a flush end instead.
 export function fitStreetWalks(roads:Street[], links:Street[], landings:{lip:Row; landing:Row}[]) {
   const runs:Row[][]=[], corners:ReturnType<typeof curbReturn>[]=[];
+  const caps:Row[][]=[], free=new Set<Row>();
   const aprons=new Map<Row[],Row[]>();
   const joins=new Map<string,{end:Row; next:Row}>();
   for(const group of [roads,links]) for(const street of group) for(const side of [-1,1]) {
@@ -87,13 +89,18 @@ export function fitStreetWalks(roads:Street[], links:Street[], landings:{lip:Row
       for(const index of [0,run.length-1]) {
         const end=run[index],next=run[index===0?1:index-1];
         const key=end.slice(0,3).map(x=>Math.round(x*1000)).join("/");
-        if(!east) joins.set(key,{end,next});
+        if(!east) {
+          joins.set(key,{end,next});
+          const terminal=index===0?rows[0]:rows.at(-1)!;
+          if(terminal[0]===street.roundWalkAt && end[2]===terminal[0])free.add(end);
+        }
         else {
           const opposite=joins.get(key);
           if(!opposite) continue;
           const turn=curbReturn(end.slice(0,3),next,opposite.next,walk,radius);
           Object.assign(end,turn.arc[0]);
           Object.assign(opposite.end,turn.arc[turn.arc.length-1]);
+          free.delete(opposite.end);
           corners.push(turn);
           joins.delete(key);
         }
@@ -159,7 +166,10 @@ export function fitStreetWalks(roads:Street[], links:Street[], landings:{lip:Row
       const p=run[i];
       let lift:number=rise;
       for (const end of [run[0],run.at(-1)!]) for (const k of [0,3]) {
-        const length=Math.hypot(p[k]-end[k],p[k+2]-end[k+2]);
+        // At a skewed terminal the shortest descent lies normal to the
+        // cut, rather than along the longer diagonal curb.
+        const dx=p[k]-end[k],dz=p[k+2]-end[k+2];
+        const length=free.has(end)?Math.abs(dx*(end[5]-end[2])-dz*(end[3]-end[0]))/walk:Math.hypot(dx,dz);
         if(length<2.4) lift=Math.min(lift,.08*length-(p[k+1]-end[k+1]));
       }
       p[1]+=Math.max(0,lift);
@@ -167,8 +177,16 @@ export function fitStreetWalks(roads:Street[], links:Street[], landings:{lip:Row
     }
     const apron=aprons.get(run);
     if(apron)run.push(...apron);
+    // A landing or a newly connected block supersedes a free end.
+    // Keep the full-width run through tangency and share the boundary
+    // with a separate narrowing ribbon in both renderer and collision.
+    for(const i of [0,run.length-1])if(free.has(run[i])) {
+      const cap=roundWalkEnd(run[i===0?1:i-1],run[i]);
+      run[i]=cap[0];
+      caps.push(cap);
+    }
   }
-  return {runs,corners};
+  return {runs,corners,caps};
 }
 
 export function streetLinks(trail:boolean,links=plan.links) {

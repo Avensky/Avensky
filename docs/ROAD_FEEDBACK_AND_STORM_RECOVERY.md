@@ -40,7 +40,7 @@ idle, steady holds, pedal blips, shifts, engine braking and tunnel exits.
 
 Use the driving HUD lever, keyboard B (rebindable), or controller B.
 A moving pull starts the momentary rear cable immediately. Let go within
-180 ms on the lever or 200 ms on B while steering at least 14% in a forward gear at 7 m/s or faster
+200 ms on the lever or B while steering at least 14% in a forward gear at 7 m/s or faster
 to request a pitch entry. The engine must be running, the wheels grounded
 and the service brake released. The entry uses up to 400 ms of rear cable
 with a brief front-biased service brake input. Large sideslip, loss of
@@ -48,10 +48,12 @@ support and normal braking end the assist early. Allow 750 ms between
 entries. The driver still controls the steering and recovery.
 
 Holding B progressively increases the cable to full over 600 ms and keeps
-it there until release. Holding the on-screen lever longer than 180 ms
-retains the pressure reached, even through a stop. Tap again to release
-without triggering a drift. At 5 km/h or slower the lever starts building
-pressure after the tap window and also supports dragging.
+it there until release. At speeds above 5 km/h, holding the on-screen lever
+longer than 200 ms retains the pressure reached on the same 600 ms ramp.
+Tap again to release without triggering a drift. At 5 km/h or slower the
+lever starts building pressure after a 180 ms tap window and supports dragging.
+On cars, full cable pressure cuts drive torque and holds the rear tires against
+the ground within available grip. Only transmission P locks driven front wheels.
 Grip loss follows the loaded rear brake demand and tapers at high speed.
 Normal traction and ABS settings are preserved.
 

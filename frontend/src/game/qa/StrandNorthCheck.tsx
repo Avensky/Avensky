@@ -3,6 +3,7 @@ import { buildStrandCorridor } from "../../worldBuilder/roads/strandCorridor.ts"
 import palm from "../../worldBuilder/roads/palmGridTrace.json" with {type:"json"};
 import coronado from "../../worldBuilder/roads/coronadoTrace.json" with {type:"json"};
 import opposite from "../../worldBuilder/roads/strandTrace.json" with {type:"json"};
+import StrandLanes from "./StrandLanes";
 import "./strandNorthCheck.css";
 
 // Review the same path as the editor and native drive. No room, camera,
@@ -36,14 +37,17 @@ function at(m:number) {
 export default function StrandNorthCheck() {
   const [m,move]=useState(0);
   const [zoom,toggle]=useState(false);
+  const [lanes,inspect]=useState(false);
   const point=at(m), next=stops.find(s=>s.m>m+1), back=[...stops].reverse().find(s=>s.m<m-1);
   const section=[...sections].reverse().find(s=>s.startM<=m)!;
   const scale=zoom ? .56 : .029;
   const cx=zoom?point.x:1675,cz=zoom?point.z:9340;
   const px=(x:number)=>160+(x-cx)*scale,py=(z:number)=>184+(z-cz)*scale;
-  return <main className="strand-plan" data-strand="local">
-    <header><div><small>SR 75 &nbsp; / &nbsp; Northbound</small><h1>Silver Strand</h1></div>
+  return <main className="strand-plan" data-strand="local" data-lanes={lanes}>
+    <header><div><small>SR 75 &nbsp; / &nbsp; {lanes?"9th to Rainbow":"Northbound"}</small><h1>Silver Strand</h1></div>
+      <button aria-pressed={lanes} onClick={()=>inspect(!lanes)}>{lanes?"Route plan":"Inspect lanes"}</button>
       <a href="#reviews" aria-label="Close route">×</a></header>
+    {lanes?<StrandLanes rainbow={m===stops[1].m}/>:<>
     <div className="strand-plot">
       <svg viewBox="0 0 320 370" role="img" aria-label="North-up route from Palm at 9th through Coronado Cays to Orange Avenue">
         <g transform={`translate(160 184) scale(${scale}) translate(${-cx} ${-cz})`} fill="none" strokeLinejoin="round">
@@ -90,5 +94,6 @@ export default function StrandNorthCheck() {
       </nav>
       <small>Route plan · No player session</small>
     </section>
+    </>}
   </main>;
 }

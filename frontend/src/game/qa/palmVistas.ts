@@ -98,6 +98,8 @@ export const palmVistas = {
   coronadowest: { title:"West to the I-5 South return", eye:[7472,38,15449], aim:[7409,9,15455], focus:[7425,15473], fov:56 },
   outerroad: { title:"Outer Road facing west", eye:[7811,79,15467], aim:[7690,9,15485], focus:[7716,15475], fov:55 },
   coronadoterminal: { title:"Hollister St · Coronado Avenue lanes", eye:[7367,93,15483], aim:[7367,11.6,15475.615], focus:[7379.97,15475.615], fov:58 },
+  hollisterlights: { title:"Coronado at Hollister · night", eye:[7399,30,15468.5], aim:[7379,15,15475.6], focus:[7379.97,15475.615], fov:61 },
+  coronadosaturn: { title:"Saturn south to Coronado", eye:[6566.6,18.1,15438], aim:[6569,12.3,15476.2], focus:[6569.59,15471.48], fov:42 },
   hollistersaturn: { title:"Coronado Ave · Hollister to Saturn", eye:[6975,310,15481], aim:[6975,9,15474], focus:[6975,15474], fov:84 },
   nestor: westboundPocket("Nestor Way",7253.54,10.70,15474.17),
   greenbay: westboundPocket("Green Bay St",6972.97,10.15,15474.90),

@@ -51,7 +51,14 @@ pub(super) fn footprint(config: &VehicleConfig) -> f64 {
     let r = (w + x.abs() + 0.12)
         .hypot(h + y.abs())
         .hypot(l + z.abs() + 0.18);
-    f64::from(r).max(3.05)
+    // A swept trailer corner can go farther from the vehicle origin than
+    // the straight hull. Bound it by the two distances via the kingpin.
+    let swept = config.kingpin().map_or(r, |pin| {
+        pin.coords.norm() + (w + x.abs() + 0.12)
+            .hypot(h + (y - pin.y).abs())
+            .hypot(l + (z - pin.z).abs() + 0.18)
+    });
+    f64::from(swept).max(3.05)
 }
 
 impl MixedRoom {
@@ -160,11 +167,11 @@ impl MixedRoom {
         );
         // A residential floor may use a different material than road pavement.
         let support = wheel_support(w, config, pose);
-        let result = if support.fixed == 4 && (!street || support.pavement == 4) {
+        let result = if support.fixed == config.wheels && (!street || support.pavement == config.wheels) {
             // Also tests the padded hull, occupancy and wheel support at spawn height.
             w.spawn_vehicle_at_site(id.into(), model, team, config, None, Some(grid))
         } else {
-            Err("All four tires need support at departure.".into())
+            Err("All tires need support at departure.".into())
         };
         match result {
             Ok(body) => {
@@ -195,6 +202,8 @@ pub(super) fn assert_drive_and_stop(
 ) {
     let body = w.vehicles[player].body;
     let config = w.vehicles[player].config;
+    let deck = w.semis.get(&body).copied();
+    assert_eq!(deck.is_some(), config.kingpin().is_some(), "{id}");
     let start = *w.bodies[body].translation();
     let pickup = id == BAJA || crate::vehicle_setup::workshop_truck_config(id).is_some();
     let mut braking_at = None;
@@ -223,7 +232,7 @@ pub(super) fn assert_drive_and_stop(
             peak_roll = peak_roll.max(roll);
             if tick == 90 {
                 assert!(distance.abs() < 0.1 && speed < 0.25, "{id} rolled at rest");
-                assert_eq!(w.wheels[&body].len(), 4);
+                assert_eq!(w.wheels[&body].len(), config.wheels);
                 for wheel in &w.wheels[&body] {
                     assert!(wheel.grounded, "{id}");
                     assert!(
@@ -237,14 +246,30 @@ pub(super) fn assert_drive_and_stop(
         if distance > (if pickup { 15. } else { 5. }) {
             braking_at.get_or_insert((distance, speed));
         }
-        if braking_at.is_some() && speed < 0.25 {
+        if braking_at.is_some() && speed < 0.25
+            && deck.is_none_or(|h| w.bodies[h].linvel().norm() < 0.25)
+        {
             break;
         }
     }
     let car = &w.bodies[body];
     let (distance, speed) = braking_at.unwrap_or_else(|| panic!("{id} failed to drive"));
     assert!(car.linvel().norm() < 0.25 && !room.halted, "{id}");
-    assert_eq!(paved_wheels(w, config, *car.position()), 4, "{id}");
+    if let Some(h) = deck {
+        // Braking pitches the tractor independently. Projecting its pitch down
+        // the length of the trailer puts the rear probes above the pavement.
+        let trailer = &w.bodies[h];
+        assert!(w.native_mixed_ground && trailer.linvel().norm() < 0.25, "{id}");
+        for part in [car, trailer] {
+            assert!((part.rotation() * Vector::y()).y >= 0.85, "{id}");
+        }
+        let support = mounted_support(w, config, *car.position(), Some(*trailer.position()));
+        assert_eq!(support.pavement, config.wheels, "{id}");
+        assert!(w.wheels[&body].iter().all(|wheel| wheel.grounded), "{id}");
+        eprintln!("{id} Palm stop with {} paved mounts", support.pavement);
+    } else {
+        assert_eq!(paved_wheels(w, config, *car.position()), config.wheels, "{id}");
+    }
     if pickup {
         let stop = start.x - car.translation().x - distance;
         eprintln!("{id} Palm speed {speed:.2} m/s, braking {stop:.2} m, roll {peak_roll:.2} deg");
@@ -259,6 +284,30 @@ pub(super) fn assert_drive_and_stop(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn regional_work_fleet_tandem_gap_blocks_departure_and_recovery() {
+        let (mut w, mut room) = super::super::tests::shoulder_room();
+        let id = "stage-garbage-truck";
+        // The cutout spans z=25.39..28.39 on one side of the road.
+        // Only the last right tire crosses it. The old rear midpoint is clear.
+        let gap = [5.5, 1.065, 29.7, 0.];
+        assert!(room.spawn_fleet_at(&mut w, "driver", id, "red", gap, true).is_err());
+        assert!(!w.vehicles.contains_key("driver"));
+        let safe = [5.5, 1.065, 30.5, 0.];
+        let h = room.spawn_fleet_at(&mut w, "driver", id, "red", safe, true).unwrap();
+        let c = w.vehicles["driver"].config;
+        let mut pose = *w.bodies[h].position();
+        pose.translation.y = c.nominal_chassis_y(safe[1]);
+        assert_eq!(paved_wheels(&w, c, pose), 6);
+        pose.translation.z = gap[2];
+        assert_eq!(paved_wheels(&w, c, pose), 5);
+        assert!(!w.vehicle_recovery_support(c, pose, gap[1]));
+        // Both tires of the trailing axle now hang over the void.
+        pose.translation.x = 6.7;
+        assert_eq!(paved_wheels(&w, c, pose), 4);
+        assert!(!w.vehicle_recovery_support(c, pose, gap[1]));
+    }
 
     #[test]
     fn regional_work_fleet_drives_and_stops_without_replacing_a_peer() {
@@ -302,6 +351,49 @@ mod tests {
     }
 
     #[test]
+    fn regional_work_fleet_tractor_drives_away_from_a_stationary_box() {
+        let (mut w, mut room) = recovery_fixture();
+        let id = "stage-heavy-truck-01";
+        let h = room.spawn_fleet_at(&mut w, "driver", id, "red",
+            [4., 1., 250., 0.], true).unwrap();
+        let deck = w.semis[&h];
+        let v = w.vehicles.get_mut("driver").unwrap();
+        v.powertrain.engine_requested = true;
+        v.brake = 1.;
+        for _ in 0..120 {
+            assert!(room.before_step(&mut w));
+            w.step(SIMULATION_DT);
+            room.after_step(&mut w);
+        }
+        let v = w.vehicles.get_mut("driver").unwrap();
+        v.cockpit.enabled = true;
+        v.cockpit.parking_fraction = 1.;
+        w.semi_command("driver", "detach").unwrap();
+        let parked = *w.bodies[deck].position();
+        let start = *w.bodies[h].translation();
+        let v = w.vehicles.get_mut("driver").unwrap();
+        v.cockpit.enabled = false;
+        v.cockpit.parking_fraction = 0.;
+        v.brake = 0.;
+        v.handbrake = 0.;
+        v.throttle = 0.60;
+        for _ in 0..300 {
+            assert!(room.before_step(&mut w));
+            w.step(SIMULATION_DT);
+            room.after_step(&mut w);
+            assert_eq!(*w.bodies[deck].position(), parked);
+            if w.bodies[h].translation().z - start.z > 12. { break; }
+        }
+        let moved = w.bodies[h].translation().z - start.z;
+        assert!(moved > 10. && !room.halted, "tractor moved {moved} m");
+        assert_eq!(w.wheels[&h].len(), 4);
+        assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+        println!("Semi parked {id} tractor_m={moved:.2} box_m=0");
+        w.despawn_vehicle_for_player("driver");
+        assert!(room.before_step(&mut w));
+    }
+
+    #[test]
     fn regional_work_fleet_and_heroes_spawn_with_fitted_tires_and_custom_damping() {
         // Exercise placement on a public test road. Only the signed installation
         // can admit cars through the live player route.
@@ -324,7 +416,7 @@ mod tests {
             assert_eq!((actual.engine_force, actual.max_speed, actual.wheel_radius),
                 (base.engine_force, base.max_speed, base.wheel_radius), "{id}");
             assert_eq!(actual.resources.nos_seconds, 0., "{id}");
-            assert_eq!(w.wheels[&body].len(), 4, "{id}");
+            assert_eq!(w.wheels[&body].len(), base.wheels, "{id}");
             assert!(room.before_step(&mut w), "{id}");
             w.despawn_vehicle_for_player("driver");
         }
@@ -436,7 +528,7 @@ mod tests {
             if road_pilot(model) {
                 assert_drive_and_stop(&mut room, &mut w, "driver", model);
             }
-            eprintln!("{model}: {origin} to Palm, four tires down");
+            eprintln!("{model}: {origin} to Palm, {} contacts down", w.wheels[&h].len());
             w.despawn_vehicle_for_player("driver");
             if matches!(model, "review-miata-mx5-base" | "review-civic-ek9-spoon" | "review-wrx-sti-sti") {
                 assert_eq!(origin, "family_garage");
@@ -501,13 +593,14 @@ mod tests {
             assert!(!palm_vehicle(rejected));
             assert!(palm_vehicle_config(rejected).is_none());
         }
-        assert_eq!(MODELS.len(), 16);
+        assert_eq!(MODELS.len(), 17);
         assert!(work_vehicle("review-cars3-ford-f-150-raptor"));
         assert!(work_vehicle("review-f450-platinum"));
         assert!(work_vehicle("review-cars3-2021-ram-1500-trx"));
         assert!(work_vehicle("review-colorado-z71"));
         assert!(work_vehicle("review-silverado-centennial"));
         assert!(work_vehicle("review-f150-raptor-crew"));
+        assert!(work_vehicle("review-lightbody-85"));
         assert!(!work_vehicle(BAJA));
         let ems = crate::emergency_vehicle::AMBULANCE_ID;
         assert!(!work_vehicle(ems) && !road_pilot(ems));

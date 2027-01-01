@@ -123,7 +123,7 @@ impl WorldRuntime {
 
     fn road_car_ready(&self, id: &str) -> bool {
         self.round.is_none() && !self.game.bus_rides.contains_key(id) && !self.transport_loaded(id) && self.game.clients.contains_key(id) && !self.physics.is_defeated(id)
-            && self.physics.vehicles.get(id).is_some_and(|v| v.config.wheels == 4 && !v.config.tracked)
+            && self.physics.vehicles.get(id).is_some_and(|v| v.config.wheeled_ground())
     }
 
     fn helping(&self, helper: &str) -> Option<&str> {

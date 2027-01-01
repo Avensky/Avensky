@@ -9,7 +9,8 @@ import { worldEmergencyFrame } from "./emergency/emergencySnapshot";
 import { cargoView } from "../world/longbedCargo";
 import { bindLampFit } from "./tools/completeRoadLamps";
 import { isTrophyTruck, trophyFit } from "./tacomaBaja";
-import { hasWorkHubs, workHubHeight } from "./tools/workTruckHubs";
+import { hasWorkHubs, hubSampleIndex, workHubHeight } from "./tools/workTruckHubs";
+import { mountSemiTrailer } from "./tools/semiTrailer";
 import { bajaHubHeight, fitBajaCoilovers, updateBajaSuspension } from "./tools/bajaWheels";
 import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
 import { stagingModelScale, sourceHubHeight } from "./stagingModelScale";
@@ -51,7 +52,8 @@ import { driverCabinProfile } from "./cockpit/brzWheelPosition";
 import { prepareCabinTrim } from "./cockpit/cabinTrim";
 import { DrivingModel } from "./DrivingModel";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
-import type { StagingTestVehicle } from "./stagingTestVehicles";
+import { lightbodyId, type StagingTestVehicle } from "./stagingTestVehicles";
+import { bindLightbodySuspension } from "./lightbody/suspension.mjs";
 import { prepareHarborRib } from "./harborRibModel";
 import { HAUL_TRUCK } from "./construction";
 import { prepareTatraBed, showTatraBed } from "./tatraBed";
@@ -107,7 +109,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     const scale = new Vector3().fromArray(size).divide(new Vector3().fromArray(rawSize));
     return { scale, position: new Vector3().fromArray(origin).negate().multiply(scale), yaw: MathUtils.degToRad(yaw) };
   }, [vehicle.transform]);
-  const { root, steering, rolling, rotors, equipment, electra } = useMemo(() => {
+  const { root, steering, rolling, rotors, equipment, electra, trailer } = useMemo(() => {
     const root = vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene)
       : vehicle.id === "review-w09-wrecker" ? cloneSkinned(scene) as Group : scene.clone(true);
     if (trophy) fitBajaCoilovers(root);
@@ -160,6 +162,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     });
     if (!authored && !vehicle.wheels.length) rolling.push(...splitRoadWheels(root, vehicle.id, steering));
     if (!authored && !rolling.length) rolling.push(...normalizedWheels(root, vehicle, steering));
+    const trailer = mountSemiTrailer(root, vehicle.id, steering, rolling);
     const boom = root.getObjectByName("ExcavatorBoom");
     const bucket = root.getObjectByName("ExcavatorBucket");
     const pivot = boom?.parent ? new Group() : undefined;
@@ -186,17 +189,33 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       load,
       tatra: vehicle.id === HAUL_TRUCK ? prepareTatraBed(root) : undefined,
     };
-    return { root, steering, rolling, rotors, equipment, electra };
+    return { root, steering, rolling, rotors, equipment, electra, trailer };
   }, [scene, vehicle, trophy]);
   useLayoutEffect(() => {
     if (archiveSupra) return fitWheelWells(root, "supra-1998");
   }, [archiveSupra, root]);
+  const suspension = useRef<ReturnType<typeof bindLightbodySuspension>>(undefined);
   useLayoutEffect(() => {
-    if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
-  }, [root, steering, vehicle.id, vehicle.motion]);
+    if (vehicle.motion !== "ground") return;
+    // Prepare the per-copy linkage and frame before finishing the metal.
+    // Restore the finish before releasing the geometry it borrowed.
+    const rig = vehicle.id === lightbodyId ? bindLightbodySuspension(root, rolling) : undefined;
+    const restoreSurfaces = prepareTrialSurfaces(vehicle.id, root, steering);
+    suspension.current = rig;
+    return () => {
+      suspension.current = undefined;
+      restoreSurfaces();
+      rig?.dispose();
+    };
+  }, [root, steering, rolling, vehicle.id, vehicle.motion]);
   const work = useMemo(() => worldWorkEquipment(root, vehicle.id, entityId), [root, vehicle.id, entityId]);
   useLayoutEffect(() => work?.reset, [work]);
-  const lamps = useMemo(() => fit ? undefined : prepareReviewLampDraw(vehicle.id, root), [fit, root, vehicle.id]);
+  const lamps = useMemo(() => {
+    if (fit) return;
+    const draw = prepareReviewLampDraw(vehicle.id, root, trailer?.matrix);
+    if (draw && trailer) draw.mesh.material.uniforms.semiParked = trailer.parked;
+    return draw;
+  }, [fit, root, vehicle.id, trailer]);
   const pickupPosition = streetPickup(vehicle.id) || hasPickupOptics(vehicle.id) ? root.position : undefined;
   useLayoutEffect(() => bindLampFit(entityId, vehicle.id, lamps?.mesh.geometry,
     trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0, pickupPosition), [entityId, vehicle.id, lamps, trophy, pickupPosition]);
@@ -254,12 +273,13 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     // Follow the shell even on the first pose, before wheel samples arrive.
     if (lamps && pickupPosition) lamps.mesh.position.copy(pickupPosition);
     lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime,
-      isReverseGear(entityId, pose));
+      isReverseGear(entityId, pose), Math.abs(pose.speed));
     kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));
     rally.current?.setLights(kitLights.current);
     patrol.current?.update(clock.elapsedTime,kitLights.current,steadyPatrolLights());
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
+    trailer?.update(pose.trailer, bodyOrigin, pose.parked_semi, body.current);
     work?.update(pose, camera.position.distanceToSquared(body.current.position), delta);
     roadParts?.update(root, world, pose.health?.road_parts ?? 0, delta, pose.wheels, pose.health?.hood, pose.speed);
     if (equipment.tatra) {
@@ -297,12 +317,12 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (!rolling.length && !electra) return;
     inverseRotation.copy(body.current.quaternion).invert();
 
-    // Select by physical side and axle position. The authored wheel names
-    // disagree with the coordinate-system side on several models.
     const wheels = pose.wheels;
     if (!wheels?.length) return;
+    samples.length = wheels.length;
     for (let i = 0; i < wheels.length; i++) {
       wheelPose.fromArray(wheels[i].position).sub(body.current!.position).applyQuaternion(inverseRotation);
+      trailer?.unbend(wheelPose, wheels[i].id);
       const sample = samples[i] ??= { left: false, y: 0, z: 0 };
       sample.left = wheelPose.x < 0;
       sample.y = wheelPose.y;
@@ -314,12 +334,10 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     }
     let bump = 0;
     for (const { definition, pivot, spin } of rolling) {
-      let best = -1, nearest = Infinity;
-      for (let i = 0; i < wheels.length; i++) {
-        if (samples[i].left !== definition.left) continue;
-        const distance = Math.abs(samples[i].z - definition.center[2] * modelScale);
-        if (distance < nearest) { nearest = distance; best = i; }
-      }
+      // A tractor-only frame has no sample for the six parked tires.
+      // Keep their last travel and spin when cab-only updates arrive.
+      if (trailer?.parked.value && definition.center[2] < 0 && wheels.length === 4) continue;
+      const best = hubSampleIndex(samples, definition, vehicle, modelScale);
       if (best < 0) continue;
       const wheel = wheels[best];
       // Steering is a sibling of the shell under the same origin shift.
@@ -349,7 +367,9 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       } else pivot.rotation.set(0, definition.steers ? (wheel.steer_angle ?? 0) : 0, 0);
       const angle = MathUtils.euclideanModulo(spin.rotation.x + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       spin.rotation.set(angle, 0, 0);
+      suspension.current?.sample(pivot);
     }
+    suspension.current?.update();
     // Give back the drop as the tires use the remaining wheel arch travel.
     if (streetRide.current) {
       const { stockY, drop } = streetRide.current;

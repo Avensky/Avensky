@@ -34,9 +34,9 @@ const transferBatch = [
 
 // Front triangles, stop triangles, independent covers and unlit inserts.
 const measured = new Map<string, [number, number, number, number]>([
-  // The STI has a separate high stop cap (64 triangles), independent
-  // covers at all three positions and four switchable inserts.
-  ["review-wrx-sti-sti", [192, 1088, 3, 4]],
+  // The STI has a separate high stop cap (64 triangles),
+  // three covers, five unlit inserts and a separate reverse/turn insert.
+  ["review-wrx-sti-sti", [192, 1088, 3, 6]],
   ["review-wrangler-adventure-rubicon", [320, 171, 6, 0]],
   ["review-granvia-hybrid", [656, 2746, 3, 0]],
   ["review-corvette-stingray-c8-2019", [388, 98, 3, 0]],
@@ -109,7 +109,9 @@ function checkModel3Glazing(scene: Group, id: string) {
       for (const [slot, m] of slots.entries()) {
         if (m.userData.cabinWindow || m.userData.opaqueRoof) {
           if (!glazing.includes(mesh)) glazing.push(mesh);
-          ensure(mesh.visible && m.visible && m.side === DoubleSide, "Hidden glazing");
+          ensure(mesh.visible && m.visible && m.side === (m.userData.cabinWindow ? FrontSide : DoubleSide),
+            "Unexpected Model 3 pane winding");
+          ensure(mesh.geometry.hasAttribute("normal") && !m.flatShading, "Faceted Model 3 glass");
         }
         if (m.userData.cabinWindow) {
           ensure(m.transparent && !m.depthWrite && m.opacity > 0 && m.opacity < 1, "Opaque Model 3 window");
@@ -136,11 +138,11 @@ function checkModel3Glazing(scene: Group, id: string) {
       const solid = z === 0 || z === -.93;
       for (const direction of [1, -1]) {
         ray.set(new Vector3(x, direction === 1 ? .74 : 2, z), new Vector3(0, direction, 0));
-        const hit = ray.intersectObjects(glazing, false)[0];
+        const [hit, second] = ray.intersectObjects(glazing, false);
         ensure(hit?.object instanceof Mesh && hit.face, "Missing Model 3 pane at " + z);
         const surface = hit.object.material;
         const m = Array.isArray(surface) ? surface[hit.face.materialIndex] : surface;
-        ensure(solid ? m.userData.opaqueRoof : m.userData.cabinWindow, "Wrong Model 3 surface at " + z);
+        ensure(solid ? m.userData.opaqueRoof : m.userData.cabinWindow && !second, "Wrong Model 3 surface at " + z);
       }
     }
   } finally {
@@ -168,7 +170,7 @@ async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebG
     const profile = measured.get(vehicle.id);
     if (profile && (profile[2] || profile[3])) checkCovers(scene, vehicle.id, profile[2], profile[3]);
     const expected = vehicle.id === "review-tacoma-trd-pro-2024" ? [2488, 1048] :
-      miata ? [2048, 336] : vehicle.id.startsWith("review-model-3-") ? [579, 544] : profile;
+      miata ? [2048, 336] : vehicle.id.startsWith("review-model-3-") ? [579, 1356] : profile;
     ensure(expected, "Unmeasured vehicle");
     const audit = auditReviewLamps(vehicle.id, scene);
     ensure(audit?.ok && audit.headlights === expected[0] && audit.brakes === expected[1],

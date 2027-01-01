@@ -1,21 +1,35 @@
 import assert from "node:assert/strict";
 import { Vector3 } from "three";
 
-// Single-cab only: metre units and +Z forward. This is a sampled upper
+// Both cab lengths use metres and +Z forward. This is a sampled upper
 // surface audit, not a continuous collision or dynamic camber simulation.
 const close = (a, b, tolerance = .003) => Math.abs(a - b) <= tolerance;
-function triangles(mesh, width = 1) {
+function triangles(mesh) {
   const p = mesh.geometry.attributes.position;
   const index = mesh.geometry.index;
   assert.ok(index && index.count % 3 === 0, "F-150 requires indexed triangles");
   const v = Array.from({length:p.count}, (_, i) => {
     const point = new Vector3().fromBufferAttribute(p, i);
-    point.x *= width;
     return point.applyMatrix4(mesh.matrixWorld).toArray();
   });
   const f = Array.from({length:index.count / 3}, (_, i) =>
     [index.getX(i*3), index.getX(i*3+1), index.getX(i*3+2)]);
   return {v, f};
+}
+// Measure the upper surface one triangle at a time instead of keeping
+// an extra copy of the entire truck and every tire width for each kit state.
+function* surfaces(mesh, width = 1) {
+  const {index, attributes:{position}} = mesh.geometry;
+  const point = new Vector3(), tri = [[],[],[]];
+  const count = index ? index.count : position.count;
+  for (let i=0; i<count; i+=3) {
+    for (let j=0; j<3; j++) {
+      point.fromBufferAttribute(position, index ? index.getX(i+j) : i+j);
+      point.x *= width;
+      point.applyMatrix4(mesh.matrixWorld).toArray(tri[j]);
+    }
+    yield tri;
+  }
 }
 function components({v, f}) {
   const parent = v.map((_, i) => i);
@@ -48,8 +62,7 @@ function bounds(tris) {
 const grid = (start, end, step=.005) =>
   Array.from({length:Math.floor((end-start)/step+1e-8)+1},(_,i)=>start+i*step);
 // Max Y at each X/Z sample; degenerate triangles have no projected area.
-function topEnvelope(tris, xs, zs) {
-  const out = new Float64Array(xs.length*zs.length).fill(-Infinity);
+function topEnvelope(tris, xs, zs, out = new Float64Array(xs.length*zs.length).fill(-Infinity)) {
   const dx=xs[1]-xs[0], dz=zs[1]-zs[0];
   for (const [a,b,c] of tris) {
     const bx=b[0]-a[0], bz=b[2]-a[2], cx=c[0]-a[0], cz=c[2]-a[2];
@@ -70,12 +83,16 @@ function topEnvelope(tris, xs, zs) {
   return out;
 }
 
-export function auditF150Bed(scene) {
+export function auditF150Bed(scene, {crew = false} = {}) {
+  // Both exports retain the same liner. The crew cab shifts the bed 390 mm
+  // rearward, with the axle registered separately from the body panels.
+  const offset = crew ? -.39 : 0;
+  const axle = crew ? -1.726905 : -1.337;
   scene.updateMatrixWorld(true);
-  const body = scene.getObjectByName("F150_Single_Cab");
-  const graphite = scene.getObjectByName("F150_Graphite");
-  const carbon = scene.getObjectByName("F150_Carbon");
-  assert.ok(body&&graphite?.isMesh&&carbon?.isMesh,"F-150 single-cab bed mesh identity changed");
+  const body = scene.getObjectByName(crew ? "F150_Crew_Cab" : "F150_Single_Cab");
+  const graphite = body?.getObjectByName("F150_Graphite");
+  const carbon = body?.getObjectByName("F150_Carbon");
+  assert.ok(body?.visible && graphite?.isMesh && graphite.visible && carbon?.isMesh,"F-150 bed mesh identity changed");
   const graphGroups = components(triangles(graphite));
   // The obsolete extra arches and flat closeouts each span the same rear
   // axle envelope. Check bounds, not component labels or triangle counts.
@@ -85,25 +102,24 @@ export function auditF150Bed(scene) {
     const outer=Math.max(Math.abs(lo[0]),Math.abs(hi[0]));
     const duplicate = lo[0]*hi[0]>0 && close(inner,.48) &&
       (close(outer,.916)||close(outer,.48)) &&
-      close(lo[2],-1.900361)&&close(hi[2],-.773639)&&
+      close(lo[2],axle-.563361)&&close(hi[2],axle+.563361)&&
       close(lo[1],.381,.005)&&close(hi[1],1.095,.015);
     assert.ok(!duplicate,"F-150 duplicate rear arch or closeout");
   }
   const liners=graphGroups.filter(g=>{
     const {lo,hi}=bounds(g);
     return close(lo[0],-.83332)&&close(hi[0],.843289)&&
-      close(lo[2],-2.378808)&&close(hi[2],-.648513)&&close(lo[1],.825995);
+      close(lo[2],offset-2.378808)&&close(hi[2],offset-.648513)&&close(lo[1],.825995);
   });
   assert.equal(liners.length,1,"F-150 must retain one connected stock bed liner");
   const liner=liners[0];
-  const xs=grid(-.47,.47), zs=grid(-2.25,-.74);
+  const xs=grid(-.47,.47), zs=grid(offset-2.25,offset-.74);
   const floor=topEnvelope(liner,xs,zs);
-  const allBody=[];
-  for (const m of body.children) if(m.isMesh) {
-    const {v,f}=triangles(m);
-    for (const face of f) allBody.push(face.map(i=>v[i]));
-  }
-  const top=topEnvelope(allBody,xs,zs);
+  const top=new Float64Array(floor.length).fill(-Infinity);
+  // Include the mounted patrol group when checking for new cargo obstructions.
+  body.traverseVisible(m=>{
+    if(m.isMesh) topEnvelope(surfaces(m),xs,zs,top);
+  });
   let floorSamples=0, maxProtrusion=0;
   for(let i=0;i<floor.length;i++) {
     if(!Number.isFinite(floor[i])) continue;
@@ -117,23 +133,22 @@ export function auditF150Bed(scene) {
     const tire=scene.getObjectByName("Rubber_Rear_"+side);
     assert.ok(tire?.isMesh,"F-150 rear tire missing");
     const hub=new Vector3().setFromMatrixPosition(tire.matrixWorld);
-    assert.ok(close(hub.x,sign*.91)&&close(hub.y,.428)&&close(hub.z,-1.337),"F-150 rear hub moved");
+    assert.ok(close(hub.x,sign*.91)&&close(hub.y,.428)&&close(hub.z,axle),"F-150 rear hub moved");
     const xGrid=sign>0?grid(.700,.855):grid(-.855,-.700);
-    const zGrid=grid(-1.765,-.910);
+    const zGrid=grid(offset-1.765,offset-.910);
     const bed=topEnvelope(liner,xGrid,zGrid);
     for(const width of [.9,1,1.1]) {
-      const {v,f}=triangles(tire,width);
-      const rubber=topEnvelope(f.map(face=>face.map(i=>v[i])),xGrid,zGrid);
+      const rubber=topEnvelope(surfaces(tire,width),xGrid,zGrid);
       let overlap=0, gap=Infinity;
       for(let i=0;i<bed.length;i++) if(Number.isFinite(bed[i])&&Number.isFinite(rubber[i])) {
         overlap++; gap=Math.min(gap,bed[i]-rubber[i]);
       }
       assert.ok(overlap>100,"F-150 bed/tire sample overlap missing");
-      for(const compression of [0,.12,.24,.26]) {
+      for(const compression of crew ? [-.125,0,.12,.155] : [0,.12,.24,.26]) {
         const clearance=gap-compression;
-        // The approved candidate measured ~99 mm minimum; keep a conservative
-        // 90 mm threshold to catch erosion rather than merely exact contact.
-        assert.ok(clearance>=.09,"F-150 rear upper-liner travel clearance regressed");
+        // The short cab has 99 mm left at +260 mm. The crew's reduced
+        // driving mesh retains 200 mm at its +155 mm compression limit.
+        assert.ok(clearance>=(crew ? .19 : .09),"F-150 rear upper-liner travel clearance regressed");
         cases.push({side,width,compression,clearance,overlap});
       }
     }

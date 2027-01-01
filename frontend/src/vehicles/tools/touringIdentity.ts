@@ -1,5 +1,6 @@
+import { indexFingerprint } from "../damage/roadPartSlices.ts";
 import { repairBadgeSockets } from "./badgeRepairs.ts";
-import { BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial, type Object3D } from "three";
+import { BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
 
 type Range = readonly [firstTriangle: number, endTriangle: number];
 type Undo = () => void;
@@ -114,10 +115,9 @@ function cruiser(mesh: Mesh) {
   if (fit && matches(mesh, "Chrome", fit[0], fit[1])) return hide(mesh);
 }
 
-// The Sigma 4 has a second copy of both oval badges and the hatch script
-// baked into the occlusion atlas. Fill only those texels with the adjacent
-// trim's shade, keeping the vehicle's current colour and all other shading.
-function clearImprint(mesh: Mesh, condition: string, shade: number) {
+// Some marks also appear in the baked occlusion atlas. Fill only those
+// texels with the adjacent trim's shade, retaining the vehicle colour.
+function clearImprint(mesh: Mesh, condition: string, shade: number, fade = "1.") {
   const source = mesh.material;
   if (!(source instanceof MeshStandardMaterial) || !source.map || !mesh.geometry.attributes.uv) return;
   const clean = source.clone(), key = source.customProgramCacheKey(), prepare = source.onBeforeCompile;
@@ -129,7 +129,7 @@ function clearImprint(mesh: Mesh, condition: string, shade: number) {
       #ifdef USE_MAP
         {
           vec2 p = fract(vMapUv);
-          if (${condition}) diffuseColor.rgb = diffuse * ${shade.toFixed(3)};
+          if (${condition}) diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * ${shade.toFixed(3)}, ${fade});
         }
       #endif
     `);
@@ -248,7 +248,7 @@ function cleanCamryPaint(mesh: Mesh, lid: boolean) {
     shader.vertexShader=varying+shader.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\n xvPanelMM = position * 1000.;");
     const mask=lid ? `
-      vec2 oval = (xvPanelMM.yz - vec2(-178.,0.))/vec2(47.,68.);
+      vec2 oval = (xvPanelMM.yz - vec2(-178.,0.))/vec2(53.,76.);
       float badge = 1. - smoothstep(1.,1.18,length(oval));
       vec2 lower = abs(xvPanelMM.yz - vec2(-483.,-377.));
       float hybrid = 1. - smoothstep(1.,1.22,max(lower.x/15.,lower.y/75.));
@@ -322,7 +322,97 @@ function camryGrille(mesh: Mesh) {
   };
 }
 
+// The wheel centres still carry an oval in the baked occlusion map after
+// the chrome is gone. These three leaves contain only the four centre caps.
+function camryHub(mesh: Mesh) {
+  const count = mesh.name === "Mesh003_7" ? 2 : 1;
+  const source = mesh.material, uv = mesh.geometry.attributes.uv;
+  if (!matches(mesh, "Ex_Platic", 170 * count, 924 * count) || !(source instanceof MeshStandardMaterial) ||
+      !source.map || !uv || uv.count !== 170 * count) return;
+  for (let i = 0; i < uv.count; i++) {
+    if (!(Math.abs(uv.getX(i) - .38023) < .0075 && Math.abs(uv.getY(i) - .74125) < .0075)) return;
+  }
+  const finish = source.clone();
+  finish.map = null;
+  mesh.material = finish;
+  return () => {
+    if (mesh.material === finish) mesh.material = source;
+    finish.dispose();
+  };
+}
+
+function camryDecals(mesh: Mesh, front: boolean) {
+  // A final plate triangle follows the front emblem. Once the emblem is
+  // stripped, the last 44 faces are the donor plate at both ends. Keep
+  // the holder and sample its plain black border beneath the custom plate.
+  const original = indexFingerprint(mesh.geometry) === (front ? 2055058910 : 153980438);
+  const restore = front ? strip(mesh, [52,1407,58], 81, [[223,343]]) :
+    strip(mesh, [507,-179,-42], 81, [[0,120]]);
+  if (!restore || !original) return restore;
+  const end = mesh.geometry.index!.count / 3;
+  const plate = swatch(mesh, [[end - 44, end]], .65, .90);
+  return () => { plate?.(); restore(); };
+}
+
+// The chrome and the six moulded inserts fill an actual opening in the
+// steering wheel. Seal its perimeter with a shallow bevel in the pad's
+// frame. All three draws must match before changing any of them.
+const hornRim = [
+  12053,12051,12110,12111,12113,12115,12118,12071,12072,12075,12077,12078,12080,12082,12084,12086,
+  12089,12091,12092,12070,12068,12066,12064,12063,12062,12061,12060,12034,12059,12058,12057,12055,
+];
+
+function camryHorn(pad: Mesh) {
+  const chrome = pad.parent?.getObjectByName("Mesh002_8"), plastic = pad.parent?.getObjectByName("Mesh002_11");
+  if (!(chrome instanceof Mesh) || !(plastic instanceof Mesh) ||
+      !matches(chrome, "In_Chrome", 17248, 82980) || !matches(plastic, "In_Plastic", 72941, 291453) ||
+      indexFingerprint(pad.geometry) !== 3190903501 || indexFingerprint(chrome.geometry) !== 1234261420 ||
+      indexFingerprint(plastic.geometry) !== 2294217584) return;
+  const metal = strip(chrome, [2047,1661,-341], 1362, [[3391,5849],[13380,13381]]);
+  if (!metal) return;
+  const inlays = strip(plastic, [2052,1654,-367], 1083, [[37367,39164],[92887,92893]]);
+  if (!inlays) { metal(); return; }
+
+  const pos = pad.geometry.attributes.position, n = hornRim.length;
+  const center = new Vector3(), vertex = new Vector3();
+  for (const id of hornRim) center.add(vertex.fromBufferAttribute(pos, id));
+  center.divideScalar(n);
+  const points: number[] = [], faces: number[] = [];
+  for (const id of hornRim) points.push(pos.getX(id), pos.getY(id), pos.getZ(id));
+  for (const [i, id] of hornRim.entries()) {
+    vertex.fromBufferAttribute(pos, id).lerp(center, .06);
+    points.push(vertex.x + .0012, vertex.y + .0006, vertex.z);
+    const next = (i + 1) % n;
+    faces.push(i, n+i, next, next, n+i, n+next, 2*n, n+next, n+i);
+  }
+  points.push(center.x + .002, center.y + .001, center.z);
+  const geo = new BufferGeometry();
+  geo.setAttribute("position", new BufferAttribute(new Float32Array(points), 3));
+  geo.setIndex(faces);
+  geo.computeVertexNormals();
+  const finish = new MeshStandardMaterial({name:"Graphite horn pad", color:0x30343a, metalness:.18, roughness:.49});
+  const insert = new Mesh(geo, finish);
+  insert.name = "XV70 horn pad";
+  pad.add(insert);
+  return () => {
+    insert.removeFromParent();
+    geo.dispose();
+    finish.dispose();
+    inlays();
+    metal();
+  };
+}
+
 function camry(mesh: Mesh) {
+  if (mesh.name === "polySurface29" || mesh.name === "polySurface61" || mesh.name === "Mesh003_7")
+    return camryHub(mesh);
+  if (mesh.name === "Mesh002_7" && matches(mesh, "In_Plasatic_N", 12648, 69375))
+    return camryHorn(mesh);
+  // Two sill wordmarks and four audio logos share the high stop's draw.
+  // Sample a transparent patch without shifting the stop's index range.
+  if (mesh.name === "Mesh002" && matches(mesh, "Decals", 2563, 8343) &&
+      indexFingerprint(mesh.geometry) === 2215321083)
+    return swatch(mesh, [[38,40],[570,572],[705,707],[744,746],[1156,1160]], .82, .745);
   if (mesh.name === "Mesh085_4" && matches(mesh, "EX_CarPaint", 9196, 40173))
     return cleanCamryPaint(mesh, true);
   if (matches(mesh, "EX_CarPaint", 44445, 223512))
@@ -335,16 +425,23 @@ function camry(mesh: Mesh) {
   if (mesh.name === "Mesh069_11" && matches(mesh, "Ex_Plasatic_SH", 19754, 97890))
     return camryGrille(mesh);
   if (mesh.name === "Mesh069_8" && matches(mesh, "Decals", 219, 1032))
-    return strip(mesh, [52,1407,58], 81, [[223,343]]);
-  // Leave the plate artwork at faces 120..163, and both plate supports.
+    return camryDecals(mesh, true);
   if (mesh.name === "Mesh085_8" && matches(mesh, "Decals", 105, 492))
-    return strip(mesh, [507,-179,-42], 81, [[0,120]]);
-  if (mesh.name === "Mesh085_7" && matches(mesh, "Ex_chrome", 15033, 54921))
-    return stripInside(mesh, 0, 10423, (x,y,z) =>
+    return camryDecals(mesh, false);
+  if (mesh.name === "Mesh085_7" && matches(mesh, "Ex_chrome", 15033, 54921)) {
+    const trim = stripInside(mesh, 0, 10423, (x,y,z) =>
       x > 496 && x < 518 && y > -269 && y < -246 && Math.abs(z) < 213 || // script
       x > 500 && x < 519 && y > -222 && y < -134 && Math.abs(z) < 64 || // emblem
       x > 473 && x < 499 && y > -498 && y < -469 && z > -450 && z < -305, // hybrid
       2807 + 2992 + 3416);
+    if (!trim) return;
+    // The lettering also leaves five dark impressions in the slanted
+    // chrome strip. Fade into the baked shadows along its bevels.
+    const shadow = clearImprint(mesh, "abs(p.y - .6484) < .033", .80,
+      "(1. - smoothstep(.0014,.0023,abs(p.x - .7487 - .015*(p.y - .6484)))) * " +
+      "(1. - smoothstep(.029,.033,abs(p.y - .6484)))");
+    return () => { shadow?.(); trim(); };
+  }
   if (mesh.name === "Mesh085_9" && matches(mesh, "Ex_blue", 158, 810)) return hide(mesh);
   if (mesh.name === "polySurface27" && matches(mesh, "Ex_chrome", 1568, 8436) ||
       mesh.name === "polySurface59" && matches(mesh, "Ex_chrome", 1569, 8394)) return hide(mesh);

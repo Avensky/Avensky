@@ -24,7 +24,7 @@ fn candidate() -> VehicleConfig {
         front_wheel_drive: false,
         differential: Differential::LimitedSlip { preload_nm: 100., power_lock: 0.42 },
         pickup: Some(Pickup { empty_front: 0.47, helper_rate: 0.75,
-            independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0. }),
+            independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
         all_terrain_tires: false,
         front_axle_z: 2.738,
         rear_axle_z: -1.693,

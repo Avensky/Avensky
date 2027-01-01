@@ -53,9 +53,13 @@ fn regional_coronado_avenue_blends_high_ground_to_the_untouched_survey() {
         islands: &mut IslandManager::new(), query: &mut QueryPipeline::new(),
     };
     let [x, y, z] = streets::plan().routes["coronadoApproach"][0];
-    // Independently sampled client vertex heights at the 30 m cell.
-    let bank = 16.491634 + (x-7356.)/9.*(12.169148-16.491634)
-        + (z-15466.)/9.*(16.500883-16.491634);
+    // The client independently checks these three survey vertices in
+    // regional-palm-exit4-terrain. Cast inside that same triangle here.
+    let [[ax, az, a], [bx, bz, b], [cx, cz, c]]: [[f32; 3]; 3] = serde_json::from_str(
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/hollister-bank.json")),
+    ).unwrap();
+    assert_eq!([ax, az, bx, bz, cx, cz], [7356., 15496., 7365., 15496., 7356., 15505.]);
+    let bank = a + (x - ax) / (bx - ax) * (b - a) + (z + 30. - az) / (cz - az) * (c - a);
     for (dz, height, tag) in [(0, y, PAVEMENT_TAG), (30, bank, dirt), (80, 18., dirt)] {
         ring.sync_room(&mut scene, &[(492080, 3604350 - dz)].into(), 4).unwrap();
         let ray = Ray::new(point![x, 20., z + dz as f32], -Vector::y());
@@ -243,7 +247,14 @@ fn regional_palm_fork_and_southbound_merge_share_their_edges() {
 #[ignore = "requires the pinned private mixed collision pack"]
 fn regional_palm_avenue_wheel_support() {
     let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
-    let (mut w, mut live) = open(std::path::Path::new(&dir), POINT_LOMA_MANIFEST).unwrap();
+    let installed = || open(std::path::Path::new(&dir), POINT_LOMA_MANIFEST).unwrap();
+    // Exercise both fitted jumps and the sand return on this same verified
+    // map. Keep the truck's tracks and weather clock out of the road survey.
+    let (trail, trail_room) = installed();
+    assert!(trail_room.race && !trail_room.halted);
+    baja_drive::fitted_trail(trail, trail_room);
+
+    let (mut w, mut live) = installed();
     let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
     let p = plan();
     assert!(live.race && live.valid_structures(&w) && live.road_overview().is_some());
@@ -259,7 +270,10 @@ fn regional_palm_avenue_wheel_support() {
             w.step(crate::physics::SIMULATION_DT);
             live.after_step(&mut w);
         }
-        assert_eq!(paved_wheels(&w,w.vehicles["operator"].config,*w.bodies[h].position()),4);
+        let rig = w.vehicles["operator"].config;
+        assert_eq!(w.wheels[&h].len(), rig.wheels, "{model} registered mounts");
+        assert_eq!(paved_wheels(&w, rig, *w.bodies[h].position()), rig.wheels,
+            "{model} needs pavement under every physical hub at Palm departure");
         super::super::work_fleet::assert_drive_and_stop(&mut live, &mut w, "operator", model);
         w.despawn_vehicle_for_player("operator");
     }
@@ -333,6 +347,31 @@ fn regional_palm_avenue_wheel_support() {
     // Probe both lane centers on every authored side-street approach. Use
     // the previous ray height so an unexpected step cannot hide in the grade.
     for j in &west.junctions {
+        // Delaware has separate right-in and right-out lanes around a splitter.
+        // Trace both turns in travel order, including the merge onto SR-75.
+        assert_eq!(j.approach_guides.is_some(), j.x == 4317.);
+        if let Some(guides) = &j.approach_guides {
+            assert_eq!(j.south, 0.);
+            for (index, guide) in guides.iter().enumerate() {
+                assert!(guide.len() >= 2);
+                let (first, last) = (guide[0], *guide.last().unwrap());
+                let (street, main) = if index == 0 { (last, first) } else { (first, last) };
+                assert!((street[2] - (j.z - j.north)).abs() <= 4.);
+                let offset = if index == 0 { 1.975 } else { -1.975 };
+                assert!((street[0] - j.x - offset).abs() < 0.01);
+                assert!(if index == 0 { main[0] > j.x + 10. } else { main[0] < j.x - 10. });
+                let mut h = first[1];
+                for (i, &[x, _, z]) in guide.iter().enumerate() {
+                    let a = guide[i.saturating_sub(1)];
+                    let b = guide[(i + 1).min(guide.len() - 1)];
+                    if i > 0 { assert!((0.95..=1.01).contains(&(x - a[0]).hypot(z - a[2]))); }
+                    let next = sample([x, h, z], [b[0] - a[0], b[2] - a[2]]);
+                    assert!((next - h).abs() < 0.15, "turn grade at {x} {z}");
+                    h = next;
+                }
+            }
+            continue;
+        }
         // At Thermal and 18th the south arm meets only the eastbound lanes.
         // Test the through lanes on both sides of the island instead of
         // steering a perpendicular BRZ across the planter.

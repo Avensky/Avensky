@@ -6,12 +6,16 @@ import { createServer } from "node:http";
 import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { emailAddress, SESSION_AGE, testerAccounts } from "./accounts.mjs";
-import { cookieName, gameBridge, gameSocketGate, sessionCookie } from "./game-bridge.mjs";
+import { cookieName, gameBridge, gameSocketGate, hasScopedBrowserGrant, portalCookieName, sessionCookie } from "./game-bridge.mjs";
 
 const base = "/__alpha";
 const signInPath = "/sign-in";
 const handoffPath = base + "/sign-in/transfer";
 const oldSignInPath = base + signInPath;
+const tabPath = base + "/tab-session/";
+const tabRoutes = new Set(["sign-in", "sign-in/code", "sign-out", "session", "verify", "enroll",
+  "forgot-password", "reset", "reset/verify", "account", "account/email-request", "account/delete-request",
+  "mfa/start", "mfa/enable", "testers", "testers/invite", "testers/revoke", "testers/restore"]);
 const cookieFlags = "Path=/; HttpOnly; Secure; SameSite=Lax";
 const sourcePalettes = new URL("../../frontend/src/theme/palettes.json", import.meta.url);
 const themes = JSON.parse(readFileSync(existsSync(sourcePalettes) ? sourcePalettes : new URL("./palettes.json", import.meta.url), "utf8"));
@@ -84,7 +88,7 @@ function page(title, contents, message = "", garage = false) {
 <script src="${base}/theme.js"></script><link rel="stylesheet" href="${base}/entry/garage-entry.css">
 <script src="${base}/password.js" defer></script>
 <script src="${base}/entry/sign-in-input.js" defer></script><script src="${base}/entry/sign-in-navigation.js" defer></script></head><body class="garage-entry">
-${garageBackdrop()}${garageBrandHeader("/__alpha/entry")}<main class="garage-entry-body"><section class="garage-entry-card${garage ? "" : " garage-entry-account"}" data-controller-rows aria-label="${escape(title)}">
+${garageBackdrop()}${garageBrandHeader("/__alpha/entry")}<main class="garage-entry-body" data-tab-grants="1"><section class="garage-entry-card${garage ? "" : " garage-entry-account"}" data-controller-rows aria-label="${escape(title)}">
 ${signIn ? "" : `<h1>${escape(title)}</h1>`}${message ? `<p data-portal-feedback role="alert">${escape(message)}</p>` : ""}${contents}
 </section></main></body></html>`;
 }
@@ -209,8 +213,11 @@ ${deletionRequests.length ? `<h2>Pending profile deletion requests</h2><ul>${del
 
   return createServer({ requestTimeout: 12000, headersTimeout: 7000, maxHeaderSize: 8192 }, async (req, res) => {
     const requestedPath = req.url?.split("?")[0];
+    const scopedRoute = requestedPath?.startsWith(tabPath);
+    const route = scopedRoute ? requestedPath.slice(tabPath.length) : undefined;
     // Accept an already-open legacy form. Redirect bookmarks using GET only.
-    const path = req.method === "POST" && requestedPath === oldSignInPath ? signInPath : requestedPath;
+    const path = scopedRoute ? route === "sign-in" ? signInPath : base + "/" + route
+      : req.method === "POST" && requestedPath === oldSignInPath ? signInPath : requestedPath;
     const send = (status, body = "", headers = {}) => {
       res.writeHead(status, {
         // A same-origin form submission needs its Origin header for the check below.
@@ -221,12 +228,27 @@ ${deletionRequests.length ? `<h2>Pending profile deletion requests</h2><ul>${del
       res.end(body);
     };
     const json = (status, value) => send(status, JSON.stringify(value), { "Content-Type": "application/json; charset=utf-8" });
+    const selectedCookie = portalCookieName(req);
+    if (!selectedCookie) return send(400);
+    // Explicit versioned endpoints are mandatory for scoped identity/mutations.
+    // On an older installed portal the new client receives a 404 instead of
+    // silently mutating the host-wide legacy account.
+    if (scopedRoute && !tabRoutes.has(route)) return send(403);
+    if (scopedRoute && selectedCookie === cookieName) {
+      if (req.method === "GET" && (route === "account" || route === "testers"))
+        return send(200, page("Account", '<div data-tab-bootstrap="' + tabPath + route +
+          '"><p>Loading the selected account tab…</p><nav><a href="/sign-in">Sign in</a></nav></div>'));
+      return send(403);
+    }
+    if (!scopedRoute && selectedCookie !== cookieName && (req.method === "POST" || path === base + "/session" ||
+        path === base + "/account" || path === base + "/testers")) return send(403);
     const wantsJson = req.headers.accept?.includes("application/json");
     const signInRequired = () => wantsJson ? json(401, { error: "Sign in required." }) : send(403);
     const redirect = (location, value) => send(303, "", {
-      Location: location,
+      Location: scopedRoute && location.startsWith(base + "/") && tabRoutes.has(location.slice(base.length + 1))
+        ? tabPath + location.slice(base.length + 1) : location,
       ...(value === undefined ? {} : {
-        "Set-Cookie": `${cookieName}=${value}; Max-Age=${value ? SESSION_AGE : 0}; ${cookieFlags}`,
+        "Set-Cookie": `${selectedCookie}=${value}; Max-Age=${value ? SESSION_AGE : 0}; ${cookieFlags}`,
       }),
     });
     const finishSignIn = async (location, token) => {
@@ -249,6 +271,16 @@ ${deletionRequests.length ? `<h2>Pending profile deletion requests</h2><ul>${del
       if (path === base + "/verify") {
         if (viewer) return send(204);
         const requested = req.headers["x-forwarded-uri"] ?? "";
+        // Caddy authorizes shared static GET/HEAD loads for a browser holding
+        // any active scoped grant. Never use this for account routes or /ws/.
+        // An explicitly selected missing/invalid grant cannot use this path.
+        if (typeof requested === "string" && /^(GET|HEAD)$/.test(req.headers["x-forwarded-method"] ?? "") &&
+            (requested.split("?")[0] === "/" || requested.split("?")[0] === "/index.html" ||
+              /^\/(?:assets|images|draco|__staging-assets|audio|fonts|textures|models|animations)\//.test(requested)) &&
+            !/%(?:2e|2f|5c)|\\|(?:^|\/)\.\.(?:\/|$)/i.test(requested)) {
+          try { if (hasScopedBrowserGrant(req, accounts)) return send(204); }
+          catch { return send(503); }
+        }
         if (typeof requested === "string" && (requested.startsWith("/assets/") || requested.startsWith("/draco/") || requested.startsWith("/__staging-assets/")) &&
             garageRuntime()?.paths.has(requested)) return send(204);
         return requested.startsWith("/") && !requested.startsWith("/__staging-assets/")
@@ -341,7 +373,8 @@ ${deletionRequests.length ? `<h2>Pending profile deletion requests</h2><ul>${del
       if (path === handoffPath) return redirect(viewer ? "/" : signInPath);
       if (path === signInPath) return viewer ? redirect("/") : send(200, signInPage());
       if (path === base + "/session") return viewer
-        ? json(200, { email: viewer.email, admin: Boolean(viewer.admin), hasMfa: Boolean(viewer.has_mfa) })
+        ? json(200, { email: viewer.email, admin: Boolean(viewer.admin), hasMfa: Boolean(viewer.has_mfa),
+          ...(scopedRoute ? { profileId: viewer.game_profile } : {}) })
         : json(401, { error: "Sign in required." });
       if (path === base + "/enroll") return send(200, signInPage("", true));
       if (path === base + "/forgot-password") return send(200, forgotPasswordPage());
@@ -400,12 +433,15 @@ ${deletionRequests.length ? `<h2>Pending profile deletion requests</h2><ul>${del
         await accounts.resetPassword(resetInput.email, resetInput.code, value("password"), value("code").trim());
         return game ? send(200, page("Password updated", "<p>Use your new password to sign in. If you still have an invitation to accept, open the invite first.</p>"
           + `${backToSignIn}`, "", true), {
-          "Set-Cookie": `${cookieName}=; Max-Age=0; ${cookieFlags}`,
+          "Set-Cookie": `${selectedCookie}=; Max-Age=0; ${cookieFlags}`,
         }) : redirect(signInPath, "");
       }
       // A session can change while the POST body is arriving.
       viewer = accounts.viewer(sessionCookie(req));
       if (!viewer) return signInRequired();
+      const expectedProfile = req.headers["x-avensky-expected-profile"];
+      if (expectedProfile !== undefined && expectedProfile !== viewer.game_profile)
+        return signInRequired();
       if (path === base + "/account/email-request") {
         const result = await accounts.requestEmailChange(viewer, value("newEmail"), value("password"));
         return wantsJson ? json(200, result) : send(200, page("Account", securityPage(viewer), result.message));

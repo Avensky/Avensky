@@ -332,6 +332,9 @@ mod tests {
             if !settle {
                 let tires = &w.wheels[&h];
                 if tires.len()!=4 || tires.iter().any(|v| !v.grounded || !v.normal_force.is_finite() || v.normal_force<=0.) {
+                    if corridor && airborne == 0 {
+                        println!("Corridor first airborne station_m={:.2}", stations[index]);
+                    }
                     if local && airborne == 0 {
                         let loads: Vec<_> = tires.iter().map(|v| (v.grounded, v.normal_force)).collect();
                         println!("First lost contact {lane} at tick {tick} near {:.4}, {:.4}: {loads:?}", p.x, p.z);
@@ -340,6 +343,9 @@ mod tests {
                 }
                 let paved = paved_wheels(&w, w.vehicles["pilot"].config, *w.bodies[h].position());
                 if paved != (if hill { 0 } else { 4 }) {
+                    if corridor && offroad == 0 {
+                        println!("Corridor first offroad station_m={:.2}", stations[index]);
+                    }
                     offroad += 1;
                 }
             }

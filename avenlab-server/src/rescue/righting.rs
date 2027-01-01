@@ -13,7 +13,7 @@ fn stopped(body: &RigidBody) -> bool {
 impl WorldRuntime {
     pub(super) fn overturned(&self, id: &str) -> bool {
         self.physics.vehicles.get(id).is_some_and(|v| {
-            v.config.wheeled_ground() && v.config.wheels == 4
+            v.config.wheeled_ground()
                 && (self.physics.bodies[v.body].rotation() * Vector::y()).y < 0.20
         })
     }
@@ -26,6 +26,7 @@ impl WorldRuntime {
         let Some(car) = self.physics.vehicles.get(id) else { return false };
         self.road_car_ready(id)
             && self.physics.bodies.get(car.body).is_some_and(stopped)
+            && self.physics.semis.get(&car.body).is_none_or(|&h| stopped(&self.physics.bodies[h]))
             && !self.yard_held(id)
             && !self.parking_tow_loaded(id)
             && !car.yard_custody
@@ -86,7 +87,11 @@ impl WorldRuntime {
         if !(1.0..=reach).contains(&meters) || delta.y.abs() > 1.5 {
             return None;
         }
-        let except = |_: ColliderHandle, c: &Collider| excluded.is_none() || c.parent() != excluded;
+        let target_deck = self.physics.semis.get(&car.body).copied();
+        let helper_deck = excluded.and_then(|h| self.physics.semis.get(&h).copied());
+        let except = |_: ColliderHandle, c: &Collider| {
+            c.parent().is_none_or(|h| ![excluded, target_deck, helper_deck].contains(&Some(h)))
+        };
         self.physics
             .query_pipeline
             .cast_ray(
@@ -234,7 +239,7 @@ impl WorldRuntime {
         vehicle.tires.request = None;
         vehicle.tires.road_return = None;
         vehicle.tires.depth = 0.;
-        vehicle.tires.sink = [0.; 4];
+        vehicle.tires.sink = Default::default();
         vehicle.rotors = Default::default();
         vehicle.throttle = 0.;
         vehicle.brake = 1.;

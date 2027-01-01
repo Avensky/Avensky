@@ -1,3 +1,7 @@
+import { camryFront, camryRear } from "./camryLamps.ts";
+import { model3LampGroup } from "./model3Lamps.ts";
+import { wrxRearLamps } from "./wrxRearLamps.ts";
+import { measureSolanaLamps } from "./solanaLamps.ts";
 import { measurePalomarLamps } from "./palomarLamps.ts";
 import { hasPickupOptics, measurePickupOptics } from "./pickupRoadOptics.ts";
 import { miataFitId } from "../miataBase.ts";
@@ -22,8 +26,14 @@ export const reviewBeamMounts = new Map<string, number[][]>([
   ["review-bmw-m3-e46-gtr-2005", [[-.577, .596, 1.944], [.577, .596, 1.944]]],
   ["stage-nissan-gt-r-black-edition", [[-.739, .725, 1.921], [.739, .725, 1.921]]],
   // The centre projector, 10 mm ahead of the exterior lens at its axis.
+  ["review-supra-jza80-bomex", [[-.532, .603, 2.036], [.532, .603, 2.036]]],
+  ["review-supra-jza80-versus", [[-.534, .608, 2.049], [.534, .608, 2.049]]],
   ["stage-supra-1998", [[-.430, .463, 1.711], [.444, .463, 1.711]]],
-  ["review-camry-xv70-hybrid", [[-.734, .721, 2.007], [.736, .721, 2.007]]],
+  // The Model 3 projectors sit behind the outer cover at z=1.985 m.
+  ["review-model-3-standard-source", [[-.586, .649, 1.995], [.587, .649, 1.995]]],
+  ["review-model-3-realistic-graphics", [[-.586, .649, 1.995], [.587, .649, 1.995]]],
+  // Place both beams 10 mm ahead of the XV70 outer covers, along the projector axes.
+  ["review-camry-xv70-hybrid", [[-.734, .721, 2.070], [.736, .721, 2.071]]],
   ["review-fortuner-sigma4", [[-.715, 1.026, 1.967], [.715, 1.026, 1.967]]],
 ]);
 
@@ -319,6 +329,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
   if (id === "review-bmw-m3-e46-gtr-2005") return measurePalomarLamps(root);
   if (hasPickupOptics(id)) return measurePickupOptics(id, root);
   if (isGrKit(id)) return measureGrKit(id, root);
+  if (id === "review-supra-jza80-bomex" || id === "review-supra-jza80-versus") return measureSolanaLamps(id, root);
   if (hasStockProjectors(id)) return measureStockProjectors(id, root);
   const plan = lampPlan(id, root);
   if (!plan) return;
@@ -354,8 +365,10 @@ export function measureReviewLamps(id: string, root: Object3D) {
   const skipRallyStops = id === "review-wrx-sti-spec-c" && rallyStops.some(missing);
 
   const xyz: number[] = [], roles: number[] = [], indices: number[] = [];
-  let headlights = 0, brakes = 0;
+  const sedanTail = camryRear(id, root, local);
+  let headlights = 0, brakes = sedanTail?.brakes ?? 0;
   for (const part of plan) {
+    if (sedanTail && part[3] !== 1) continue;
     // A missing auxiliary stop must never disable the primary lamps.
     if ((part[3] === 5 && missing(part)) || (skipRallyStops && rallyStops.includes(part))) continue;
     const mesh = found.get(part)![0], role = part[3];
@@ -450,6 +463,23 @@ export function measureReviewLamps(id: string, root: Object3D) {
     else brakes += used;
   }
   const geometry = new BufferGeometry();
+  const electric = id === "review-model-3-standard-source" || id === "review-model-3-realistic-graphics";
+  const rear = electric ? model3LampGroup(id, root, local, "rear") : sedanTail ?? wrxRearLamps(id, root, local);
+  const front = electric ? model3LampGroup(id, root, local, "front") : camryFront(id, root, local);
+  if (electric && rear) {
+    // With the red guides fitted, the narrow outer stops serve only the brake.
+    for (let i = 0; i < roles.length; i++) if (roles[i] === 4) roles[i] = 5;
+  }
+  for (const group of [front, rear]) {
+    if (!group) continue;
+    const start = roles.length;
+    for (const face of group.faces) indices.push(start + face);
+    xyz.push(...group.xyz);
+    roles.push(...group.roles);
+  }
+  if (rear) geometry.userData.reverseLamps = true;
+  if (electric && (front || rear)) geometry.userData.model3Lamps = true;
+  if (id === "review-camry-xv70-hybrid" && (front || rear)) geometry.userData.camryLamps = true;
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(xyz), 3));
   geometry.setAttribute("lensRole", new BufferAttribute(new Uint8Array(roles), 1));
   geometry.setIndex(indices);

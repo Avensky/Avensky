@@ -868,6 +868,26 @@ impl Server {
             }
             return room.roadside(player, command);
         }
+        if action == "semi_hitch" {
+            let runtime = self.runtime(player).await?;
+            let mut room = runtime.lock().await;
+            let entity = room.game.entities.get(player).ok_or("Enter the driver's seat.")?;
+            let model = entity.vehicle_id.as_deref();
+            if value["world"].as_u64() != Some(room.game.room_id as u64)
+                || !matches!(model, Some("stage-heavy-truck-01" | "stage-semi-truck-white-trailer"))
+                || value["vehicle"].as_str() != model || room.round.is_some()
+                || room.hub_walking(player) || room.game.bus_rides.contains_key(player)
+                || !room.game.clients.contains_key(player)
+            {
+                return Err("Choose your current semi in Free Drive or practice.".into());
+            }
+            if entity.work.as_ref().is_some_and(|tool| tool.pose() != 0) {
+                return Err("Close the cargo doors first.".into());
+            }
+            let command = value["command"].as_str().ok_or("Choose a hitch action.")?;
+            let message = room.physics.semi_command(player, command)?;
+            return Ok(json!({"message":message}));
+        }
         if action == "hydraulics" {
             let runtime = self.runtime(player).await?;
             let mut room = runtime.lock().await;

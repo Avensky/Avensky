@@ -32,7 +32,7 @@ impl Server {
             "register" => true,
             "metadata" => {
                 return Ok(
-                    json!({ "server_id": self.data.lock().await.server_id, "session_takeover_version": 2 }),
+                    json!({ "server_id": self.data.lock().await.server_id, "session_takeover_version": 2, "tab_grant_version": 1 }),
                 );
             }
             "recovery_profile" => {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::aven_tire::anti_roll::apply_arb_load_transfer;
 use crate::physics::{SIMULATION_DT, vehicle_collision_groups};
 use crate::vehicle_setup::config_for_vehicle;
 
@@ -329,7 +330,7 @@ fn pickup_linked_axle_conserves_load_and_tracks_diagonal_mud_ruts() {
         for _ in 0..115 { w.step(SIMULATION_DT); }
         w.refresh_vehicle_wheel_snapshots();
         let wheels = &w.wheels[&h];
-        let [_, fr, rl, _] = w.vehicles["driver"].tires.sink;
+        let [_, fr, rl, ..] = w.vehicles["driver"].tires.sink;
         let left = &wheels[2];
         let right = &wheels[3];
         let [i, j, k, r] = left.world_rotation;

@@ -560,6 +560,10 @@ impl MixedRoom {
         {
             b.set_linvel(Vector::zeros(), true);
             b.set_angvel(Vector::zeros(), true);
+            if let Some(&h) = w.semis.get(&v.body) {
+                w.bodies[h].set_linvel(Vector::zeros(), true);
+                w.bodies[h].set_angvel(Vector::zeros(), true);
+            }
         }
     }
     fn valid_structures(&self, w: &PhysicsWorld) -> bool {
@@ -577,7 +581,8 @@ impl MixedRoom {
         let vehicles = w
             .vehicles
             .values()
-            .filter_map(|v| w.bodies.get(v.body))
+            .flat_map(|v| std::iter::once(v.body).chain(w.semi_body(v.body)))
+            .filter_map(|h| w.bodies.get(h))
             .map(|b| b.colliders().len())
             .sum::<usize>();
         w.colliders.len() == self.structures.len() + self.ring.live_collider_count() + vehicles
@@ -680,6 +685,17 @@ impl MixedRoom {
         // Retain the parked body's entire window and independently cover
         // each standing capsule plus its next supported step.
         let mut wanted = self.pins.clone();
+        // The detached van remains an occupied obstacle even when its owner
+        // drives out of the original streaming window.
+        for parked in w.parked_semis.values() {
+            let p = w.bodies[parked.body].translation();
+            let Some(keys) = body_pages(p.x, p.z, 0., 0., parked.radius) else {
+                self.halted = true;
+                return false;
+            };
+            occupied.extend(keys.iter().copied());
+            wanted.extend(keys);
+        }
         for [x, _, z] in walkers {
             if let Some(keys) = walker_pages(x, z) {
                 occupied.extend(keys);
@@ -769,7 +785,7 @@ impl MixedRoom {
             || !self.recovery_ready(to.translation.vector)
             || !race_window(to.translation.x, to.translation.z, 0., 0., true, footprint(&v.config))
                 .is_some_and(|ks| ks.is_subset(&self.active))
-            || wheel_support(w, v.config, to).nearby != 4
+            || wheel_support(w, v.config, to).nearby != v.config.wheels
             || !w.vehicle_pose_clear(handle, v.config, to)
         {
             return None;
@@ -777,13 +793,15 @@ impl MixedRoom {
         let [cx, cy, cz] = v.config.chassis_com_offset;
         let hull = crate::road_hulls::shape(&v.config);
         let path = to * Isometry::translation(cx, cy, cz);
+        let own_deck = w.semis.get(&handle).copied();
+        let external = |_: ColliderHandle, c: &Collider| own_deck.is_none() || c.parent() != own_deck;
         let clear = w.query_pipeline.cast_shape(
             &w.bodies, &w.colliders, &path, &delta, &*hull,
             rapier3d::parry::query::ShapeCastOptions {
                 max_time_of_impact: 1., ..Default::default()
             },
             QueryFilter::default().exclude_sensors().exclude_rigid_body(handle)
-                .groups(crate::physics::vehicle_collision_groups(false)),
+                .predicate(&external).groups(crate::physics::vehicle_collision_groups(false)),
         ).is_none();
         clear.then_some(to)
     }
@@ -807,22 +825,26 @@ impl MixedRoom {
                 continue;
             }
             let pose = *body.position();
-            let support = wheel_support(w, v.config, pose);
+            let trailer = w.semis.get(&v.body).map(|&h| *w.bodies[h].position());
+            let mut moving = v.config;
+            if w.parked_semis.contains_key(&v.body) { moving.wheels = 4; }
+            let support = mounted_support(w, moving, pose, trailer);
             let upright = (pose.rotation * Vector::y()).y >= 0.85;
             // One unloaded corner on a driveway edge must not reset driver
-            // input every tick. Leave that wheel in droop and the other three
+            // input every tick. Leave that wheel in droop and the remaining hubs
             // entirely under the real tire solver. The trial remains strict.
             // Longer projections are only a streaming guard for the
             // installed jump ribbon. Never feed them into contact forces,
             // recovery positions, fuel stops or pavement admission.
-            if support.fixed < 4 && !(self.race && upright && (support.nearby >= 3
+            let required = moving.wheels;
+            if support.fixed < required && !(self.race && upright && (support.nearby + 1 >= required
                 || crossing::supported_jump(&self.ring, w, v.config, pose))) {
                 let back = self.supported_return(w, id, *old).unwrap_or(*old);
                 w.relocate_vehicle(id, back);
                 Self::stop(w, id);
                 continue;
             }
-            if self.race && upright && support.nearby == 4 {
+            if self.race && upright && support.nearby == required {
                 self.supported.insert(id.clone(), (v.body, pose));
             }
             // Match the 3 L/s stop-only fuel service used at authored bays.
@@ -845,7 +867,7 @@ impl MixedRoom {
         }
     }
 }
-// Keep the four vertical safety rays separate from the suspension. They
+// Keep the vertical safety rays separate from the suspension. They
 // validate streamed support and must never push a tire up or create traction.
 #[derive(Default)]
 struct WheelSupport {
@@ -878,31 +900,39 @@ fn wheel_support(
     c: crate::vehicle_state::VehicleConfig,
     pose: Isometry<f32>,
 ) -> WheelSupport {
+    mounted_support(w, c, pose, None)
+}
+
+fn mounted_support(
+    w: &PhysicsWorld,
+    c: crate::vehicle_state::VehicleConfig,
+    pose: Isometry<Real>,
+    trailer: Option<Isometry<Real>>,
+) -> WheelSupport {
     use crate::loose_surface::Surface;
     let mut result = WheelSupport::default();
     let road_distance = support_distance(c);
-    for (track, z) in [(c.front_track_width, c.front_axle_z), (c.rear_track_width, c.rear_axle_z)] {
-        for side in [-0.5, 0.5] {
-            let p = pose * point![track * side, c.wheel_y, z];
-            let ray = Ray::new(point![p.x, p.y + 0.35, p.z], -Vector::y());
-            let Some((handle, hit)) = w.query_pipeline.cast_ray_and_get_normal(
-                &w.bodies, &w.colliders, &ray, 1.4, true, QueryFilter::only_fixed().exclude_sensors(),
-            ) else { continue; };
-            if hit.normal.y <= 0.65 { continue; }
-            result.fixed += 1;
-            // A roof, steep bank or distant lower roadway cannot qualify a
-            // partial crossing or a recovery. Use installed mesh tags only.
-            if (hit.time_of_impact - road_distance).abs() > 0.15 || hit.normal.y < 0.7 { continue; }
-            let collider = &w.colliders[handle];
-            if native_pavement(collider) {
-                result.pavement += 1;
-                result.nearby += 1;
-            } else if collider.parent().is_none() && collider.shape().as_trimesh().is_some()
-                && (collider.user_data == Surface::Dirt as u128
-                    || (collider.user_data == Surface::Sand as u128 && crossing::in_baja_area(p.x, p.z)))
-            {
-                result.nearby += 1;
-            }
+    for (i, (x, z)) in c.support_mounts().enumerate() {
+        let frame = if c.trailer_mount(i) { trailer.unwrap_or(pose) } else { pose };
+        let p = frame * point![x, c.wheel_y, z];
+        let ray = Ray::new(point![p.x, p.y + 0.35, p.z], -Vector::y());
+        let Some((handle, hit)) = w.query_pipeline.cast_ray_and_get_normal(
+            &w.bodies, &w.colliders, &ray, 1.4, true, QueryFilter::only_fixed().exclude_sensors(),
+        ) else { continue; };
+        if hit.normal.y <= 0.65 { continue; }
+        result.fixed += 1;
+        // A roof, steep bank or distant lower roadway cannot qualify a
+        // partial crossing or a recovery. Use installed mesh tags only.
+        if (hit.time_of_impact - road_distance).abs() > 0.15 || hit.normal.y < 0.7 { continue; }
+        let collider = &w.colliders[handle];
+        if native_pavement(collider) {
+            result.pavement += 1;
+            result.nearby += 1;
+        } else if collider.parent().is_none() && collider.shape().as_trimesh().is_some()
+            && (collider.user_data == Surface::Dirt as u128
+                || (collider.user_data == Surface::Sand as u128 && crossing::in_baja_area(p.x, p.z)))
+        {
+            result.nearby += 1;
         }
     }
     result

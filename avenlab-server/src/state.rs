@@ -69,6 +69,11 @@ pub struct PhysicsEntitySnapshot<'a> {
     /// Relative ball joint rotation, YXZ degrees. Only a coupled rig sends it.
     #[serde(skip_serializing_if="Option::is_none")]
     pub trailer: Option<[f32;3]>,
+    /// Parked box origin in world space, followed by a unit XYZW quaternion.
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub parked_semi: Option<[f32;7]>,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub semi_load: Option<&'static str>,
     #[serde(skip_serializing_if="Option::is_none")]
     pub trailer_owner: Option<&'a str>,
     #[serde(skip_serializing_if="Option::is_none")]
@@ -744,13 +749,30 @@ impl SharedGameState {
                 paddle_stroke: (vehicle.config.propulsion == crate::vehicle_state::BoatPropulsion::Paddle)
                     .then(|| vehicle.small_craft.stroke(vehicle.steer)),
                 trailer_owner: physics.friend_cargo(ent.body_handle).and_then(|cargo| physics.body_to_player.get(&cargo)).map(String::as_str),
-                trailer: trailer.and_then(|rig| physics.bodies.get(rig.body)).map(|deck| {
+                parked_semi: physics.parked_semis.get(&ent.body_handle).map(|parked| {
+                    let van = &physics.bodies[parked.body];
+                    let p = van.translation();
+                    let q = van.rotation();
+                    [p.x, p.y, p.z, q.i, q.j, q.k, q.w]
+                }),
+                semi_load: physics.semi_loads.get(&ent.body_handle).map(|load| load.name()),
+                trailer: trailer.map(|rig| rig.body)
+                    .or_else(|| physics.semis.get(&ent.body_handle).copied())
+                    .and_then(|body| physics.bodies.get(body)).map(|deck| {
                     let relative = rot.inverse() * deck.rotation();
                     let m = relative.to_rotation_matrix();
                     let yaw = m[(0,2)].atan2(m[(2,2)]);
                     let pitch = (-m[(1,2)]).clamp(-1., 1.).asin();
                     let roll = m[(1,0)].atan2(m[(1,1)]);
-                    [yaw,pitch,roll].map(|v| (v.to_degrees()*100.).round()/100.)
+                    let mut angles = [yaw,pitch,roll].map(|v| (v.to_degrees()*100.).round()/100.);
+                    if physics.semis.contains_key(&ent.body_handle) {
+                        // Small solver overshoot or a combined swing must not cause
+                        // the receiving client to discard an entire world frame.
+                        for (v, limit) in angles.iter_mut().zip([65_f32, 18., 8.]) {
+                            *v = v.clamp(-limit, limit);
+                        }
+                    }
+                    angles
                 }),
                 barrage:physics.barrages.get(&ent.id),
                 guard:physics.guard_view(&ent.id), support:physics.support.view(&ent.id),
@@ -931,6 +953,58 @@ mod tests {
         assert_eq!(room.game.build_snapshot(&room.physics).entities[1].work_pose, Some(0));
         room.game.set_vehicle_id("b", "brz");
         assert!(compact(&room.game.build_snapshot(&room.physics))["data"][6].get("work_poses").is_none());
+    }
+
+    #[test]
+    fn semi_hitch_uses_visible_row_and_separate_compact_table() {
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        let (tx, _rx) = crate::outbox::channel();
+        let (frames, _fr) = watch::channel(None);
+        let (_, input) = watch::channel(None);
+        room.join("driver", tx, frames, input, None, 10);
+        room.spawn("driver", "sierra").unwrap();
+        let model = "stage-heavy-truck-01";
+        let config = crate::vehicle_setup::staging_fleet_config(model).unwrap();
+        room.physics.configure_vehicle_for_player("driver", config).unwrap();
+        room.game.set_vehicle_id("driver", model);
+        let h = room.physics.vehicles["driver"].body;
+        let deck = room.physics.semis[&h];
+        let rotation = room.physics.bodies[h].rotation()
+            * rapier3d::prelude::Rotation::from_axis_angle(&rapier3d::prelude::Vector::y_axis(), 22_f32.to_radians());
+        room.physics.bodies[deck].set_rotation(rotation, true);
+        let packet = |s: &PhysicsSnapshot<'_>| {
+            serde_json::from_str::<serde_json::Value>(&crate::snapshot_wire::encode(9,s)).unwrap()
+        };
+        let mut snap = room.game.build_snapshot(&room.physics);
+        assert_eq!(snap.entities[0].trailer, Some([22.,0.,0.]));
+        let json = packet(&snap);
+        assert_eq!(json["data"][6]["semi_hitches"], serde_json::json!([[0,[22.0,0.0,0.0]]]));
+        assert!(json["data"][6].get("trailers").is_none());
+        snap.entities.clear();
+        assert!(packet(&snap)["data"][6].get("semi_hitches").is_none());
+        drop(snap);
+        // A parked box and a handling load use the same visibility boundary
+        // as the tractor, and never masquerade as a Sierra transport.
+        let pose = *room.physics.bodies[h].position();
+        room.physics.align_semi(h, pose);
+        let v = room.physics.vehicles.get_mut("driver").unwrap();
+        v.cockpit.enabled = true;
+        v.cockpit.parking_fraction = 1.;
+        for wheel in room.physics.wheels.get_mut(&h).unwrap() { wheel.grounded = true; }
+        room.physics.semi_command("driver", "front").unwrap();
+        room.physics.semi_command("driver", "detach").unwrap();
+        let mut snap = room.game.build_snapshot(&room.physics);
+        let parked = snap.entities[0].parked_semi.unwrap();
+        assert_eq!(snap.entities[0].semi_load, Some("front"));
+        assert!(snap.entities[0].trailer.is_none());
+        let json = packet(&snap);
+        let meta = &json["data"][6];
+        assert_eq!(meta["semi_states"][0][0], 0);
+        assert_eq!(meta["semi_states"][0][1].as_array().unwrap().len(), parked.len());
+        assert_eq!(meta["semi_states"][0][2], "front");
+        assert!(meta.get("semi_hitches").is_none() && meta.get("trailers").is_none());
+        snap.entities.clear();
+        assert!(packet(&snap)["data"][6].get("semi_states").is_none());
     }
 
     #[test]

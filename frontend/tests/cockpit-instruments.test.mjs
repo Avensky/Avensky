@@ -540,6 +540,25 @@ test("cockpit instruments keep input, display and audio updates independent", as
         await click("Parking brake");
       };
       try {
+        // A click without pointer events sends one short pull and leaves
+        // the selector and retained cable alone.
+        const mask = packet().cockpit_mask;
+        await click("Parking brake");
+        assert.equal(packet().handbrake, 1);
+        assert.equal(packet().cockpit_mask, mask);
+        await advance(100, 100);
+        assert.equal(packet().handbrake, 0);
+        assert.equal(timers.size, 0);
+
+        for (const ms of [181, 200]) {
+          await point("pointerdown");
+          assert.equal(packet().handbrake, 1);
+          clock += ms;
+          await release();
+          assert.equal(packet().parking_brake, 0, "short pulls cannot latch");
+          assert.equal(packet().handbrake, 0, "the generated click cannot repeat a tap");
+          assert.equal(timers.size, 0);
+        }
         await point("pointerdown");
         assert.equal(packet().handbrake, 1);
         clock += 13;
@@ -563,7 +582,7 @@ test("cockpit instruments keep input, display and audio updates independent", as
         const samples = [];
         const unsubscribe = input.subscribe(({ input }) => samples.push([input.handbrake, input.parking_brake]));
         try {
-          await advance(300, 230);
+          await advance(300, 250);
         } finally {
           unsubscribe();
         }
@@ -571,7 +590,7 @@ test("cockpit instruments keep input, display and audio updates independent", as
         assert.equal(packet().handbrake, 0);
         assert.ok(samples.every(([pulse, latch]) => pulse || latch), "no gap during handoff");
         entity.speed = 0;
-        await advance(310, 50);
+        await advance(300, 50);
         await release();
         assert.equal(packet().parking_brake, 1);
         assert.equal(by("Parking brake").getAttribute("aria-pressed"), "true");
@@ -589,7 +608,7 @@ test("cockpit instruments keep input, display and audio updates independent", as
         await release();
         assert.equal(packet().parking_brake, 0.35, "pointerup latches even before the first timer");
         await point("pointerdown");
-        clock += 45;
+        clock += 200;
         await release();
         assert.equal(packet().parking_brake, 0);
         assert.equal(packet().handbrake, 0, "unlocking at speed must not trigger a drift");

@@ -68,7 +68,7 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
     Ok(())
 }
 
-// All four tire projections must land on the actual streamed ribbon,
+// All tire projections must land on the actual streamed ribbon,
 // within 1.2 m of nominal height. No inferred ground in a missing page,
 // no fallback onto the apron, underlying terrain, or crossing traffic.
 pub(crate) fn supported_jump(
@@ -82,36 +82,31 @@ pub(crate) fn supported_jump(
         return false;
     }
     let nominal = super::super::support_distance(c);
-    for (track, z) in [
-        (c.front_track_width, c.front_axle_z),
-        (c.rear_track_width, c.rear_axle_z),
-    ] {
-        for side in [-0.5, 0.5] {
-            let p = pose * point![track * side, c.wheel_y, z];
-            let ray = Ray::new(point![p.x, p.y + 0.35, p.z], -Vector::y());
-            let Some((handle, hit)) = w.query_pipeline.cast_ray_and_get_normal(
-                &w.bodies,
-                &w.colliders,
-                &ray,
-                nominal + 1.2,
-                true,
-                QueryFilter::only_fixed().exclude_sensors(),
-            ) else {
-                return false;
-            };
-            let surface = &w.colliders[handle];
-            if hit.normal.y < 0.7
-                || hit.time_of_impact < nominal - c.suspension_max_length
-                || surface.parent().is_some()
-                || surface.shape().as_trimesh().is_none()
-                || !matches!(
-                    Surface::from_collider_tag(surface.user_data),
-                    Surface::Dirt | Surface::Sand
-                )
-                || !ring.trail_hit(handle)
-            {
-                return false;
-            }
+    for (x, z) in c.support_mounts() {
+        let p = pose * point![x, c.wheel_y, z];
+        let ray = Ray::new(point![p.x, p.y + 0.35, p.z], -Vector::y());
+        let Some((handle, hit)) = w.query_pipeline.cast_ray_and_get_normal(
+            &w.bodies,
+            &w.colliders,
+            &ray,
+            nominal + 1.2,
+            true,
+            QueryFilter::only_fixed().exclude_sensors(),
+        ) else {
+            return false;
+        };
+        let surface = &w.colliders[handle];
+        if hit.normal.y < 0.7
+            || hit.time_of_impact < nominal - c.suspension_max_length
+            || surface.parent().is_some()
+            || surface.shape().as_trimesh().is_none()
+            || !matches!(
+                Surface::from_collider_tag(surface.user_data),
+                Surface::Dirt | Surface::Sand
+            )
+            || !ring.trail_hit(handle)
+        {
+            return false;
         }
     }
     true

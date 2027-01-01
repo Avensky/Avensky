@@ -1,4 +1,8 @@
 pub(crate) mod electra_glide;
+#[path = "work_suspension.rs"]
+pub(crate) mod work_suspension;
+#[path = "physical_axles.rs"]
+pub(crate) mod physical_axles;
 
 use rapier3d::prelude::*;
 
@@ -181,6 +185,8 @@ struct StagingTestVehicle {
     wheel_radius: f32,
     #[serde(default)]
     model_scale: Option<f32>,
+    #[serde(default)]
+    wheels: Vec<physical_axles::Hub>,
 }
 
 static STAGING_TEST_VEHICLES: std::sync::LazyLock<Vec<StagingTestVehicle>> =
@@ -206,6 +212,7 @@ const RAM_TRX: &str = "review-cars3-2021-ram-1500-trx";
 const COLORADO_Z71: &str = "review-colorado-z71";
 const SILVERADO_CENTENNIAL: &str = "review-silverado-centennial";
 const RAPTOR_CREW: &str = "review-f150-raptor-crew";
+pub(crate) const LIGHTBODY_85: &str = "review-lightbody-85";
 
 // Workshop pickups use regional garage departure and the Palm route. Keep
 // them out of STAGING_TEST_VEHICLES, which also authorizes editor and marina.
@@ -326,7 +333,7 @@ fn ambulance_road_config() -> VehicleConfig {
         front_wheel_drive: false,
         differential: Differential::LimitedSlip { preload_nm: 100., power_lock: 0.42 },
         pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.47, helper_rate: 0.75,
-            independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0. }),
+            independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
         all_terrain_tires: false,
         front_axle_z: 2.738,
         rear_axle_z: -1.693,
@@ -371,13 +378,32 @@ fn fit_trail_struts(c: &mut VehicleConfig, strapped: bool) {
     }
 }
 
+// Six-speed game calibration for the short pickup. The work profile owns
+// axle weights, load response, bump travel, damping and roll stiffness.
+fn fit_lightbody(c: &mut VehicleConfig) {
+    c.engine_force = c.mass * 3.5;
+    c.all_terrain_tires = true;
+    c.differential = FORTUNER.differential;
+    c.max_steer_angle = 0.55;
+    c.suspension_rest_length = 0.117;
+    // The 105 mm curb droop leaves 20 mm for a raised perch or softer
+    // spring. Apply the strap after fit() replaces the pickup settings.
+    let axle = c.pickup.as_mut().expect("compact pickup suspension");
+    axle.droop_limit = Some(0.125);
+    c.resources.model.redline_rpm = 5200.;
+    c.resources.model.max_rpm = 5700.;
+    c.resources.shift_seconds = 0.31;
+    c.resources.model.gear_ratios = [3.60, 2.09, 1.49, 1.12, 0.87, 0.69];
+}
+
 fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     // Dormant until a licensed release adds the exact Utility profile.
     // Never substitute the generic truck tune for this tall chassis.
     if entry.id == "stage-silverado-ambulance" { return ambulance_road_config(); }
     let id = entry.id.as_str();
     let [width, height, length] = entry.dimensions;
-    let light = entry.mass < 2000.0;
+    // The compact pickup is lighter than the generic car cutoff.
+    let light = id != LIGHTBODY_85 && entry.mass < 2000.0;
     let mut config = if light { GT86 } else { SIERRA };
     // A borrowed donor chassis is not proof that the new body has a mount.
     config.resources.nos_seconds = 0.0;
@@ -482,6 +508,12 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     } else {
         config.center_of_mass_height = entry.origin_y * if light { 0.8 } else { 0.85 };
     }
+    config.max_steer_angle = if length > 8.0 { 0.43 } else { 0.56 };
+    work_suspension::fit(id, &mut config);
+    if id == LIGHTBODY_85 {
+        fit_lightbody(&mut config);
+    }
+    physical_axles::fit(id, &mut config);
     config.wheel_y = config.wheel_radius + config.suspension_rest_length
         + config.suspension_max_length - config.suspension_sag - entry.origin_y;
     // The two motorcycle meshes use a narrow paired contact patch per axle
@@ -489,7 +521,6 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     if entry.id.starts_with("review-kawasaki-") {
         config.center_of_mass_height = 0.22;
     }
-    config.max_steer_angle = if length > 8.0 { 0.43 } else { 0.56 };
     config.ackermann = 0.8;
     config.resources.utility = false;
     config.resources.model.final_drive = config.resources.model.effective_final_drive(config.wheel_radius, config.max_speed);
@@ -537,20 +568,24 @@ impl PhysicsWorld {
         }
         let (stiffness, damping) = suspension_from_sag(
             config.mass,
-            config.wheels,
+            4, // quarter-car reference, then divide each group across its mounts
             config.spring_compression(config.suspension_sag),
             config.suspension_damping_ratio,
         );
 
-        let half_front_track = config.front_track_width * 0.5;
-        let half_rear_track = config.rear_track_width * 0.5;
-        let front_z = config.front_axle_z;
-        let rear_z = config.rear_axle_z;
-
-        let make_wheel = |x, z, drive, steer, id: WheelId| {
-            // The same static sag needs stiffer springs on the heavier axle.
-            // Damper coefficient scales linearly with supported mass at fixed sag.
-            let share = config.pickup.map_or(1., |p| {
+        // WheelId denotes one of the four drivetrain outputs. A physical
+        // spring is identified by its stable mount index, including ray misses.
+        let wheels = config.support_mounts().enumerate().map(|(i, (x, z))| {
+            let id = match i {
+                0 => WheelId::FL,
+                1 => WheelId::FR,
+                _ if i % 2 == 0 => WheelId::RL,
+                _ => WheelId::RR,
+            };
+            let steer = id.is_front() && !config.tracked;
+            let drive = !config.trailer_mount(i)
+                && (config.tracked || id.is_front() == config.front_wheel_drive);
+            let share = config.support_share(i) * config.pickup.map_or(1., |p| {
                 if id.is_front() { 2. * p.empty_front } else { 2. * (1. - p.empty_front) }
             });
             Wheel::new(WheelConfig {
@@ -564,21 +599,7 @@ impl PhysicsWorld {
                 drive,
                 steer,
             })
-        };
-
-        // Physics coordinates: +Z forward, +X side; these internal IDs are used
-        // for Ackermann/ARB. The existing asset-ID mapping occurs once when
-        // snapshots are serialized, preserving the current correct visual sides.
-        // This implementation registers four wheels for every current config.
-        let drive_front = config.tracked || config.front_wheel_drive;
-        let drive_rear = config.tracked || !config.front_wheel_drive;
-        let wheels = vec![
-            make_wheel(-half_front_track, front_z, drive_front, !config.tracked, WheelId::FL),
-            make_wheel(half_front_track, front_z, drive_front, !config.tracked, WheelId::FR),
-            make_wheel(-half_rear_track, rear_z, drive_rear, false, WheelId::RL),
-            make_wheel(half_rear_track, rear_z, drive_rear, false, WheelId::RR),
-        ];
-
+        }).collect();
         self.wheels.insert(body, wheels);
     }
 }
@@ -611,6 +632,7 @@ pub const AE86: VehicleConfig = VehicleConfig {
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
     motorcycle: false,
+    axles: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -776,7 +798,7 @@ pub const SIERRA: VehicleConfig = VehicleConfig {
     // Gameplay targets for the empty bed. Preserve the nominal mount height
     // while giving the chassis another 40 mm of travel over sharp crests.
     pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.54, helper_rate: 0.65,
-        independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0. }),
+        independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
     suspension_rest_length: 0.140, suspension_max_length: 0.205,
     suspension_sag: 0.110, suspension_damping_ratio: 0.90,
     max_steer_angle: 0.66, ackermann: 0.92,
@@ -831,6 +853,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
     motorcycle: false,
+    axles: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -903,6 +926,7 @@ pub const TANK: VehicleConfig = VehicleConfig {
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
     motorcycle: false,
+    axles: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -1093,12 +1117,13 @@ fn regional_work_fleet_workshop_trucks_only_use_the_palm_pickup_chassis() {
         let c = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
         assert!(c.pickup.is_some() && c.all_terrain_tires && c.suspension_fit.is_none(), "{id}");
         assert!(c.center_of_mass_height < 0.5 * c.front_track_width.min(c.rear_track_width), "{id}");
-        let bump = match id {
-            RAM_TRX | COLORADO_Z71 | SILVERADO_CENTENNIAL => 0.125,
-            _ => 0.155,
+        let (sag, bump) = match id {
+            LIGHTBODY_85 => (0.105, 0.118),
+            RAM_TRX | COLORADO_Z71 | SILVERADO_CENTENNIAL => (0.125, 0.125),
+            _ => (0.125, 0.155),
         };
         assert!((c.suspension_max_length - c.suspension_sag - bump).abs() < 1e-5, "{id}");
-        assert!((c.suspension_sag - 0.125).abs() < 1e-5, "{id}");
+        assert!((c.suspension_sag - sag).abs() < 1e-5, "{id}");
         assert!((c.nominal_chassis_y(0.) - row.origin_y).abs() < 1e-5, "{id}");
         assert!((c.nominal_wheel_center_y() + row.origin_y - row.wheel_radius).abs() < 1e-5, "{id}");
         let bounds = crate::road_hulls::shape(&c).compute_local_aabb();
@@ -1108,8 +1133,9 @@ fn regional_work_fleet_workshop_trucks_only_use_the_palm_pickup_chassis() {
 }
 
 #[test]
-fn regional_work_fleet_full_size_and_midsize_pickups_keep_their_own_hubs() {
+fn regional_work_fleet_pickups_keep_their_own_hubs() {
     for (id, front, rear, front_track, rear_track, radius, shell_center) in [
+        (LIGHTBODY_85, 1.583289, -1.31446, 1.572, 1.572, 0.34845, 0.),
         (F450_PLATINUM, 2.16764, -2.02236, 1.798, 1.9, 0.449, 0.),
         (RAM_TRX, 1.8435, -1.8435, 1.8542, 1.8742, 0.452, -0.1228),
         (COLORADO_Z71, 1.7745, -1.7855, 1.644, 1.676, 0.449, 0.),
@@ -1133,7 +1159,7 @@ fn regional_work_fleet_lift_and_mud_tires_preserve_the_fitted_arch_limits() {
         "height": 2, "spring": -2, "compression": -1, "rebound": 1,
         "tire_setup": {"compound": "mud", "pressure": -1}
     });
-    for (id, limit) in [(COLORADO_Z71, 0.125), (SILVERADO_CENTENNIAL, 0.125), (RAPTOR_CREW, 0.155)] {
+    for (id, limit) in [(LIGHTBODY_85, 0.118), (COLORADO_Z71, 0.125), (SILVERADO_CENTENNIAL, 0.125), (RAPTOR_CREW, 0.155)] {
         let base = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
         let fitted = crate::vehicle_tuning::regional_ride(base, Some(&ride)).unwrap();
         assert_eq!(fitted.tire_setup.fitted_compound(fitted.all_terrain_tires), "mud", "{id}");
