@@ -84,3 +84,51 @@ in the offline review so that moving the station cursor needs no requests.
 
 At SR 75/7th, the southbound auxiliary exit leads toward Old Palm. The
 northbound auxiliary is a right turn.
+
+### Northbound repair north of Coronado Bay Road
+
+The normal Free Drive road at the checkpoint above now uses the same measured
+cross-sections for vehicle contact and for both regional cameras. Two lighter
+concrete lanes meet a dark paved shoulder. The corrected alignment tapers
+inboard at its ends to meet the existing asphalt, by 1.98 m in local X at the
+south end and 3.28 m at the north end. The middle follows the photographed
+edges. The rendered white paint uses conventional markings. The 0.6 m imagery
+does not resolve the individual dash lengths or the edge-line colors.
+
+The horizontal survey contains 350 rows in three spans, measuring 724 m along
+the northbound roadway. Caltrans structures 57 0332L and 57 0333 interrupt
+the survey. They remain distinct gaps in the surface generator. The physical
+repair is confined to 73.8 m of the northernmost span, and the native replay
+continues past both ends. At this location the 2024 D24 ground tile provides
+NAVD88 elevation. The installed road provides both end ties and the matching
+height at the median edge. Surface Y is NAVD88 minus 2 m in this room.
+
+To reproduce the public survey, cache the exact four CDFW-hosted USDA 2022
+NAIP exports listed in `scripts/gis/cays-repair-imagery.json`. From the
+repository root, run the following commands with authorized local input paths.
+
+```sh
+python3 scripts/gis/cays-repair-survey.py . "$NAIP_CACHE" /tmp/cays-survey.json
+cmp /tmp/cays-survey.json frontend/src/worldBuilder/roads/caysRepairSurvey.json
+node frontend/build-coronado-streets.mjs /tmp/coronado-network.json
+node -e 'const fs=require("node:fs"); const n=JSON.parse(fs.readFileSync("/tmp/coronado-network.json")); fs.writeFileSync("/tmp/cays-alignment.json",JSON.stringify(n.caysBaySurvey))'
+python3 scripts/gis/cays-bay-repair.py /tmp/cays-alignment.json "$DEM_CACHE" "$NORMAL_ROOM" /tmp/cays-road.json --repo .
+cmp /tmp/cays-road.json avenlab-server/src/world/caysBayRepair.json
+```
+
+The road review embeds a crop of the 2022 NAIP image at X 2129–2230 and
+Z 9360–9466, in the local EPSG:6340 frame. It plots both the photographed
+edge and the final road, including the registration tapers.
+[Image source and license](https://publish.data.ca.gov/dataset/naip-2022-60cm-california)
+
+Eight missing ten-metre terrain cells around the two approaches contain dry
+land in the aerial and D24 elevation in all of the sample positions. They
+are reconstructed at five-metre spacing with ground material. They support
+the normal vehicle footprint and its look-ahead when braking. The source
+package remains immutable. Building these cells does not classify adjacent
+land as a traffic lane. Rebuild them with the same authorized local inputs:
+
+```sh
+python3 scripts/gis/cays-bay-ground.py "$DEM_CACHE" "$NORMAL_ROOM" /tmp/cays-ground.json --repo .
+cmp /tmp/cays-ground.json avenlab-server/src/world/caysBayGround.json
+```

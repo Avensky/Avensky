@@ -41,3 +41,5 @@
 .cs-hold p{margin:4px 0}
 .cs-installed{margin-top:12px;padding:8px 10px;border:1px solid #cbd6ca;border-radius:6px;font-size:13px}.cs-installed summary{cursor:pointer;font-weight:650}.cs-detail .cs-installed dl{display:block;margin:8px 0}.cs-installed dl div{display:flex;justify-content:space-between;gap:8px}.cs-installed p{margin:6px 0}.cs-installed small{color:#52685b}
 .cs-cays-export{font-size:12px;padding:3px 15px 8px}.cs-cays-export summary{cursor:pointer;font-weight:650}.cs-cays-export label{display:inline-flex;align-items:center;gap:6px;margin:7px 7px 4px 0}.cs-cays-export input{width:6em;font:inherit;padding:5px}.cs-cays-export button{font-size:12px}
+
+.cs-inspector input[type=range]{display:block;width:100%;margin:.65rem 0 1rem;accent-color:#08694e}.cs-inspector output{font-variant-numeric:tabular-nums}

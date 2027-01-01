@@ -46,6 +46,9 @@ on:
       - 'frontend/src/worldBuilder/roads/coronadoStreetGrid.json'
       - 'frontend/build-cays-drive-audit.mjs'
       - 'scripts/validation/cays-native-drive.patch'
+      - 'scripts/validation/cays-bay-drive.rs'
+      - 'avenlab-server/src/world/caysBay*.json'
+      - 'avenlab-server/src/world/regional_mixed_room/cays_bay*.rs'
       - 'avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs'
 permissions: {}
 jobs:
@@ -236,6 +239,21 @@ jobs:
             if ! AVENLAB_CORRIDOR_PATH="$RUNNER_TEMP/cays-$lane.json" cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_corridor_drive -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 ||
                 ! node frontend/build-cays-drive-audit.mjs "$lane" "$log"; then
               echo "::error::Coronado Cays $lane lane audit failed."
+              failed=1
+            fi
+          done
+          status=0
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_cays_bay_repair -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 2 passed; 0 failed;' "$log"; then
+            echo '::error::Both normal-room Cays Bay drives must execute and pass.'
+            failed=1
+          fi
+          for lane in inner outer; do
+            if ! LC_ALL=C grep -aEx "CaysBay candidate lane=$lane samples=[1-9][0-9]* before=[1-9][0-9]* inside=[1-9][0-9]* after=[1-9][0-9]* rejected=0 unreviewed=0" "$log" ||
+                ! LC_ALL=C grep -aEx "CaysBay braking state=candidate lane=$lane mph=55 before=[0-9]+/[1-9][0-9]* inside=[0-9]+/[1-9][0-9]* after=[0-9]+/[1-9][0-9]* budget_holds=[0-9]+" "$log" ||
+                ! LC_ALL=C grep -aEx "Corridor lane=cays-bay-$lane ticks=[1-9][0-9]* distance=[0-9]+[.][0-9]+ progress=[0-9]+[.][0-9]+ error=[0-9]+[.][0-9]+ airborne=0 offroad=0 speed=[0-9]+[.][0-9]+ stopped=true" "$log" ||
+                ! LC_ALL=C grep -aEx "CaysBay passed lane=$lane length_m=[0-9]+[.][0-9]+" "$log"; then
+              echo "::error::Incomplete native Cays Bay drive for $lane."
               failed=1
             fi
           done

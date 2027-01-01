@@ -1,56 +1,61 @@
 diff --git a/avenlab-server/src/world/regional_mixed_room/palm.rs b/avenlab-server/src/world/regional_mixed_room/palm.rs
-index ef0066c..ab00d15 100644
+index ef0066c..78e3c35 100644
 --- a/avenlab-server/src/world/regional_mixed_room/palm.rs
 +++ b/avenlab-server/src/world/regional_mixed_room/palm.rs
-@@ -146,6 +146,7 @@ mod tests {
+@@ -146,6 +146,8 @@ mod tests {
          SouthRamp,
          Exit4,
          Corridor,
 +        CaysLane,
++        CaysBay,
          Fork,
      }
  
-@@ -177,7 +178,7 @@ mod tests {
+@@ -177,7 +179,7 @@ mod tests {
          }
          let h = match grid {
              Grid::Saturn | Grid::Boulevard | Grid::CoronadoTurn | Grid::SouthRamp | Grid::Station |
 -            Grid::PalmTurn | Grid::Parking | Grid::Corridor | Grid::Fork | Grid::Exit4 |
-+            Grid::PalmTurn | Grid::Parking | Grid::Corridor | Grid::CaysLane | Grid::Fork | Grid::Exit4 |
++            Grid::PalmTurn | Grid::Parking | Grid::Corridor | Grid::CaysLane | Grid::CaysBay | Grid::Fork | Grid::Exit4 |
              Grid::CoronadoBridge | Grid::CoronadoLoop | Grid::CoronadoFreeway |
              Grid::CoronadoExit | Grid::OuterRoad | Grid::OuterHill => {
                  if matches!(grid, Grid::Exit4 | Grid::CoronadoBridge | Grid::CoronadoLoop |
-@@ -231,9 +232,10 @@ mod tests {
+@@ -231,9 +233,11 @@ mod tests {
          let exit4 = matches!(grid, Grid::Exit4);
          let ramp = matches!(grid, Grid::Flyover { .. } | Grid::SouthRamp);
          let local = matches!(grid, Grid::PalmTurn);
 +        let cays = matches!(grid, Grid::CaysLane);
++        let bay = matches!(grid, Grid::CaysBay);
          let n = path.len();
-         assert!(n > if local { 50 } else if hill { 110 } else if north || saturn || station || parking || turn { 120 }
+-        assert!(n > if local { 50 } else if hill { 110 } else if north || saturn || station || parking || turn { 120 }
 -            else if crossing || north_exit { 700 } else { 1000 });
++        assert!(n > if local || bay { 50 } else if hill { 110 } else if north || saturn || station || parking || turn { 120 }
 +            else if cays { 800 } else if crossing || north_exit { 700 } else { 1000 });
          let direction = (path[n-1][0] - path[0][0]).signum();
          let mut stations = vec![0_f32];
          for pair in path.windows(2) {
-@@ -253,7 +255,7 @@ mod tests {
+@@ -253,7 +257,7 @@ mod tests {
          let mut offroad = 0;
          let mut speed = 0_f32;
          let mut previous = *w.bodies[h].translation();
 -        let corridor = matches!(grid, Grid::Corridor);
-+        let corridor = matches!(grid, Grid::Corridor | Grid::CaysLane);
++        let corridor = matches!(grid, Grid::Corridor | Grid::CaysLane | Grid::CaysBay);
          let park_at_end = local || corridor;
          let fork = matches!(grid, Grid::Fork);
          let timeout = if corridor || fork || outer || return_loop { 60. + stations[n-1] / 4. }
-@@ -376,7 +378,7 @@ mod tests {
+@@ -375,8 +379,8 @@ mod tests {
+         println!("\n{label} lane={lane} ticks={ticks} distance={distance:.2} progress={progress:.2} error={error:.2} airborne={airborne} offroad={offroad} speed={speed:.2} stopped={stopped}");
          stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
              && progress >= stations[n-1] - 4.5
-             && progress > if local { 20. } else if hill { 53. } else if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
+-            && progress > if local { 20. } else if hill { 53. } else if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
 -                else if crossing || north_exit { 350. }
++            && progress > if local || bay { 20. } else if hill { 53. } else if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
 +                else if cays { 400. } else if crossing || north_exit { 350. }
                  else if station { 350. } else if parking { 105. } else if turn { 50. } else if saturn { 500. } else { 700. }
      }
  
 diff --git a/avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs b/avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs
-index 7b11313..4c0f04a 100644
+index 7b11313..a8d24db 100644
 --- a/avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs
 +++ b/avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs
 @@ -58,13 +58,24 @@ fn regional_corridor_drive() {
@@ -121,3 +126,11 @@ index 7b11313..4c0f04a 100644
      assert!(missing == 0 && joins == 0,
          "{approach}: {missing} unsupported samples, {joins} broken joins. No vehicle spawned.");
      drop((w, room));
+@@ -265,3 +302,7 @@ fn regional_island_intersection_pavement_audit() {
+             row.direction, row.id, 5-road-ground-unavailable);
+     }
+ }
++
++mod cays_bay {
++    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../scripts/validation/cays-bay-drive.rs"));
++}

@@ -20,6 +20,7 @@ mod palm;
 mod crossing;
 mod teleport;
 mod street_ground;
+mod cays_bay;
 #[cfg(test)]
 mod logan_crossing;
 pub(crate) use teleport::drop_pose;
@@ -349,6 +350,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
         palm::install(&mut catalog)?;
         crossing::install(&mut catalog, groups)?;
         street_ground::install(&mut catalog, groups)?;
+        cays_bay::install(&mut catalog, groups)?;
     }
     let tiles = catalog.tile_count();
     let mut world = PhysicsWorld::from_editor_document(file).map_err(|e| e.to_string())?;
@@ -450,6 +452,7 @@ impl MixedRoom {
             if self.manifest == POINT_LOMA_MANIFEST {
                 receipt["exit_5a"] = json!(true);
                 receipt["street_ground"] = json!(1);
+                receipt["cays_bay_repair"] = json!(1);
                 receipt["palm_crossing"] = json!(1);
                 receipt["palm_avenue"] = json!(2);
                 receipt["palm_north"] = json!(1);

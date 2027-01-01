@@ -6,14 +6,15 @@ import { palmWestEarth, walkEarth } from "./palmWestSurface.ts";
 import { exit4Earth, nearExit4 } from "./palmExit4Surface.ts";
 import { stationEarth } from "./palmStationSurface.ts";
 import { palmX } from "./palmFreeDrive.ts";
+import { trimCaysBayLayers } from "./caysBaySurface.ts";
 import { finishPavement } from "./regionalPavement.ts";
 
-export type SurfaceJob = { id: number; surface: ArrayBuffer; paint?: ArrayBuffer; coastal?: boolean; exit5a?: boolean; crossing?: boolean; west?: boolean; rainbow?: boolean; station?: boolean; exit4?: boolean };
+export type SurfaceJob = { id: number; surface: ArrayBuffer; paint?: ArrayBuffer; coastal?: boolean; exit5a?: boolean; crossing?: boolean; west?: boolean; rainbow?: boolean; station?: boolean; exit4?: boolean; caysBay?: boolean };
 export type PreparedRoad = { layer: number; geometry: BufferGeometry };
 
 // The input is a worker's copy or a private copy used by the fallback.
 // The decoded ground attribute aliases its bytes. Never edit the raw cache.
-export function prepareRoad({ surface, paint, coastal, exit5a, crossing, west, rainbow, station, exit4 }: SurfaceJob): PreparedRoad[] {
+export function prepareRoad({ surface, paint, coastal, exit5a, crossing, west, rainbow, station, exit4, caysBay }: SurfaceJob): PreparedRoad[] {
   const layers = decodeSector(surface);
   if (paint) {
     try {
@@ -50,7 +51,9 @@ export function prepareRoad({ surface, paint, coastal, exit5a, crossing, west, r
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
   }
-  return finishPavement(layers, coastal, affected, !!crossing && affected, rainbow);
+  const finished = finishPavement(layers, coastal, affected, !!crossing && affected, rainbow);
+  if (caysBay) trimCaysBayLayers(finished);
+  return finished;
 }
 
 export function packRoad(layers: PreparedRoad[]) {

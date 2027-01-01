@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { buildCoronadoStreetNetwork, makeGradeGuides } from "./src/worldBuilder/roads/coronadoStreetNetwork.ts";
+import { buildCoronadoStreetNetwork, makeGradeGuides, streetGrid } from "./src/worldBuilder/roads/coronadoStreetNetwork.ts";
+import { buildCaysRepairAlignment } from "./src/worldBuilder/roads/caysRepairAlignment.ts";
 import { buildCaysNorthPavement } from "./src/worldBuilder/roads/caysNorthPavement.ts";
 import { buildReviewedSections } from "./src/worldBuilder/roads/coronadoStreetSections.ts";
 
@@ -12,7 +13,7 @@ if (args.length===1 && args[0]==="--help") {
       (args[1]!=="--navd88-at-zero" || !args[2].trim() || !Number.isFinite(Number(args[2])))) ||
       (args.length===4 && args[3]!=="--inventoried-sections") || (args.length===5 && args[3]!=="--sections"))throw Error(usage);
   const network=buildCoronadoStreetNetwork();
-  const output={...network};
+  const output={...network, caysBaySurvey:buildCaysRepairAlignment(streetGrid)};
   if(args.length>1) {
     output.navd88AtZero=Number(args[2]);
     output.gradeGuides=makeGradeGuides(network.roads,output.navd88AtZero);
