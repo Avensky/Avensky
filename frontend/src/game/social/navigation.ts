@@ -52,7 +52,15 @@ export async function admitOpenWorld(stillJoining: () => boolean, prepare?: (wor
     if (joined.world_id !== world.id || joined.map !== world.map)
       throw Error("The server assigned a different world. Return to the garage and try again.");
   })();
-  await Promise.all([admission, prepare?.(world)]);
+  // The regional server cooks the initial collision window before acknowledging
+  // the join. Give its map delivery a separate budget rather than charging the
+  // join time against it. A map delivered before the ACK is read from the store.
+  if (admissionMs !== undefined) {
+    await admission;
+    if (!stillJoining()) return;
+    currentView();
+    await prepare?.(world);
+  } else await Promise.all([admission, prepare?.(world)]);
   if (!stillJoining()) return;
   currentView();
   return world;
