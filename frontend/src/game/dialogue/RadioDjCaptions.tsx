@@ -132,7 +132,7 @@ function StationShow({ station, career }: { station: string; career: string }) {
     };
     const ms = active?.ms ?? 600;
     let timer: number;
-    const pause = active?.pause ?? 320;
+    const pause = active?.pause ?? 700;
     timer = window.setTimeout(advance, ms + (active?.text ? pause : 0));
     const stop = voices && active?.text ? readBroadcast(active, useRadioStore.getState().volume, () => {
       window.clearTimeout(timer);

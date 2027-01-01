@@ -25,15 +25,15 @@ export function broadcastMix(apply: (gain: number) => void, hold: (paused: boole
       const token = ++generation;
       clearTimeout(release);
       if (!long) hold(false);
-      ramp(long ? 0 : 0.19, 250);
+      ramp(long ? 0 : 0.58, 300);
       return () => {
         if (token !== generation) return;
         // Consecutive turns share a single uninterrupted break.
         release = setTimeout(() => {
           if (token !== generation) return;
           hold(false);
-          ramp(1, 850);
-        }, 90);
+          ramp(1, 1250);
+        }, 300);
       };
     },
     reset() {
