@@ -511,6 +511,9 @@ export function auditReviewLamps(id: string, root: Object3D) {
   const measured = measureReviewLamps(id, root);
   if (!measured) return { ok: false, headlights: 0, brakes: 0 };
   const { geometry, headlights, brakes } = measured;
+  // Preserve the ordinary road lamps on a partially damaged rig, while
+  // making an incomplete transport roof visible in the fleet audit.
+  const ok = id !== tacticalId || geometry.userData.tacticalRoof === true;
   geometry.dispose();
-  return { ok: true, headlights, brakes };
+  return { ok, headlights, brakes };
 }

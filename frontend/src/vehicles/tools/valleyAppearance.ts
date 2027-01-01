@@ -96,6 +96,7 @@ export function mountValleyAppearance(root: Object3D, parts?: PickupPatrol, tact
     } else {
       lens.emissive.setHex(red ? 0xff1428 : 0x146bff);
       lens.emissiveIntensity = 0;
+      if (tactical) fitTransportBar(lens);
       emitters.push({lens,red});
     }
     node.material = lens;
@@ -110,5 +111,30 @@ export function mountValleyAppearance(root: Object3D, parts?: PickupPatrol, tact
       return on && !reduced && emitters.length > 0;
     },
     dispose() { for (const restore of undo.splice(0)) restore(); }
+  };
+}
+
+// Four separate banks on the original front and rear bar faces. The shader
+// modulates the per-copy beacon output, including the steady-light setting.
+function fitTransportBar(lens: MeshStandardMaterial) {
+  lens.customProgramCacheKey = () => "tactical-bar-v1";
+  lens.onBeforeCompile = shader => {
+    shader.vertexShader = "varying vec2 panelPosition;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", `#include <begin_vertex>
+        float x=abs(position.x);
+        panelPosition=vec2((x-(x>.4 ? .59976 : .20648))/(x>.4 ? .12325 : .11784),
+          (position.y-.04389)/.07063);`);
+    shader.fragmentShader = "varying vec2 panelPosition;\n" + shader.fragmentShader.replace(
+      "#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        vec2 edge=abs(panelPosition);
+        vec2 grid=panelPosition*vec2(3.,1.5)+vec2(0.,.5);
+        vec2 uv=fract(grid)-.5;
+        vec2 span=fwidth(grid);
+        float detail=1.-smoothstep(.23,.65,max(span.x,span.y));
+        float chip=mix(.45,1.-smoothstep(.14,.42,length(uv)),detail);
+        float face=1.-smoothstep(.84,.99,max(edge.x,edge.y));
+        diffuseColor.rgb*=.38+face*(.26+.36*chip);
+        totalEmissiveRadiance*=.075+face*(.12+1.48*chip);
+        totalEmissiveRadiance+=vec3(.22*face*chip*chip*min(1.,length(emissive)));`);
   };
 }
