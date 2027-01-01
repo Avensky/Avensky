@@ -326,10 +326,18 @@ impl PhysicsWorld {
             suspension_contacts.clear();
             let trailer_body = self.semis.get(&handle).copied();
             let body_mass = body_ro.mass() + trailer_body.map_or(0., |h| self.bodies[h].mass());
-            let (load_damping, brake_bias) = vehicle.config.work_response(body_mass);
+            let solo = trailer_body.is_none() && vehicle.config.kingpin().is_some();
+            let load = self.semi_loads.get(&handle).filter(|_| !solo);
+            let (load_damping, mut brake_bias) = vehicle.config.work_response(body_mass);
+            if solo {
+                // Without the kingpin load the steer axle carries most of the tractor.
+                brake_bias = 0.80;
+            } else if load.is_some() && let Some(pickup) = vehicle.config.pickup {
+                brake_bias = (pickup.empty_front * vehicle.config.mass / body_mass + 0.10).clamp(0.42, 0.69);
+            }
             // Scale the original four reference loads across measured mounts.
             // Adding a rear axle must never reduce the front impact reserve.
-            let reference = body_mass * 9.81 / 4.;
+            let reference = (if solo { vehicle.config.mass } else { body_mass }) * 9.81 / 4.;
             let mut compression = [None; MAX_WHEELS];
             let mut loads = [0.; MAX_WHEELS];
             let thermal=self.tire_thermals && !vehicle.config.tracked;
@@ -451,7 +459,8 @@ impl PhysicsWorld {
                     1.0
                 };
                 let scale = vehicle.config.damper_scale[usize::from(rebound)] * factory_rebound
-                    * load_damping[usize::from(!id.is_front())];
+                    * load.map_or(load_damping[usize::from(!id.is_front())],
+                        |cargo| cargo.damping(&vehicle.config, index));
                 let terrain = &mut vehicle.landing[index].terrain;
                 terrain.update(surfaces[index], all_terrain, aired, dt);
                 let (spring, scale) = terrain.tune(&vehicle.config, &contact, scale);
@@ -718,7 +727,9 @@ impl PhysicsWorld {
             } else { 1. };
             let ctx = SolveContext {
                 dt, mass: body_mass,
-                engine_force: vehicle.config.engine_force * range_output * efficiency * ram_force * vehicle.powertrain.power_multiplier * if vehicle.config.tracked && vehicle.powertrain.gear!=0 {vehicle.powertrain.drive_ratio_multiplier.max(steer_input.abs()*0.85)}else{vehicle.powertrain.drive_ratio_multiplier}, brake_force: vehicle.config.brake_force,
+                engine_force: vehicle.config.engine_force * range_output * efficiency * ram_force * vehicle.powertrain.power_multiplier * if vehicle.config.tracked && vehicle.powertrain.gear!=0 {vehicle.powertrain.drive_ratio_multiplier.max(steer_input.abs()*0.85)}else{vehicle.powertrain.drive_ratio_multiplier},
+                brake_force: if solo { vehicle.config.brake_force * body_mass / vehicle.config.mass }
+                    else { vehicle.config.brake_force },
                 abs_enabled: vehicle.vehicle_flags.contains(VehicleStateFlags::ABS),
                 tcs_enabled: vehicle.vehicle_flags.contains(VehicleStateFlags::TCS),
                 abs_limit: vehicle.config.abs_nx_limit,
@@ -765,7 +776,7 @@ impl PhysicsWorld {
             };
             let mut assisted = control;
             let mut demand = [0.; MAX_WHEELS / 2];
-            let (traction, mut tire_impulses, work) = if vehicle.config.axles.is_some() {
+            let (traction, mut tire_impulses, work) = if vehicle.config.axles.is_some() && !solo {
                 let solved = axle_forces::solve(&vehicle.config, &ctx, &control, pressure,
                     &mut contacts, suspension_contacts.iter().map(|(i, _)| *i), radii,
                     &mut vehicle.rotors, differential, vehicle.trail.lock, drag);

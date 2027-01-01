@@ -150,6 +150,9 @@ export interface PhysicsEntitySnapshot {
   sail_trim?: import("../../net/smallCraftSnapshot").SailTrim;
   /** Relative hitch yaw, pitch and roll in degrees, YXZ. Only on towing trucks. */
   trailer?: [number,number,number];
+  /** A disconnected cargo box has its own world origin and XYZW rotation. */
+  parked_semi?: [number,number,number,number,number,number,number];
+  semi_load?: "front" | "center" | "rear";
   /** The real vehicle on this deck is still rendered under its owner's entity ID. */
   trailer_owner?: string;
   barrage?: TankBarrage;
