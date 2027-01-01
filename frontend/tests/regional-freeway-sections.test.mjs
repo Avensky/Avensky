@@ -1,3 +1,8 @@
+import {execFileSync} from "node:child_process";
+import {mkdtempSync,rmSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {fileURLToPath} from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {freewaySections} from "../src/worldBuilder/roads/freewaySections.mjs";
@@ -34,4 +39,26 @@ test("a terrain cut cannot silently fill a short opening between samples",()=>{
   const bridges=bands.filter(b=>b.kind==="bridge");
   assert.equal(bridges.length,2);
   assert.ok(bridges.every(b=>b.from===1 && b.to===3 && !b.bank.length));
+});
+
+test("Palm study uses the street parser, measured outside stripes and garden catalog",()=>{
+  const here=path=>fileURLToPath(new URL(path,import.meta.url));
+  const dir=mkdtempSync(join(tmpdir(),"freeway-study-"));
+  try {
+    const survey=join(dir,"survey.json");
+    const run=()=>execFileSync(process.execPath,[here("../scripts/freeway-sections.mjs"),
+      here("../../scripts/gis/data/i5-palm-coronado.json"),survey],{encoding:"utf8",stdio:"pipe"});
+    const write=auxiliary=>writeFileSync(survey,JSON.stringify({
+      segment:"I-5 Palm Avenue to Coronado Avenue",source:"synthetic test",frame:"regional-metres",
+      crossings:[passage],rows:rows.map(r=>({...r,forward:{through:4,auxiliary:0},
+        backward:{through:4,auxiliary}}))
+    }));
+    write(1);
+    const result=JSON.parse(run());
+    const models=result.bands.flatMap(b=>b.plants.map(p=>p.model));
+    assert.ok(models.includes("sycamore"));
+    assert.ok(models.some(m=>m==="rose" || m==="oleander"));
+    write(0);
+    assert.throws(run,/auxiliary lane extent/);
+  } finally {rmSync(dir,{recursive:true,force:true});}
 });

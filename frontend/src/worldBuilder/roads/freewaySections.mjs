@@ -15,6 +15,16 @@ export function freewaySections({rows, crossings=[], shoulder, tolerance=.45}) {
     }
   }
   const cuts=new Set(rows.map(r=>r.s));
+  // Split at both thresholds. Averaging a cut and fill across a long
+  // interval would otherwise label the whole bank level.
+  for(let i=1;i<rows.length;i++) for(const side of sides) {
+    const a=rows[i-1],b=rows[i];
+    const h=a[side].stripe[1]-a[side].ground,k=b[side].stripe[1]-b[side].ground;
+    for(const threshold of [-tolerance,tolerance]) {
+      const t=(threshold-h)/(k-h);
+      if(t>0 && t<1) cuts.add(a.s+(b.s-a.s)*t);
+    }
+  }
   const spans=[...crossings].sort((a,b)=>a.from-b.from);
   for (const [i,c] of spans.entries()) {
     if (!c.id || !["over","under"].includes(c.freeway) ||
