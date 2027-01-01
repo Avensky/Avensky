@@ -1,4 +1,5 @@
-import { protectAmbulanceInk, shvanAmbulance, vitoAmbulance } from "../ems/surfaces.ts";
+import { fitFleetMarkings } from "../ems/markings.ts";
+import { shvanAmbulance, vitoAmbulance } from "../ems/surfaces.ts";
 import { centennialPatrolId, coloradoPatrolId, crewPatrolId, f450PatrolId, trxPatrolId, transportId, valleyId } from "./pickupPatrol.ts";
 import { model3VisualId } from "../tools/model3Optics.ts";
 import { sierraPaint } from "../tools/sierraSurfaces.ts";
@@ -67,7 +68,7 @@ export function applyTrialPaint(root:Object3D,id:string,style:TrialStyle) {
       // Suppress that multiplier only on the temporary, custom-painted copy.
       if (id==="review-model-3-standard-source") coat.vertexColors=false;
       coat.color.set(style.color);
-      if (id===vitoAmbulance || id===shvanAmbulance) protectAmbulanceInk(coat);
+      if (id===vitoAmbulance || id===shvanAmbulance) fitFleetMarkings(coat, id===vitoAmbulance);
       [coat.roughness,coat.metalness]=finishes[style.finish];
       coat.metalnessMap=null;
       coat.roughnessMap=null;

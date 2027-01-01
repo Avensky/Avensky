@@ -1,3 +1,4 @@
+import { addFordRearLamps } from "./fordRearLamps.ts";
 import { isEmsVan } from "../emergency/emergencyLenses.ts";
 import { measureEmsLamps, hasEmsBeacons } from "../ems/optics.ts";
 import { tacticalId } from "../stagingTestVehicles.ts";
@@ -476,6 +477,12 @@ export function measureReviewLamps(id: string, root: Object3D) {
     else brakes += used;
   }
   const geometry = new BufferGeometry();
+  if (plan.includes(fordTail)) {
+    const extra = addFordRearLamps(root, local, found.get(fordTail)![0], false, xyz, roles, indices);
+    brakes += extra.brakes;
+    geometry.userData.reverseLamps = extra.backup;
+    geometry.userData.fordRearComplete = extra.complete;
+  }
   const electric = id === "review-model-3-standard-source" || id === "review-model-3-realistic-graphics";
   const rear = electric ? model3LampGroup(id, root, local, "rear") : sedanTail ?? wrxRearLamps(id, root, local);
   const front = electric ? model3LampGroup(id, root, local, "front") : camryFront(id, root, local);
@@ -521,7 +528,8 @@ export function auditReviewLamps(id: string, root: Object3D) {
   const { geometry, headlights, brakes } = measured;
   // Preserve the ordinary road lamps on a partially damaged rig, while
   // making an incomplete transport roof visible in the fleet audit.
-  const ok = isEmsVan(id) ? hasEmsBeacons(root,id) : id !== tacticalId || geometry.userData.tacticalRoof === true;
+  const ok = isEmsVan(id) ? hasEmsBeacons(root,id) :
+    geometry.userData.fordRearComplete !== false && (id !== tacticalId || geometry.userData.tacticalRoof === true);
   geometry.dispose();
   return { ok, headlights, brakes };
 }

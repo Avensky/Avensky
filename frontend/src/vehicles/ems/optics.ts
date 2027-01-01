@@ -2,6 +2,7 @@ import {
   BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, Mesh,
   MeshStandardMaterial, ShaderMaterial, SkinnedMesh, Vector3, type Object3D, type Texture,
 } from "three";
+import { warningGlow } from "./warningGlow.ts";
 import { isEmsVan, mountEmergencyLenses } from "../emergency/emergencyLenses.ts";
 import type { EmergencyFrame } from "../emergency/emergencySignals.ts";
 
@@ -198,21 +199,36 @@ export function emsLensMaterial(geometry:BufferGeometry) {
           }
         #endif
         if (role==1.) {
-          vec2 cell=vec2(abs(xy.x)-${vito?".043":".075"},xy.y);
-          float core=1.-smoothstep(.012,.053,length(cell));
-          float second=step(xy.x,0.)*high;
-          float power=.42+.31*core+second*(.16+.11*core);
-          lit=vec4(mix(vec3(.69,.83,1.),vec3(1.),core),night*power);
+          // Vito has a single reflector per side. The Shvan has separate
+          // outer low and inner driving beams in the same donor material.
+          ${vito ? `
+          vec2 cell=xy-vec2(.008,-.010);
+          float boost=high;
+          ` : `
+          vec2 cell=vec2(abs(xy.x)-.080,xy.y);
+          if (xy.x<0. && high==0.) discard;
+          float boost=1.-step(0.,xy.x);
+          `}
+          float radius=length(cell*vec2(1.,1.21));
+          float core=1.-smoothstep(.006,.055,radius);
+          float ring=1.-smoothstep(.001,.009,abs(radius-.046));
+          float power=.52+.44*core+.1*ring+boost*(.31-.27*core);
+          lit=vec4(mix(vec3(.74,.86,1.),vec3(1.),core),night*power);
         } else if (role==4. || role==5.) {
-          float tail=role==4. ? night*.51 : 0.;
+          float tail=role==4. ? night*.49 : 0.;
           vec2 cells=xy/.015;
-          float led=1.-smoothstep(.08,.36,length(fract(cells)-.5));
-          led=mix(led,.18,smoothstep(.28,.74,length(fwidth(cells))));
-          lit=vec4(.78+.22*led,.003+.066*led,.001+.018*led,max(tail,state.y*.92));
-        } else if (role==6. || role==7.) {
-          lit=vec4(1.,.235,.002,.99*step(1.5,role==6.?state.z:state.w));
-        } else if (role==11.) {
-          lit=vec4(.94,.97,1.,.96*reversePower);
+          float led=1.-smoothstep(.08,.42,length(fract(cells)-.5));
+          led=mix(led,.23,smoothstep(.28,.74,length(fwidth(cells))));
+          vec3 red=mix(vec3(.72,.002,.001),vec3(1.,.114,.03),led);
+          lit=vec4(red+state.y*vec3(.19,.012,.002),max(tail,state.y*.98));
+        } else if (role==6. || role==7. || role==11.) {
+          float activePower=role==11.?reversePower:step(1.5,role==6.?state.z:state.w);
+          vec2 cells=xy/.019;
+          float led=1.-smoothstep(.07,.39,length(fract(cells)-.5));
+          led=mix(led,.2,smoothstep(.28,.74,length(fwidth(cells))));
+          vec3 color=role==11.?mix(vec3(.78,.88,1.),vec3(1.),led)
+                              :mix(vec3(1.,.19,.001),vec3(1.,.49,.034),led);
+          lit=vec4(color,.98*activePower);
         }
         if (lit.a<.01) discard;
         vec2 rib=xy*vec2(535.,814.);
@@ -257,15 +273,35 @@ export function mountVehicleBeacons(root:Object3D,id:string) {
       void main(){
         float power=point.x<0.?negative:positive;
         if (power<.01) discard;
-        vec2 grid=vec2(point.x+point.z,point.y)/.021;
-        float detail=1.-smoothstep(.18,.7,length(fwidth(grid)));
-        float led=mix(.19,1.-smoothstep(.09,.43,length(fract(grid)-.5)),detail);
-        vec3 color=${id==="review-vito-ambulance"?"vec3(.005,.145,1.)":"vec3(1.,.01,.008)"};
-        gl_FragColor=vec4(mix(color,vec3(1.),.36*led),power*(.89+.11*led));
+        // Local lamp pitch stays constant on the Shvan side panels. Fade
+        // subpixel diodes to their integrated light to prevent shimmer.
+        float x=abs(point.x);
+        vec2 p=vec2(x,point.y);
+        ${id==="review-vito-ambulance" ? `
+        if(point.z< -1.) p-=vec2(.377,2.364);
+        else p-=vec2(.339,2.409);
+        ` : `
+        if(x>.7) p=vec2(point.z,point.y-2.138);
+        else if(point.z>1.3) p-=vec2(x>.5?.583:.418,1.995);
+        else if(point.z< -1.8) p-=vec2(.528,point.y>2.11?2.158:2.062);
+        else p-=vec2(.415,2.199);
+        `}
+        vec2 grid=p/vec2(.032,.025);
+        float detail=1.-smoothstep(.27,.82,length(fwidth(grid)));
+        float radius=length(fract(grid+.5)-.5);
+        float diode=mix(.21,1.-smoothstep(.055,.38,radius),detail);
+        float reflector=mix(.48,1.-smoothstep(.12,.63,radius),detail);
+        float band=1.-smoothstep(.022,.065,abs(p.y));
+        vec3 color=${id==="review-vito-ambulance"?"vec3(.002,.105,1.)":"vec3(1.,.006,.002)"};
+        vec3 lens=color*(.59+.34*reflector+.17*band);
+        vec3 hot=mix(lens,vec3(1.),diode*(.44+.35*band));
+        gl_FragColor=vec4(hot*power,.93+.07*reflector);
         #include <colorspace_fragment>
       }`,
   });
   const mesh=new Mesh(roof.geometry,material);
+  const glow=warningGlow(id==="review-vito-ambulance",material);
+  mesh.add(glow);
   mesh.name="EMS roof emitters";
   mesh.frustumCulled=true;
   mesh.renderOrder=4;
@@ -285,6 +321,8 @@ export function mountVehicleBeacons(root:Object3D,id:string) {
       if (disposed) return;
       disposed=true;
       mesh.removeFromParent();
+      glow.geometry.dispose();
+      glow.material.dispose();
       mesh.geometry.dispose();
       material.dispose();
     },

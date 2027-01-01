@@ -1,6 +1,9 @@
 import { isElectraGlide } from "../../vehicles/electraFleet";
 import { bindKickstand } from "../../vehicles/tools/electraKickstand";
 import { mountAmbulanceRoadLamps } from "../../vehicles/emergency/ambulanceRoadLamps";
+import { isEmsVan } from "../../vehicles/emergency/emergencyLenses";
+import { inspectionBeams } from "../../vehicles/ems/beams";
+import { reviewBeamMounts } from "../../vehicles/tools/reviewLamps";
 import { mountVehicleBeacons } from "../../vehicles/ems/optics";
 import { emergencyFrame } from "../../vehicles/emergency/emergencySignals";
 import { equipmentBounds } from "../../vehicles/tools/cargoEquipment";
@@ -162,6 +165,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   // Keep the measured light overlay separate from the original showroom
   // meshes. Paint, inspection and disposal operate on the source alone.
   const lampMount = useRef<Group>(null);
+  const beamDraw = useRef<ReturnType<typeof inspectionBeams>>(undefined);
   const lampDraw = useRef<ReturnType<typeof prepareReviewLampDraw>>(undefined);
   const test = useGarageDiagnostics(s => s.tests[vehicle.id]);
   const signal = test?.signal === "left" ? VehicleFlags.BLINKER_LEFT :
@@ -175,8 +179,14 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     if (!lights) return;
     lampDraw.current = lights;
     mount.add(lights.mesh);
+    const socket = isEmsVan(vehicle.id) && reviewBeamMounts.get(vehicle.id)?.[0];
+    const beams = socket ? inspectionBeams(vehicle.id, socket, display.bounds.min.y) : undefined;
+    beamDraw.current = beams;
+    if (beams) mount.add(beams.mesh);
     invalidate();
     return () => {
+      beamDraw.current = undefined;
+      beams?.dispose();
       lampDraw.current = undefined;
       mount.remove(lights.mesh);
       lights.dispose();
@@ -259,9 +269,10 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const rally = useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useLayoutEffect(() => {
     lampDraw.current?.update(mask, cluster, 0, test?.reverse);
+    beamDraw.current?.update(inspecting && Boolean(mask & VehicleFlags.HEADLIGHTS), Boolean(cluster & 8));
     rally.current?.setLights(Boolean(mask & VehicleFlags.HEADLIGHTS));
     invalidate();
-  }, [mask, cluster, test, rally, view, display, vehicle.id, illustrated, road, pickup, invalidate]);
+  }, [mask, cluster, test, rally, view, display, vehicle.id, illustrated, road, pickup, inspecting, invalidate]);
   useEffect(()=>{
     // A private add-on can finish after the base truck. Do not cache the
     // intermediate frame as the player's completed equipment selection.
@@ -328,7 +339,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     if(emergency.current){
       const now=clock.elapsedTime*1000;
       const steady=steadyPatrolLights();
-      const show=painted && inspecting && view==="Exterior";
+      const show=painted && inspecting && view==="Exterior" && (!isEmsVan(vehicle.id) || test?.beacons!==false);
       const frame=emergencyFrame(show?{mode:"lights",changedAtMs:0,receivedAtMs:now}:null,now,steady);
       if(emergency.current.update(frame) || (show && !steady))invalidate();
     }
