@@ -125,15 +125,17 @@ function timeWheel(material: MeshStandardMaterial, front: boolean) {
       "#include <normal_fragment_maps>", `
         vec3 timeWheelBase = normal;
         #include <normal_fragment_maps>
+      `).replace("#include <lights_physical_fragment>", `
+      {
+        // Isolate these locals from the garage's environment lighting.
         // Fold both outward faces into the same half-degree camber frame.
-        vec2 side = vec2(abs(timeWheelPoint.x),timeWheelPoint.y);
-        float depth = dot(side,vec2(.999962,.008727));
-        float wheelR = length(vec2(dot(side,vec2(-.008727,.999962)),timeWheelPoint.z));
+        vec2 wheelSide = vec2(abs(timeWheelPoint.x),timeWheelPoint.y);
+        float depth = dot(wheelSide,vec2(.999962,.008727));
+        float wheelR = length(vec2(dot(wheelSide,vec2(-.008727,.999962)),timeWheelPoint.z));
         vec2 wheelUV = vRoughnessMapUv;
         float tread = step(.56,wheelUV.x)*(1.-step(.127,wheelUV.y))*step(.24,wheelR);
         float grooves = smoothstep(.11,.46,length(normal-timeWheelBase))*tread;
         normal = mix(timeWheelBase,normal,tread);
-      `).replace("#include <lights_physical_fragment>", `
         float bead = ${front ? ".196" : ".208"};
         float alloy = step(.90,wheelUV.x)*step(.76,wheelUV.y);
         float tire = (1.-alloy)*step(.169,wheelR);
@@ -157,7 +159,8 @@ function timeWheel(material: MeshStandardMaterial, front: boolean) {
         roughnessFactor = mix(.44-.205*bright+.022*grain,
           .84*roughnessFactor+.09*tread+.05*grooves-.09*beadRing,tire);
         metalnessFactor = (.49+.31*bright)*(1.-tire);
-        #include <lights_physical_fragment>
+      }
+      #include <lights_physical_fragment>
       `);
   };
 }
