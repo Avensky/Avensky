@@ -231,16 +231,16 @@ impl PhysicsWorld {
             let disabled = health.as_ref().is_some_and(|h| h.defeated);
             let mut wear = health.map(|h| &mut h.road_wear);
             let thermal = self.tire_thermals && vehicle.config.wheeled_ground();
-            let ambient = vehicle.config.resources.ambient_c;
+            let ambient_c = vehicle.config.resources.ambient_c;
             let stored = vehicle.yard_custody || vehicle.carried_by.is_some();
             if thermal && let Some(wear) = wear.as_deref_mut() {
                 // A dropped semi keeps its tread history while the parked box cools.
                 for tire in wear.tires.iter_mut().take(vehicle.config.wheels).skip(wheels.len()) {
-                    tire.cool(dt, ambient, 0.);
+                    tire.cool(dt, ambient_c, 0.);
                 }
                 if stored || disabled {
                     for (wheel, tire) in wheels.iter_mut().zip(&mut wear.tires) {
-                        wheel.thermal = tire.cool(dt, ambient, 0.);
+                        wheel.thermal = tire.cool(dt, ambient_c, 0.);
                     }
                 }
             }
@@ -433,7 +433,7 @@ impl PhysicsWorld {
                         vehicle.landing[index].airborne(dt);
                     }
                     if thermal && !disabled && let Some(wear) = wear.as_deref_mut() {
-                        wheel.thermal = wear.tires[index].cool(dt, ambient, longitudinal_speed);
+                        wheel.thermal = wear.tires[index].cool(dt, ambient_c, longitudinal_speed);
                     }
                     wheel.grounded = false;
                     wheel.compression = 0.0;
@@ -963,7 +963,7 @@ impl PhysicsWorld {
                             brake: control.brake, pavement: matches!(surfaces[index], Surface::Firm),
                             water: moisture[index],
                         };
-                        wheel.thermal = wear.tires[index].advance(dt, ambient, rubber, sample);
+                        wheel.thermal = wear.tires[index].advance(dt, ambient_c, rubber, sample);
                     }
                     let (age, intensity) = skid_sample(previous_skid[index], dt,
                         patch.grounded, patch.normal_force, patch.v_long, patch.v_lat, locked,
