@@ -450,6 +450,7 @@ impl MixedRoom {
             if self.manifest == POINT_LOMA_MANIFEST {
                 receipt["exit_5a"] = json!(true);
                 receipt["street_ground"] = json!(1);
+                receipt["ib_ground"] = json!(1);
                 receipt["palm_crossing"] = json!(1);
                 receipt["palm_avenue"] = json!(2);
                 receipt["palm_north"] = json!(1);
