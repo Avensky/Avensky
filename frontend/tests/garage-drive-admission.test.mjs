@@ -829,14 +829,16 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       const finished = enter("brz");
       const join = await nextRequest();
       assert.equal(join.world_id, regional.id);
-      assert.equal(timers.filter(ms => ms === 30_000).length, 2, "both admission and the snapshot have time to load");
+      assert.equal(timers.filter(ms => ms === 30_000).length, 1, "world admission has its own deadline");
       receiveSocialResult({ request_id: join.request_id, ok: true,
         data: { world_id: regional.id, map: regional.map, garage_departure: join.garage_departure } });
       await nextTurn();
+      assert.equal(timers.filter(ms => ms === 30_000).length, 2, "the snapshot gets its own deadline after admission");
       assert.equal(socket.sent.length, 1, "wait for the admitted map");
       network.setState({ room_id: regional.id });
       worldState.getState().setMap({ map_id: regional.map });
       const spawn = await nextRequest();
+      assert.equal(timers.filter(ms => ms === 30_000).length, 3, "regional spawn confirmation gets its own deadline");
       assert.equal(spawn.garage_departure, join.garage_departure);
       assert.equal(spawn.vehicle, "brz");
       assert.equal(target.roadView, true);
