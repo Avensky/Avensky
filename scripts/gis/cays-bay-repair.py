@@ -30,7 +30,7 @@ def build(paths, cache, room, repo):
     source = repo/'scripts/gis'
     sys.path.insert(0, str(source.resolve()))
     grade = module('cays_street_grade', source/'coronado-street-grades.py')
-    native = module('cays_native_surface', Path(__file__).with_name('cays_installed_surface.py'))
+    native = module('cays_native_surface', source / 'cays-native-grade-check.py')
     metadata = json.loads((repo/'frontend/src/worldBuilder/roads/coronadoStreetGrades.json').read_bytes())['source']
 
     # Camera coordinates are east-positive X and south-positive Z in metres.

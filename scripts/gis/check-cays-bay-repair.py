@@ -18,7 +18,6 @@ for name in ('patch','cache','room','output'):
 p.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[2])
 args=p.parse_args()
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from cays_installed_surface import read_layers
 import importlib.util
 
 folder = args.repo/'scripts/gis'
@@ -30,7 +29,8 @@ d=json.loads(args.patch.read_bytes())
 q=np.array(d['rows'])
 south,north=q[0,0],q[-1,0]
 guides=np.array(d['guides']['outer']+d['guides']['inner'])
-surface=read_layers(args.room,grade.ORIGIN,guides[:,::2])
+native = importlib.import_module("cays-native-grade-check")
+surface=native.read_layers(args.room,grade.ORIGIN,guides[:,::2])
 def interp(x,keys,w):return np.interp(x,keys[::-1],w[::-1])
 def rails(z):
  return np.stack([interp(z,q[:,0],a) for a in q[:,1:].T],axis=1).reshape(len(z),4,2)
