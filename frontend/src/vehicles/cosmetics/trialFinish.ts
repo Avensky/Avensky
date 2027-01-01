@@ -1,3 +1,4 @@
+import { protectAmbulanceInk, shvanAmbulance, vitoAmbulance } from "../ems/surfaces.ts";
 import { centennialPatrolId, coloradoPatrolId, crewPatrolId, f450PatrolId, trxPatrolId, transportId, valleyId } from "./pickupPatrol.ts";
 import { model3VisualId } from "../tools/model3Optics.ts";
 import { sierraPaint } from "../tools/sierraSurfaces.ts";
@@ -10,6 +11,8 @@ export type TrialStyle = {color:string;finish:keyof typeof finishes};
 // Preserve the maps on printed bodywork, including race numbers and sponsors.
 const workshopBlue = /^Deep Ocean Blue \| Metallic flake \+ clearcoat$/;
 const shells:Record<string,RegExp>={
+  [vitoAmbulance]:/^Body$/,
+  [shvanAmbulance]:/^body$/,
   "stage-supra-1998":/^wigeon$/,
   "review-gr-supra-lb-silhouette":/2020(?:PaintC|Textured2A)_Material1$/,
   "review-supra-jza80-bomex":/1994(PaintA|TexturedA)_Material1$/,
@@ -64,6 +67,7 @@ export function applyTrialPaint(root:Object3D,id:string,style:TrialStyle) {
       // Suppress that multiplier only on the temporary, custom-painted copy.
       if (id==="review-model-3-standard-source") coat.vertexColors=false;
       coat.color.set(style.color);
+      if (id===vitoAmbulance || id===shvanAmbulance) protectAmbulanceInk(coat);
       [coat.roughness,coat.metalness]=finishes[style.finish];
       coat.metalnessMap=null;
       coat.roughnessMap=null;

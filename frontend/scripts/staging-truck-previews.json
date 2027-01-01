@@ -193,5 +193,31 @@
     "url": "/models/staging-detail/trucks/s730-2016.glb",
     "size": 10833872,
     "sha256": "e0dd77ea6c9c3626b42a6a3bd0818c628a31809a608a277b8a77d82dcda8cf66"
+  },
+  {
+    "id": "review-vito-ambulance",
+    "label": "Mercedes-Benz Vito Ambulance",
+    "kind": "Truck",
+    "dimensions": [
+      2.208822,
+      2.467468,
+      5.289609
+    ],
+    "url": "/models/staging-detail/trucks/vito-ambulance.glb",
+    "size": 7985988,
+    "sha256": "d825bafc11367906c09d239788836845e019845c490a5d475daa310cc5287fe3"
+  },
+  {
+    "id": "review-shvan-92",
+    "label": "Shvan 92 Ambulance",
+    "kind": "Truck",
+    "dimensions": [
+      2.348723,
+      2.26121,
+      5.01917
+    ],
+    "url": "/models/staging-detail/trucks/shvan-92.glb",
+    "size": 3922424,
+    "sha256": "ddebb6fcb21c9be8345e66dc58058ee2b07e1f160c64e543e6dba49b144eb9b5"
   }
 ]

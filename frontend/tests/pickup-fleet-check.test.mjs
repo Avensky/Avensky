@@ -21,7 +21,7 @@ test("the F-150 has its own measured fit and never borrows a Tacoma portrait", (
   for (const {id} of workshopTrucks) reserveFleetPortrait(id, slots);
   assert.equal(slots.size, 3);
   assert.deepEqual(workshopTrucks.filter(t=>workshopMetadata.get(t.id).index===-1).map(t=>t.id).sort(),
-    [singleCabFordId,"review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew","review-lightbody-85","review-valley-32","review-tactical-44","review-s730-2016"].sort());
+    [singleCabFordId,"review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew","review-lightbody-85","review-valley-32","review-tactical-44","review-s730-2016","review-vito-ambulance","review-shvan-92"].sort());
   assert.throws(() => reserveFleetPortrait(tacoma, slots), /Duplicate portrait/);
   assert.throws(() => reserveFleetPortrait("unknown", slots), /Missing model metadata/);
 });
@@ -66,6 +66,8 @@ test("the neutral Ford profile cannot excuse a broken sheet index on another tru
 
 for (const [id, file, windows, paintedParts, headlights, brakes, far] of [
   ["review-valley-32", process.env.AVENSKY_VALLEY_GLB, 1, 1, 100, 114],
+  ["review-vito-ambulance", process.env.AVENSKY_VITO_GLB, 2, 1, 304, 618],
+  ["review-shvan-92", process.env.AVENSKY_SHVAN_GLB, 4, 3, 32, 152],
   ["review-s730-2016", process.env.AVENSKY_S730_GLB, 1, 4, 166, 2352],
   ["review-tactical-44", process.env.AVENSKY_TACTICAL_GLB, 5, 5, 8, 14],
   ["review-lightbody-85", process.env.AVENSKY_LIGHTBODY_GLB, 3, 6, 22, 24],

@@ -1,4 +1,5 @@
 import { timecarEmission, timecarTurnClearance } from "./timecarLamps.ts";
+import { emsLensMaterial } from "../ems/optics.ts";
 import { s730LensMaterial } from "../s730/optics.ts";
 import { valleyLensMaterial } from "../valley/optics.ts";
 import { charger70Optics } from "./charger70Lamps.ts";
@@ -37,7 +38,7 @@ export function fitTurnEdges(geometry: BufferGeometry) {
 }
 
 function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTexture) {
-  const mapped = profile instanceof BufferGeometry && (valleyLensMaterial(profile) ?? s730LensMaterial(profile));
+  const mapped = profile instanceof BufferGeometry && (valleyLensMaterial(profile) ?? s730LensMaterial(profile) ?? emsLensMaterial(profile));
   if (mapped) return mapped;
   const ae86 = profile === lensProfiles.ae86;
   const charger = profile === lensProfiles.charger70;

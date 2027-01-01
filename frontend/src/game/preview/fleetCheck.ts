@@ -52,6 +52,8 @@ const pickupSurfaces = new Map([
   [platinumId, { glass: 1, paint: ["F450_Body", "Tailgate_Shell"], lamps: [[120, 410]] }],
   [stockTrxId, { glass: 1, paint: ["TRX_Body", "TRX_Hood", "TRX_Tailgate"], lamps: [[359, 1721], [137, 379]] }],
   ["review-valley-32", { glass: 1, paint: ["Valley_Paint"], lamps: [[100, 114]] }],
+  ["review-vito-ambulance", { glass: 2, paint: ["Body_Body"], lamps: [[304, 618]] }],
+  ["review-shvan-92", { glass: 4, paint: ["Body", "Hood", "Ambulance_Stuff"], lamps: [[32, 152]] }],
   ["review-s730-2016", { glass: 1, paint: ["Body_carpaint", "Body_upperPanel", "SideDeflectors_carpaint", "RoofDeflector_carpaint"], lamps: [[166, 2352]] }],
   [tacticalId, { glass: 5, paint: ["Armor_Body", "Armor_Door_FL", "Armor_Door_FR", "Armor_Door_RL", "Armor_Door_RR"], lamps: [[8, 14]] }],
   [lightbodyId, { glass: 3, paint: ["LB85_Hood_Lightbody_Paint", "LB85_Tailgate_Lightbody_Paint",

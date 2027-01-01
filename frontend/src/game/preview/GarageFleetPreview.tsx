@@ -1,7 +1,7 @@
 import { isElectraGlide } from "../../vehicles/electraFleet";
 import { bindKickstand } from "../../vehicles/tools/electraKickstand";
 import { mountAmbulanceRoadLamps } from "../../vehicles/emergency/ambulanceRoadLamps";
-import { mountEmergencyLenses } from "../../vehicles/emergency/emergencyLenses";
+import { mountVehicleBeacons } from "../../vehicles/ems/optics";
 import { emergencyFrame } from "../../vehicles/emergency/emergencySignals";
 import { equipmentBounds } from "../../vehicles/tools/cargoEquipment";
 import { useEquipmentPreview } from "./useEquipmentPreview";
@@ -310,10 +310,10 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     ambulanceRoad.current=lamps;
     return ()=>{lamps?.dispose();ambulanceRoad.current=undefined;};
   },[display,vehicle.id,illustrated]);
-  const emergency=useRef<ReturnType<typeof mountEmergencyLenses>>(undefined);
+  const emergency=useRef<ReturnType<typeof mountVehicleBeacons>>(undefined);
   useLayoutEffect(()=>{
     if(illustrated)return;
-    const lenses=mountEmergencyLenses(display.model,vehicle.id);
+    const lenses=mountVehicleBeacons(display.model,vehicle.id);
     emergency.current=lenses;
     if(lenses)invalidate();
     return ()=>{lenses?.dispose();emergency.current=undefined;};
