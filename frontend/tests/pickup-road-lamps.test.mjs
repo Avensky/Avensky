@@ -11,6 +11,7 @@ import { stagingTestVehicle } from "../src/vehicles/stagingTestVehicles.ts";
 import { mountPickupPatrol } from "../src/vehicles/tools/borderPatrol.ts";
 import { bindLampFit, fittedBeamHeight, fittedBeamMounts } from "../src/vehicles/tools/completeRoadLamps.ts";
 import { normalizedWheels } from "../src/vehicles/tools/normalizedWheels.ts";
+import { auditReviewLamps } from "../src/vehicles/tools/reviewLamps.ts";
 import { prepareReviewLampDraw } from "../src/vehicles/tools/reviewLampDraw.ts";
 import { SERVICE_BRAKE_LAMP } from "../src/vehicles/tools/roadLensData.ts";
 import { fitStreetPickup, streetDrop } from "../src/vehicles/tools/streetPickup.ts";
@@ -37,15 +38,21 @@ function check(root, id, stops = 0) {
   assert.ok(draw);
   const {geometry} = draw.mesh;
   const {lensRole, position, lensLocal, lampState} = geometry.attributes;
-  const counts = {1:0, 4:0, 5:0};
+  const counts = id === ford ? {1:0, 4:0, 5:0, 6:0, 7:0, 11:0} : {1:0, 4:0, 5:0};
   for (const vertex of geometry.index.array) {
     const code = lensRole.getX(vertex);
     counts[code]++;
+    if (id === ford && code !== 1) assert.equal(geometry.attributes.turnEdge.getX(vertex),0);
+    if (code === 6 || code === 7) {
+      assert.equal(position.getX(vertex) > 0, code === 6);
+      assert.ok(position.getY(vertex) < .91 || position.getY(vertex) > 1.17);
+    }
+    if (code === 11) assert.ok(position.getY(vertex) > .92 && position.getY(vertex) < 1.01);
     if (code === 1) assert.ok(position.getZ(vertex) > 2 && position.getY(vertex) > .85);
     if (code === 4) assert.ok(position.getZ(vertex) < -2.3 && Math.abs(position.getX(vertex)) > .6);
     if (code === 5) assert.ok(position.getY(vertex) > 1.72 && Math.abs(position.getX(vertex)) < .17);
   }
-  assert.deepEqual(counts, id === ford ? {1:666, 4:420, 5:0} : {1:7464, 4:3144, 5:stops});
+  assert.deepEqual(counts, id === ford ? {1:666, 4:420, 5:12, 6:114, 7:114, 11:48} : {1:7464, 4:3144, 5:stops});
   assert.ok(lensLocal.array.every(Number.isFinite));
   for (const [mask, cluster, night, brake] of [
     [0, 0, 0, 0], [VehicleFlags.HEADLIGHTS, 0, 1, 0], [0, 8, 2, 0],
@@ -54,6 +61,17 @@ function check(root, id, stops = 0) {
     draw.update(mask, cluster);
     assert.equal(draw.mesh.visible, !!(night || brake));
     assert.deepEqual([...lampState.array], [night, brake, 0, 0]);
+  }
+  if (id === ford) {
+    assert.deepEqual(auditReviewLamps(id,root),{ok:true, headlights:222, brakes:144});
+    for (const [mask,left,right] of [
+      [0,0,0],[VehicleFlags.BLINKER_LEFT,1,0],[VehicleFlags.BLINKER_RIGHT,0,1],[VehicleFlags.HAZARDS,1,1],
+    ]) for (const phase of [2,1]) for (const reverse of [true,false]) for (const brake of [1,0]) {
+      draw.update(mask,brake*SERVICE_BRAKE_LAMP,phase === 2 ? .15 : .65,reverse);
+      assert.deepEqual([...lampState.array],[0,brake,left*phase,right*phase]);
+      assert.equal(draw.mesh.material.uniforms.reversePower.value,Number(reverse));
+      assert.equal(draw.mesh.visible,!!(brake || reverse || (mask && phase===2)));
+    }
   }
   draw.dispose();
 }
@@ -81,6 +99,12 @@ test("F-150 uses both stacked red chambers and rejects mixed trim, duplicates an
     [744,888,9,-.9178,-.8429,1.0369,1.1670,-2.4862,-2.3946],
     [1536,1602,12,.8878,.9395,.9254,1.0077,-2.4692,-2.3930],
     [1602,1668,15,-.9242,-.8721,.9229,1.0072,-2.4744,-2.3968],
+    [8748,8772,18,.8630,.8855,.9266,1.0068,-2.4924,-2.4752],
+    [8820,8844,21,-.8690,-.8465,.9263,1.0052,-2.4945,-2.4805],
+    [18567,18615,24,.8568,.9309,1.1783,1.1942,-2.4681,-2.3686],
+    [18954,19002,27,-.9149,-.8382,1.1784,1.1947,-2.4750,-2.3752],
+    [18723,18789,30,.8563,.9374,.8916,.9075,-2.4679,-2.3513],
+    [19110,19176,33,-.9219,-.8376,.8913,.9076,-2.4739,-2.3568],
   ]) {
     position.setXYZ(v,left,bottom,back);
     position.setXYZ(v+1,right,bottom,front);
@@ -88,7 +112,24 @@ test("F-150 uses both stacked red chambers and rejects mixed trim, duplicates an
     for (let i=start;i<end;i++) index.setX(i,v+i%3);
   }
   scene.add(pane("Projectors",238,666,-.830,.819,.863,1.169,2.188,2.371),tail);
+  const body = pane("Street_Paint",35636,157620,-.6,.6,1.84,1.90,-.565,-.592);
+  body.name = "F150_Body";
+  const header = body.geometry.attributes.position;
+  header.setXYZ(0,-.55,1.84,-.592);
+  header.setXYZ(1, .55,1.84,-.592);
+  header.setXYZ(2,0,1.91,-.56);
+  scene.name = "F150_Single_Cab";
+  scene.add(body);
   check(scene, ford);
+  body.position.z += .02;
+  assert.deepEqual(auditReviewLamps(ford,scene),{ok:false, headlights:222, brakes:140});
+  body.position.z = 0;
+  for (const i of [8748,18954]) {
+    const before = index.getX(i);
+    index.setX(i,0);
+    assert.deepEqual(auditReviewLamps(ford,scene),{ok:false, headlights:222, brakes:144});
+    index.setX(i,before);
+  }
   const duplicate = tail.clone();
   scene.add(duplicate);
   assert.equal(prepareReviewLampDraw(ford, scene), undefined);

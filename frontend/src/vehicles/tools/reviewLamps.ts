@@ -1,3 +1,6 @@
+import { addFordRearLamps } from "./fordRearLamps.ts";
+import { isEmsVan } from "../emergency/emergencyLenses.ts";
+import { measureEmsLamps, hasEmsBeacons } from "../ems/optics.ts";
 import { tacticalId } from "../stagingTestVehicles.ts";
 import { measureTacticalLamps } from "../tactical/optics.ts";
 import { measureS730Lamps, s730BeamMounts } from "../s730/optics.ts";
@@ -33,6 +36,8 @@ export const reviewBeamMounts = new Map<string, number[][]>([
   ["review-supra-jza80-bomex", [[-.532, .603, 2.036], [.532, .603, 2.036]]],
   ["review-supra-jza80-versus", [[-.534, .608, 2.049], [.534, .608, 2.049]]],
   ["review-s730-2016", s730BeamMounts],
+  ["review-vito-ambulance", [[-.650,.769,2.553],[.650,.769,2.553]]],
+  ["review-shvan-92", [[-.663,.961,2.476],[.663,.961,2.476]]],
   ["stage-supra-1998", [[-.430, .463, 1.711], [.444, .463, 1.711]]],
   // The Model 3 projectors sit behind the outer cover at z=1.985 m.
   ["review-model-3-standard-source", [[-.586, .649, 1.995], [.587, .649, 1.995]]],
@@ -332,6 +337,7 @@ function fordStopCells(mesh: Mesh, matrix: Matrix4) {
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
   if (id === "review-bmw-m3-e46-gtr-2005") return measurePalomarLamps(root);
+  if (isEmsVan(id)) return measureEmsLamps(id,root);
   if (id === "review-s730-2016") return measureS730Lamps(root);
   if (id === tacticalId) return measureTacticalLamps(root);
   if (id === valleyId) return measureValleyLamps(root);
@@ -471,6 +477,12 @@ export function measureReviewLamps(id: string, root: Object3D) {
     else brakes += used;
   }
   const geometry = new BufferGeometry();
+  if (plan.includes(fordTail)) {
+    const extra = addFordRearLamps(root, local, found.get(fordTail)![0], false, xyz, roles, indices);
+    brakes += extra.brakes;
+    geometry.userData.reverseLamps = extra.backup;
+    geometry.userData.fordRearComplete = extra.complete;
+  }
   const electric = id === "review-model-3-standard-source" || id === "review-model-3-realistic-graphics";
   const rear = electric ? model3LampGroup(id, root, local, "rear") : sedanTail ?? wrxRearLamps(id, root, local);
   const front = electric ? model3LampGroup(id, root, local, "front") : camryFront(id, root, local);
@@ -505,7 +517,7 @@ export function hasLampPlan(id: string, root: Object3D) {
     });
     return recognized;
   }
-  return id === "review-s730-2016" || id === tacticalId || id === valleyId || id === "review-bmw-m3-e46-gtr-2005" || hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
+  return isEmsVan(id) || id === "review-s730-2016" || id === tacticalId || id === valleyId || id === "review-bmw-m3-e46-gtr-2005" || hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
 }
 
 // Return only aggregate counts to the signed-in staging comparison.
@@ -516,7 +528,8 @@ export function auditReviewLamps(id: string, root: Object3D) {
   const { geometry, headlights, brakes } = measured;
   // Preserve the ordinary road lamps on a partially damaged rig, while
   // making an incomplete transport roof visible in the fleet audit.
-  const ok = id !== tacticalId || geometry.userData.tacticalRoof === true;
+  const ok = isEmsVan(id) ? hasEmsBeacons(root,id) :
+    geometry.userData.fordRearComplete !== false && (id !== tacticalId || geometry.userData.tacticalRoof === true);
   geometry.dispose();
   return { ok, headlights, brakes };
 }

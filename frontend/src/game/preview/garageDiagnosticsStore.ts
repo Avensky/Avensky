@@ -12,6 +12,7 @@ export type GarageVehicleTest = {
   signal: SignalMode;
   brake: boolean;
   reverse: boolean;
+  beacons?: boolean;
   nitrous: boolean;
   markers: boolean;
   lens: GarageLensStyle;

@@ -1,4 +1,4 @@
-import { AMBULANCE_ID } from "./emergencyLenses.ts";
+import { isEmergencyVehicle } from "./emergencyLenses.ts";
 import { emergencyFrame, MAX_EMERGENCY_SNAPSHOT_AGE_MS, type EmergencyMode } from "./emergencySignals.ts";
 
 export type EmergencyReading = { mode: EmergencyMode; changed_at_tick: number };
@@ -6,7 +6,7 @@ type Carrier = { id?: unknown; vehicle_id?: unknown; emergency?: unknown; health
 type Snapshot = { tick: number; simulation_time_s?: number; tick_dt_s?: number; received_at_ms?: number; entities: Carrier[] };
 export function validEmergencyReading(entity: Carrier, tick: unknown): boolean {
   if (entity.emergency === undefined) return true;
-  if (entity.vehicle_id !== AMBULANCE_ID || !Number.isSafeInteger(tick) || typeof tick !== "number" || tick < 0) return false;
+  if (!isEmergencyVehicle(entity.vehicle_id) || !Number.isSafeInteger(tick) || typeof tick !== "number" || tick < 0) return false;
   const e = entity.emergency as Partial<EmergencyReading> | null;
   return !!e && ["off","lights","wail","yelp"].includes(e.mode ?? "") &&
     typeof e.changed_at_tick === "number" && Number.isSafeInteger(e.changed_at_tick) &&

@@ -1,4 +1,5 @@
 import { Box3, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
+import { isEmsVan } from "../emergency/emergencyLenses.ts";
 import { stagingTestVehicle } from "../stagingTestVehicles.ts";
 import { hasLampPlan, reviewBeamMounts, type measureReviewLamps } from "./reviewLamps.ts";
 
@@ -104,7 +105,9 @@ export function fittedBeamHeight(entity: string, model: string) {
   return fit?.model === model ? fit.ride?.y ?? 0 : 0;
 }
 export function bindLampFit(entity: string, model: string, geometry?: BufferGeometry, zOffset = 0, ride?: Vector3) {
-  if (!geometry?.index || reviewBeamMounts.has(model)) return;
+  // Fixed EMS mounts still follow the live chassis when ride height changes.
+  const fixed = reviewBeamMounts.get(model);
+  if (!geometry?.index || (fixed && !isEmsVan(model))) return;
   const {position, lensRole} = geometry.attributes;
   const sides = [new Box3(), new Box3()], p = new Vector3();
   for (const i of geometry.index.array) {
@@ -113,7 +116,7 @@ export function bindLampFit(entity: string, model: string, geometry?: BufferGeom
     sides[p.x < 0 ? 0 : 1].expandByPoint(p);
   }
   if (sides.some(box => box.isEmpty())) return;
-  const fit = {model, ride, points: sides.map(box => {
+  const fit = {model, ride, points: fixed ?? sides.map(box => {
     box.getCenter(p);
     return [p.x + (ride?.x ?? 0), p.y, box.max.z + zOffset + (ride?.z ?? 0) + .01];
   })};

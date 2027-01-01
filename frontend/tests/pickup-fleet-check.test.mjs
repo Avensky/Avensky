@@ -21,7 +21,7 @@ test("the F-150 has its own measured fit and never borrows a Tacoma portrait", (
   for (const {id} of workshopTrucks) reserveFleetPortrait(id, slots);
   assert.equal(slots.size, 3);
   assert.deepEqual(workshopTrucks.filter(t=>workshopMetadata.get(t.id).index===-1).map(t=>t.id).sort(),
-    [singleCabFordId,"review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew","review-lightbody-85","review-valley-32","review-tactical-44","review-s730-2016"].sort());
+    [singleCabFordId,"review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew","review-lightbody-85","review-valley-32","review-tactical-44","review-s730-2016","review-vito-ambulance","review-shvan-92"].sort());
   assert.throws(() => reserveFleetPortrait(tacoma, slots), /Duplicate portrait/);
   assert.throws(() => reserveFleetPortrait("unknown", slots), /Missing model metadata/);
 });
@@ -66,17 +66,19 @@ test("the neutral Ford profile cannot excuse a broken sheet index on another tru
 
 for (const [id, file, windows, paintedParts, headlights, brakes, far] of [
   ["review-valley-32", process.env.AVENSKY_VALLEY_GLB, 1, 1, 100, 114],
+  ["review-vito-ambulance", process.env.AVENSKY_VITO_GLB, 2, 1, 304, 618],
+  ["review-shvan-92", process.env.AVENSKY_SHVAN_GLB, 4, 3, 32, 152],
   ["review-s730-2016", process.env.AVENSKY_S730_GLB, 1, 4, 166, 2352],
   ["review-tactical-44", process.env.AVENSKY_TACTICAL_GLB, 5, 5, 8, 14],
   ["review-lightbody-85", process.env.AVENSKY_LIGHTBODY_GLB, 3, 6, 22, 24],
   ["review-colorado-z71", process.env.AVENSKY_COLORADO_GLB, 3, 5, 458, 614],
   ["review-silverado-centennial", process.env.AVENSKY_CENTENNIAL_GLB, 1, 3, 232, 412],
-  ["review-f150-raptor-crew", process.env.AVENSKY_RAPTOR_CREW_GLB, 1, 1, 222, 140],
-  ["review-f150-raptor-crew", process.env.AVENSKY_RAPTOR_CREW_DISTANCE_GLB, 1, 1, 222, 140, true],
+  ["review-f150-raptor-crew", process.env.AVENSKY_RAPTOR_CREW_GLB, 1, 1, 222, 144],
+  ["review-f150-raptor-crew", process.env.AVENSKY_RAPTOR_CREW_DISTANCE_GLB, 1, 1, 222, 144, true],
   ["review-f450-platinum", process.env.AVENSKY_F450_GLB, 1, 2, 120, 410],
   ["review-cars3-2021-ram-1500-trx", process.env.AVENSKY_TRX_GLB, 1, 3, 359, 1721],
   ["review-cars3-2021-ram-1500-trx", process.env.AVENSKY_TRX_DISTANCE_GLB, 1, 3, 137, 379, true],
-  [singleCabFordId, process.env.AVENSKY_STREET_F150_GLB, 1, 1, 222, 140],
+  [singleCabFordId, process.env.AVENSKY_STREET_F150_GLB, 1, 1, 222, 144],
   [tacoma, process.env.AVENSKY_STREET_TACOMA_GLB, 5, 15, 2488, 1608],
 ]) {
   if (!file) continue;

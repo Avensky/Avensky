@@ -46,6 +46,8 @@ const fleet: Record<string, Description> = {
   "stage-city-bus": ["Bus & van", "Transit bus", "City Bus", "passenger"],
   "review-tacoma-single-cab": ["Pickups", "Pickup", undefined, "Toyota Tacoma Single Cab work truck palm parcel delivery Mexican GTR Black Cherry twin turbo V8"],
   "review-cars3-ford-f-150-raptor": ["Pickups", "Pickup", undefined, "Ford F150 Raptor single cab short bed work truck Mexican GTR Canyon Copper twin turbo V8"],
+  "review-vito-ambulance": ["Service", "Ambulance", undefined, "Mercedes Benz Vito EMS medical rescue paramedic van"],
+  "review-shvan-92": ["Service", "Ambulance", undefined, "Shvan 92 EMS medical rescue paramedic van"],
   "review-s730-2016": ["Freight", "Road tractor", undefined, "Scania S730 S 730 V8 2016 diesel 4x2 two axle semi truck bobtail"],
   "review-tactical-44": ["Service", "Armored truck", undefined, "Sentinel 44 SWAT Tactical Transport AWD armored utility truck Border Patrol guard lightbar Palm rescue supplies"],
   "review-valley-32": ["Crossovers", "SUV", undefined, "Valley 32 Service SUV AWD police Border Patrol guard lightbar Palm courier"],

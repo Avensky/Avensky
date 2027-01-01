@@ -133,6 +133,18 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
+      # Keep the same validated originals available for history without
+      # downloading the radio library for every previously open tab.
+      - name: Package the staging chunk history
+        run: |
+          tar -czf staging-chunks.tar.gz -C snapshot bundle.json web/index.html web/frontend-assets.json web/assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staging-chunks
+          path: staging-chunks.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
       - name: Index the uploaded build for future verified publications
         env:
           ARTIFACT_ID: ${{ steps.frontend.outputs.artifact-id }}

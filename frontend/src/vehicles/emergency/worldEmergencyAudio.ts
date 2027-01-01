@@ -1,6 +1,6 @@
 import { mountEmergencySiren } from "./emergencySiren.ts";
 import { stagingRecordedSirenBank } from "./recordedSirenAssets.ts";
-import { AMBULANCE_ID } from "./emergencyLenses.ts";
+import { isEmergencyVehicle } from "./emergencyLenses.ts";
 import { MAX_EMERGENCY_SNAPSHOT_AGE_MS } from "./emergencySignals.ts";
 import { worldEmergencyFrame } from "./emergencySnapshot.ts";
 import type { SharedVehicleAudio } from "../../audio/sharedAudio";
@@ -29,7 +29,7 @@ export function createWorldEmergencyAudio(bankFor = stagingRecordedSirenBank) {
       // the private recording downloads. No voice or autoplay is created here.
       const age=now-(snapshot.received_at_ms??NaN);
       const nearby=Number.isFinite(age)&&age>=0&&age<=MAX_EMERGENCY_SNAPSHOT_AGE_MS &&
-        snapshot.entities.some(entity=>entity.vehicle_id===AMBULANCE_ID&&!entity.health?.defeated&&
+        snapshot.entities.some(entity=>isEmergencyVehicle(entity.vehicle_id)&&!entity.health?.defeated&&
           entity.position.every(Number.isFinite)&&Math.hypot(...entity.position.map((v,i)=>v-ear[i]))<=110);
       const bank=nearby?bankFor(runtime.context):null;
       if(bank)void bank.prepare();

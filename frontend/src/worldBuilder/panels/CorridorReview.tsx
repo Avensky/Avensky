@@ -174,7 +174,9 @@ export function CorridorReview() {
 
   return <details className="ww-corridor">
     <summary>Silver Strand and Coronado routes</summary>
+    <a href="/?ib-loop-check#coronado-streets" target="_blank" rel="noreferrer">Inspect street grades, junctions and lane evidence</a>
     <a href="/?ib-loop-check#coronado-island" target="_blank" rel="noreferrer">Inspect Orange Avenue intersections and the Coronado Bridge approach</a>
+    {approach==="strand" && <a href="/?ib-loop-check&checkpoint=cays#coronado-streets" target="_blank" rel="noreferrer">Inspect and export the measured Cays northbound lanes</a>}
     <div className="ww-corridor-tools">
       <p>{approach==="toBridge" || approach==="fromBridge" ?
         "Inspect the island carriageways and the bridge turn in World Builder." : approach==="strand"?"Follow Palm Avenue west from 9th Street, then take Silver Strand north to Orange Avenue.":"Take the Coronado Bridge from I-5 and follow Silver Strand to Imperial Beach."} Previewing leaves the world unchanged.</p>
