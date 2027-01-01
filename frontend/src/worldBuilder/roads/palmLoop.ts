@@ -91,7 +91,7 @@ export function buildPalmLoop(plan:Plan) {
   }
   // Continuous support under the approach and both shoulders, even at an
   // unoccupied sector. The open span under the bridge stays at I-5 grade.
-  for(let i=1;i<plan.south.length && plan.south[i-1][0]<14795;i++) {
+  for(let i=1;i<plan.south.length;i++) {
     const toe=([z,x,y]:P,d:number)=>[x+d,y-.47,z];
     const a=plan.south[i-1],b=plan.south[i];
     quad(soil,toe(a,-13),toe(a,12),toe(b,12),toe(b,-13));

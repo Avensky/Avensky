@@ -45,3 +45,51 @@ The compiler reads signed integer heights, `unitsPerMetre` (100 by default), pat
 The street profile accepts grouped `tlid,section,x_m,z_m,offset_m` CSV or gzip CSV. A protected band keeps original grid triangles and their game diagonal. Elsewhere the compiler groups dry cells into larger squares where a continuous vertical error bound against the supplied grid is at most the chosen tolerance, plus the reported float rounding. Patch edges and holes retain every source boundary vertex. Adjacent interior leaves share their edge splits. Steep or irregular terrain subdivides automatically when the tolerance requires it. Omitting the profile optimizes all dry cells.
 
 Each glTF primitive stores a single indexed geometry and a patch translation in native metres. The verifier loads that file in Three.js, builds a fixed Rapier trimesh from the same positions and indices, and compares sampled ray hits. With the original grid it verifies its digest and compares sampled face heights against source elevations, including protected and simplified terrain. It also checks the emitted face count. The mesh can be used as a local authoring asset. Installing it in Free Drive still requires paging into the existing native room and a drive check. The face count addresses mesh cost; a compact source height raster can occupy fewer bytes than the indexed GLB.
+
+## Silver Strand and Coronado streets
+
+Open `Coronado-Street-Review.html` from the street-tools archive to inspect the
+same geometry as the World Editor. Select a street or click a mapped junction.
+Adjoining-street buttons follow a source edge to the next junction. These are
+survey navigation controls. Turning permissions come from the separate,
+directional approach records.
+
+Run `node build-coronado-streets.mjs network.json` for rounded X/Z alignments,
+original junction IDs, NAVD88 heights in metres, measured intervals and
+supported connections. Positive edge IDs in a movement follow source order.
+Negative IDs traverse the edge in reverse. The two one-way island itineraries
+retain separate Third and Fourth Street geometry. The export includes the
+county attributes used to identify dedicated, private and unresolved roads.
+
+To generate native XYZ center guides, add `--navd88-at-zero METRES` with the
+measured NAVD88 elevation at the map's vertical zero. Each guide stops at a
+survey gap or structure hold. Decks use the separate surveyed-bridge tool.
+Preinstallation requires comparing world-height ties and surface overlap with
+the target Free Drive revision.
+
+An optional `--sections reviewed.json` after the datum argument accepts an array
+of objects with numeric `tlid`, `profile`, `direction` (1 or -1) and a nonempty
+`source` reference for the **whole** segment. Supported profiles are
+`localStreet`, `avenue`, `urbanCarriageway` and `oneWayArterial`. It runs the
+existing World Editor generator over each measured interval and outputs its
+lane paths and terrain collision objects. The chosen profile supplies width,
+shoulders and direction. An approach photo establishes the stop-line layout
+only. Divide the source reach at surveyed tapers before assigning a section
+that changes along the road. The exporter creates authoring geometry locally.
+
+Use `--inventoried-sections` in place of `--sections reviewed.json` to generate
+the documented three-lane through sections of the Third/Fourth one-way pair.
+Every candidate requires a matching 2023 FHWA one-way count, agreeing SanGIS
+one-way codes, dedicated access and the published Coronado direction.
+The regular editor profile supplies estimated lane and shoulder widths. Turn
+pockets, stop lines, intersection surfaces and the remaining approaches need
+separate geometry. Two-way inventory totals are retained for inspection.
+The original federal source and query are in `coronado-through-lanes.py`.
+
+At the Cays checkpoint, the aerial review follows either northbound lane across a
+419 m measured segment. The export includes signed street itineraries and the
+source station on either side of the overlap. An itinerary can cross from one
+reference to the other without making them share an artificial road junction.
+The adjacent lane connections are still held. With an explicit datum and
+`--inventoried-sections`, `caysPavement` contains two firm one-way lane strips,
+navigation on each strip, and the measured lane-center height residual.

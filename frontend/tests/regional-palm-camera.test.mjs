@@ -1,3 +1,4 @@
+import {exit4Axis} from "../src/world/palmExit4Sign.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
@@ -350,7 +351,10 @@ test("The Exit 4 cameras frame the full west-facing ramp, overhead sign and thre
   }
   const overview=frame("exit4west"),sign=frame("exit4sign"),turn=frame("exit4");
   for(const face of exit4.road)for(const point of face)overview(...point);
-  for(const x of [7170.8,7178])for(const h of [9.8,13.06])sign(x,h,15094.85);
+  const {x,y,z,dx,dz}=exit4Axis();
+  assert.deepEqual(palmVistas.exit4sign.focus,[x,z]);
+  for(const edge of [-3.6,3.6])for(const h of [5.8,9.05])
+    sign(x-edge*dz-.16*dx,y+h,z+edge*dx-.16*dz);
   for(const x of [7376.37,7379.97,7383.57]) {
     turn(x,11.64,15453.5);
     turn(x,17.1,15486.75);

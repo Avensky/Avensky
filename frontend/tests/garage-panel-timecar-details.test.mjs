@@ -59,6 +59,15 @@ test("Timecar retains its fitted lenses in garage and road initialization order"
   for (const v of overlap) {
     assert.ok(trim.attributes.position.getZ(v) > 2.08 && Math.abs(trim.attributes.position.getX(v)) < .352);
   }
+  // Only the end faces of the rub strip share the normals of its folds.
+  // The same trim draw includes the lights, mirrors and moving door seals.
+  const ends = [];
+  for (let i = 0; i < trim.attributes.position.count; i++) {
+    const { x, y, z } = new Vector3().fromBufferAttribute(trim.attributes.position, i);
+    if (Math.abs(x) > .75 && z < (y < -.20 ? -1.87 : -1.88) && z > -2.04 &&
+        y > -.225 && y < -.04) ends.push(i);
+  }
+  assert.deepEqual(ends, [227, 231, 232, 233, 234, 237, 238, 239]);
   const garage = prepareVehicleVisual(scene, "timecar");
   const releaseLights = prepareGaragePointLights(garage.root, "vehicle");
   const road = scene.clone(true);
@@ -79,6 +88,17 @@ test("Timecar retains its fitted lenses in garage and road initialization order"
     assert.match(shader.fragmentShader, /conduit/);
     assert.equal(shader.fragmentShader.match(/#include <lights_physical_fragment>/g)?.length, 1);
     if (root === garage.root) assert.match(shader.fragmentShader, /vehicleNormal/);
+    const trimShader = { ...ShaderLib.physical, uniforms: {} };
+    slot(root, 2).material.onBeforeCompile(trimShader);
+    assert.match(trimShader.vertexShader, /rubberEnd/);
+    assert.doesNotMatch(shader.vertexShader, /rubberEnd/);
+    // The garage can own a separate wheel-well fit on the same draw.
+    // The eight bumper positions must remain identical in both paths.
+    const current = slot(root, 2).geometry.attributes.position;
+    for (const i of ends) {
+      const before = new Vector3().fromBufferAttribute(trim.attributes.position, i);
+      assert.ok(before.equals(new Vector3().fromBufferAttribute(current, i)), "rub strip position " + i);
+    }
   }
   undo();
   release();
@@ -141,14 +161,14 @@ test("Timecar renders one exhaust shell with three folded baffles on either side
 // The garage strip lights respond to the vertical component of the reflected
 // view ray. Hold incidence fixed along each row to isolate changes in the
 // panel normals from perspective. Row numbers are centimetres above the
-// model origin. Repeat across both halves of the orbit.
-function checkSteelReflections(skin, side, columns, first, last, tolerance) {
+// model origin or the specified edge. Repeat across both halves of the orbit.
+function checkSteelReflections(skin, side, columns, first, last, tolerance, edge) {
   skin.updateWorldMatrix(true, false);
   let previous;
   for (let row = first; row <= last; row++) {
     const y = row * .01;
     const normals = columns.map((z, i) => {
-      const origin = new Vector3(2 * side, y, z);
+      const origin = new Vector3(2 * side, y + (edge ? edge(z) : 0), z);
       const [hit] = new Raycaster(origin, new Vector3(-side, 0, 0)).intersectObject(skin);
       assert.ok(hit?.normal, `missing steel at ${side}, ${y}, ${z}`);
       const normal = hit.normal.transformDirection(skin.matrixWorld);
@@ -159,9 +179,9 @@ function checkSteelReflections(skin, side, columns, first, last, tolerance) {
       const ray = new Vector3(-side * Math.cos(yaw), -.21, Math.sin(yaw)).normalize();
       const band = normals.map(n => ray.clone().reflect(n).y);
       assert.ok(Math.max(...band) - Math.min(...band) < tolerance,
-        `wavy highlight at side ${side}, y ${y}, yaw ${yaw}, z ${columns.join(", ")}`);
+        `wavy highlight at side ${side}, y ${y}, yaw ${yaw}, z ${columns[0]} to ${columns.at(-1)}`);
     }
-    if (row === first && first < 0) assert.ok(normals.every(n => n.y < -.05), "lower skin slopes in");
+    if (!edge && row === first && y < -.15) assert.ok(normals.every(n => n.y < -.05), "lower skin slopes in");
     if (row === last) assert.ok(normals.every(n => n.y > .1), "upper skin slopes in");
     previous = normals;
   }
@@ -277,7 +297,7 @@ test("Timecar carries both gullwing reflections across the fenders and quarter p
   const averaged = fitted.clone();
   averaged.computeVertexNormals();
   t.after(() => averaged.dispose());
-  let changed = 0, maxChange = 0;
+  let changed = 0, maxChange = 0, railCount = 0;
   const counts = [0, 0], archError = [[0, 0], [0, 0]];
   for (let i = 0; i < p.count; i++) {
     const a = before(i), b = after(i), distance = a.distanceTo(b);
@@ -289,7 +309,41 @@ test("Timecar carries both gullwing reflections across the fenders and quarter p
     const rearOpening = Math.hypot(a.y + .336, a.z + 1.161) <= .392;
     const endReturn = (a.z <= -.75 || a.z >= 1.66) &&
       (Math.abs(a.x) < .737 || Math.abs(readNormal(averaged).z) >= .6 || a.y <= -.31);
-    if (a.y >= .13 || opening || rearOpening || endReturn || i >= 1702) {
+    // Pin both exterior rows independently of the fitted depth planes.
+    // Every recessed return keeps its original fold.
+    const rearCrest = (i >= 145 && i <= 152) || (i >= 337 && i <= 343);
+    const frontCrest = i === 542 || (i >= 584 && i <= 593) || (i >= 718 && i <= 726);
+    // The outer skirt tapers around the trailing edge of the rear arch.
+    const rearSkirt = i === 38 || i === 82 || (i >= 137 && i <= 144) || i === 263 || i === 264 ||
+      (i >= 344 && i <= 350);
+    const fold = readNormal(averaged);
+    const rail = Math.abs(a.x) > .55 && a.y > .33 && a.z > -.91 && a.z < .24 &&
+      Math.sign(a.x) * fold.x + fold.y > 1.19 &&
+      Math.abs(fold.z) < .26 && fold.y > .5;
+    // Exposed shoulder points on either side of the gap by each mirror.
+    const shoulder = [606, 705, 1160, 1205, 1619, 1642].includes(i);
+    if (rail) {
+      railCount++;
+      const n = readNormal(fitted);
+      assert.ok(distance === 0 && Math.sign(a.x) * n.x > .60 && n.y > .6 && Math.abs(n.z) < .03,
+        "roof rail fold " + i);
+    } else if (shoulder) {
+      const n = readNormal(fitted);
+      assert.ok(distance === 0 && Math.sign(a.x) * n.x > .92 && n.y > .33 && n.y < .37,
+        "folded shoulder " + i);
+    } else if (rearSkirt) {
+      const outward = readNormal(fitted);
+      assert.ok(distance === 0 && a.z < -1.39 && a.z > -1.70);
+      assert.ok(Math.sign(a.x) * outward.x > .93 && Math.abs(outward.z) < .14, "folded rear skirt " + i);
+    } else if (frontCrest) {
+      const outward = readNormal(fitted);
+      assert.ok(opening && distance === 0);
+      assert.ok(Math.sign(a.x) * outward.x > .96 && Math.abs(outward.y) < .24, "folded front crest " + i);
+    } else if (rearCrest) {
+      const outward = readNormal(fitted);
+      assert.ok(rearOpening && distance === 0 && Math.abs(a.x) > .883);
+      assert.ok(Math.sign(a.x) * outward.x > .9 && outward.y > .1, "folded rear crest " + i);
+    } else if (a.y >= .13 || opening || rearOpening || endReturn || i >= 1702) {
       assert.ok(readNormal(fitted).distanceTo(readNormal(averaged)) < 1e-5, "protected normal " + i);
     }
     // No changes to the rear arches/quarters, sill, roof, hood, or opening.
@@ -308,6 +362,7 @@ test("Timecar carries both gullwing reflections across the fenders and quarter p
       archError[side][1] += (Math.hypot(b.y + .360, b.z - 1.271) - .350) ** 2;
     }
   }
+  assert.equal(railCount, 52);
   assert.ok(changed > 90 && changed < 160);
   assert.ok(maxChange > .010 && maxChange < .014);
   for (const side of [0, 1]) {
@@ -349,10 +404,33 @@ test("Timecar carries both gullwing reflections across the fenders and quarter p
     ]) {
       checkSteelReflections(body, side, columns, -16, 0, .07);
     }
-    // Allow a wider, continuous band where the front shoulder rolls
-    // over the wheel. The opening itself keeps the original lip normals.
+    // The narrow rail climbs from both window corners, interrupted only
+    // by the actual gullwing seam. Sample the moving and fixed sides together.
+    const rail = Array.from({ length: 84 }, (_, i) => -.81 + .01 * i)
+      .filter(z => z < -.705 || z > -.685);
+    checkSteelReflections(body, side, rail, 44, 45, .035, () => .002);
+    checkSteelReflections(body, side, [-.68, -.66, -.64, -.62, -.61], 41, 44, .015);
+    // Probe both sides of the mirror seam up to the falling hood crease.
+    const mirror = Array.from({ length: 25 }, (_, i) => .45 + .01 * i);
+    checkSteelReflections(body, side, mirror, 7, 12, .055);
+    const upper = Array.from({ length: 57 }, (_, i) => .78 + .01 * i);
+    checkSteelReflections(body, side, upper, 5, 7, .04);
+    checkSteelReflections(body, side, upper.slice(0, 32), 8, 10, .025);
+    // Follow the skirt down to the sill behind each rear tire.
+    const skirt = Array.from({ length: 22 }, (_, i) => -1.65 + .005 * i);
+    checkSteelReflections(body, side, skirt, -30, 0, .04);
+    // Catch reflections on the narrow front lip just below the shoulder.
+    const lip = Array.from({ length: 69 }, (_, i) => .94 + .01 * i);
+    checkSteelReflections(body, side, lip, -3, 2, .06);
     const shoulder = Array.from({ length: 21 }, (_, i) => .79 + .04 * i);
     checkSteelReflections(body, side, shoulder, 0, 3, .11);
+    // Follow the falling hood line, sampling 1–3 cm below the fold.
+    const nose = Array.from({ length: 43 }, (_, i) => 1.48 + .01 * i);
+    checkSteelReflections(body, side, nose, -3, -1, .12, z => .253 - .124 * z);
+    // Sample the steel beneath the conduits all the way to the door.
+    // The first continuous row clears the top of both openings by <2 mm.
+    const quarter = Array.from({ length: 120 }, (_, i) => -1.87 + .01 * i);
+    checkSteelReflections(body, side, quarter, 4, 13, .08);
     for (const z of [-.25, 0, .25, .5]) {
       assert.ok(crossSection(body, side, z) < .65 * crossSection(donorProbe, side, z),
         "door remains sharply creased at " + side + ", " + z);
@@ -364,4 +442,71 @@ test("Timecar carries both gullwing reflections across the fenders and quarter p
   release();
   assert.equal(body.geometry, source);
   assert.equal(body.material, donor.material);
+});
+
+test("Timecar keeps the bumper corners and rear bands smooth without softening the lamp recesses", async t => {
+  const scene = await loadTimecar(t);
+  if (!scene) return;
+  const bumper = scene.getObjectByName("Mesh046_17").clone(false);
+  const source = bumper.geometry, averaged = source.clone();
+  averaged.computeVertexNormals();
+  t.after(() => averaged.dispose());
+  const release = fitAdventureSurfaces("timecar", bumper);
+  assert.ok(release && bumper.geometry !== source);
+  const fitted = bumper.geometry;
+  assert.deepEqual(fitted.index.array, source.index.array);
+  const read = (g, key, i) => new Vector3().fromBufferAttribute(g.attributes[key], i);
+  let front = 0, rear = 0;
+  for (let i = 0; i < source.attributes.position.count; i++) {
+    const p = read(source, "position", i);
+    assert.ok(p.equals(read(fitted, "position", i)));
+    if (read(fitted, "normal", i).distanceTo(read(averaged, "normal", i)) < 1e-5) continue;
+    if (p.z > 0) {
+      assert.ok(Math.abs(p.x) > .72 && p.y > -.122 && p.y < .012 && p.z > 1.90 && p.z < 2.05);
+      front++;
+    } else {
+      assert.ok(p.z < -1.87 && (Math.abs(p.x) > .65 || p.y < .012 && p.z < -2.017));
+      rear++;
+    }
+  }
+  assert.equal(front, 18);
+  assert.equal(rear, 143);
+  const sample = (origin, direction) => {
+    const [hit] = new Raycaster(origin, direction).intersectObject(bumper);
+    assert.ok(hit?.normal, "missing bumper surface at " + origin.toArray());
+    return hit.normal.normalize();
+  };
+  // Check side reflections at 5 mm spacing on both ends of the car.
+  for (const side of [-1, 1]) {
+    const direction = new Vector3(-side, 0, 0);
+    for (const [y, z, rows, cols, limit] of [
+      [-.10, 1.92, 19, 22, .02],
+      [-.04, -2.00, 31, 23, .012],
+      [-.22, -1.98, 3, 11, .012],
+    ]) {
+      let previous;
+      for (let row = 0; row < rows; row++) {
+        const normals = [];
+        for (let col = 0; col < cols; col++) {
+          const n = sample(new Vector3(2 * side, y + .005 * row, z + .005 * col), direction);
+          if (previous) assert.ok(n.angleTo(previous[col]) < limit, "vertical jump at " + z);
+          if (col) assert.ok(n.angleTo(normals[col - 1]) < limit, "horizontal jump at " + z);
+          normals.push(n);
+        }
+        previous = normals;
+      }
+    }
+  }
+  // Check the uninterrupted rear bands. Skip the actual slots in the lower lip.
+  const forward = new Vector3(0, 0, 1);
+  for (const y of [-.040, -.031, -.010, -.206, -.192]) {
+    let previous;
+    for (let i = 0; i <= 140; i++) {
+      const n = sample(new Vector3(-.70 + .01 * i, y, -3), forward);
+      if (previous) assert.ok(n.angleTo(previous) < .01, "wavy rear band at " + y);
+      previous = n;
+    }
+  }
+  release();
+  assert.equal(bumper.geometry, source);
 });

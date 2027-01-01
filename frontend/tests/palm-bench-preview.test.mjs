@@ -94,6 +94,7 @@ test("Strand and Palm previews coexist with a busy player session and survive a 
   await vite.ssrLoadModule("/src/game/qa/PalmSignalCheck.tsx");
   await vite.ssrLoadModule("/src/game/qa/StrandNorthCheck.tsx");
   await vite.ssrLoadModule("/src/game/qa/CoronadoIslandCheck.tsx");
+  await vite.ssrLoadModule("/src/game/qa/CoronadoStreetsCheck.tsx");
   root = createRoot(document.getElementById("root"));
   await act(async () => root.render(createElement(StagingLapCheck)));
   await act(async () => new Promise(resolve => window.setTimeout(resolve, 0)));
@@ -176,6 +177,24 @@ test("Strand and Palm previews coexist with a busy player session and survive a 
   await press("Intersections");
   assert.equal(stopName(),"Orange & 3rd Street");
   assert.deepEqual(connections, [], "island review and hotel must leave the game socket alone");
+  await act(async () => {
+    island().querySelector('a[href="#coronado-streets"]').click();
+    await new Promise(resolve => window.setTimeout(resolve,10));
+  });
+  const survey=document.querySelector('[aria-label="Coronado street review"]');
+  assert.ok(survey);
+  const surveyButton=name=>[...survey.querySelectorAll("button")].find(b=>b.textContent===name);
+  await act(async()=>surveyButton("7th").click());
+  assert.match(survey.textContent,/Through \/ Through \/ Through \/ Right/);
+  await act(async()=>surveyButton("Cays").click());
+  assert.match(survey.textContent,/Northbound handoff/);
+  assert.ok(survey.querySelector('svg image[href]'),"the review carries a local aerial image");
+  const bayLane=surveyButton("Bay-side lane");
+  await act(async()=>bayLane.click());
+  assert.equal(bayLane.getAttribute("aria-pressed"),"true");
+  await act(async()=>surveyButton("Inspect the other end").click());
+  assert.deepEqual(connections,[],"the full street survey must leave active player sessions alone");
+  assert.equal(sessionStorage.length,0);
   window.history.replaceState(null,"","#palm-benches");
   await act(async () => root.render(createElement(StagingLapCheck,{key:"bench"})));
   await act(async () => new Promise(resolve => window.setTimeout(resolve, 0)));

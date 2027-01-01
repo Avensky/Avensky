@@ -62,8 +62,9 @@ export function flyoverDrive(lane: "flyoverLeft" | "flyoverRight") {
   const {points, count, length} = sampleGuide(junction.routes[lane]);
   const start = points.findIndex(([, ,z]) => z <= 14440);
   const end = points.findIndex(([, ,z]) => z <= 14170);
+  const crest = Math.max(...junction.span.map(([,y])=>y));
   if (points[0][0] >= 6760 || start < 1 || end <= start || count-end < 90 ||
-      !points.slice(0,start).some(([,y]) => y > 20) ||
+      !points.slice(0,start).some(([x,y,z]) => x>7020 && z>14640 && Math.abs(y-crest)<.02) ||
       points.slice(start).some(([, ,z],i) => z >= points[start+i-1][2])) {
     throw Error("Incomplete climb, descent or I-5 North merge.");
   }

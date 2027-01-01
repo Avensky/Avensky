@@ -47,6 +47,19 @@ pub(super) fn flyover_grid(left: bool) -> [f32; 4] {
     guide_grid(if left { &NORTH.routes.flyover_left } else { &NORTH.routes.flyover_right })
 }
 
+// Follow the shared landing, where the I-5 entrance and Palm return
+// have already agreed on a grade. The review pin stays at the same Z.
+pub(super) fn merge_grid() -> [f32; 4] {
+    let z = 14412.;
+    let pair = NORTH.routes.flyover_right.windows(2)
+        .find(|w| w[0][2] >= z && w[1][2] < z)
+        .expect("northbound flyover reaches the Palm merge");
+    let [a, b] = [pair[0], pair[1]];
+    let t = (z - a[2]) / (b[2] - a[2]);
+    [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), z,
+        (b[0] - a[0]).atan2(b[2] - a[2])]
+}
+
 fn widen(x: f64, z: f64) -> f64 {
     if !(6909.0..=7039.0).contains(&x) || !(14120.0..=14660.0).contains(&z) {
         return x;
@@ -546,7 +559,17 @@ mod tests {
                 "coronadoOverEast" => assert!(start[0] < 7380. && end[0] > 7715.),
                 _ => {
                     assert_eq!(end[2] < start[2], name.ends_with("North"));
-                    if matches!(grid, Grid::CoronadoLoop) {
+                    if name == "outerToNorth" {
+                        // Outer starts at the signal below the bridge crest.
+                        // Its lane must meet the same measured return and
+                        // acceleration lane as the turn off Coronado Avenue.
+                        let main = super::super::crossing::connector_guide("coronadoLoopNorth");
+                        assert_eq!(guide.last(), main.last());
+                        assert!((start[1] - 10.75).abs() < 0.01);
+                        assert!((1.6..1.9).contains(&(start[1] - end[1])));
+                        let low = guide.iter().map(|p| p[1]).reduce(f32::min).unwrap();
+                        assert!((7.8..8.0).contains(&low));
+                    } else if matches!(grid, Grid::CoronadoLoop) {
                         assert!(start[1] - end[1] > 5.);
                     }
                 }
@@ -568,8 +591,8 @@ mod tests {
     fn regional_palm_exit4_outer_hill_both_directions() {
         // Independent target heights across the soil crest. The car must
         // stay on all four wheels without touching any pavement.
-        let mut line = [[7659.,10.74,15494.],[7659.,11.35,15504.],[7659.,11.99,15514.],
-            [7659.,12.15,15520.],[7659.,11.32,15530.],[7659.,9.63,15540.],[7659.,8.17,15552.]];
+        let mut line = [[7659.,10.77,15494.],[7659.,11.36,15504.],[7659.,11.99,15514.],
+            [7659.,12.15,15520.],[7659.,11.68,15530.],[7659.,10.70,15540.],[7659.,9.64,15552.]];
         drive_fixture(&resample(&line), Grid::OuterHill, "outerHillSouth");
         line.reverse();
         drive_fixture(&resample(&line), Grid::OuterHill, "outerHillNorth");

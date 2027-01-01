@@ -25,11 +25,13 @@ function verifyPaint(root,id,panels) {
     for (const [m,source] of changed) {
       const coat=m.material;
       assert.equal(coat.color.getHexString(),"1874b1");
-      assert.equal(coat.map,source.map);
+      assert.equal(coat.map,id===vitoAmbulance ? null : source.map);
       assert.deepEqual([coat.roughness,coat.metalness],finishes[finish]);
       const shader={...ShaderLib.standard};
       coat.onBeforeCompile(shader);
-      assert.match(shader.fragmentShader,/mix\(ink,diffuseColor.rgb,enamel\)/);
+      assert.match(shader.fragmentShader,/texture2D\(emsSheet,uvEMS\)/);
+      assert.doesNotMatch(shader.fragmentShader,/#include <map_fragment>/);
+      assert.match(shader.vertexShader,/emsPanel = position/);
     }
     undo();
     for (const [node,material] of originals) assert.equal(node.material,material);
@@ -37,7 +39,7 @@ function verifyPaint(root,id,panels) {
 }
 
 for (const [id,file,panels,paint,windows] of vans) {
-  test(id+" repaints only the marked shell, retaining the EMS print and restoring each finish",()=>{
+  test(id+" repaints only the marked shell, retaining Avensky markings and restoring each finish",()=>{
     const root=new Group();
     root.add(...panels.map(name=>part(name,paint)),part("Reverse","reverse"),part("Windshield","window"),
       part("Wheel_FL_1","rim"),part("Body_glass","glass"),part("Interior","interior"));
@@ -56,7 +58,13 @@ for (const [id,file,panels,paint,windows] of vans) {
       const mats=Array.isArray(mesh.material)?mesh.material:[mesh.material];
       if (mesh.geometry!==g) assert.equal(mesh.geometry.index.count,g.index.count);
       for (const next of mats) {
+        if (panels.includes(mesh.name)) {
+          assert.notEqual(m,next);
+          assert.equal(next.color.getHexString(),"f3f5f7");
+          assert.equal(next.customProgramCacheKey(),"avensky-ems-1-"+(id===vitoAmbulance?"vito":"shvan"));
+        }
         if (next.userData.cabinWindow) {
+          assert.equal(next.map,null);
           assert.ok(next.transparent && !next.depthWrite && next.forceSinglePass);
           assert.ok(!/Headlights_Glass|lens|lightbar/.test(mesh.name));
           panes++;
@@ -126,4 +134,46 @@ test("unfitted covers and unrelated vehicles are left alone",()=>{
   undo();
   prepareAmbulanceSurfaces("other",root)();
   root.children.forEach((m,i)=>assert.equal(m.material,original[i]));
+});
+
+test("Avensky graphics stay isolated by van and share a disposable sheet across paint changes",()=>{
+  const old = globalThis.document;
+  const text=[];
+  const context=new Proxy({
+    measureText:()=>({width:200,actualBoundingBoxAscent:73}),
+    fillText:value=>text.push(value),
+  },{get:(target,key)=>target[key]??(()=>{})});
+  globalThis.document={createElement:()=>({getContext:()=>context})};
+  function getSheet(coat) {
+    const shader={...ShaderLib.standard,uniforms:{}};
+    coat.onBeforeCompile(shader);
+    return shader.uniforms.emsSheet.value;
+  }
+  try {
+    for (const [id,,panels,paint] of vans) {
+      text.length=0;
+      const root=new Group(), shell=part(panels[0],paint);
+      const original=shell.material;
+      root.add(shell);
+      const undo=prepareAmbulanceSurfaces(id,root);
+      const sheet=getSheet(shell.material);
+      const unit=id===vitoAmbulance?"A21":"A92";
+      assert.equal(sheet.name,"Avensky EMS "+unit);
+      assert.equal(sheet.flipY,false);
+      assert.ok(text.includes(unit) && text.includes("AVENSKY EMS") && text.includes("AMBULANCE"));
+      assert.ok(!text.some(label=>/112|269|AMBULANTA|FIRST RESPONDER/.test(label)));
+      let disposed=0;
+      sheet.addEventListener("dispose",()=>disposed++);
+      const unpaint=applyTrialPaint(root,id,{color:"#446688",finish:"Satin"});
+      assert.equal(getSheet(shell.material),sheet);
+      unpaint();
+      assert.equal(disposed,0);
+      undo();
+      assert.equal(shell.material,original);
+      assert.equal(disposed,1);
+    }
+  } finally {
+    if (old===undefined) delete globalThis.document;
+    else globalThis.document=old;
+  }
 });

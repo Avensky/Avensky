@@ -4,6 +4,8 @@ import test from "node:test";
 import { Group, Mesh, MeshStandardMaterial } from "three";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { VehicleFlags as F } from "../src/store/input/protocol/inputMasks.ts";
+import { emsBeamX, inspectionBeams } from "../src/vehicles/ems/beams.ts";
+import { bindLampFit, fittedBeamHeight, fittedBeamMounts } from "../src/vehicles/tools/completeRoadLamps.ts";
 import { mountVehicleBeacons } from "../src/vehicles/ems/optics.ts";
 import { emergencyFrame } from "../src/vehicles/emergency/emergencySignals.ts";
 import { auditReviewLamps, reviewBeamMounts } from "../src/vehicles/tools/reviewLamps.ts";
@@ -14,6 +16,32 @@ const vans=[
   ["review-vito-ambulance",process.env.AVENSKY_VITO_GLB,304,618],
   ["review-shvan-92",process.env.AVENSKY_SHVAN_GLB,32,152],
 ];
+
+test("inspection and driver beams share the fitted sockets and switch off cleanly",()=>{
+  for (const [id] of vans) {
+    const vito=id==="review-vito-ambulance";
+    const sockets=reviewBeamMounts.get(id);
+    const pad=inspectionBeams(id,sockets[0],-.03);
+    const root=new Group();
+    root.add(pad.mesh);
+    assert.equal(pad.mesh.visible,false);
+    assert.ok(pad.mesh.position.y>-.03 && pad.mesh.position.y<0);
+    for (const high of [false,true,false]) {
+      const x=vito?.65:high?.583:.743;
+      pad.update(true,high);
+      assert.ok(pad.mesh.visible);
+      assert.equal(pad.mesh.material.uniforms.high.value,Number(high));
+      assert.ok(Math.abs(pad.mesh.material.uniforms.center.value-x)<.001);
+      for(const [origin] of sockets) {
+        assert.ok(Math.abs(emsBeamX(id,origin,high)-Math.sign(origin)*x)<.001);
+      }
+    }
+    pad.update(false,false);
+    assert.equal(pad.mesh.visible,false);
+    pad.dispose();
+    assert.equal(root.children.length,0);
+  }
+});
 
 test("the two vans require the complete fitted set and cannot borrow a generic lamp pair",()=>{
   for (const [id] of vans) {
@@ -41,6 +69,14 @@ for (const [id,file,headlights,brakes] of vans) {
     assert.deepEqual(auditReviewLamps(id,root),{ok:true,headlights,brakes});
     const a=prepareReviewLampDraw(id,root), b=prepareReviewLampDraw(id,donor);
     const {geometry,material}=a.mesh;
+    const release=bindLampFit("ems-1",id,geometry,0,root.position);
+    assert.equal(fittedBeamMounts("ems-1",id),reviewBeamMounts.get(id));
+    assert.equal(fittedBeamHeight("ems-1",id),root.position.y);
+    root.position.y-=.02;
+    assert.equal(fittedBeamHeight("ems-1",id),root.position.y);
+    assert.equal(fittedBeamHeight("ems-1","another-model"),0);
+    release();
+    assert.equal(fittedBeamMounts("ems-1",id),undefined);
     const {position,lensRole,lampState}=geometry.attributes;
     const corners=new Map();
     for(const i of geometry.index.array) {
@@ -63,6 +99,13 @@ for (const [id,file,headlights,brakes] of vans) {
     const light=mountVehicleBeacons(root,id);
     const roof=root.getObjectByName("EMS roof emitters");
     assert.equal(roof.geometry.index.count/3,vito?3356:268);
+    const glow=roof.getObjectByName("EMS warning halos");
+    assert.equal(glow.geometry.index.count/6,vito?10:22);
+    assert.ok(glow.material.depthTest && !glow.material.depthWrite);
+    assert.equal(glow.material.uniforms,roof.material.uniforms);
+    assert.equal(glow.parent,roof);
+    let releases=0;
+    for(const part of [glow.geometry,glow.material])part.addEventListener("dispose",()=>releases++);
     const signal=(ms,steady=false)=>emergencyFrame({mode:"lights",receivedAtMs:ms,changedAtMs:0},ms,steady);
     const banks=()=>[roof.material.uniforms.negative.value,roof.material.uniforms.positive.value];
     assert.ok(!roof.visible);
@@ -83,6 +126,7 @@ for (const [id,file,headlights,brakes] of vans) {
     assert.equal(light.update(signal(10,true)),false);
     light.update(emergencyFrame(null,755)); assert.ok(!roof.visible);
     a.dispose(); b.dispose(); light.dispose(); light.dispose();
+    assert.equal(releases,2);
     assert.equal(root.children.length,count);
     assert.equal(donor.getObjectByName("EMS roof emitters"),undefined);
     const tail=root.getObjectByName(vito?"Body_tailights":"Reverse");
