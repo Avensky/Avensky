@@ -54,6 +54,7 @@ import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { prepareHarborRib } from "../../vehicles/harborRibModel";
 import { useGarageDiagnostics } from "./garageDiagnosticsStore";
 import { SERVICE_BRAKE_LAMP } from "../../vehicles/tools/roadLensData";
+import { fitFleetPopups } from "../../vehicles/tools/fleetPopups";
 import { prepareReviewLampDraw } from "../../vehicles/tools/reviewLampDraw";
 import { VehicleFlags } from "../../store/input/protocol/inputMasks";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces";
@@ -166,6 +167,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   // meshes. Paint, inspection and disposal operate on the source alone.
   const lampMount = useRef<Group>(null);
   const beamDraw = useRef<ReturnType<typeof inspectionBeams>>(undefined);
+  const popups = useRef<ReturnType<typeof fitFleetPopups>>(undefined);
   const lampDraw = useRef<ReturnType<typeof prepareReviewLampDraw>>(undefined);
   const test = useGarageDiagnostics(s => s.tests[vehicle.id]);
   const signal = test?.signal === "left" ? VehicleFlags.BLINKER_LEFT :
@@ -218,6 +220,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     const restoreBaja = display.trophy ? fitBajaCoilovers(display.model) : undefined;
     const restoreSurfaces = !illustrated && vehicle.motion === "ground"
       ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
+    popups.current = illustrated ? undefined : fitFleetPopups(vehicle.id, display.model, invalidate);
     const restoreAlloy = !illustrated ? garageAlloy(display.model,vehicle,road && road.kind!=="Motorcycle" ? cabin.current : undefined) : undefined;
     const red = !illustrated && vehicle.id === "review-w09-wrecker";
     const recovery = red || (!illustrated && vehicle.id === "review-w09-trx-recovery");
@@ -237,11 +240,13 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       bumper?.();
       paint?.();
       restoreAlloy?.();
+      popups.current?.dispose();
+      popups.current = undefined;
       restoreSurfaces?.();
       restoreBaja?.();
       restoreWheels?.();
     };
-  }, [display, hologram, illustrated, vehicle, road, cabin]);
+  }, [display, hologram, illustrated, vehicle, road, cabin, invalidate]);
   const details=useMemo(()=>{
     if((!road && !pickup && !display.archiveSupra) || vehicle.motion!=="ground")return;
     const views=vehicleDetailViews(display.bounds,display.bounds,vehicle.id);
@@ -330,6 +335,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     return ()=>{lenses?.dispose();emergency.current=undefined;};
   },[display,vehicle.id,illustrated,invalidate]);
   useFrame(({clock}, delta)=>{
+    if (popups.current?.step(delta, mask, cluster, 0, lampDraw.current?.popupPower)) invalidate();
     if (signal && view === "Exterior" && lampDraw.current) {
       lampDraw.current.update(mask, cluster, clock.elapsedTime, test?.reverse);
       invalidate();

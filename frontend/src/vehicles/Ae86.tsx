@@ -2,6 +2,7 @@ import { prepareRegisteredAlloys } from "./tools/factoryAlloyFinish";
 import { cleanRoadMarks } from "./tools/roadIdentity";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
+import { fitAe86Wink } from "./tools/ae86Wink";
 import { createAe86Lighting, type Ae86Lighting } from "./tools/ae86Lighting";
 import { measuredAe86Hub, restorePartTransform } from "./tools/vehicleVisualRig";
 import { fitMovingHub } from "./tools/factoryWheelFit";
@@ -10,7 +11,6 @@ import { useDriverPosePriority, useLiveAppearance } from "./cosmetics/useLiveApp
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 import {
   forwardRef,
-  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -20,7 +20,6 @@ import type { PropsWithChildren } from "react";
 import {
   Group,
   MathUtils,
-  Object3D,
 } from "three";
 import { useFrame } from "@react-three/fiber";
 import { useAssetGLTF } from "../assets/useAssetGLTF";
@@ -79,7 +78,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
 
   const vehicleGroupRef = useRef<Group>(null!);
   const vehicleVisualRef = useRef<Group>(null!);
-  const headlightRef = useRef<Object3D | null>(null);
+  const wink = useRef<ReturnType<typeof fitAe86Wink>>(undefined);
 
   // Allow parent components to access the car group ref
   const posePriority = useDriverPosePriority(entityId);
@@ -173,9 +172,13 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
     isVehiclePreview,
   );
 
-  useEffect(() => {
-    headlightRef.current = clonesByGroup.BODY?.[PARTS.headlights] ?? null;
-  }, [clonesByGroup]);
+  const lid = clonesByGroup.BODY?.[PARTS.headlights];
+  useLayoutEffect(() => {
+    if (!lid || isVehiclePreview) return;
+    const rig = fitAe86Wink(lid);
+    wink.current = rig;
+    return () => { wink.current = undefined; rig?.dispose(); };
+  }, [lid, isVehiclePreview]);
 
   // Backend wheel_speed is radians/second. Keep a continuous angle locally so
   // snapshot interpolation does not reset the visible wheel rotation.
@@ -245,8 +248,9 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
     // Only a standalone rig without a network mask reads local input.
     const mask = interp.vehicle_mask ?? (!ae86Lights && isLocalPlayer ? useInputStore.getState().input.vehicleMask : 0);
     const highBeam = Boolean((interp.cluster_mask ?? 0) & (1 << 3));
-    const angle = lighting.lift(clock.elapsedTime, delta, hasFlag(mask, VehicleFlags.HEADLIGHTS), highBeam);
-    if (headlightRef.current) headlightRef.current.rotation.x = angle;
+    const angle = lighting.lift(clock.elapsedTime, delta, hasFlag(mask, VehicleFlags.HEADLIGHTS), highBeam, interp.player_mask);
+    if (lid) lid.rotation.set(angle, lid.rotation.y, lid.rotation.z);
+    wink.current?.set(lighting.lids.left - angle, lighting.lids.right - angle);
   }, posePriority);
 
   return (
