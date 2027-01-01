@@ -1,3 +1,4 @@
+import palmFreewayPavement from "../../avenlab-server/src/world/palmFreewayPavement.json" with {type:"json"};
 import assert from "node:assert/strict";
 import test from "node:test";
 import details from "../../avenlab-server/src/world/palmExit4Paint.json" with {type:"json"};
@@ -23,9 +24,10 @@ test("Both Exit 4 detail levels use the native lane and bank triangles exactly o
   for(const full of [false,true]) {
     const layers=[...pages.values()].flatMap(p=>p.build(full,true));
     t.after(()=>layers.forEach(({geometry})=>geometry.dispose()));
-    for(const [id,source] of [[2,plan.road],[5,plan.soil]]) {
+    const concrete=(_,i)=>palmFreewayPavement.some(([start,end])=>i>=start && i<end);
+    for(const [id,source] of [[2,plan.road.filter((f,i)=>!concrete(f,i))],[7,plan.road.filter(concrete)],[5,plan.soil]]) {
       const actual=[];
-      for(const {geometry,layer} of layers)if(layer===id) {
+      for(const {geometry,layer} of layers)if(layer===id && (id!==7 || geometry.name==="I-5 pavement")) {
         const {array}=geometry.attributes.position;
         for(let i=0;i<array.length;i+=9)actual.push(key([...array.subarray(i,i+9)]));
       }

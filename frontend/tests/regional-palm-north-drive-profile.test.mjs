@@ -20,7 +20,7 @@ function surfaces() {
   function index(parts,owner) {
     for(const {layer,geometry} of parts) {
       if([2,5,7,20].includes(layer)) {
-        const road=layer===2 || geometry.name==="Palm flyover pavement";
+        const road=layer===2 || geometry.name==="Palm flyover pavement" || geometry.name==="I-5 pavement";
         const p=geometry.getAttribute("position");
         const point=i=>[p.getX(i),p.getY(i),p.getZ(i)];
         for(let i=0;i<p.count;i+=3) {

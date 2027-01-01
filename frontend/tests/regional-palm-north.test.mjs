@@ -91,7 +91,7 @@ test("The northbound crown, shoulder paint and earth meet the installed freeway"
   const [,join,outside,level]=north.entry[0];
   assert.ok(Math.abs(join-east)<.001 && Math.abs(join-w)<.001);
   assert.ok(Math.abs(outside-e)<.001 && Math.abs(level-h)<.001);
-  const road=parts.find(p=>p.layer===2).geometry.getAttribute("position");
+  const road=parts.find(p=>p.layer===7 && p.geometry.name==="Palm flyover pavement").geometry.getAttribute("position");
   for(const [d,h] of north.crown) {
     const fitted=[];
     for(let i=0;i<road.count;i++) if(road.getZ(i)===seam && Math.abs(road.getX(i)-x-d)<.001)
