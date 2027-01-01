@@ -124,6 +124,7 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
   }
   roadbed(motor.slice(0,gate+1));
   roadbed([diverge,...motor.slice(gate+1)]);
+  const southEnd=road.length;
   roadbed(exit,true);
   // The bridge begins at the westbound stop line.
   const east=cx+11.5, south=mid+42, edge=mid+half;
@@ -304,6 +305,10 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
   }
   const north=buildCoronadoNorth(bridge.routes.coronadoOverWest,bridge.routes.coronadoOverEast,crossing.north);
   lamps.push(...bridge.outerLamps,...north.lamps);
+  // Half-open triangle ranges in the shared road array. Record ownership
+  // before appending, keeping the street over the freeway independent.
+  const palmFreewayPavement=[[0,southEnd],...north.pavement.map(([start,end])=>
+    [road.length+start,road.length+end])];
   road.push(...north.road);soil.push(...north.soil);paint.push(...north.paint);
   const southEdge=[...crossing.south.slice(0,-1).map(([z,x,y])=>point(x+8.95,y,z)),
     ...motor.map(r=>pos(r,r.left))];
@@ -312,7 +317,7 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
     {from:14624,to:14673.8,lead:38,x:z=>7073+.018*(z-14661.4)-.96*ease(14651,14626,z)},
     {from:mid-9,to:mid+9,lead:32,x:z=>7536.5+.87*(z-mid)},
   ],quad,bridge.walls);
-  return {road,soil,paint,lamps,arrowGroups,walls:bridge.walls,walks:bridge.walks,walkEnds,curbs:bridge.curbs,divider,
+  return {road,soil,paint,palmFreewayPavement,lamps,arrowGroups,walls:bridge.walls,walks:bridge.walks,walkEnds,curbs:bridge.curbs,divider,
     routes:{exit4West:guide,...bridge.routes,...north.routes}};
 }
 

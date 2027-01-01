@@ -3,6 +3,7 @@ import {coronadoPlanting} from "./coronadoPlanting.ts";
 import {gardenBrush} from "./palmGarden.ts";
 import {bridgeFixtures, bridgeEdge} from "./coronadoBridgeFixtures.ts";
 import details from "../../../avenlab-server/src/world/palmExit4Paint.json" with {type:"json"};
+import freeway from "../../../avenlab-server/src/world/palmFreewayPavement.json" with {type:"json"};
 import plan from "../../../avenlab-server/src/world/palmExit4.json" with {type:"json"};
 import {streetBlockIndex} from "../worldBuilder/roads/streetBlockStream.ts";
 import {avenueBrush} from "./palmAvenue.ts";
@@ -51,8 +52,9 @@ export function exit4Blocks() {
     const layers=g.finish();
     return [...layers,...plants.finish(layers[0]?.geometry)];
   });
-  for(const faces of [plan.road,plan.soil])for(const face of faces) {
-    const [a,b,c]=face,layer=faces===plan.road ? 2 : 5;
+  for(const faces of [plan.road,plan.soil])for(const [index,face] of faces.entries()) {
+    const [a,b,c]=face;
+    const layer=faces===plan.soil ? 5 : freeway.some(([start,end])=>index>=start && index<end) ? 7 : 2;
     add(...exit4Center(face),g=>g.tri(layer,a,b,c));
   }
   for(const [layer,a,b,c] of paint)

@@ -86,6 +86,7 @@ export function buildCoronadoNorth(westbound:Point[],eastbound:Point[],palm:Poin
     if(dash)for(const d of [-3.65,0,3.65])stripe(a,b,d);
     quad(5,a(l,-.05),b(r,-.05),b(r+3,-.41),a(l+3,-.41));
   }
+  const mainEnd=road.length;
   const northToPalm=link.map(({ring})=>ring(5.475)).reverse();
 
   // Solve both limits from the road sections. The merge shares the exact
@@ -171,10 +172,13 @@ export function buildCoronadoNorth(westbound:Point[],eastbound:Point[],palm:Poin
     last=p;
   }
 
+  const approachStart=road.length;
   const exit=buildNorthExit(freeway(start),westbound,quad,triangle,rim);
   coronadoUnderNorth.unshift(...exit.under);
   // Use actual edge vertices, including the normal-to-travel sections.
   const inside=[...link.slice(0,-1).map(p=>p.ring(-half)),
     ...stations.slice(1).reverse().map(s=>freeway(s)(-half)),...exit.inside];
-  return {road,soil,paint,inside,lamps:exit.lamps,routes:{coronadoUnderNorth,coronadoLoopNorth,outerToNorth,northToPalm,...exit.routes}};
+  // One full road quad per station interval before the off-ramp splits.
+  const pavement=[[0,mainEnd],[approachStart,approachStart+2*(exit.inside.length-1)]];
+  return {road,soil,paint,pavement,inside,lamps:exit.lamps,routes:{coronadoUnderNorth,coronadoLoopNorth,outerToNorth,northToPalm,...exit.routes}};
 }
