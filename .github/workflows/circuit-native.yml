@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'tools/circuit_native/**'
+      - 'deploy/staging-access/harbor-loop-normal.test.mjs'
       - 'avenlab-server/src/world/circuit_mixed.rs'
       - '.github/workflows/circuit-native.yml'
 permissions:
@@ -18,6 +19,10 @@ jobs:
           persist-credentials: false
           lfs: false
       - uses: dtolnay/rust-toolchain@stable
+      - name: Check the private stage package contract with synthetic inputs
+        run: |
+          python3 -B -m unittest discover -s tools/circuit_native -p test_staging_release.py
+          node --test deploy/staging-access/harbor-loop-normal.test.mjs
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: tools/circuit_native
