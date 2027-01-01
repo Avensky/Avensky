@@ -26,7 +26,7 @@ test('Palm rises across two separate lower decks under the I-5 north entrance',t
   const strips = [plan.south,plan.north,plan.low,plan.flyover,plan.lowJoin].reduce((n,r)=>n+r.length-1,0);
   const crownExtras=north.crown.length-2; // one flat strip replaced by a set of crown strips
   const deck=layers.find(l=>l.layer===7).geometry;
-  assert.equal(deck.getAttribute("position").count,6*(plan.flyover.filter(([x])=>x>=6860).length-1));
+  assert.equal(deck.getAttribute("position").count,6*(plan.flyover.filter(([x])=>x>=6860).length-1+plan.south.length+plan.north.length-2+crownExtras));
   const count=geometry.getAttribute("position").count+deck.getAttribute("position").count;
   assert.equal(count,6*(strips+crownExtras+2*(plan.stations.length-1)));
   let last=0;
@@ -50,7 +50,7 @@ test('Palm rises across two separate lower decks under the I-5 north entrance',t
   }
   assert.ok(elevations(geometry,7010,14660)[0]>11.4);
   for (const x of [7058.7,7088]) {
-    const hits=elevations(geometry,x,14659.5);
+    const hits=[...elevations(geometry,x,14659.5),...elevations(deck,x,14659.5)];
     // Both halves meet at the crown and share one elevation.
     assert.equal(new Set(hits.map(h=>h.toFixed(3))).size,2);
     assert.ok(Math.max(...hits)-.9-Math.min(...hits)>6);

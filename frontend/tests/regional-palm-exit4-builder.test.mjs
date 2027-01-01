@@ -1,3 +1,4 @@
+import palmFreewayPavement from "../../avenlab-server/src/world/palmFreewayPavement.json" with {type:"json"};
 import test from "node:test";
 import assert from "node:assert/strict";
 import {coronadoExit,exitApproach} from "../src/worldBuilder/roads/exitApproach.ts";
@@ -9,7 +10,7 @@ import plan from "../../avenlab-server/src/world/palmExit4.json" with {type:"jso
 import detail from "../../avenlab-server/src/world/palmExit4Paint.json" with {type:"json"};
 
 test("Exit 4 preserves the five arrow groups and the driver's left, through and right",()=>{
-  assert.deepEqual(buildPalmExit4(crossing,streets),{...plan,...detail});
+  assert.deepEqual(buildPalmExit4(crossing,streets),{...plan,...detail,palmFreewayPavement});
   const fan=exitApproach(coronadoExit);
   assert.deepEqual(detail.arrowGroups.map(g=>g.centers.length),[1,2,2,3,3]);
   for(const {distance,centers,movements} of detail.arrowGroups){

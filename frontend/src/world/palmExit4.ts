@@ -3,6 +3,7 @@ import {coronadoPlanting} from "./coronadoPlanting.ts";
 import {gardenBrush} from "./palmGarden.ts";
 import {bridgeFixtures, bridgeEdge} from "./coronadoBridgeFixtures.ts";
 import details from "../../../avenlab-server/src/world/palmExit4Paint.json" with {type:"json"};
+import freeway from "../../../avenlab-server/src/world/palmFreewayPavement.json" with {type:"json"};
 import plan from "../../../avenlab-server/src/world/palmExit4.json" with {type:"json"};
 import {streetBlockIndex} from "../worldBuilder/roads/streetBlockStream.ts";
 import {avenueBrush} from "./palmAvenue.ts";
@@ -13,7 +14,7 @@ import {coronadoCenter,coronadoLanes} from "../worldBuilder/roads/centerTurnLane
 import {freewayDivider} from "./freewayDivider.ts";
 
 type Brush=ReturnType<typeof avenueBrush>;
-type Part=(g:Brush,full:boolean,plants:ReturnType<typeof gardenBrush>,instances:boolean)=>void;
+type Part=(g:Brush,full:boolean,plants:ReturnType<typeof gardenBrush>,instances:boolean,pavement:Brush)=>void;
 const paint=details.paint as [number,number[],number[],number[]][];
 
 // Turn the board toward approaching drivers and keep both steel rails
@@ -46,14 +47,20 @@ function exitSign(add:(x:number,z:number,draw:Part)=>void) {
 // room must retain its original end of pavement and untouched terrain.
 export function exit4Blocks() {
   const {blocks,add}=streetBlockIndex("palm-exit4",(parts:Part[],full,instances)=>{
-    const g=avenueBrush(),plants=gardenBrush(5154,true);
-    for(const emit of parts)emit(g,full,plants,instances);
+    const g=avenueBrush(),pavement=avenueBrush(),plants=gardenBrush(5154,true);
+    for(const emit of parts)emit(g,full,plants,instances,pavement);
     const layers=g.finish();
+    // Keep drivable concrete separate from structural walls in both LODs.
+    for(const part of pavement.finish()) {
+      part.geometry.name="I-5 pavement";
+      layers.push(part);
+    }
     return [...layers,...plants.finish(layers[0]?.geometry)];
   });
-  for(const faces of [plan.road,plan.soil])for(const face of faces) {
-    const [a,b,c]=face,layer=faces===plan.road ? 2 : 5;
-    add(...exit4Center(face),g=>g.tri(layer,a,b,c));
+  for(const faces of [plan.road,plan.soil])for(const [index,face] of faces.entries()) {
+    const [a,b,c]=face;
+    const layer=faces===plan.soil ? 5 : freeway.some(([start,end])=>index>=start && index<end) ? 7 : 2;
+    add(...exit4Center(face),(g,_full,_plants,_instances,pavement)=>(layer===7?pavement:g).tri(layer,a,b,c));
   }
   for(const [layer,a,b,c] of paint)
     add(...exit4Center([a,b,c]),(g,full)=>{if(full)g.tri(layer,a,b,c);});

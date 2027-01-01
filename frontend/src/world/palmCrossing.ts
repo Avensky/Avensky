@@ -106,9 +106,9 @@ export function palmCrossing(exit4=false): Layer[] {
     if(crown) {
       for(let j=1;j<north.crown.length;j++) {
         const l=north.crown[j-1][0],r=north.crown[j][0];
-        quad(2,point(a,l),point(b,l),point(b,r),point(a,r));
+        quad(7,point(a,l),point(b,l),point(b,r),point(a,r));
       }
-    } else quad(2,point(a,-8.95),point(b,-8.95),point(b,8.95),point(a,8.95));
+    } else quad(7,point(a,-8.95),point(b,-8.95),point(b,8.95),point(a,8.95));
     for (const d of [-7.3,-3.65,0,3.65,7.3]) {
       const taper = rows===plan.north && d===7.3 &&
         ((a[0]>=14884 && b[0]<=14950) || (b[0]<=14230));
