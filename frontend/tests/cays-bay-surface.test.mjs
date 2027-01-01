@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import { caysBaySurface, trimCaysBayLayers, onCaysBay } from "../src/world/caysBaySurface.ts";
-import { bindPalmInstallation, caysBayInstallations, caysCrossingInstallations } from "../src/world/regionalSurface.ts";
+import { bindPalmInstallation, caysBayInstallations, caysCrossingInstallations, ibEighthInstallations } from "../src/world/regionalSurface.ts";
 import { caysCrossings, crossingGuides, crossingLaneAt } from "../src/worldBuilder/roads/caysCrossings.ts";
 import repair from "../../avenlab-server/src/world/caysBayRepair.json" with {type:"json"};
 
@@ -108,10 +108,14 @@ test("both client revisions require a matching native receipt and select exactly
   let bound={version:1,map_revision:"60cf963c1bfc50b45c19c9d8dadf60392f7368ac81520fa9ee47d3c4ea159f87",manifest_sha256,collision_sha256};
   const receipt={source:"regional_mixed",halted:false,exit_5a:true,manifest_sha256,collision_sha256};
   for(const version of [1,2,2,1,0,2,3]){
-    const native={...receipt,cays_bay_repair:version};
+    const native={...receipt,cays_bay_repair:version,street_ground:1,ib_ground:1,ib_eighth:1};
     bound=bindPalmInstallation(bound,{native});
     assert.equal(caysBayInstallations.has(bound),version===1||version===2);
     assert.equal(caysCrossingInstallations.has(bound),version===2);
+    assert.ok(ibEighthInstallations.has(bound));
+    const withoutEighth=bindPalmInstallation(bound,{native:{...native,ib_eighth:0}});
+    assert.ok(!ibEighthInstallations.has(withoutEighth));
+    assert.equal(caysCrossingInstallations.has(withoutEighth),version===2);
     assert.equal(bindPalmInstallation(bound,{native}),bound);
     for (const change of [{halted:true},{manifest_sha256:"0".repeat(64)},{collision_sha256:"0".repeat(64)}]){
       const invalid=bindPalmInstallation(bound,{native:{...native,...change}});

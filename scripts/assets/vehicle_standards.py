@@ -1,11 +1,15 @@
 """Shared acceptance criteria for intake, staging reports and alpha decisions."""
 
-POLICY = "vehicle-alpha-v1"
+POLICY = "vehicle-alpha-v2"
 
 # One independently reviewable result per key. An absent check is never a pass.
 CHECKS = {
     "identity": ("Source and build", "Confirm usage rights, source revision, released model and every detail tier. Identify the base, installed kits and passenger role. Retest every supported configuration."),
     "fit": ("Geometry and performance", "Check scale, axes, named sockets, grounded pivots, panel seams, normals, glass, collision, damage and repair. Compare frame time, draw calls, decoded texture memory and streaming on the same route against the project budgets."),
+    "portrait": ("Vehicle cards", "Check each build, kit and saved finish on a cold and warm garage. Require a matching rendered portrait with consistent angle, crop, ground line, scale, lighting, aspect and sharpness. No generic outlines, initials, wrong trims or stale photos in normal use. Verify narrow phones, landscape and desktop. A neutral error fallback must recover."),
+    "handoff": ("Preview continuity", "Record the card, first visible exterior and interactive detail. Use a single viewer and skip any lower stage already superseded. Retain the last valid view of this selection until its replacement can draw. Preserve framing, orbit, zoom, stance, paint, wheels, equipment and lighting. Reject flashes, duplicate shells, regressions and controls for unloaded parts."),
+    "reuse": ("Asset reuse", "Show which requests, decodes, geometry, textures and prepared parts survive each transition. Card browsing alone must not load a model or create a renderer. Coalesce duplicate work. Skip unused traffic meshes. Reuse compatible resources, isolate editable materials and release only owned resources. Record replacement bytes separately from actual incremental upgrades."),
+    "preview_cost": ("Loading and recovery", "Trace cold, warm and rapid A to B to A browsing, inspection, customization, Back and reopening. Test slow or failed requests and retry. Prevent stale completions, wasted queued work and repeated loading of resident detail. Measure bytes, decodes, peak memory, frame time, first usable view and time to interactive detail on desktop and a physical phone against the same baseline."),
     "branding": ("Original identity", "Remove or redesign real names, logos, emblems, badges and donor graphics on garage cards, thumbnails, bodywork, glass, instruments, steering, seat stitching, hubs, tires, plates, equipment and every alternate finish. Check both sides and every detail tier."),
     "surface": ("Texture quality", "Check close-ups and motion in daylight, rain and darkness. Sample the actual UV footprints. Eliminate blur, blank surfaces, stretched or transparent islands, seams, shimmer, baked highlights and wrong color space. Inspect fenders, trim, mirrors, cabin and moving panels."),
     "exchange": ("Shared texture system", "Use fleet material roles with consistent UV scale, sampling, transparency, color space, channel packing, normal direction, texel density and mip levels. Swap each applicable finish or texture set onto a second compatible host and back. Verify masks, trim, glass and lighting stay isolated. No per-car copies of shared maps."),
@@ -33,7 +37,7 @@ CHECKS = {
     "remote": ("Uncrewed vehicle", "Verify remote controls, camera, body and rotor clearance, status and navigation lights, identification, loss of control and landing. No occupant sockets on an uncrewed craft."),
 }
 
-COMMON = ("identity", "fit", "branding", "surface", "exchange", "optics", "visibility",
+COMMON = ("identity", "portrait", "handoff", "reuse", "preview_cost", "fit", "branding", "surface", "exchange", "optics", "visibility",
           "variants", "restore", "operation")
 OCCUPIED = ("seats", "riders")
 ROAD = ("road_lights", "plates", "tires", "rims")

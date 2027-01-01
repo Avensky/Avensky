@@ -5,7 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { MathUtils, type Group } from "three";
 import { assetAvailable } from "../../assets/runtimeAssets";
 import { vehicleAssetDefinition } from "../../vehicles/assetCatalog";
-import { fleetArt, retainFleetArt, subscribeFleetArt } from "../../vehicles/fleetAssets";
+import { cachedGarageExterior, retainFleetArt, subscribeFleetArt } from "../../vehicles/fleetAssets";
 import { FACTORY_APPEARANCE, useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { useCommittedResource } from "../characters/useCommittedResource";
 import { prepareGarageFleetVehicle } from "./prepareGarageFleetVehicle";
@@ -20,16 +20,13 @@ import type { VehiclePreviewModel } from "./VehiclePreviewModel";
 
 type PreviewProps = Pick<ComponentProps<typeof VehiclePreviewModel>,
   "children" | "platform" | "model" | "driver" | "onSettled" | "onDriverFit" | "allowDriver" | "summon" | "reducedMotion" | "active">;
-type FleetArt = NonNullable<ReturnType<typeof fleetArt>>;
+type FleetArt = NonNullable<ReturnType<typeof cachedGarageExterior>>;
 
 /** Browse with a coherent cached exterior, then promote only this visible car
  * to its near LOD. The tiny traffic seeds are not showroom-quality surfaces. */
 export function FleetVehiclePreview(props: PreviewProps) {
   const { model, active = true } = props;
-  const snapshot = useCallback(() => {
-    const art = fleetArt(model, "near");
-    return art?.tier === "medium" || art?.tier === "near" ? art : undefined;
-  }, [model]);
+  const snapshot = useCallback(() => cachedGarageExterior(model), [model]);
   const art = useSyncExternalStore(subscribeFleetArt, snapshot, snapshot);
   useEffect(() => {
     const path = vehicleAssetDefinition(model).lods.near;

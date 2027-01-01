@@ -12,7 +12,8 @@ fn sites() -> [(&'static str, &'static str, [f32; 4]); 11] {
         ("palm-north-straight", "I-5 N · Return to freeway", palm::north_grid(false)),
         ("palm-underpass", "I-5 N · Under Palm", [7101.425, 3.2539, 14726., std::f32::consts::PI + 0.17]),
         ("palm-west", "Palm Avenue · Looking west", [7220., 8.56, 14652., -std::f32::consts::FRAC_PI_2]),
-        ("saturn-south", "Saturn Blvd · South to Donax", [6514.3725, 2.5026, 14774.6818, 0.35228]),
+        // Pinned to the southbound wheel guide before the sharper Donax bend.
+        ("saturn-south", "Saturn Blvd · South to Donax", [6502.5074, 1.6329, 14738.7401, 0.3083]),
         ("palm-flyover", "Palm Avenue · I-5 N flyover", [6740., 6.45, 14673.15, 1.60141]),
         ("palm-merge", "I-5 N · Merge to Main Street", palm::merge_grid()),
     ]
@@ -204,7 +205,7 @@ mod tests {
     fn palm_underpass_and_merge_pins_hit_the_regraded_northbound_pavement() {
         let (mut w, mut live) = crate::world::regional_mixed_room::tests::palm_fixture();
         w.spawn_vehicle_for_player("a".into(), [0.; 3], "brz", "red").unwrap();
-        for id in ["palm-underpass", "palm-merge"] {
+        for id in ["palm-underpass", "palm-merge", "saturn-south"] {
             let (_, _, grid) = sites().into_iter().find(|s| s.0 == id).unwrap();
             let pose = live.load_destination(&mut w, "a", grid).unwrap();
             let (drop, _) = drop_pose(&w, "a", pose);

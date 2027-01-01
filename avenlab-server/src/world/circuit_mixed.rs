@@ -458,6 +458,8 @@ impl Catalog {
                 && !inside(7238., 7580., 14410., 14790.) // East Palm to the station
                 && !inside(4150., 6530., 14520., 14765.)
                 && !inside(2600., 4270., 13300., 14700.) // Rainbow, beach and bay paths
+                && !inside(4289., 4377., 14992., 15015.) // Elm approaches and circle
+                && !inside(4329., 4347., 15010., 15464.) // 8th to IB Blvd
                 && !inside(4480., 6680., 14200., 15530.)
                 && !CORONADO_BOUNDS.into_iter().any(|([w,e,n,s],_)| inside(w,e,n,s))
                 && !inside(2100., 2230., 9280., 9490.) // Coronado Bay Road northbound repair
