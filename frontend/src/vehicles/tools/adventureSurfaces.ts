@@ -7,7 +7,7 @@ import {
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { fitTimecarDetail } from "./timecarDetails.ts";
-import { repairTimecarBodyPanels } from "./timecarBodyPanels.ts";
+import { dressTimecarHeadlampCorners, repairTimecarBodyPanels } from "./timecarBodyPanels.ts";
 import { sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
 
 const equipped = "review-wrangler-unlimited-rubicon-2013";
@@ -79,14 +79,17 @@ function snorkel() {
 // and triangle order for the gullwing hinge, part masks and collision fits.
 function panelGeometry(source: BufferGeometry, steel: boolean) {
   const copy = source.clone();
-  if (!steel || !repairTimecarBodyPanels(copy)) copy.computeVertexNormals();
   if (steel) {
+    if (!repairTimecarBodyPanels(copy)) copy.computeVertexNormals();
     // This particular bare-metal draw has no UVs. Run the brushed grain
     // lengthwise on the hood, roof and doors with continuous local mapping.
     const p = copy.attributes.position;
     const uv = new BufferAttribute(new Float32Array(p.count * 2), 2);
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i) * .34, (p.getY(i) + p.getX(i)) * 8);
     copy.setAttribute("uv", uv);
+  } else {
+    copy.computeVertexNormals();
+    dressTimecarHeadlampCorners(copy);
   }
   return copy;
 }
