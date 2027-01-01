@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial, Texture, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Texture, Vector3 } from "three";
 import { createServer } from "vite";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
@@ -33,7 +33,7 @@ test("Timecar net removal rejects lookalikes and leaves a second car's material 
   assert.equal(mesh.material.map, other.material.map);
 });
 
-test("Timecar keeps its intake, conduits and console visible through steering and gullwing splits", async t => {
+async function loadTimecar(t) {
   const bytes = await readFile(new URL("../public" + vehicleModelUrl("timecar"), import.meta.url)).catch(error => {
     if (error.code !== "ENOENT") throw error;
   });
@@ -41,15 +41,68 @@ test("Timecar keeps its intake, conduits and console visible through steering an
     if (process.env.REQUIRE_GARAGE_GLB === "1") assert.fail("Missing Timecar model");
     return t.skip("Install the Timecar GLB");
   }
-  const { scene } = await loadVehicleGeometry(bytes);
+  return (await loadVehicleGeometry(bytes)).scene;
+}
+
+test("Timecar renders one exhaust shell with three folded baffles on either side through a full turn", async t => {
+  const scene = await loadTimecar(t);
+  if (!scene) return;
+  const shell = scene.getObjectByName("Mesh046_4").clone(false);
+  const overlay = scene.getObjectByName("Mesh046_25").clone(false);
+  const original = shell.material, extra = overlay.material;
+  const rig = new Group().add(shell, overlay);
+  assert.equal(fitAdventureSurfaces("mini", rig), undefined);
+  overlay.removeFromParent();
+  assert.equal(fitAdventureSurfaces("timecar", rig), undefined);
+  rig.add(overlay);
+  const release = fitAdventureSurfaces("timecar", rig);
+  assert.equal(overlay.material.visible, false);
+  assert.equal(extra.visible, true);
+  assert.ok(original.map && original.normalMap);
+  assert.equal(shell.material.map, null);
+  assert.equal(shell.material.normalMap, null);
+  assert.ok(shell.material.flatShading && shell.material.depthWrite && !shell.material.polygonOffset);
+  assert.equal(shell.geometry, scene.getObjectByName(shell.name).geometry);
+  const cores = shell.getObjectByName("timecar-exhaust-cores");
+  assert.ok(cores?.material.visible);
+  const visible = rig.children.filter(part => part.material.visible);
+  assert.deepEqual(visible, [shell]);
+  for (let step = 0; step < 12; step++) {
+    rig.rotation.y = step * Math.PI / 6;
+    rig.updateMatrixWorld(true);
+    for (const side of [-1, 1]) {
+      const rear = rig.localToWorld(new Vector3(.269 * side, .3, -3));
+      const forward = new Vector3(0, 0, 1).transformDirection(rig.matrixWorld);
+      const backing = new Raycaster(rear, forward).intersectObject(shell);
+      assert.equal(backing[0].object.name, cores.name);
+      assert.ok(Math.abs(backing[0].distance - 1.09) < .001);
+      const from = rig.localToWorld(new Vector3(.269 * side, 1, -2.15));
+      const hits = new Raycaster(from, new Vector3(0, -1, 0)).intersectObjects(visible, false);
+      // Each folded vane has two surfaces roughly four millimetres apart.
+      assert.equal(hits.length, 6);
+      for (const [row, y] of [.455, .349, .238].entries()) {
+        assert.ok(Math.abs(hits[row*2].point.y - y) < .004);
+        assert.ok(Math.abs(hits[row*2+1].point.y - y) < .004);
+      }
+    }
+  }
+  release();
+  assert.equal(cores.parent, null);
+  assert.equal(shell.material, original);
+  assert.equal(overlay.material, extra);
+});
+
+test("Timecar keeps its intake, conduits and console visible through steering and gullwing splits", async t => {
+  const scene = await loadTimecar(t);
+  if (!scene) return;
   const visual = prepareVehicleVisual(scene, "timecar");
   t.after(() => visual.dispose());
   const slot = id => visual.root.getObjectByName("Mesh046_" + id);
-  const overlays = [7, 8, 26, 27];
-  for (const id of [3, 4, 5, 6, 14, 15, 16, 20, 25, ...overlays]) {
+  const overlays = [7, 8, 25, 26, 27];
+  for (const id of [3, 4, 5, 6, 14, 15, 16, 20, ...overlays]) {
     const donor = scene.getObjectByName(slot(id).name);
     assert.equal(slot(id).geometry, donor.geometry);
-    assert.equal(slot(id).material.map, donor.material.map);
+    assert.equal(slot(id).material.map, id === 4 ? null : donor.material.map);
     assert.equal(slot(id).material.visible, !overlays.includes(id));
     assert.equal(donor.material.visible, true);
   }
@@ -58,34 +111,69 @@ test("Timecar keeps its intake, conduits and console visible through steering an
   assert.equal(readouts.material.map, slot(26).material.map);
   assert.ok(readouts.material.visible && !readouts.material.toneMapped);
   assert.ok(slot(6).material.alphaTest > 0);
-  assert.ok(slot(25).material.polygonOffset && slot(25).material.polygonOffsetUnits < 0);
   assert.ok(slot(15).material.roughness > slot(3).material.roughness);
   const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
   t.after(() => server.close());
   const load = name => server.ssrLoadModule("/src/game/preview/" + name + ".ts");
   const { splitGarageSteering } = await load("splitGarageSteering");
-  const { splitTimecarDriverDoor } = await load("timecarDriverDoor");
+  const { splitTimecarDoors } = await load("timecarDriverDoor");
   const { advanceVehiclePartRig } = await load("vehiclePartRig");
+  const originals = new Map();
+  visual.root.traverse(mesh => { if (mesh.isMesh) originals.set(mesh, mesh.geometry); });
   const releaseSteering = splitGarageSteering(visual.root, "timecar");
-  const door = splitTimecarDriverDoor(visual.root);
-  const { hinge } = door;
+  const doors = splitTimecarDoors(visual.root);
+  const { hinges } = doors;
+  assert.deepEqual(hinges.map(h => h.part), ["door-left", "door-right"]);
+  const { panelSurface } = await server.ssrLoadModule("/src/vehicles/cosmetics/panelFinish.ts");
+  assert.equal(panelSurface(slot(18), "timecar"), "hood");
   const steering = visual.root.getObjectByName("garage-steering-wheel");
   const visible = group => group.children.filter(c => c.isMesh && c.material.visible);
   assert.deepEqual(visible(steering).map(m => m.material.name), [slot(15).material.name]);
-  assert.equal(visible(hinge.pivot).length, 9);
-  for (const part of [steering, hinge.pivot]) {
+  assert.deepEqual(hinges.map(h => visible(h.pivot).length), [9, 8]);
+  for (const part of [steering, ...hinges.map(h => h.pivot)]) {
     for (const mesh of part.children.filter(c => c.isMesh)) {
       assert.equal(mesh.material.visible, !mesh.material.name.startsWith("map2:"));
     }
   }
-  const closed = hinge.handle.getWorldPosition(new Vector3());
-  advanceVehiclePartRig([hinge], { "door-left": true }, 2);
-  assert.ok(hinge.handle.getWorldPosition(new Vector3()).y > closed.y + .9);
-  advanceVehiclePartRig([hinge], { "door-left": false }, 2);
-  assert.ok(hinge.handle.getWorldPosition(new Vector3()).distanceTo(closed) < 1e-6);
-  door.dispose();
-  releaseSteering();
-  for (const id of [14, 15, 16, 20, 26, 27]) {
-    assert.equal(slot(id).geometry, scene.getObjectByName(slot(id).name).geometry);
+  const probes = hinges.map(({ pivot, handle, axis }, i) => {
+    assert.equal(axis, "z");
+    const side = i === 0 ? 1 : -1;
+    assert.ok(pivot.position.y > .47 && Math.abs(pivot.position.x - side * .145) < .003);
+    const skin = visible(pivot).find(m => m.material.name === slot(18).material.name);
+    const window = visible(pivot).find(m => m.material.name.includes("1985Window_"));
+    assert.ok(window.geometry.index.count > 0);
+    // Track the actual roof seam, not just the origin of the rotating group.
+    const positions = skin.geometry.attributes.position;
+    const vertices = Array.from({ length: positions.count }, (_, n) =>
+      skin.localToWorld(new Vector3().fromBufferAttribute(positions, n)));
+    const radius = v => Math.hypot(v.x - pivot.position.x, v.y - pivot.position.y);
+    const seam = vertices.reduce((a, b) => radius(a) < radius(b) ? a : b);
+    assert.ok(radius(seam) < .004);
+    const localSeam = skin.worldToLocal(seam.clone());
+    const sill = vertices.reduce((a, b) => a.y < b.y ? a : b);
+    const localSill = skin.worldToLocal(sill.clone());
+    const closed = handle.getWorldPosition(new Vector3());
+    return open => {
+      const now = handle.getWorldPosition(new Vector3());
+      assert.ok(skin.localToWorld(localSeam.clone()).distanceTo(seam) < .005);
+      assert.ok(Math.abs(now.z - closed.z) < 1e-6);
+      const edge = skin.localToWorld(localSill.clone());
+      if (open) {
+        assert.ok(now.y > closed.y + 1);
+        assert.ok(edge.y > sill.y + 1 && side * (edge.x - sill.x) > .15);
+        assert.ok(Math.abs(pivot.rotation.z * side - Math.PI * .39) < 1e-6);
+      } else {
+        assert.ok(now.distanceTo(closed) < 1e-6);
+        assert.ok(edge.distanceTo(sill) < 1e-6);
+      }
+    };
+  });
+  for (const [left, right] of [[true, false], [false, true], [true, true], [false, false]]) {
+    advanceVehiclePartRig(hinges, { "door-left": left, "door-right": right }, 2);
+    probes[0](left);
+    probes[1](right);
   }
+  doors.dispose();
+  releaseSteering();
+  for (const [mesh, geometry] of originals) assert.ok(mesh.geometry === geometry, mesh.name);
 });

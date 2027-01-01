@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Group, ShaderLib } from "three";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
+import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
 import { editWheels, initialWheels } from "../src/game/heroes/wheelStudio.ts";
 import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
 import { applyGarageRims } from "../src/vehicles/cosmetics/garageRims.ts";
@@ -28,6 +29,7 @@ test("Timecar retains its tread relief and restores each spinning wheel after a 
   const assembly = new Group().add(body, ...carriers);
   const release = fitAdventureSurfaces("timecar", body, carriers);
   const stock = new Map();
+  const releaseLights = prepareGaragePointLights(assembly, "vehicle");
   for (const { spinner } of rigs) {
     const wheel = spinner.getObjectByProperty("isMesh", true);
     const donor = scene.getObjectByName(wheel.name);
@@ -41,8 +43,16 @@ test("Timecar retains its tread relief and restores each spinning wheel after a 
     wheel.material.onBeforeCompile(shader);
     assert.equal(shader.vertexShader.match(/timeWheelPoint = position/g)?.length, 1);
     assert.equal(shader.fragmentShader.match(/#include <normal_fragment_maps>/g)?.length, 1);
+    // With the shop environment loaded, the wheel and the reflection
+    // strip share a single fragment main(). Both axles must link.
+    assert.match(shader.fragmentShader, /defined\( USE_ENVMAP \)/);
+    assert.match(shader.fragmentShader, /vehicleNormal/);
+    const names = [...shader.fragmentShader.matchAll(/\b(?:float|vec[234])\s+(\w+)\s*=/g)].map(m => m[1]);
+    const collisions = names.filter((name,i) => names.indexOf(name) !== i);
+    assert.deepEqual(collisions, [], wheel.name + " has conflicting shader locals");
     stock.set(wheel, wheel.material);
   }
+  releaseLights();
   const setup = editWheels(initialWheels("timecar"), "front", {face: "#b95626", tread: "sport"});
   const undo = applyGarageRims(assembly, "timecar", "factory", "factory", body, setup);
   for (const rig of rigs) {

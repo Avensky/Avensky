@@ -50,7 +50,7 @@ import { GARAGE_STATIONS, garageStationCamera } from "./garageStations";
 import { usePreviewPaint } from "./usePreviewPaint";
 import { splitAe86DriverDoor } from "./ae86DriverDoor";
 import { splitGarageSteering } from "./splitGarageSteering";
-import { splitTimecarDriverDoor } from "./timecarDriverDoor";
+import { splitTimecarDoors } from "./timecarDriverDoor";
 import { garageCamera, useGarageDrive } from "./garageDriveStore";
 import { useCharacterPreviewStore } from "../characters/characterPreviewStore";
 import { prepareGarageDashboard } from "./garageDashboard";
@@ -160,7 +160,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       const brzCabin = brzHardware ? prepareBrzCabin(visual.root) : undefined;
       const releaseDoor = model === "ae86" ? splitAe86DriverDoor(visual.root) : undefined;
       const releaseSteering = splitGarageSteering(visual.root, model);
-      const gullwing = model === "timecar" ? splitTimecarDriverDoor(visual.root) : undefined;
+      const gullwing = model === "timecar" ? splitTimecarDoors(visual.root) : undefined;
       prepareGarageVehiclePaint(visual.root, model);
       const dashboard = prepareGarageDashboard(visual.root, GARAGE_STATIONS[model]);
       const headlightGlass = prepareGarageHeadlightGlass(visual.root, garageMounts(model, "headlights"));
@@ -210,7 +210,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
         hood.handle.position.copy(hood.pivot.worldToLocal(bonnetSkin.localToWorld(new Vector3(.229, .659, -1.985))));
       }
     }
-    if (!showroomPath && prepared.gullwing) parts.push(prepared.gullwing.hinge);
+    if (!showroomPath && prepared.gullwing) parts.push(...prepared.gullwing.hinges);
     return { parts, dispose() { for (const hinge of parts) hinge.releaseLever?.dispose(); } };
   }, [prepared, model, showroomPath]);
   const rig = useCommittedResource(createPartRig);

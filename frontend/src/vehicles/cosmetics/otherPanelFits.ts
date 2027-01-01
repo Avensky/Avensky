@@ -61,7 +61,7 @@ export const otherPanelFits: Record<string, FleetPanelFit> = {
     surfaces: [
       {
         mesh: "Mesh046_18", material: "Time:BTTF_TimeMachine1_1985Paint_Material1",
-        vertices: 2019, indices: 8775, doorSplitIndices: 6534, coords: "position", hood: [[1651, 1701]],
+        vertices: 2019, indices: 8775, doorSplitIndices: 4266, coords: "position", hood: [[1651, 1701]],
       },
       {
         // The exposed upper lip shares vertices with the tail lamp surround.
