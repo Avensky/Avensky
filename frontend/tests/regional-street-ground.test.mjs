@@ -276,6 +276,12 @@ test("IB fill stays clear of water and beneath Old Palm and the 7th Street fork"
       if (j) assert.ok(Math.abs(h - p.rows[j-1][i]) <= 105);
     }
   }
+  for (const [x,z] of [[6785,15096], [6794,15014], [6822,14887], [6870,14936]]) {
+    assert.ok(Number.isFinite(height(x,z)), "dry street junction lost support");
+  }
+  for (const [x,z] of [[6836,14880], [6895,14928], [6980,15068], [7005,15067]]) {
+    assert.equal(height(x,z), undefined, "ground crosses channel toward Green Street");
+  }
   let checked = 0;
   for (const tri of [...rainbow.street, ...rainbow.deck]) {
     for (let k = 0; k < 3; k++) {

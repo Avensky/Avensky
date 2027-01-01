@@ -31,9 +31,14 @@ BOXES = [
     (4006, 14525, 4216, 14605),  # 7th and the Strand fork
     (4216, 14735, 4486, 15475),  # missing ground behind Palm to 9th
     (3156, 15465, 4216, 15475),  # southern shoulder east of the marsh
-    (6636, 14745, 6766, 15405),  # east of Saturn, short of wetland
+    (6636, 14745, 6766, 15405),  # east of Saturn
+    # Follow the dry side of the diagonal channel by Cerrissa. Never
+    # bridge the channel to Green St with a rectangular heightfield.
+    *[(6766, z, 6826 + z - 14875, z + 10) for z in range(14865, 14955, 10)],
+    (6766, 14955, 6906, 14975),
+    (6766, 14975, 6916, 15185),  # Elm, Raedel and Barsanti
 ]
-W, N, E, S = 2896, 14525, 6766, 15475
+W, N, E, S = 2896, 14525, 6916, 15475
 X, Z = np.meshgrid(np.arange(W, E+1, STEP), np.arange(N, S+1, STEP))
 MASK = np.zeros(X.shape, dtype=bool)
 for west, north, east, south in BOXES:

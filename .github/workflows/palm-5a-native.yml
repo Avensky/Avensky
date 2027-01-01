@@ -12,6 +12,7 @@ on:
       - 'avenlab-server/src/world/regional_mixed_room/logan_crossing.rs'
       - 'avenlab-server/src/world/regional_mixed_room/street_ground.rs'
       - 'avenlab-server/src/world/streetGround.json'
+      - 'avenlab-server/src/world/ibGround.json'
       - 'avenlab-server/src/world/regional_mixed_room/crossing/tests.rs'
       - 'avenlab-server/src/world/regional_mixed_room/crossing/west.rs'
       - 'avenlab-server/src/world/regional_mixed_room/palm.rs'

@@ -1059,7 +1059,7 @@ The additional `native.ib_ground = 1` capability is issued on the same verified
 room only after installing the extra ground. Older servers keep their original
 rendering. Dirt is never proof of pavement for admission, route planning or
 a jump. Water, wetland margins and the I-5 grade separations stay outside the
-five dry infill areas. These bounds cover gaps within the Palm / Coronado
+dry infill areas. These bounds cover gaps within the Palm / Coronado
 Avenue / Seacoast study area. They do not represent all land west of I-5.
 
 Rebuild from the [USGS San Diego County D24 DEM](https://www.fisheries.noaa.gov/inport/item/80431)
@@ -1081,6 +1081,8 @@ The generator verifies both input hashes. Omit `--check` to regenerate.
 The ground reference is NAVD88 minus 0.765 m for local mean sea level at
 [NOAA station 9410120](https://tidesandcurrents.noaa.gov/datums.html?id=9410120).
 The game fits this estimate to installed pavement and old terrain at seams.
+
+The fill stops on the Cerrissa side of the channel near Green Street.
 A 5 m lattice retains four quads in each 10 m native page, with a common
 southwest–northeast diagonal. More detail is retained along road traces
 than in block interiors. A 20 m Gaussian filter suppresses lot-scale bumps
@@ -1090,7 +1092,8 @@ exactly. That encoding precision does not imply survey accuracy.
 
 For a staging drive check the receipt and use the existing Free Drive room.
 Cross the old western boundary at X 4485.635, Z 15020, the former southern
-edge at X 4370, Z 14735.387 and the coast blocks at X 2940–2990, Z 15020.
+edge at X 4370, Z 14735.387 and the coast blocks at X 2940–2990, Z 15020. Also drive east along Elm
+at Z 15014 from X 6740 to 6800 through the Raedel extension.
 Verify the four wheel contacts and the braking sweep in both directions.
 Do not report a live drive from generated terrain, render tests or a CI
 fixture alone.

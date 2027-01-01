@@ -201,6 +201,8 @@ fn regional_ib_ground_keeps_braking_pages_and_brz_wheel_contact() {
         (4460., 15020., 1., 0., 50),
         (2940., 15020., 1., 0., 50),
         (4370., 14705., 0., 1., 75),
+        // Elm Avenue, passing from the Saturn patch into Raedel Drive.
+        (6740., 15014., 1., 0., 60),
     ] {
         let mut previous = [None; 4];
         for i in 0..=metres {
