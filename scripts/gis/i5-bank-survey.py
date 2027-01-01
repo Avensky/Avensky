@@ -15,6 +15,7 @@ def main(cache, fetch):
     pins = {f"USGS_OPR_CA_SanDiegoCo_D24_11SMS{k}.tif":v for k,v in grade["TILES"].items()}
     plan = json.loads((ROOT / "avenlab-server/src/world/palmExit4.json").read_text())
     rows = json.loads((ROAD / "i5BendBank.json").read_text())
+    rows.extend(json.loads((ROAD / "i5ExitBank.json").read_text()))
     queries = [(x+nx*d,z+nz*d) for x,y,z,nx,nz,*_ in rows for d in (3,7,11)]
     divider = plan["divider"]
     for i,(z,x,y,w) in enumerate(divider):

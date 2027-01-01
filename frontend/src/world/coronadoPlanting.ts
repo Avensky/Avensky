@@ -1,4 +1,4 @@
-import {bankRows} from "../worldBuilder/roads/i5BendBank.ts";
+import {bankRows,exitBankRows} from "../worldBuilder/roads/i5BendBank.ts";
 import bend from "../worldBuilder/roads/i5BendBank.json" with {type:"json"};
 import {gardenSequence} from "./palmGarden.ts";
 import {exit4PlantHeight} from "./palmExit4Surface.ts";
@@ -77,6 +77,19 @@ export function coronadoPlanting() {
     const t=.18+.46*random();
     const x=near[0]+(middle[0]-near[0])*t,z=near[2]+(middle[2]-near[2])*t;
     plant(x,z,i%4===0?"bush":"flower",.77+random()*.48);
+  }
+  // The freeway exit diverges here. Keep trees beyond the ramp toe
+  // and leave clear stretches between groups for approaching drivers.
+  const west=exitBankRows();
+  for(const i of [6,9,15,21,27,34,38]){
+    const [, ,a,b]=west[i];
+    plant((a[0]+b[0])/2,a[2],"tree",5.4+random()*1.4);
+  }
+  for(let i=5;i<west.length-5;i++){
+    if(i%8===2 || i%8===3)continue;
+    const [,a,b]=west[i];
+    plant(a[0]+(b[0]-a[0])*(.24+.38*random()),a[2],
+      i%3===0?"bush":"flower",.82+random()*.42);
   }
   return sites;
 }
