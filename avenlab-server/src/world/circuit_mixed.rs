@@ -720,6 +720,12 @@ impl MixedRing {
         let road_overview = catalog.road_overview();
         Self { catalog, road_overview, live:Map::new(), epoch:0, room_limit:MAX_KEYS }
     }
+    // The offline island audit distinguishes an unsurveyed footprint from a
+    // failed page installation. The latter must still fail the check.
+    #[cfg(test)]
+    pub(super) fn has_reviewed_tile(&self, key: Key) -> bool {
+        self.catalog.kind(key).is_some()
+    }
     pub(crate) fn enable_free_drive(&mut self) {
         self.room_limit = FREE_DRIVE_KEYS;
     }

@@ -29,8 +29,8 @@ export function verifiedIslandRows(log) {
   const results=[];
   for (const line of log.split(/\r?\n/)) {
     if (!line.startsWith("Island approach ")) continue;
-    const row=/^Island approach (toBridge|fromBridge) ([a-z0-9-]+) road=([0-5]) ground=([0-5]) unmatched=([0-5])$/.exec(line);
-    if (!row || !expected.delete(row[1]+" "+row[2]) || +row[3]+ +row[4]+ +row[5]!==5)
+    const row=/^Island approach (toBridge|fromBridge) ([a-z0-9-]+) road=([0-5]) ground=([0-5]) unmatched=([0-5]) unavailable=([0-5])$/.exec(line);
+    if (!row || !expected.delete(row[1]+" "+row[2]) || row.slice(3).reduce((sum,count)=>sum+Number(count),0)!==5)
       throw Error("Invalid island approach result");
     results.push(line);
   }

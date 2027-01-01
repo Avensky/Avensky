@@ -79,10 +79,15 @@ test("native review uses five bounded approach stations and accepts only a compl
       assert.ok(Math.hypot(target[0]-route.stops[i].point[0],target[2]-route.stops[i].point[1])<.0001);
     }
   }
-  const lines=rows.map(r=>"Island approach "+r.direction+" "+r.id+" road=3 ground=2 unmatched=0");
-  assert.deepEqual(verifiedIslandRows("other output\n"+lines.join("\n")),lines);
-  for (const invalid of [lines.slice(1),[...lines,lines[0]],lines.map((s,i)=>i?s:s+" raw"),
-    lines.map((s,i)=>i?s:s.replace(/road=3/,"road=2"))]) {
+  const counts=["road=3 ground=2 unmatched=0 unavailable=0",
+    "road=1 ground=1 unmatched=1 unavailable=2", "road=0 ground=0 unmatched=0 unavailable=5"];
+  const lines=rows.map((row,i)=>`Island approach ${row.direction} ${row.id} ${counts[i%counts.length]}`);
+  assert.deepEqual(verifiedIslandRows("other output\n"+lines.join("\r\n")+"\nraw fixture text"),lines);
+  const first=lines[0], rest=lines.slice(1);
+  for (const invalid of [rest,[...lines,first],[first+" raw",...rest],
+    [first.replace("orange-del-sol","unlisted-stop"),...rest],
+    [first.replace(" unavailable=0",""),...rest], [first.replace("road=3","road=2"),...rest],
+    [first.replace("unavailable=0","unavailable=6"),...rest]]) {
     assert.throws(()=>verifiedIslandRows(invalid.join("\n")),/island approach result/);
   }
 });
