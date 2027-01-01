@@ -133,7 +133,9 @@ export function fitTimecarAmber(material: MeshStandardMaterial) {
 // Signal power comes from the existing per-instance channels. Preserve the
 // dark gasket, stepped reflector and ribbing at full brightness as well.
 export const timecarEmission = mouldings + `
-  vec4 tcLight(vec2 p, float role, vec4 lit) {
+  // Start with the vertex color and refine it in place. A single exit
+  // avoids an uninitialized return temporary on the D3D shader path.
+  void tcLight(vec2 p, float role, inout vec4 lit) {
     if (role==1.) {
       vec2 q=tcHead(p);
       vec2 uv=abs(q)/vec2(.078,.048);
@@ -141,12 +143,10 @@ export const timecarEmission = mouldings + `
       float hot=1.-smoothstep(.03,.92,length(q/vec2(.066,.041)));
       float ribs=tcGlass(q);
       vec3 beam=mix(vec3(1.,.66,.32),vec3(1.,.985,.91),hot);
-      return vec4(beam*(.92+.08*hot+.24*ribs),lens*min(1.,.54+.58*hot+.50*ribs));
-    }
-    if (role==4. || role==11. || role==6. || role==7.) {
+      lit=vec4(beam*(.92+.08*hot+.24*ribs),lens*min(1.,.54+.58*hot+.50*ribs));
+    } else if (p.x<=.72 && (role==4. || role==11. || role==6. || role==7.)) {
       // Front indicators are below the sealed beams. Keep the separate
       // amber side markers on their original signal and surface.
-      if (p.x>.72) return lit;
       vec2 q=p.y<0. ? p-vec2(.495,-.202) : tcCell(p);
       float flare=1.-smoothstep(.001,.028,length(q));
       float prism=tcPrisms(q);
@@ -158,6 +158,5 @@ export const timecarEmission = mouldings + `
       lit.a*=rim*clamp(.77+.30*flare+.50*prism,.38,1.);
       lit.rgb*=.95+.12*prism;
     }
-    return lit;
   }
 `;
