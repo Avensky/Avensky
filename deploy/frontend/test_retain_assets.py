@@ -16,6 +16,9 @@ OLD = "b" * 40
 ENTRY = "assets/index-12345678.js"
 DRIVE = "assets/driveIntoOpenWorld-Dmj2ng2l.js"
 SHARED = "assets/shared-A1b2C3d4.js"
+SOCIAL = "assets/SocialPanel-BymXoYCJ.js"
+FLEET = "assets/FleetVehiclePreview-BbzSkQWT.js"
+STYLE = "assets/SocialPanel-Cjy9SYJe.css"
 
 
 def archive(path, commit=OLD, files=None, manifest=None, extra=None, symlink=None):
@@ -46,6 +49,129 @@ def current(root):
 
 
 class RetainedChunksTest(unittest.TestCase):
+    def test_menu_imports_survive_a_tight_swap_on_cold_and_warm_plans(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            app = "assets/index-OlderApp.js"
+            resident = "assets/resident-OlderApp.js"
+            image = "assets/portrait-OlderApp.webp"
+            files = {
+                app: b'import "./resident-OlderApp.js";' + b" " * 4096,
+                resident: b'export const ready = true;',
+                SOCIAL: b'import "./shared-A1b2C3d4.js"; throw Error("never execute archived modules");',
+                FLEET: b'export * from "/assets/shared-A1b2C3d4.js";',
+                SHARED: b'import "./resident-OlderApp.js"; import "./SocialPanel-BymXoYCJ.js";',
+                STYLE: b'.portrait{background:url(./portrait-OlderApp.webp)}',
+                image: b"old portrait",
+                DRIVE: b"unrelated" * 1000,
+            }
+            html = b'<script crossorigin src="/assets/index-OlderApp.js" type="module"></script>'
+            old = archive(root / "past.tar.gz", files=files, extra={"web/index.html": html})
+            source = chunks.PublishedArchive(lambda: old, root / "cache.json")
+            for case in ("cold", "warm"):
+                web, manifest = current(root / case)
+                (web / "radio.mp3").write_bytes(b"x" * 18000)
+                expected = {SOCIAL, FLEET, SHARED, STYLE, image}
+                base, _ = chunks.current_archive_usage(web, [])
+                limit = base + len(chunks.inventory_bytes(manifest, [], [OLD])) + sum(len(files[n]) for n in expected)
+                with patch.object(chunks, "MAX_ARCHIVE_BYTES", limit):
+                    self.assertEqual(chunks.retain(web, manifest, [(OLD, source)]), [])
+                saved = json.loads((web / chunks.MANIFEST).read_bytes())
+                self.assertEqual(saved["retained_menus"], [OLD])
+                self.assertEqual(saved["retained_releases"], [])
+                self.assertEqual(saved["assets"], manifest["assets"])
+                self.assertEqual(chunks.current_archive_usage(web, [])[0], limit)
+                for name in expected:
+                    self.assertEqual((web / name).read_bytes(), files[name])
+                for name in (DRIVE, app, resident):
+                    self.assertFalse((web / name).exists())
+                self.assertEqual((web / "index.html").read_bytes(), b"new page")
+
+    def test_menu_imports_must_be_complete_originals_and_fit_as_a_group(self):
+        for case in ("bytes", "entries", "unlisted", "malformed"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                web, manifest = current(root)
+                (web / "radio.mp3").write_bytes(b"x" * 8192)
+                files = {SOCIAL: b'import "./shared-A1b2C3d4.js";', SHARED: b"export const value = 1;",
+                         FLEET: b"export default 2;", DRIVE: b"x" * 4096}
+                if case == "malformed":
+                    files[SOCIAL] = b"not valid source code"
+                original = {name: chunks.record(data) for name, data in files.items()
+                            if case != "unlisted" or name != SHARED}
+                old = archive(root / "past.tar.gz", files=files,
+                    manifest={"schema": 1, "commit": OLD, "assets": original})
+                base, _ = chunks.current_archive_usage(web, [])
+                limit = base + len(chunks.inventory_bytes(manifest, [], [OLD])) + (40 if case == "bytes" else 2048)
+                with patch.object(chunks, "MAX_ENTRIES", 8 if case == "entries" else 100), patch.object(
+                        chunks, "MAX_ARCHIVE_BYTES", limit), patch.object(chunks, "warning"):
+                    self.assertEqual(chunks.retain(web, manifest, [(OLD, old)]), [])
+                self.assertFalse(any((web / name).exists() for name in files))
+                self.assertNotIn("retained_menus", json.loads((web / chunks.MANIFEST).read_bytes()))
+
+    def test_protect_several_open_menus_before_expanding_one_release_and_bound_the_window(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web, manifest = current(root)
+            commits = [str(i) * 40 for i in range(1, 5)]
+            history = []
+            for i, commit in enumerate(commits):
+                menu = f"assets/SocialPanel-{i:08}.js"
+                files = {menu: b"export default 1;", f"assets/other-{i:08}.js": b" " * 80}
+                previous = archive(root / f"{i}.tar.gz", commit=commit, files=files)
+                source = chunks.PublishedArchive(lambda p=previous: p, root / f"{i}.json")
+                source.remember(commit, {name: chunks.record(data) for name, data in files.items()})
+                history.append((commit, source))
+            with patch.object(chunks, "MAX_ASSET_BYTES", 131), patch.object(chunks, "MAX_MENU_RELEASES", 3):
+                self.assertEqual(chunks.retain(web, manifest, history), commits[:1])
+            saved = json.loads((web / chunks.MANIFEST).read_bytes())
+            self.assertEqual(saved["retained_menus"], commits[1:3])
+            self.assertEqual(saved["retained_releases"], commits[:1])
+            for i in range(4):
+                self.assertEqual((web / f"assets/SocialPanel-{i:08}.js").exists(), i < 3)
+                self.assertEqual((web / f"assets/other-{i:08}.js").exists(), i == 0)
+
+    def test_garage_parent_and_entry_fit_after_the_priority_menus(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web, manifest = current(root)
+            parent = "assets/GameUI-Previous.js"
+            files = {parent: b'const menu = () => import("./SocialPanel-BymXoYCJ.js");',
+                     SOCIAL: b'export default "old";', FLEET: b"export const preview = true;",
+                     DRIVE: b'import "./shared-A1b2C3d4.js";', SHARED: b"export default true;",
+                     "assets/WorldBuilder-Previous.js": b" " * 3072}
+            old = archive(root / "past.tar.gz", files=files)
+            with patch.object(chunks, "MAX_ASSET_BYTES", 2048):
+                self.assertEqual(chunks.retain(web, manifest, [(OLD, old)]), [])
+            for name in (parent, SOCIAL, FLEET, DRIVE, SHARED):
+                self.assertEqual((web / name).read_bytes(), files[name])
+            self.assertFalse((web / "assets/WorldBuilder-Previous.js").exists())
+
+    def test_compact_history_requires_a_published_frontend_and_uses_the_same_reader(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            def gh(*args, timeout=45):
+                if args[0] == "api":
+                    if "workflows/" in args[1]:
+                        return json.dumps({"workflow_runs": [{"id": i, "head_sha": OLD, "head_branch": "main",
+                            "status": "completed", "conclusion": "success"} for i in (1, 2)]})
+                    names = ["staging-chunks", "staging-published"]
+                    if "/runs/2/" in args[1]:
+                        names.append("staging-frontend")
+                    return json.dumps({"artifacts": [{"name": n} for n in names]})
+                self.assertEqual(args[2], "2")
+                target = Path(args[args.index("--dir") + 1])
+                target.mkdir(parents=True)
+                if "staging-published" in args:
+                    (target / "published.json").write_text(json.dumps({"environment": "staging", "commit": OLD}))
+                else:
+                    self.assertIn("staging-chunks", args)
+                    archive(target / "staging-chunks.tar.gz", files={SOCIAL: b"export default 1;"})
+                return ""
+            with patch.object(chunks, "gh", side_effect=gh):
+                [(commit, source)] = list(chunks.published_archives("Avensky/Avensky", root))
+                self.assertIn(SOCIAL, chunks.read_release(source.download(), commit))
+
     def test_old_tab_keeps_exact_entry_dependency_css_and_asset_urls_after_current_swap(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
