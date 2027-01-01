@@ -31,7 +31,7 @@ function ModelLenses({id,cars}:{id:string;cars:RosterEntity[]}) {
       // Keep closing even when this car has no illuminated faces to draw.
       const angle=car.ae86Lights?.lift(clock.elapsedTime,dt,on,high) ?? 0;
       const reversing=!!draw.reverse && isReverseGear(car.id,pose);
-      if(!on&&!brake&&!left&&!right&&!reversing){
+      if(!on&&!brake&&!left&&!right&&!reversing&&!draw.housings){
         car.ae86Lights?.updateFogs(false);
         continue;
       }

@@ -1,3 +1,4 @@
+import { charger70Optics } from "./charger70Lamps.ts";
 import { fitLensCoordinates } from "./fitLensCoordinates.ts";
 import { ae86BeamClear, ae86BeamOpen } from "./ae86Beam.ts";
 import { ae86Optics } from "./ae86Lamps.ts";
@@ -34,6 +35,7 @@ export function fitTurnEdges(geometry: BufferGeometry) {
 
 function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTexture) {
   const ae86 = profile === lensProfiles.ae86;
+  const charger = profile === lensProfiles.charger70;
   const brz = profile === lensProfiles.brz;
   const fitted = brz || profile === lensProfiles.camaro;
   const gr = profile === lensProfiles.supra ? 0 :
@@ -47,7 +49,8 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       ...(profile instanceof BufferGeometry && profile.userData.model3Lamps ? { MODEL3_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.moldedLenses ? { MOLDED_LENSES:1 } : {}),
       ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
-      ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 ? {} : { FITTED_LENSES:1 }),
+      ...(charger ? { CHARGER_OPTICS:1 } : {}),
+      ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 || charger ? {} : { FITTED_LENSES:1 }),
       ...(profile === lensProfiles.skyline34 ? { SKYLINE_OPTICS:1 } : {}),
       ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}),
       ...(typeof gr === "number" ? { GR_LENS_HEIGHT:gr.toFixed(3) } : {}) },
@@ -62,7 +65,10 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       #ifdef REVERSE_LAMPS
         uniform float reversePower;
       #endif
-      #ifdef AE86_OPTICS
+      #ifdef CHARGER_OPTICS
+        varying vec4 chargerPane;
+      #endif
+      #if defined(AE86_OPTICS) || defined(CHARGER_OPTICS)
         attribute float reversing;
       #endif
       attribute float lensRole;
@@ -208,6 +214,10 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
             lightColor.a *= clearance;
           }
         #endif
+        #ifdef CHARGER_OPTICS
+          chargerPane=vec4(p,code);
+          lightColor=vec4(night,brake,p.x>0. ? l : r,reversing);
+        #endif
         if(hinged && lift!=0.) {
           vec3 d=p-hinge;
           p=hinge+vec3(d.x,cos(lift)*d.y-sin(lift)*d.z,sin(lift)*d.y+cos(lift)*d.z);
@@ -238,6 +248,10 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         varying vec2 lensUV;
         varying float masked;
       #endif
+      #ifdef CHARGER_OPTICS
+        varying vec4 chargerPane;
+        ${charger ? charger70Optics : ""}
+      #endif
       ${ae86 ? ae86Optics : ""}
       #ifdef GR_LENS_HEIGHT
         float segment(vec2 p, vec2 a, vec2 b) {
@@ -266,6 +280,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       #endif
       void main(){
         vec4 lit=lightColor;
+        #ifdef CHARGER_OPTICS
+          lit=chargerLens(chargerPane,lightColor);
+        #endif
         #if defined(PROJECTOR_OPTICS) || defined(FITTED_LENSES)
           #ifdef GR_LENS_HEIGHT
             if (abs(optic.z-4.)<.5) {
@@ -460,8 +477,10 @@ export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry
   const lift = new InstancedBufferAttribute(new Float32Array(capacity), 1);
   const covers = profile === lensProfiles.ae86 || profile === lensProfiles.brz || profile === lensProfiles.camaro || profile === lensProfiles.supra
     ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
-  // One instanced draw can contain several AE86s in different gears.
-  const reverse = profile === lensProfiles.ae86 ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
+  // The Charger bezels stay visible even with all circuits off. Reverse
+  // belongs to each car independently, including when instance slots move.
+  const housings = profile === lensProfiles.charger70;
+  const reverse = profile === lensProfiles.ae86 || housings ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
   if (reverse) geometry.setAttribute("reversing", reverse);
   if (covers) geometry.setAttribute("lostCovers", covers);
   geometry.setAttribute("lampState", state);
@@ -489,7 +508,7 @@ export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry
     reverse?.setX(slot, gear);
     return true;
   }
-  return { geometry, state, lift, covers, reverse, material, write, upload() {
+  return { geometry, state, lift, covers, reverse, housings, material, write, upload() {
     if (reverse) reverse.needsUpdate = true;
     if (covers) covers.needsUpdate = true;
     state.needsUpdate = lift.needsUpdate = true;

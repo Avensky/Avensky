@@ -105,7 +105,7 @@ export function GarageVehicleDiagnostics({ vehicle }: { vehicle: string }) {
   return <>
     <section className="vehicle-studio-card garage-diagnostics" aria-label="Garage lamp tests">
       <header><small>GARAGE TEST</small><h3>Lights</h3></header>
-      <GarageLampSwitches test={test} change={change} reverse={vehicle === "ae86"} />
+      <GarageLampSwitches test={test} change={change} reverse={vehicle === "ae86" || vehicle === "charger70"} />
       {lensCount ? <Choices label="Headlight glass" modes={lensStyles} active={test.lens}
         choose={lens => change({ lens })} /> : <p>{lensCount === null ? "Checking headlight glass…" : "No separate headlight covers in this model."}</p>}
     </section>

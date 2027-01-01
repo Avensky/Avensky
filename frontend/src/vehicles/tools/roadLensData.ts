@@ -1,3 +1,4 @@
+import { fitCharger70Rear } from "./charger70Rear.ts";
 import { fitSkylineLamps } from "./skylineLamps.ts";
 import { BufferAttribute, BufferGeometry } from "three";
 import profiles from "./roadLensGeometry.json" with { type: "json" };
@@ -5,7 +6,12 @@ import profiles from "./roadLensGeometry.json" with { type: "json" };
 // The staging renderer uses the same optics as the game without booting the
 // camera, garage station or live vehicle alignment stores.
 export type RoadLensProfile = {floor:number; mounts:number[][]; xyz:string; role:string; indices:string; uv?:string; mask?:string};
-export const lensProfiles:Record<string,RoadLensProfile> = profiles;
+// Center the two projected beams on the outboard passing lights. Leave the
+// cached JSON alone (the original mounts sat between the two lamps per side).
+export const lensProfiles:Record<string,RoadLensProfile> = {
+  ...profiles,
+  charger70: { ...profiles.charger70, mounts: [[.692,-.080,2.422],[-.692,-.080,2.422]] },
+};
 export const SERVICE_BRAKE_LAMP = 1 << 12;
 export const AE_HINGE = [-.027568057, .729372382, 1.805554390] as const;
 export const bytes=(s:string)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -13,6 +19,13 @@ export const bytes=(s:string)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 // Compatibility for the existing bake. Never modify the cached profiles.
 // New bakes have both front indicators and only the four red R34 rings.
 function repairBakedPairs(profile: RoadLensProfile, mm: Int16Array, role: Uint8Array, index: Uint16Array) {
+  if (profile === lensProfiles.charger70 && role.length === 704 && index.length === 3303) {
+    // The inboard pair shares the original reflector atlas but is high-only.
+    for (let i = 0; i < role.length; i++) {
+      if (role[i] === 1 && Math.abs(mm[i*3]) < 600) role[i] = 12;
+    }
+    return fitCharger70Rear(mm, role, index);
+  }
   if (profile === lensProfiles.skyline34) {
     // Exclude the low reflector and the cover over the independent center stop.
     index = index.filter((_, offset) => {

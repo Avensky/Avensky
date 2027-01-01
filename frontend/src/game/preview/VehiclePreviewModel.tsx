@@ -100,10 +100,11 @@ function setLampEmission(material: MeshStandardMaterial, color: number | Color, 
 
 // Use the same running lamps as the road rig in Browse and Inspect. The
 // diagnostics scene takes over in Customize, including its beam controls.
-function PatrolRunningLights({ model }: { model: string }) {
+function PreviewLenses({ model }: { model: string }) {
   const create = useCallback(() => {
     const lens = prepareRoadLampSurface(lensProfiles[model], 1);
-    lens.state.setX(0, 1);
+    // Keep the fitted reverse housings visible on the parked Charger.
+    if (!lens.housings) lens.state.setX(0, 1);
     lens.upload();
     return lens;
   }, [model]);
@@ -629,7 +630,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
               }}/>}
 
           {active && <VehicleDragVolume bounds={measurements.bounds} />}
-          {showPatrolLights && <PatrolRunningLights model={model} />}
+          {(showPatrolLights || (active && model === "charger70" && !showroomPath && !(diagnostics && garageOpen))) &&
+            <PreviewLenses model={model} />}
           {active && diagnostics && garageOpen && vehicleSystems(model) === "road" && <GarageVehicleDiagnosticsScene vehicle={model} ae86Lights={ae86Lights} popup={popup} trunk={lampTrunk} />}
         </group>
       </group>
