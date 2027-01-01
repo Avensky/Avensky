@@ -24,6 +24,20 @@ pub(super) fn points() -> Value {
         json!({"id":id, "label":label, "x":x, "z":z})).collect())
 }
 
+// Keep the original eleven road pins stable for older clients. The
+// staging receipt advertises the paired bend separately from that list.
+fn bend_sites() -> [(&'static str, &'static str, [f32; 4]); 2] {
+    [
+        ("i5-bend-south", "I-5 S · Toward Coronado Ave", [7097.675, 4.9429, 14844., 0.300]),
+        ("i5-bend-north", "I-5 N · Toward Palm Ave", [7420.39, 8.6486, 15325.924, std::f32::consts::PI + 0.716]),
+    ]
+}
+
+pub(super) fn bend_points() -> Value {
+    Value::Array(bend_sites().into_iter().map(|(id, label, [x, _, z, _])|
+        json!({"id":id, "label":label, "x":x, "z":z})).collect())
+}
+
 const LAUNCH: &str = "palm-launch";
 const STATION: &str = "palm-station";
 // Face north on the driveway so the first on-foot landing probe finds
@@ -76,7 +90,7 @@ impl MixedRoom {
         } else if point == STATION {
             Some(STATION_GRID)
         } else {
-            sites().into_iter().find(|s| s.0 == point).map(|s| s.2)
+            sites().into_iter().chain(bend_sites()).find(|s| s.0 == point).map(|s| s.2)
         }.ok_or("Unknown Palm Avenue point.")?;
         let pose = self.load_destination(w, id, grid)?;
         self.previous.remove(id);
@@ -210,6 +224,20 @@ mod tests {
             let pose = live.load_destination(&mut w, "a", grid).unwrap();
             let (drop, _) = drop_pose(&w, "a", pose);
             assert!((drop[1] - grid[1]).abs() < 0.005, "{id}");
+            assert_eq!(paved_wheels(&w, w.vehicles["a"].config, pose), 4);
+        }
+    }
+
+    #[test]
+    fn palm_bend_pins_support_four_wheels_in_opposite_directions() {
+        let [south,north] = bend_sites();
+        assert!(south.2[3].cos()>0.9 && north.2[3].cos() < -0.7);
+        for (_, _, grid) in [south,north] {
+            let (mut w, mut live) = crate::world::regional_mixed_room::tests::palm_fixture();
+            w.spawn_vehicle_for_player("a".into(), [0.; 3], "brz", "red").unwrap();
+            let pose = live.load_destination(&mut w, "a", grid).unwrap();
+            let (drop, _) = drop_pose(&w, "a", pose);
+            assert!((drop[1] - grid[1]).abs() < 0.01);
             assert_eq!(paved_wheels(&w, w.vehicles["a"].config, pose), 4);
         }
     }

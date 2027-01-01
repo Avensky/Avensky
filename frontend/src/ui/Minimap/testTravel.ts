@@ -39,6 +39,19 @@ export function testTravelAccess(mode: string, receipt: Record<string, unknown>,
     const {id,label,x,z} = station;
     sites = [...sites, {id,label,x,z}];
   }
+  // Optional paired approach markers. Reject a partial or stale survey
+  // without removing working Palm destinations on an older installation.
+  const pair = native.palm_bend_points;
+  const expected = [
+    {id:"i5-bend-south",label:"I-5 S · Toward Coronado Ave",x:7097.675,z:14844},
+    {id:"i5-bend-north",label:"I-5 N · Toward Palm Ave",x:7420.39,z:15325.924},
+  ];
+  if (native.palm_exit4===1 && native.palm_north===1 && Array.isArray(pair) && pair.length===2 &&
+      expected.every(({id,label,x,z},i)=>{
+        const p=pair[i];
+        return p?.id===id && p.label===label && Number.isFinite(p.x) && Number.isFinite(p.z) &&
+          Math.hypot(p.x-x,p.z-z)<.02 && !sites.some(s=>s.id===id);
+      })) sites=[...sites,...expected];
   return {world, profile:receipt.profile_id, fleet, ...(native.palm_foot_teleport === 1 ? {foot:true} : {}), sites};
 }
 
