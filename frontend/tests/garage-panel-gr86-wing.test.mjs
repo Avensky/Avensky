@@ -6,6 +6,7 @@ import test from "node:test";
 import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from "three";
 import { findGr86Wing, gr86WingPins, mountGr86Wing, otherGr86Wing } from "../src/vehicles/tools/gr86Wing.ts";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
+import { applyTrialPaint } from "../src/vehicles/cosmetics/trialFinish.ts";
 
 const rz = "review-gr86-zn8-xeno-rz", wide = otherGr86Wing(rz);
 const pandem = "review-gr86-zn8-pandem-v1";
@@ -152,6 +153,59 @@ test("exact private GR86 family retains the deck, matching Xeno mounting footpri
     assert.ok(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<.0003);
   }
   verifyPandem(scenes[pandem]);
+  // Exercise real authored material identities in both orders. Only the
+  // deck/body paint should get a finish lease; donor carbon, badge and trim
+  // retain their own authored maps, normals and material coefficients.
+  const look = {color: "#236ca5", finish: "Metallic"};
+  for(const id of models) for(const paintFirst of [true,false]){
+    const root=scenes[id], other=otherGr86Wing(id), donor=scenes[other];
+    const base=findGr86Wing(root,id), spare=findGr86Wing(donor,other);
+    const deck=base.deck.material;
+    const source=spare.wing.map(mesh=>({mesh,material:mesh.material,
+      color:mesh.material.color.getHex(), metalness:mesh.material.metalness, roughness:mesh.material.roughness,
+      map:mesh.material.map,normalMap:mesh.material.normalMap,uv:mesh.geometry.attributes.uv,normal:mesh.geometry.attributes.normal}));
+    let restorePaint=paintFirst ? applyTrialPaint(root,id,look) : undefined;
+    const restoreWing=mountGr86Wing(root,id,other,donor);
+    assert.ok(restoreWing);
+    if(!paintFirst)restorePaint=applyTrialPaint(root,id,look);
+    assert.notEqual(base.deck.material,deck);
+    assert.equal(base.deck.material.color.getHexString(),"236ca5");
+    const fitted=root.getObjectByName("gr86-shared-wing");
+    assert.equal(fitted.children.length,source.length);
+    for(let i=0;i<source.length;i++){
+      const {mesh,material,color,metalness,roughness,map,normalMap,uv,normal}=source[i];
+      const part=fitted.children[i];
+      assert.equal(part.material,material,"body finish must not recolor donor trim");
+      assert.equal(part.geometry,mesh.geometry);
+      assert.equal(part.geometry.attributes.uv,uv);
+      assert.equal(part.geometry.attributes.normal,normal);
+      assert.equal(part.material.map,map);
+      assert.equal(part.material.normalMap,normalMap);
+      assert.equal(part.material.color.getHex(),color);
+      assert.equal(part.material.metalness,metalness);
+      assert.equal(part.material.roughness,roughness);
+    }
+    // Mirror the cleanup order for the two operations.
+    if(paintFirst){restoreWing();restorePaint();}
+    else{restorePaint();restoreWing();}
+    assert.equal(base.deck.material,deck);
+    assert.ok(base.wing.every(mesh=>mesh.visible));
+    assert.ok(source.every(x=>x.mesh.material===x.material));
+  }
+  for(const paintFirst of [true,false]){
+    const root=scenes[pandem], fit=findGr86Wing(root,pandem), raw=fit.deck.geometry, material=fit.deck.material;
+    let restorePaint=paintFirst ? applyTrialPaint(root,pandem,look) : undefined;
+    const remove=mountGr86Wing(root,pandem,"removed");
+    assert.ok(remove);
+    if(!paintFirst)restorePaint=applyTrialPaint(root,pandem,look);
+    assert.equal(fit.deck.geometry.index.count,11556);
+    assert.equal(fit.deck.material.color.getHexString(),"236ca5");
+    if(paintFirst){remove();restorePaint();}
+    else{restorePaint();remove();}
+    assert.equal(fit.deck.geometry,raw);
+    assert.equal(fit.deck.material,material);
+    assert.ok(fit.wing.every(mesh=>mesh.visible));
+  }
   // Xeno interiors are geometrically identical, not two distinct seat donors.
   const interiors = models.map(id=>{ const meshes=[]; scenes[id].traverse(m=>{if(m.isMesh && /Interior_Geo/.test(m.name+" "+m.parent?.name)) meshes.push(m);}); return meshes; });
   assert.equal(interiors[0].length,3);
