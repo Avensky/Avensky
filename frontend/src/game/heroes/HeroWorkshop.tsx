@@ -11,6 +11,8 @@ import { supportsWorkPrint } from "../../vehicles/cosmetics/workPanel";
 import { hasPickupEditor } from "../../vehicles/cosmetics/pickupEquipment";
 import { useStreetPending } from "../../vehicles/cosmetics/useStreetParts";
 import { TrialPaint } from "../../vehicles/cosmetics/TrialPaint";
+import { Gr86WingControls } from "../../vehicles/cosmetics/Gr86WingControls";
+import { isGr86WingId } from "../../vehicles/tools/gr86Wing";
 import { paintable as hasTrialPaint } from "../../vehicles/cosmetics/useTrialPaint";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { NitrousKit } from "./NitrousKit";
@@ -961,8 +963,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
       </details>}
        {equipmentAvailable&&<WorkEquipmentControls id={trial.id} reduced={reducedMotion}/>}
        {artAvailable&&<WorkPrintControls id={trial.id}/>}
+       {isGr86WingId(trial.id)&&<Gr86WingControls id={trial.id}/>}
        {finishAvailable&&<TrialPaint id={trial.id} builds={builds} familyBuilds={conversion?undefined:familyBuilds}/>}
-       {!familyBuilds&&!collectionOptions&&!equipmentAvailable&&!artAvailable&&!finishAvailable&&<p>Factory appearance · Preview only</p>}
+       {!familyBuilds&&!collectionOptions&&!equipmentAvailable&&!artAvailable&&!finishAvailable&&!isGr86WingId(trial.id)&&<p>Factory appearance · Preview only</p>}
       </>:<>
        <p className="fleet-stock-stats" aria-label="Stock specifications">{Math.round(trial.maxSpeed*2.236936)} MPH · {Math.round(trial.mass*2.204623).toLocaleString("en-US")} lbs</p>
        {canFitTrial&&<div data-controller-row><button type="button" className="menu-control" data-trial-setup onClick={()=>setTrialShop("setup")}>Tires &amp; suspension</button></div>}
