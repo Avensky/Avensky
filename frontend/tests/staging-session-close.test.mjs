@@ -5,7 +5,7 @@ import { createServer } from "vite";
 
 test("terminal staging closes pause retries and leave the winning player's cookie alone", async t => {
   const dom = new JSDOM("", { url: "https://staging.avensky.com/", pretendToBeVisual: true });
-  const sockets = [], verifications = [], formRequests = [];
+  const sockets = [], requests = [], formRequests = [];
   class Socket {
     static OPEN = 1;
     static CONNECTING = 0;
@@ -27,7 +27,7 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, CustomEvent: dom.window.CustomEvent,
     WebSocket: Socket,
     fetch: (path, options) => new Promise(resolve => {
-      verifications.push(Object.assign(resolve, { path, headers: options.headers }));
+      requests.push(Object.assign(resolve, { path, headers: options.headers }));
     }),
   })) {
     originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
@@ -82,7 +82,7 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     assert.equal(sockets.at(-1).protocols, undefined, "transport recovery does not repeat a takeover");
     sockets.at(-1).open();
     sockets.at(-1).receive({ type: "welcome", player_id: "second" });
-    verifications.shift()({ status: 401 });
+    requests.shift()({ status: 401 });
     await Promise.resolve();
     assert.deepEqual(formRequests, [], "late verification cannot interrupt a newer healthy socket");
     sockets.at(-1).close(4001);
@@ -95,7 +95,7 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     assert.equal(sockets.at(-1).url, first.url);
     assert.equal(sockets.at(-1).protocols, undefined, "a replaced credential cannot request the session");
     sockets.at(-1).close(1006);
-    verifications.shift()({ status: 401 });
+    requests.shift()({ status: 401 });
     await Promise.resolve();
     assert.match(formRequests[1][1], /Your session ended/);
     assert.equal(formRequests[1][0], false);
@@ -130,6 +130,7 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     stayPaused();
     await new Promise(resolve => setImmediate(resolve));
 
+    const { refreshInstalledWorlds, useWorldCatalog } = await vite.ssrLoadModule("/src/store/selection/worldCatalog.ts");
     // Replay the same service interruption for each independent tab lease.
     // The gateway may return an error page before either service is ready.
     for (const [label, status] of [["a", 502], ["b", 503], ["c", 504]]) {
@@ -146,12 +147,12 @@ test("terminal staging closes pause retries and leave the winning player's cooki
           socket.open();
           socket.receive({ type: "welcome", player_id: profile, server_id: "stage", social_version: 1, staging_sign_in: true });
           socket.receive({ type: "social_state", data: { profile: { id: profile, name: "Driver" },
-            limits: { max_active_worlds: 1 }, players: [], teammates: [], requests: [], groups: [], worlds: [], world_invites: [], maps: [] } });
+            limits: { max_active_worlds: 1 }, players: [], teammates: [], requests: [], groups: [], worlds: [], world_invites: [], maps: ["binational_practice"] } });
           assert.equal(social.getState().view?.profile.id, profile);
         };
         const lose = socket => {
           socket.close(1006);
-          const verify = verifications.shift();
+          const verify = requests.shift();
           assert.equal(verify.path, "/__alpha/tab-session/verify");
           assert.equal(verify.headers.get("X-Avensky-Tab-Slot"), slot);
           return verify;
@@ -196,6 +197,26 @@ test("terminal staging closes pause retries and leave the winning player's cooki
         assert.equal(social.getState().view?.profile.id, profile);
         assert.equal(window.sessionStorage.getItem("avensky.staging.tab-slot.v1"), slot);
         assert.equal(window.sessionStorage.getItem("avensky:staging-tab-profile-v1"), profile);
+
+        // Garage departure must refresh the installed maps with this same tab.
+        // An asset rejection leaves the account intact and can be retried.
+        const catalog = async response => {
+          const pending = refreshInstalledWorlds();
+          const request = requests.shift();
+          assert.match(request.path, /^\/world-builder\/catalog\.json\?t=\d+$/);
+          assert.equal(request.headers.get("X-Avensky-Tab-Slot"), slot);
+          request(response);
+          await pending;
+        };
+        await catalog(new Response(null, { status: 401 }));
+        assert.deepEqual(useWorldCatalog.getState().maps, []);
+        await catalog(Response.json({ maps: [
+          { map_id: "binational_practice", file: "binational_practice_colliders.json" },
+          { map_id: "other", file: "other_colliders.json" },
+        ] }));
+        assert.deepEqual(useWorldCatalog.getState().maps.map(map => map.id), ["binational_practice"]);
+        assert.equal(formRequests.length, before);
+        assert.equal(social.getState().view?.profile.id, profile);
 
         lose(healthy)({ status: 401 });
         await new Promise(resolve => setImmediate(resolve));
