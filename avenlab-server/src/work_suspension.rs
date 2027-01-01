@@ -30,6 +30,7 @@ pub(super) fn fit(id: &str, c: &mut VehicleConfig) {
         empty_front: p.front,
         helper_rate: p.helper,
         independent_rear: false,
+        baja_skid_plate: false,
         landing_damper: false,
         droop_limit: None,
         droop_offset: 0.,

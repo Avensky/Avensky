@@ -313,6 +313,10 @@ fn regional_work_fleet_valley_32_drives_both_axles_and_brakes_under_load() {
     assert_eq!((c.mass, c.max_speed, c.engine_force), (2180., 48., 9265.));
     assert_eq!(c.wheels, 4);
     assert!(c.pickup.unwrap().independent_rear);
+    // Independent wheel motion must not install the Tacoma's larger collider.
+    let hull = crate::road_hulls::shape(&c);
+    assert_eq!(hull.as_cuboid().unwrap().half_extents, Vector::from(c.chassis_half_extents));
+    assert!((c.nominal_chassis_y(0.) + hull.compute_local_aabb().mins.y - 0.220).abs() < 1e-5);
     assert!((c.wheelbase() - 2.860072).abs() < 1e-5);
     assert!((c.nominal_chassis_y(0.) - 0.983433).abs() < 1e-5);
     assert!(c.kingpin().is_none());

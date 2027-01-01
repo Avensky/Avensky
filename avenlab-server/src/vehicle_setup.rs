@@ -334,7 +334,7 @@ fn ambulance_road_config() -> VehicleConfig {
         front_wheel_drive: false,
         differential: Differential::LimitedSlip { preload_nm: 100., power_lock: 0.42 },
         pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.47, helper_rate: 0.75,
-            independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
+            independent_rear: false, baja_skid_plate: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
         all_terrain_tires: false,
         front_axle_z: 2.738,
         rear_axle_z: -1.693,
@@ -448,6 +448,7 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
         config.wheel_radius = 0.470;
         if let Some(pickup) = &mut config.pickup {
             pickup.independent_rear = true;
+            pickup.baja_skid_plate = true;
             pickup.landing_damper = true;
         }
     }
@@ -822,7 +823,7 @@ pub const SIERRA: VehicleConfig = VehicleConfig {
     // Gameplay targets for the empty bed. Preserve the nominal mount height
     // while giving the chassis another 40 mm of travel over sharp crests.
     pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.54, helper_rate: 0.65,
-        independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
+        independent_rear: false, baja_skid_plate: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
     suspension_rest_length: 0.140, suspension_max_length: 0.205,
     suspension_sag: 0.110, suspension_damping_ratio: 0.90,
     max_steer_angle: 0.66, ackermann: 0.92,
