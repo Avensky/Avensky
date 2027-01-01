@@ -3,13 +3,15 @@ import type { CharacterBody } from "../characters/characterStyles";
 import type { CharacterPersonality } from "../characters/characterPersonality";
 
 export const CHARACTER_VOICES = [
+  // The selected English male cast goes first in the picker; existing voice IDs
+  // and personality defaults remain valid for every saved character.
+  { id: "spark", body: "male", label: "Spark", pitchLabel: "Mid", delivery: "Lively · American", selected: true },
+  { id: "echo", body: "male", label: "Echo", pitchLabel: "Low", delivery: "Conversational · American", selected: true },
+  { id: "fable", body: "male", label: "Fable", pitchLabel: "Mid", delivery: "Expressive · British", selected: true },
   { id: "grounded", body: "male", label: "Grounded", pitchLabel: "Low", delivery: "Resonant" },
   { id: "dry", body: "male", label: "Dry", pitchLabel: "Mid", delivery: "British · Measured" },
   { id: "quick", body: "male", label: "Quick", pitchLabel: "Mid", delivery: "Energetic" },
   { id: "steady", body: "male", label: "Steady", pitchLabel: "Low", delivery: "Collected" },
-  { id: "spark", body: "male", label: "Spark", pitchLabel: "Mid", delivery: "Lively · American" },
-  { id: "echo", body: "male", label: "Echo", pitchLabel: "Low", delivery: "Conversational · American" },
-  { id: "fable", body: "male", label: "Fable", pitchLabel: "Mid", delivery: "Expressive · British" },
   { id: "ren", body: "male", label: "Ren · Japanese", locale: "ja-JP", pitchLabel: "Low", delivery: "Warm" },
   { id: "sora", body: "male", label: "Sora · Japanese", locale: "ja-JP", pitchLabel: "Mid", delivery: "Easygoing" },
   { id: "daichi", body: "male", label: "Daichi · Japanese", locale: "ja-JP", pitchLabel: "Low", delivery: "Measured" },
