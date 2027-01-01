@@ -7,7 +7,7 @@ import {
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { fitTimecarDetail } from "./timecarDetails.ts";
-import { dressTimecarHeadlampCorners, repairTimecarBodyPanels } from "./timecarBodyPanels.ts";
+import { dressTimecarBumpers, repairTimecarBodyPanels } from "./timecarBodyPanels.ts";
 import { sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
 
 const equipped = "review-wrangler-unlimited-rubicon-2013";
@@ -89,7 +89,7 @@ function panelGeometry(source: BufferGeometry, steel: boolean) {
     copy.setAttribute("uv", uv);
   } else {
     copy.computeVertexNormals();
-    dressTimecarHeadlampCorners(copy);
+    dressTimecarBumpers(copy);
   }
   return copy;
 }
