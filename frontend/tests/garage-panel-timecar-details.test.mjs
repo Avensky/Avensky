@@ -297,7 +297,7 @@ test("Timecar carries both gullwing reflections across the fenders and quarter p
   const averaged = fitted.clone();
   averaged.computeVertexNormals();
   t.after(() => averaged.dispose());
-  let changed = 0, maxChange = 0;
+  let changed = 0, maxChange = 0, railCount = 0;
   const counts = [0, 0], archError = [[0, 0], [0, 0]];
   for (let i = 0; i < p.count; i++) {
     const a = before(i), b = after(i), distance = a.distanceTo(b);
@@ -313,7 +313,29 @@ test("Timecar carries both gullwing reflections across the fenders and quarter p
     // Every recessed return keeps its original fold.
     const rearCrest = (i >= 145 && i <= 152) || (i >= 337 && i <= 343);
     const frontCrest = i === 542 || (i >= 584 && i <= 593) || (i >= 718 && i <= 726);
-    if (frontCrest) {
+    // The outer skirt tapers around the trailing edge of the rear arch.
+    const rearSkirt = i === 38 || i === 82 || (i >= 137 && i <= 144) || i === 263 || i === 264 ||
+      (i >= 344 && i <= 350);
+    const fold = readNormal(averaged);
+    const rail = Math.abs(a.x) > .55 && a.y > .33 && a.z > -.91 && a.z < .24 &&
+      Math.sign(a.x) * fold.x + fold.y > 1.19 &&
+      Math.abs(fold.z) < .26 && fold.y > .5;
+    // Exposed shoulder points on either side of the gap by each mirror.
+    const shoulder = [606, 705, 1160, 1205, 1619, 1642].includes(i);
+    if (rail) {
+      railCount++;
+      const n = readNormal(fitted);
+      assert.ok(distance === 0 && Math.sign(a.x) * n.x > .60 && n.y > .6 && Math.abs(n.z) < .03,
+        "roof rail fold " + i);
+    } else if (shoulder) {
+      const n = readNormal(fitted);
+      assert.ok(distance === 0 && Math.sign(a.x) * n.x > .92 && n.y > .33 && n.y < .37,
+        "folded shoulder " + i);
+    } else if (rearSkirt) {
+      const outward = readNormal(fitted);
+      assert.ok(distance === 0 && a.z < -1.39 && a.z > -1.70);
+      assert.ok(Math.sign(a.x) * outward.x > .93 && Math.abs(outward.z) < .14, "folded rear skirt " + i);
+    } else if (frontCrest) {
       const outward = readNormal(fitted);
       assert.ok(opening && distance === 0);
       assert.ok(Math.sign(a.x) * outward.x > .96 && Math.abs(outward.y) < .24, "folded front crest " + i);
@@ -340,6 +362,7 @@ test("Timecar carries both gullwing reflections across the fenders and quarter p
       archError[side][1] += (Math.hypot(b.y + .360, b.z - 1.271) - .350) ** 2;
     }
   }
+  assert.equal(railCount, 52);
   assert.ok(changed > 90 && changed < 160);
   assert.ok(maxChange > .010 && maxChange < .014);
   for (const side of [0, 1]) {
@@ -381,6 +404,21 @@ test("Timecar carries both gullwing reflections across the fenders and quarter p
     ]) {
       checkSteelReflections(body, side, columns, -16, 0, .07);
     }
+    // The narrow rail climbs from both window corners, interrupted only
+    // by the actual gullwing seam. Sample the moving and fixed sides together.
+    const rail = Array.from({ length: 84 }, (_, i) => -.81 + .01 * i)
+      .filter(z => z < -.705 || z > -.685);
+    checkSteelReflections(body, side, rail, 44, 45, .035, () => .002);
+    checkSteelReflections(body, side, [-.68, -.66, -.64, -.62, -.61], 41, 44, .015);
+    // Probe both sides of the mirror seam up to the falling hood crease.
+    const mirror = Array.from({ length: 25 }, (_, i) => .45 + .01 * i);
+    checkSteelReflections(body, side, mirror, 7, 12, .055);
+    const upper = Array.from({ length: 57 }, (_, i) => .78 + .01 * i);
+    checkSteelReflections(body, side, upper, 5, 7, .04);
+    checkSteelReflections(body, side, upper.slice(0, 32), 8, 10, .025);
+    // Follow the skirt down to the sill behind each rear tire.
+    const skirt = Array.from({ length: 22 }, (_, i) => -1.65 + .005 * i);
+    checkSteelReflections(body, side, skirt, -30, 0, .04);
     // Catch reflections on the narrow front lip just below the shoulder.
     const lip = Array.from({ length: 69 }, (_, i) => .94 + .01 * i);
     checkSteelReflections(body, side, lip, -3, 2, .06);
