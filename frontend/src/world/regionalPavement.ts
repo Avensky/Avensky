@@ -1,4 +1,5 @@
 import { alongStrand, strandCrossing, strandSlope } from "./strandAlignment.ts";
+import { strandHighway } from "./strandHighway.ts";
 import { rainbowBend } from "../worldBuilder/roads/strandJunctions.ts";
 import { palmHeight, palmTurn, rampStripe } from "./palmFreeDrive.ts";
 import { bayLaneProfiles } from "../worldBuilder/roads/bayLaneProfiles.ts";
@@ -255,7 +256,14 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
     for (const direction of [-1, 1]) {
       let last = a;
       for (let i = 1; i <= 6; i++) {
-        const adjacent = nearby(r + direction * i, last, 1.7);
+        const row=r+direction*i;
+        let adjacent=nearby(row,last,1.7);
+        if(!adjacent && coastal && !east) {
+          const highway=strandHighway(center(last),row-direction);
+          if(highway)adjacent=rows.get(row)?.find(s=>
+            Math.abs(center(s)-center(last)-direction*highway.nearest.slope)<1.1 &&
+            Math.abs(width(s)-width(last))<1.2 && Math.abs(s.left-last.left)<.5);
+        }
         if (!adjacent) break;
         covered.add(adjacent);
         last = adjacent;
@@ -273,16 +281,31 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
   const laneWidths = new WeakMap<Band, number>();
   for (const [r, bands] of [...rows].sort(([a], [b]) => a - b)) for (const a of bands) {
     if (covered.has(a)) continue;
-    const b = nearby(r + 1, a, 1.7);
+    const x = east ? r : center(a), z = east ? center(a) : r;
+    const highway=coastal?strandHighway(x,z):null;
+    // Use one set of Z cuts through the entire highway bend. Searching
+    // along its tangent handles the local curve beyond 45 degrees.
+    function adjacent(step:number,band:Band,reach:number) {
+      const local=nearby(r+step,band,reach);
+      if(local || !highway || east)return local;
+      const predicted=center(a)+step*highway.nearest.slope;
+      return rows.get(r+step)?.find(s=>Math.abs(center(s)-predicted)<1.6+.4*Math.abs(step) &&
+        Math.abs(width(a)-width(s))<1.4+.25*Math.abs(step) && Math.abs(a.left-s.left)<1);
+    }
+    const b = adjacent(1, a, 1.7);
     if (!b || covered.has(b)) continue;
     // Prefer cross sections perpendicular to travel. Do not draw through a
     // widening junction, across a short end cap or over a disconnected span.
-    const prior = nearby(r - 3, a, 4), after = nearby(r + 4, b, 4);
+    const prior = adjacent(-3,a,4), after = adjacent(4,b,4);
     if (!prior && !after) continue;
     const slope = (center(after ?? b) - center(prior ?? a)) / (1 + (prior ? 3 : 0) + (after ? 3 : 0));
-    if (east ? Math.abs(slope) >= 1 : Math.abs(slope) > 1) continue;
-    const factor = Math.hypot(1, slope), w = (width(a) + width(b)) / (2 * factor);
-    const x = east ? r : center(a), z = east ? center(a) : r;
+    const alongHighway=highway && alongStrand(highway.nearest.slope,east,slope);
+    const wrongAxis=east?Math.abs(slope)>=1:Math.abs(slope)>1;
+    if (alongHighway ? east : wrongAxis) continue;
+    // Measuring between the same two rows as the width avoids shifting a
+    // lane into the shoulder on curves with rapidly changing tangents.
+    const factor=Math.hypot(1,alongHighway?center(b)-center(a):slope);
+    const w=(width(a)+width(b))/(2*factor);
     if (crossing && east && x>7034 && x<7056 && Math.abs(a.hi-14105.387)<1) continue;
     if (crossing && x>=6515.635 && x<=6935.635 && z>=14645.387 && z<=14705.387) continue;
     if (exit5a && ((z >= 14090 && z <= 14649 && Math.abs(x-rampStripe(z,0)[0]) < 6) ||
@@ -293,30 +316,35 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
         Math.abs(x + .82*(z-2791) - 1007) < 25) continue;
     const palmStreet = coastal && east && x > 4300 && x < 6450 && Math.abs(z - 14660) < 65 &&
       Math.abs(slope) < .15 && Math.abs(w - 35.2) <= .2;
-    if (w < 3.3 || (w > 34 && !palmStreet) || Math.abs(width(a) - width(b)) > .65) continue;
+    if (w < 3.3 || (w > 34 && !palmStreet) || Math.abs(width(a)-width(b))>.65*(alongHighway?factor:1)) continue;
     // Count the continuous run on both sides. Demand more length for a
     // wide freeway so a broad plaza or the end of a road is not striped.
-    const extent = Math.ceil(width(a) * (w > 26 ? 1.8 : 1.02));
+    const extent = alongHighway ? 8 : Math.ceil(width(a) * (w > 26 ? 1.8 : 1.02));
     let run = 1;
     for (const direction of [-1, 1]) {
       let last = direction === -1 ? a : b;
       for (let i = 1; run < extent; i++) {
         const row = (direction === -1 ? r : r + 1) + direction * i;
-        const adjacent = nearby(row, last, 1.7);
-        if (!adjacent || Math.abs(width(adjacent) - width(a)) > 2) break;
+        const next = alongHighway ? rows.get(row)?.find(s=>!s.overlap &&
+          Math.abs(center(s)-center(last)-direction*slope)<1 &&
+          Math.abs(width(s)-width(last))<.65*factor && Math.abs(s.left-last.left)<.5) : nearby(row,last,1.7);
+        if (!next || Math.abs(width(next)-width(a))>(alongHighway?2*factor:2)) break;
         run++;
-        last = adjacent;
+        last = next;
       }
     }
     if (run < extent) continue;
-    const stripe = (out: number[], fraction: number, offset: number) => {
+    let startScale=factor,endScale=factor;
+    const stripe = (out: number[], fraction: number, offset: number, from=0, to=1) => {
       const point = (s: Band, row: number, side: number) => {
-        const u = s.lo + fraction * width(s) + (offset + side * .075) * factor;
+        const u = s.lo + fraction * width(s) + (offset + side * .075) * (s===a?startScale:endScale);
         const y = elevation(s, u) + .025;
         return east ? [row, y, u] : [u, y, row];
       };
-      const l = point(a, r, -1), h = point(a, r, 1);
-      const nextL = point(b, r + 1, -1), nextH = point(b, r + 1, 1);
+      const startL=point(a,r,-1),startH=point(a,r,1),endL=point(b,r+1,-1),endH=point(b,r+1,1);
+      const mix=(p:number[],q:number[],t:number)=>t===0?p:t===1?q:p.map((n,k)=>n+(q[k]-n)*t);
+      const l=mix(startL,endL,from),h=mix(startH,endH,from);
+      const nextL=mix(startL,endL,to),nextH=mix(startH,endH,to);
       if (east) out.push(...l, ...h, ...nextL, ...h, ...nextH, ...nextL);
       else out.push(...l, ...nextL, ...h, ...h, ...nextL, ...nextH);
     };
@@ -325,7 +353,7 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
     // frame. A sector-wide radius also catches streets beside the bend.
     const withinStrandEnd = coastal && !east && Math.abs(slope)<.5 &&
       (Math.hypot(x+372, z-4812)<45 || Math.hypot(x-4040, z-14645)<45);
-    const site = coastal && (withinStrandEnd && strandShoulder(w) !== null ? "strand" : paintSite(x, z, east, slope));
+    const site = coastal && (alongHighway || (withinStrandEnd && strandShoulder(w) !== null) ? "strand" : paintSite(x, z, east, slope));
     // The signed extension owns markings inside both skew junctions and
     // through their taper. Do not infer another centreline underneath.
     if(rainbow && x>=3880 && x<4216 && z>=14318 && z<=14633 &&
@@ -351,6 +379,64 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
       }
       return true;
     };
+    if(alongHighway && highway) {
+      // Where the pavement separates, each carriageway gets an inside
+      // yellow line and two lanes. Require both matching road surfaces,
+      // including 8 m of continuous width and median on the native mesh.
+      const splitWidth=(band:Band)=>width(band)/factor>=8.1 && width(band)/factor<=11.8;
+      const peers=splitWidth(a)?bands.filter(s=>{
+        if(s===a || covered.has(s) || !splitWidth(s) || Math.abs(a.left-s.left)>=1 ||
+          Math.abs(width(s)-width(a))>=1.3*factor) return false;
+        const gap=Math.max(s.lo-a.hi,a.lo-s.hi)/factor;
+        const west=Math.min(center(a),center(s)),east=Math.max(center(a),center(s));
+        const left=west===center(a)?highway:strandHighway(west,z);
+        const right=east===center(a)?highway:strandHighway(east,z);
+        return gap>=.65 && gap<65 && left && right &&
+          Math.abs(left.south.offset)<9 && Math.abs(right.north.offset)<9;
+      }):[];
+      const peer=peers.length===1?peers[0]:undefined;
+      const divided=peer && [-3,1,4].every(d=>rows.get(r+d)?.some(s=>!covered.has(s) &&
+        Math.abs(center(s)-center(peer)-d*slope)<1 && Math.abs(width(s)-width(peer))<.6*factor));
+      const shoulder=strandShoulder(w),inner=bayLaneProfiles.strand.median/2;
+      if(divided || shoulder!==null) {
+        if((prior && covered.has(prior)) || (after && covered.has(after)))continue;
+        const {laneWidth,median}=bayLaneProfiles.strand;
+        if(shoulder!==null) {
+          // A shared edge between metre rows needs one projection even
+          // when the tangent changes. Both adjacent stripes use this
+          // row's measured cross-section and the same pavement width.
+          const fullWidth=4*laneWidth+median+2*shoulder;
+          startScale=width(a)/fullWidth;
+          endScale=width(b)/fullWidth;
+        } else {
+          const previous=adjacent(-1,a,1.7),next=adjacent(2,b,1.7);
+          if(previous)startScale=Math.hypot(1,(center(b)-center(previous))/2);
+          if(next)endScale=Math.hypot(1,(center(next)-center(a))/2);
+        }
+        const route=divided && center(a)>center(peer)?"north":"south";
+        const trace=highway[route];
+        // Stripe and gap lengths follow travel distance rather than local
+        // Z metres, so they stay the same length on an oblique road.
+        const nextTrace=strandHighway(center(b),r+1);
+        if(!nextTrace)continue;
+        const phase=trace.distance%12.2,step=nextTrace[route].distance-trace.distance;
+        const dash=(offset:number)=>{
+          if(phase<3.05)stripe(white,.5,offset,0,Math.min(1,(3.05-phase)/step));
+          if(phase+step>12.2)stripe(white,.5,offset,(12.2-phase)/step,1);
+        };
+        if(divided) {
+          const medianSide=Math.sign(center(peer)-center(a));
+          stripe(yellow,.5,medianSide*laneWidth);
+          stripe(white,.5,-medianSide*laneWidth);
+          dash(0);
+        } else for(const side of [-1,1]) {
+          stripe(yellow,.5,side*(inner+.1));
+          stripe(white,.5,side*(inner+2*laneWidth-.09));
+          dash(side*(inner+laneWidth));
+        }
+        continue;
+      }
+    }
     if (palmStreet) {
       if (steady(a)) {
         // Reserve 4.8 m at the centre, then three 3.6 m traffic lanes,

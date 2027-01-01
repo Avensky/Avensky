@@ -81,7 +81,27 @@ verify a continuous drive.
 The live markings follow measured asphalt. Check the cycle buffer taper at
 7th and bus stop bypass at Rainbow. The bay-side path needs a clear strip
 of dry ground. Leave unverified road widths, missing ground and the Cays
-crossing clear. This pass adds no land, crossing deck or cycling collision.
+crossing clear.
+
+Northbound, select **Highway after Rainbow** to inspect the taper exit. Two
+lanes per direction continue along the measured asphalt. Each set of dashes
+follows its carriageway through the bends. The fitted taper ends 74 m past
+the signal. Lane widths and taper lengths are gameplay estimates.
+
+Use the coastline on the route plan to compare the Pacific beach, Cays inlets
+and bay with Free Drive. The shore is clipped from the
+[2025 Census county area-water polygons](https://www2.census.gov/geo/tiger/TIGER2025/AREAWATER/tl_2025_06073_areawater.zip).
+Refresh the checked-in footprint with GDAL and the pinned archive.
+
+```sh
+python3 scripts/gis/strand-shore.py tl_2025_06073_areawater.zip > strandShore.json
+cmp strandShore.json frontend/src/worldBuilder/roads/strandShore.json
+```
+
+From the open Strand, look toward the north end of the bay for the curved
+bridge, and inland for the hills. The bridge uses the same crest as the
+drivable deck. Distance, weather and intervening ridges affect the view.
+The visible beach slope, seabed and distant piers are approximate.
 
 ## Palm intersections and divided streets
 

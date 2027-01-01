@@ -1,7 +1,8 @@
-import { BufferAttribute, BufferGeometry } from "three";
+import { BufferAttribute, BufferGeometry, MathUtils } from "three";
 import { carveChannels } from "./regionalRivers.ts";
 import { coastHeight } from "./regionalRelief.ts";
 import { isBajaGround } from "./bayColors.ts";
+import { strandShoreBounds, strandShoreDistance } from "../worldBuilder/roads/strandShore.ts";
 
 type Layer = { layer: number; geometry: BufferGeometry; reliefGround?: boolean };
 
@@ -126,6 +127,16 @@ function surface(layer: number, points: Float32Array, indices: Uint16Array) {
   return { layer, geometry };
 }
 
+// Match the slope at the waterline so the triangle between wet and dry
+// vertices meets the mapped bank. Farther inland, recover the survey.
+function strandBankHeight(distance: number, surveyHeight: number) {
+  if (distance >= 0) return -Math.min(3, distance * .065);
+  const inland = -distance;
+  const ground = Math.max(1.6, surveyHeight);
+  const beach = Math.min(ground, inland * .065);
+  return MathUtils.lerp(beach, ground, MathUtils.smoothstep(inland, 12, 88));
+}
+
 /** Visual infill only. Inputs are borrowed and never mutated. The caller owns the returned geometry. */
 export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, distant: boolean, skyline = false,
     lower?: (x:number,y:number,z:number)=>number): Layer[] {
@@ -137,8 +148,29 @@ export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, 
     for (const layer of sector) constrain(layer, xs, zs, caps, anchors);
   }
   const marine = new Uint8Array(n * n);
+  let shorelineTint: Float32Array | undefined;
+  const bounds = strandShoreBounds;
   for (let i = 0; i < heights.length; i++) {
-    heights[i] = coastHeight(xs[i % n], zs[Math.floor(i / n)]);
+    const east = xs[i % n], south = zs[Math.floor(i / n)];
+    let y = coastHeight(east, south);
+    // The highway uses its installed survey grade. Fit only the visible
+    // bank and bed to the mapped Pacific, bay, lagoons and pond boundaries.
+    const rim = Math.min(east - bounds.west, bounds.east - east, south - 3300, bounds.south - south);
+    if (rim > 0) {
+      const d = strandShoreDistance(east, south);
+      if (d !== null) {
+        const blend = MathUtils.smoothstep(rim, 0, 200);
+        y = MathUtils.lerp(y, strandBankHeight(d, y), blend);
+        // In the water band, use the coastal tint at shallow depths
+        // and the existing regional color offshore and outside the mask.
+        if (Math.abs(d) < 72) {
+          shorelineTint ??= new Float32Array(n * n);
+          const near = 1 - Math.abs(d) / 72;
+          shorelineTint[i] = blend * near * near;
+        }
+      }
+    }
+    heights[i] = y;
     if (heights[i] < 0) marine[i] = 1;
   }
   blend(xs, zs, heights, caps, anchors);
@@ -194,7 +226,18 @@ export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, 
     for (let k = 0; k < heights.length; k++) {
       water[3*k+1] = rivers && Number.isFinite(rivers[k]) ? rivers[k] : 0;
     }
-    result.push(surface(6, water, sea.subarray(0, wetCount)));
+    const seaLayer = surface(6, water, sea.subarray(0, wetCount));
+    if (shorelineTint) {
+      const colors = new Float32Array(water.length);
+      for (let k = 0; k < shorelineTint.length; k++) {
+        const t = shorelineTint[k];
+        colors[3*k] = 1 + .53*t;
+        colors[3*k+1] = 1 + .31*t;
+        colors[3*k+2] = 1 + .10*t;
+      }
+      seaLayer.geometry.setAttribute("color", new BufferAttribute(colors, 3));
+    }
+    result.push(seaLayer);
   }
   return result;
 }

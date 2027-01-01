@@ -99,7 +99,12 @@ test("Strand and Palm previews coexist with a busy player session and survive a 
   const strand = () => document.querySelector('[data-strand="local"]');
   assert.ok(strand());
   const nextStop = () => strand().querySelector('button[aria-label="Next stop"]');
-  for(let i=0;i<4;i++)await act(async()=>nextStop().click());
+  assert.match(strand().querySelector(".strand-geography").textContent,/Pacific Ocean.*San Diego Bay.*Coronado Bridge/);
+  await act(async()=>nextStop().click());
+  assert.equal(strand().querySelector("h2").textContent,"Rainbow Drive");
+  await act(async()=>nextStop().click());
+  assert.equal(strand().querySelector("h2").textContent,"Silver Strand Boulevard");
+  for(let i=0;i<3;i++)await act(async()=>nextStop().click());
   assert.equal(nextStop().disabled,true);
   assert.equal(strand().querySelector("h2").textContent,"Orange Avenue");
   const inspect = () => act(async()=>strand().querySelector("header button").click());

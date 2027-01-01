@@ -55,3 +55,47 @@ test("the skyline reuses buffers and respects fog, night, and submersion", () =>
   horizon.dispose();
   assert.equal(disposed, 2);
 });
+
+test("the Coronado span keeps its bearings from the Strand and Tijuana, and intervening hills hide it",t=>{
+  const horizon=createRegionalHorizon();
+  t.after(()=>horizon.dispose());
+  const landmark=horizon.mesh.getObjectByName("Coronado Bridge distant deck");
+  const [deck,outline]=landmark.children;
+  // Group priority precedes mesh draw order in Three's transparent pass.
+  assert.equal(landmark.renderOrder,0);
+  for(const part of [deck,outline])assert.ok(part.renderOrder>horizon.mesh.renderOrder);
+  const geometry=deck.geometry;
+  assert.ok(geometry.index.count>300);
+  assert.ok(outline.geometry.index.count>100);
+  assert.equal(geometry.getAttribute("position"),outline.geometry.getAttribute("position"));
+  const visibility=geometry.getAttribute("color");
+  const points=geometry.getAttribute("position");
+  const visibleVertices=()=>Array.from({length:points.count},(_,i)=>visibility.getW(i)).filter(a=>a>.08).length;
+  const eye=new Vector3();
+  for(const [x,y,z] of [[3948.55,7,14398],[2540,4.3,10490],[3770,8.44,21140]]) {
+    eye.set(x,y,z);
+    const ridge=settle(horizon,eye);
+    const bearings=ridge.count/4;
+    assert.ok(ridge.getY(2*(bearings/4)+1)>100,"missing eastern ranges");
+    assert.equal(ridge.getY(2*(3*bearings/4)+1),0,"Pacific horizon filled with hills");
+    assert.ok(visibleVertices()>points.count/2);
+    horizon.mesh.updateMatrixWorld(true);
+    for(let i=0;i<points.count;i+=8) {
+      const actual=new Vector3().fromBufferAttribute(points,i);
+      const projected=deck.localToWorld(actual.clone());
+      assert.ok(projected.distanceTo(eye)<=3100);
+      const direction=actual.sub(eye).normalize();
+      assert.ok(projected.sub(eye).normalize().dot(direction)>.9999999);
+    }
+    const version=visibility.version;
+    horizon.update(eye,clear,1/60);
+    assert.equal(visibility.version,version);
+  }
+  // From this low inland Tijuana street, an intervening ridge crosses the
+  // entire sightline. The elevated coastal site above sees the high spans.
+  settle(horizon,new Vector3(13000,26.75,20000));
+  assert.equal(visibleVertices(),0);
+  settle(horizon,eye,new Fog("#bfc5cb",20,180));
+  assert.equal(landmark.visible,false);
+  assert.equal(geometry.getAttribute("position"),points);
+});

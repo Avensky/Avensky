@@ -96,3 +96,7 @@
   .strand-plan header h1 {font-size:18px}
   .strand-plan nav button:nth-child(2) {font-size:12px}
 }
+
+.strand-plot.strand-coast {background:#192a32}
+.strand-coast .strand-geography text {fill:#a8cbd2;stroke:#173e50;font-size:10px;letter-spacing:.035em}
+.strand-coast .strand-geography .strand-bridge-label {fill:#d6dede;stroke:#263b3f;font-size:10px}
