@@ -176,7 +176,9 @@ export function strandSideRows(beach:Point[]) {
   return {north,south,rainbow,access};
 }
 
-export const rainbowFlare=(u:number)=>ease(u,-88,-46)*ease(u,74,38);
+// Distance north of the signal where the far turn-lane taper has fully closed.
+export const rainbowHighwayStart = 74;
+export const rainbowFlare=(u:number)=>ease(u,-88,-46)*ease(u,rainbowHighwayStart,38);
 export function buildStrandJunctions(street:Mesh,deck:Mesh,soil:Mesh,beach:Point[],edge:Point[]) {
   function add(mesh:Mesh,a:Point,b:Point,c:Point) {
     const [p,q,r]=[a,b,c].map(v=>v.map(Math.fround));

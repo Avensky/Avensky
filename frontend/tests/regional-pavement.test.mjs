@@ -180,13 +180,13 @@ function bayRibbon(x, z, widths, y = 0, grade = 0) {
   return result;
 }
 
-function estimatedStripes(layers, x, z) {
+function estimatedStripes(layers, x, z, length=0) {
   const result = finishPavement(layers, true);
   const lines = new Set();
   for (const part of result.filter(p => p.layer >= 3 && !p.geometry.getIndex())) {
     const positions = points(part);
     for (let i = 0; i < positions.count; i += 6) {
-      if (positions.getZ(i) !== z) continue;
+      if (positions.getZ(i)<z || positions.getZ(i)>z+length) continue;
       const middle = (positions.getX(i) + positions.getX(i + 2)) / 2 - x;
       lines.add(Math.round(middle * 100) / 100);
     }
@@ -235,7 +235,7 @@ test("the 19 m shared Strand has two lanes per direction and a painted median on
   assert.ok(onStrand(x,z));
   assert.equal(onStrand(6100,z),false);
   const layers = bayRibbon(x,z,[19],2,.04);
-  assert.deepEqual(estimatedStripes(layers,x,z+20),[2.49,5.75,9,10,13.25,16.51]);
+  assert.deepEqual(estimatedStripes(layers,x,z+20,13),[2.49,5.75,9,10,13.25,16.51]);
   const yellow = points(layers.find(p => p.layer === 4));
   for (let i=0; i<yellow.count; ++i) {
     assert.ok(Math.abs(Math.abs(yellow.getX(i)-x-9.5)-.5)<.08);
@@ -299,7 +299,7 @@ test("the measured Strand keeps 2+2 lanes and the same median inside narrower sh
   assert.equal(strandShoulder(18),null);
   for (const [x,z] of [[1590,8000],[-372,4810],[4040,14640]]) {
     const layers = bayRibbon(x,z-40,[17.4],3);
-    assert.deepEqual(estimatedStripes(layers,x,z),[1.69,4.95,8.2,9.2,12.45,15.71]);
+    assert.deepEqual(estimatedStripes(layers,x,z,13),[1.69,4.95,8.2,9.2,12.45,15.71]);
   }
 });
 
