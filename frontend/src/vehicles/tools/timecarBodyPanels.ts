@@ -14,10 +14,30 @@ function dressSteelNormals(geometry: BufferGeometry) {
   const source = new Vector3(), crown = new Vector3();
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
-    if (Math.abs(x) < .737 || y <= -.36 || y >= .13) continue;
     const side = Math.sign(x), height = y + .107;
     source.fromBufferAttribute(normal, i);
+
+    // Carry the roof rail's roll over both gullwing windows. Its corners
+    // share vertices with the window returns and the narrow rear seam.
+    if (y > .33 && Math.abs(x) > .55 && z > -.91 && z < .24 &&
+        side * source.x > .22 && source.y > .5 && Math.abs(source.z) < .26) {
+      crown.set(side, .80 + 4.8 * Math.max(0, y - .38), .035 * z).normalize();
+      normal.setXYZ(i, crown.x, crown.y, crown.z);
+      continue;
+    }
+
+    if (Math.abs(x) < .737 || y <= -.36) continue;
     crown.set(side, 1.58 * height, .042 * z);
+    // The upper fender runs into the moving door below the mirror.
+    // End the side crown at the hood crease, before the top-facing strip.
+    if (y > .065 && y < .14 && z > .40 && z < 1.45 && Math.abs(x) > .78 &&
+        side * source.x > .60 && Math.abs(source.z) < .20) {
+      crown.normalize();
+      normal.setXYZ(i, crown.x, crown.y, crown.z);
+      continue;
+    }
+
+    if (y >= .13) continue;
     let weight;
     if (z > -.75 && z < .78) {
       // Keep the gullwing treatment and the folded latch returns.
@@ -36,7 +56,10 @@ function dressSteelNormals(geometry: BufferGeometry) {
       const outerCrest = r <= lip && (rear
         ? y > -.04 && Math.abs(x) > .883
         : y > -.21 && Math.abs(x) > .878 + .07 * y - .055 * dz);
-      if (!outerCrest && (r <= lip || side * source.x < .55 || Math.abs(source.z) >= .60)) continue;
+      // Behind the rear wheel the visible lip rolls into the skirt.
+      // Keep the recessed and underside faces of the fold intact.
+      const rearSkirt = z < -1.39 && z > -1.70 && y < -.04 && side * source.x > .70;
+      if (!outerCrest && !rearSkirt && (r <= lip || side * source.x < .55 || Math.abs(source.z) >= .60)) continue;
 
       // Ease each flare into the broad sheet across the top of the arch.
       // Follow the turn towards the window without blending the folded
@@ -53,7 +76,7 @@ function dressSteelNormals(geometry: BufferGeometry) {
       }
       crown.z += roll * dz;
       crown.normalize();
-      weight = smooth(-.31, -.24, y) * (rear ? 1 : 1 - smooth(.07, .13, y));
+      weight = rearSkirt ? 1 : smooth(-.31, -.24, y) * (rear ? 1 : 1 - smooth(.07, .13, y));
     }
     if (!weight) continue;
     source.lerp(crown, weight).normalize();
