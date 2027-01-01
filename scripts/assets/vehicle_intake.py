@@ -37,6 +37,16 @@ def priority(row):
     return 1 if row.get("category") in {"Service & patrol", "SUVs"} else 2
 
 
+def queue_key(row):
+    tier = priority(row)
+    workshop = row.get("workshop")
+    rank = workshop.get("queueOrder") if tier == -1 and isinstance(workshop, dict) else None
+    # Unranked fits follow scheduled work. Preserve the existing tie break.
+    if type(rank) is not int or rank < 1:
+        rank = float("inf")
+    return tier, rank, row["source"], row["path"]
+
+
 def refresh(catalogs, previous):
     if previous.get("version") != 1 or set(catalogs) != set(SOURCES):
         raise ValueError("Expected a version 1 register and both inventories")
@@ -79,7 +89,7 @@ def refresh(catalogs, previous):
             if not prior.get("missing"):
                 changes["missing"] += 1
             rows.append(dict(prior, missing=True))
-    rows.sort(key=lambda r: (priority(r), r["source"], r["path"]))
+    rows.sort(key=queue_key)
     return dict(version=1, rows=rows), dict(changes)
 
 

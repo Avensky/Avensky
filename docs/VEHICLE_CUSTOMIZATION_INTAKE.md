@@ -71,6 +71,8 @@ node frontend/scripts/garage-parts.mjs ../candidate.glb > ../parts.json
 
 On the first scan omit `--previous`. The register includes candidate filenames from known vehicle directories and recognizable vehicle names elsewhere. The scanner reads catalog metadata only. A new or revised record starts at `inspect`. Equal sizes do not establish identity. A missing source stays on file. Recheck the actual SHA-256 before fitting even if the catalog metadata is unchanged.
 
+When the owner sets a build order, record it as a positive integer in `workshop.queueOrder` on each active `fitting` or `normalizing` row. Rank 1 comes first. Unranked builds follow ranked builds in the same tier. Ties use the source and path. A missing or installed model leaves the active queue. A replacement source starts at `inspect` and needs a new decision.
+
 Reconcile each lead with the published revision and the full garage filters in `stagingFleet.ts`. Check source aliases, customization options, family builds and hidden donors. Record exact duplicates as `alias`, props as `excluded`, retired donors as `retired` and released matches as `installed` with their game ID. Distinct cabs, civilian bodies and work equipment can share a family. Confirm texture and joint compatibility before sharing parts. Keep a repairable build in `normalizing` or `fitting` with its next check. Preserve previous decisions on unchanged sources and save the reviewed register for the next pass. A queue entry never registers or purchases a vehicle.
 
 ### Inspect before and after repair
