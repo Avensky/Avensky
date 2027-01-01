@@ -1,3 +1,4 @@
+import { trialPlateMounts } from "../src/vehicles/cosmetics/trialPlateFit.ts";
 import { Vector2 } from "three";
 import { fitFleetPopups } from "../src/vehicles/tools/fleetPopups.ts";
 import { garageWink, popupBeamPower } from "../src/vehicles/tools/popupWink.ts";
@@ -45,6 +46,55 @@ function fixture() {
   glass.geometry.addGroup(47616, 2172, 1);
   return { root, parent, halo, glass, lid, window, lens };
 }
+
+test("MX-5 raised trunk mark detaches only when its isolated steel island and recess match", () => {
+  for (const intact of [true,false]) {
+    const {root,parent} = fixture();
+    const steel = parent.children[1], source = steel.geometry;
+    const positions = source.attributes.position;
+    // The fixture parent adds 10 cm in X and 20 cm in Z.
+    positions.setXYZ(864,-.43727,.51803,-2.11339);
+    positions.setXYZ(1577,-.32820,.54067,-2.08909);
+    source.index.array.fill(864,3030,3815);
+    source.index.setX(3815,1577);
+    if (!intact) source.index.setX(3816,1577);
+    const fit = fitMiataPopups(root);
+    assert.equal(steel.geometry.index.count, intact ? 4494 : 5280);
+    assert.equal(steel.geometry.index.array.includes(864), !intact);
+    for (const side of ["left","right"]) {
+      assert.equal(root.getObjectByName("miata-headlight-"+side).children[1].geometry.index.count,1320);
+    }
+    fit.dispose();
+    assert.equal(steel.geometry, source);
+    assert.equal(source.index.getX(3030),864);
+  }
+});
+
+test("MX-5 plate follows its measured recess with the headlight panels attached or separated", () => {
+  for (const id of ["review-miata-mx5-base", "review-miata-mx5-mx5"]) {
+    const {root, lid} = fixture();
+    assert.deepEqual(trialPlateMounts(fixture().root,id), []);
+    const panel = lid.geometry, p = panel.attributes.position;
+    for (let i=0; i<4; i++) {
+      const dy = i < 2 ? -.085 : .085;
+      p.setXYZ(10+i, -.10365+(i%2 ? .16 : -.16), .58+dy, -2.051+.176*dy);
+    }
+    panel.index.array.set([10,11,12,12,11,13],600);
+    root.scale.setScalar(0);
+    const before = trialPlateMounts(root,id);
+    assert.equal(before.length,1);
+    assert.equal(before[0].host,lid);
+    const {x,y,z,width,height,slope} = before[0].face;
+    assert.deepEqual([x,y,width,height],[-3.65,580,300,148]);
+    assert.ok(Math.abs(z+1852.5)<.1 && Math.abs(slope-.176)<.001);
+    const fit = fitMiataPopups(root);
+    fit.set(.25,.75);
+    assert.deepEqual(trialPlateMounts(root,id)[0].face, before[0].face);
+    fit.dispose();
+    lid.position.y += .1;
+    assert.deepEqual(trialPlateMounts(root,id),[]);
+  }
+});
 
 test("Miata pop-ups reject changed partitions and unsplit glass before modifying any draw", () => {
   assert.equal(fitMiataPopups(new Group()), undefined);

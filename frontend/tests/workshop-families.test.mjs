@@ -6,6 +6,7 @@ import { createServer } from "vite";
 import catalog from "../scripts/pending-fleet.json" with { type: "json" };
 import trucks from "../scripts/staging-truck-previews.json" with { type: "json" };
 import staging from "../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
+import miata from "../scripts/staging-miata-base.json" with { type: "json" };
 import baja from "../scripts/staging-baja-detail.json" with { type: "json" };
 
 const pandem = "review-trueno-ae86-pandem-v1", stock = "review-trueno-ae86-1985";
@@ -29,7 +30,7 @@ test("the workshop keeps one card per family and selects the exact build", async
     }
     window.HTMLElement.prototype.scrollIntoView = () => {};
     const { createRoot } = await import("react-dom/client");
-    const paths = Object.fromEntries([...catalog,...trucks,...baja].map(row => [row.url, true]));
+    const paths = Object.fromEntries([...catalog,...trucks,...baja,...miata].map(row => [row.url, true]));
     const supra = staging.find(row => row.id === "stage-supra-1998");
     paths[supra.url] = true;
     paths["/textures/vehicles/normalized-portraits.webp"] = true;
@@ -481,6 +482,98 @@ test("the workshop keeps one card per family and selects the exact build", async
       await act(async()=>useGarageProjection.setState({selection:null}));
       await act(async () => root.render(null));
       useSocialStore.setState({registeredProfile:false,view:null});
+    });
+
+    await t.test("one MX-5 card keeps independent roof and spoiler fits on both editions", async () => {
+      const base = "review-miata-mx5-base", modified = "review-miata-mx5-mx5";
+      const { useTrialPortraitKey } = await load("vehicles/cosmetics/useTrialPaint.ts");
+      const { portraitRevision } = await load("game/preview/familyPortrait.ts");
+      const neutral=portraitRevision(base);
+      let baseKey, modifiedKey;
+      function MiataPortraitKeys() {
+        baseKey=useTrialPortraitKey(base);
+        modifiedKey=useTrialPortraitKey(modified);
+        return null;
+      }
+      const { useSocialStore } = await load("store/social/socialStore.ts");
+      const { useHeroLoadouts } = await load("vehicles/cosmetics/heroLoadouts.ts");
+      const { garageCopyKey } = await load("net/garageCopyContext.ts");
+      const world = {id:21,map:"binational_practice",listed:true,regional_garage_fleet:true};
+      const part = name => '[data-miata-part="' + name + '"]';
+      const stored = id => JSON.parse(localStorage.getItem(garageCopyKey(id, "avensky.trialPaint.1.driver." + id) + ".mx5.1"));
+      const openParts = async id => {
+        await check(id);
+        assert.equal(document.querySelectorAll([base,modified].map(v=>'[data-grid-item][data-fleet-craft="'+v+'"]').join(",")).length,1);
+        await openBuilds();
+        assert.deepEqual(new Set(options()), new Set([base,modified]));
+        assert.equal(build(id).getAttribute("aria-pressed"),"true");
+        const section = get(part("hardtop")).closest("details");
+        const summary = section.querySelector("summary");
+        assert.equal(summary.textContent.trim(), "Roof & spoiler");
+        await act(async () => summary.click());
+        assert.ok(section.open);
+        for (const [name,label] of Object.entries({hardtop:"Hardtop",roadster:"Roadster",lip:"Lip spoiler",clean:"Clean deck"})) {
+          const card = get(part(name));
+          assert.ok(card.matches(".kit-grid .hero-portrait-card.vehicle-choice"));
+          assert.ok(card.querySelector(".vehicle-choice-art svg"));
+          assert.equal(card.querySelector(".vehicle-choice-name").textContent, label);
+        }
+      };
+      const selected = (roof, deck) => {
+        for (const name of ["hardtop","roadster","lip","clean"]) {
+          assert.equal(get(part(name)).getAttribute("aria-pressed"), String(name===roof || name===deck), name);
+        }
+      };
+      const switchTo = async id => {
+        await act(async () => build(id).closest("details").querySelector("summary").click());
+        await choose(id);
+        await openParts(id);
+      };
+      try {
+        await act(async () => root.render(null));
+        window.history.replaceState({}, "", "/?garage-vehicle="+base);
+        await act(async () => {
+          useSocialStore.setState({registeredProfile:true,view:{full_garage:true,
+            profile:{id:"driver",active_character_id:"one",progression:{owned:[]}},
+            worlds:[world], main_world_id:world.id, regional_world_id:world.id, alpha:{skins:[]},
+          }});
+          useHeroLoadouts.getState().adopt("driver","brz",{});
+          root.render([h(HeroWorkshop,{key:"miata"}),h(MiataPortraitKeys,{key:"portrait-keys"})]);
+        });
+        await openParts(base);
+        selected("hardtop","lip");
+        const hardtop=baseKey, other=modifiedKey;
+        assert.equal(JSON.parse(hardtop)[0],neutral);
+        await click(part("roadster"));
+        selected("roadster","lip");
+        const openTop=baseKey;
+        assert.notEqual(openTop,hardtop);
+        await click(part("clean"));
+        selected("roadster","clean");
+        assert.notEqual(baseKey,openTop);
+        assert.equal(modifiedKey,other);
+        assert.equal(portraitRevision(base),neutral);
+        await click(part("lip"));
+        assert.equal(baseKey,openTop);
+        selected("roadster","lip");
+        await switchTo(modified);
+        selected("hardtop","lip");
+        await click(part("clean"));
+        selected("hardtop","clean");
+        await click(part("roadster"));
+        await click(part("hardtop"));
+        selected("hardtop","clean");
+        await switchTo(base);
+        selected("roadster","lip");
+        await switchTo(modified);
+        selected("hardtop","clean");
+        assert.deepEqual(stored(base), {roadster:true,cleanDeck:false});
+        assert.deepEqual(stored(modified), {roadster:false,cleanDeck:true});
+        assert.equal(useHeroLoadouts.getState().defaultHero, "brz");
+      } finally {
+        await act(async () => root.render(null));
+        useSocialStore.setState({registeredProfile:false,view:null});
+      }
     });
 
     await t.test("1998 Supra returns focus through setup layers without replacing the preview", async () => {

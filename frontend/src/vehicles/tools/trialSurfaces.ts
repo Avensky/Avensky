@@ -1,3 +1,5 @@
+import { prepareMiataWheels } from "./miataWheels.ts";
+import { fitMiataExhaust } from "./miataExhaust.ts";
 import { prepareAmbulanceSurfaces, shvanAmbulance, vitoAmbulance } from "../ems/surfaces.ts";
 import { prepareTacticalWheels } from "../tactical/wheels.ts";
 import { prepareUtilityAlloys } from "./utilityAlloyFinish.ts";
@@ -39,7 +41,7 @@ import { fitModel3Glazing } from "./model3Glazing.ts";
 import { editionSurface } from "./avenskyEditions.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
 import { Color, DoubleSide, FrontSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
-import { FLEET_SURFACES, sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
+import { applyFleetSurface, FLEET_SURFACES, sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
 import { sportProjectorLimit, sportProjectors } from "./reviewLamps.ts";
 import { CLEAR_LAMP_OPACITY, archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { repairArchiveSupra } from "./assetMaterialRepairs.ts";
@@ -368,6 +370,13 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       const restore = fitPalomarExhaust(mesh);
       if (restore) releaseTrim.push(restore);
     }
+    if (miataFitId(id) === "review-miata-mx5-mx5") {
+      const restore = fitMiataExhaust(mesh);
+      if (restore) {
+        releaseTrim.push(restore);
+        return;
+      }
+    }
     const multiple = Array.isArray(mesh.material);
     const repair = (source: Material) => {
       if (!(source instanceof MeshStandardMaterial) && !(source instanceof MeshBasicMaterial)) return source;
@@ -383,6 +392,18 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
         insert.depthWrite = true;
         owned.set(source, new Map([["patrol-insert", insert]]));
         return insert;
+      }
+      // The violet donor core is visible through the MX-5 lower intake.
+      // Keep the textured fans, grille and black surround separate.
+      if (!multiple && miataFitId(id) === "review-miata-mx5-mx5" && source instanceof MeshStandardMaterial &&
+          source.name === "RLA_Mat_Aluminium_v1.0" && mesh.name === "RLA_miata_radiator_RLA_Mat_Aluminium_v10_0" &&
+          mesh.geometry.attributes.position?.count === 3355 && mesh.geometry.index?.count === 10386) {
+        const core = source.clone();
+        applyFleetSurface(core, "rim-alloy");
+        core.vertexColors = false;
+        core.roughnessMap = sharedFleetRoughness("brushed-alloy");
+        releaseTrim.push(() => core.dispose());
+        return core;
       }
       // Mission 500 has four dedicated racing slicks. Only their color map
       // carries the yellow sidewall print. The steel wheel uses another draw.
@@ -581,7 +602,9 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const mirrors = roots.map(root => fitVehicleMirrors(root, id));
   const external = roots.map(root => fitAdventureMirrors(id, root));
   const releaseAlloys = prepareUtilityAlloys(id, ...roots);
+  const releaseMiata = roots[0] && miataFitId(id) === "review-miata-mx5-mx5" ? prepareMiataWheels(roots[0]) : undefined;
   return () => {
+    releaseMiata?.();
     releaseAlloys?.();
     for (const restore of external) restore?.();
     for (const restore of mirrors) restore?.();

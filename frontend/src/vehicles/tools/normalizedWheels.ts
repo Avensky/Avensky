@@ -1,3 +1,5 @@
+import { miataFitId, miataModifiedId } from "../miataBase.ts";
+import { miataWheels } from "./miataWheels.ts";
 import { pandemId, pandemWheels } from "./pandemWheels.ts";
 import { pairedBounds, unpackAxles } from "./packedRoadWheels.ts";
 import { Box3, Group, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
@@ -15,6 +17,10 @@ export function normalizedWheels(root:Object3D, vehicle:StagingTestVehicle, stee
   if (workshop) return workshop.url === vehicle.url ? workshopWheels(root, vehicle, steering) : [];
   const row=roadMetadata.get(vehicle.id);
   if (!row) return [];
+  if (miataFitId(vehicle.id) === miataModifiedId) {
+    const wheels = miataWheels(root, steering);
+    if (wheels) return wheels;
+  }
   if (vehicle.id === pandemId) {
     const wheels = pandemWheels(root, steering);
     if (wheels) return wheels;

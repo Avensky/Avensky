@@ -1,3 +1,7 @@
+import { fitMiataBody } from "./tools/miataBody";
+import { fitMiataCabin } from "./tools/miataCabin";
+import { isMiata } from "./miataBase";
+import { miataHubHeight } from "./tools/miataWheels";
 import { mountSupra98Instruments } from "./cockpit/supra98Instruments";
 import { startVehicleTelemetry, useVehicleTelemetryStore } from "../store/telemetry/vehicleTelemetryStore";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -198,6 +202,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useLayoutEffect(() => {
     if (archiveSupra) return fitWheelWells(root, "supra-1998");
   }, [archiveSupra, root]);
+  const bodyKit = useRef<ReturnType<typeof fitMiataBody>>(undefined);
+  const cabinRig = useRef<ReturnType<typeof fitMiataCabin>>(undefined);
   const popups = useRef<ReturnType<typeof fitFleetPopups>>(undefined);
   const suspension = useRef<ReturnType<typeof bindLightbodySuspension>>(undefined);
   useLayoutEffect(() => {
@@ -209,9 +215,17 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       : vehicle.id === "review-s730-2016" ? bindS730Suspension(root, rolling) : undefined;
     const restoreSurfaces = prepareTrialSurfaces(vehicle.id, root, steering);
     popups.current = fitFleetPopups(vehicle.id, root, entityId);
+    if (popups.current && isMiata(vehicle.id)) {
+      cabinRig.current = fitMiataCabin(vehicle.id, root);
+      bodyKit.current = fitMiataBody(root);
+    }
     suspension.current = rig;
     return () => {
       suspension.current = undefined;
+      bodyKit.current?.dispose();
+      bodyKit.current = undefined;
+      cabinRig.current?.dispose();
+      cabinRig.current = undefined;
       popups.current?.dispose();
       popups.current = undefined;
       restoreSurfaces();
@@ -258,7 +272,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     instruments.current?.update(local && body.current?.visible ? data : undefined,clock.elapsedTime);
   });
   const kitLights = useRef(false);
-  const paintKey = useTrialPaint(root,local ? vehicle.id : "",kitLights,local ? undefined : {model:vehicle.id,entityId});
+  const paintKey = useTrialPaint(root,local ? vehicle.id : "",kitLights,local ? undefined : {model:vehicle.id,entityId},false,bodyKit);
   const streetRide = useStreetPickup(root, local ? vehicle.id : "", paintKey, steering);
   const rally = useRallyEquipment(root, local ? vehicle.id : "", steering);
   useWorkPrint(root,local ? vehicle.id : "",false);
@@ -283,6 +297,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     // Follow the shell even on the first pose, before wheel samples arrive.
     if (lamps && pickupPosition) lamps.mesh.position.copy(pickupPosition);
     popups.current?.step(delta, pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, pose.player_mask, lamps?.popupPower);
+    cabinRig.current?.signals(pose.vehicle_mask ?? 0, clock.elapsedTime);
     lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime,
       isReverseGear(entityId, pose), Math.abs(pose.speed));
     kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));
@@ -366,6 +381,10 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
         // Keep the slight offset of each authored tire relative to its axle.
         const travel = samples[best].y + bodyOrigin - vehicle.wheelRadius;
         if (Number.isFinite(travel)) pivot.position.y = definition.center[1] + MathUtils.clamp(travel, -.125, .155);
+      } else if (isMiata(vehicle.id) && vehicle.motion === "ground") {
+        const nominal = pose.collider?.nominal_wheel_center_y ?? vehicle.wheelRadius - bodyOrigin;
+        pivot.position.y = miataHubHeight(definition.center[1], samples[best].y, nominal,
+          definition.steers ? wheel.steer_angle ?? 0 : 0);
       } else if (trophy && vehicle.motion === "ground") {
         const radius = wheel.radius ?? pose.collider?.wheel_radius ?? vehicle.wheelRadius;
         updateBajaSuspension(pivot, bajaHubHeight(definition.center[1], samples[best].y,
@@ -387,6 +406,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       suspension.current?.sample(pivot);
     }
     suspension.current?.update();
+    cabinRig.current?.steer(rolling.find(hub => hub.definition.steers)?.pivot.rotation.y ?? 0);
     // Give back the drop as the tires use the remaining wheel arch travel.
     if (streetRide.current) {
       const { stockY, drop } = streetRide.current;

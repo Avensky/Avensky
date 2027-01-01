@@ -1,3 +1,6 @@
+import { isMiata } from "../miataBase";
+import type { fitMiataBody, MiataBody } from "../tools/miataBody";
+import { useMiataStyle } from "./useMiataStyle";
 import { clearGarageValue, readGarageValue } from "../../net/garageCopyContext.ts";
 import { useFinishVehicle, useGarageCopyKey } from "./useGarageCopyKey";
 import { mountLicensePlate } from "./licensePlate";
@@ -55,19 +58,21 @@ export function useChoice(id:string, preview=false) {
       else clearGarageValue(key);
     } catch { /* Keep the session choice. */ }
   }
-  return {choice:street?.paint ?? choice,change,key,street};
+  const miata = useMiataStyle(id,key);
+  return {choice:street?.paint ?? choice,change,key,street,miata};
 }
 
-function usePortraitKey(id:string, key:string, choice:TrialStyle, tone:string, patrol:boolean, street?:StreetLook) {
+function usePortraitKey(id:string, key:string, choice:TrialStyle, tone:string, patrol:boolean, body:MiataBody, street?:StreetLook) {
   const rally = useWrxRallyChoice(id);
   const parts = rallyParts.filter(part => rally.choice[part]);
-  return JSON.stringify([portraitRevision(id),key,choice.color,choice.finish,tone,...parts,...(patrol ? ["patrol"] : []),...(street ? [street.parts] : [])]);
+  return JSON.stringify([portraitRevision(id),key,choice.color,choice.finish,tone,...parts,...(patrol ? ["patrol"] : []),...(street ? [street.parts] : []),
+    ...(isMiata(id) ? ["mx5",body.roadster,body.cleanDeck] : [])]);
 }
 
 export function useTrialPortraitKey(id:string) {
-  const {choice,key,street}=useChoice(id);
+  const {choice,key,street,miata}=useChoice(id);
   const {tone}=useWindowTint(id);
-  return usePortraitKey(id,key,choice,street?.tone ?? tone,usePatrolChoice(id).fitted,street);
+  return usePortraitKey(id,key,choice,street?.tone ?? tone,usePatrolChoice(id).fitted,miata.body,street);
 }
 
 // The garage, parked rig and local driver can coexist. Decode this optional
@@ -88,11 +93,11 @@ function useCrewEquipment(selected:boolean) {
 }
 
 export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>,
-  remote?: { model: string; entityId: string }, preview=false) {
+  remote?: { model: string; entityId: string }, preview=false, bodyKit?: RefObject<ReturnType<typeof fitMiataBody>>) {
   const {fitted}=usePatrolChoice(id);
   const kit=useRef<ReturnType<typeof mountPatrolKit>>(undefined);
   const invalidate=useThree(s=>s.invalidate);
-  const {choice,key,street}=useChoice(id,preview);
+  const {choice,key,street,miata}=useChoice(id,preview);
   const {tone:savedTone}=useWindowTint(id);
   const tone=street?.tone ?? savedTone;
   const patrol=street?.parts.patrol;
@@ -148,6 +153,11 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
       restore?.();
     };
   },[root,id,choice,invalidate,fitted,patrol,removed,equipment]);
+  // A hologram or steering-rig remount can replace the fitted shell even
+  // when the saved parts have not changed. set() skips an unchanged fit.
+  useLayoutEffect(()=>{
+    if (bodyKit?.current?.set(miata.body)) invalidate();
+  });
   useFrame(({clock})=>{
     plate.current?.setNight(lights?.current ?? true);
     // Parked pickups stay idle. A driven truck also checks for detached guard mounts.
@@ -155,7 +165,7 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
     if (kit.current?.update(clock.elapsedTime,lights?.current ?? true,steadyPatrolLights()) && !lights)
       invalidate();
   });
-  const portraitKey=usePortraitKey(id,key,choice,tone,fitted,street);
+  const portraitKey=usePortraitKey(id,key,choice,tone,fitted,miata.body,street);
   return police && !equipment ? "" : portraitKey;
 }
 

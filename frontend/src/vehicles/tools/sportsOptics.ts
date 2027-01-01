@@ -1,7 +1,7 @@
 import { withReflector } from "./lampReflector.ts";
 import { miataFitId } from "../miataBase.ts";
 import { grPane } from "./grSupraLamps.ts";
-import { DoubleSide, FrontSide, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Mesh } from "three";
+import { DoubleSide, FrontSide, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Object3D } from "three";
 import { clearLamp } from "./fleetFinish.ts";
 
 const skyline = "rNissan_SkylineGTRR34F2_1999";
@@ -94,6 +94,26 @@ function skylineRedCover(m: MeshStandardMaterial) {
   return cover;
 }
 
+// Both 39 mm indicators share the halo texture with the pop-ups. Drive
+// their real bulb meshes in place, leaving the clear signal covers fixed.
+// Lamp measurement can precede surface preparation, so retain the sockets
+// and resolve the current instance material only when applying power.
+export function miataIndicators(model: string, root: Object3D) {
+  if (miataFitId(model) !== "review-miata-mx5-mx5") return;
+  const [left, right] = ["001", ""].map(slot =>
+    root.getObjectByName("RLA_miata_signal_R_c" + slot + "_RLA_miata_halo_L_0"));
+  if (!(left instanceof Mesh) || !(right instanceof Mesh) ||
+      ![left, right].every(mesh => mesh.visible && mesh.geometry.attributes.position?.count === 706 &&
+        mesh.geometry.index?.count === 3264 && mesh.material.name === "RLA_miata_halo_L")) return;
+  function power(mesh: Mesh, active: boolean) {
+    const bulb = mesh.material;
+    if (bulb instanceof MeshStandardMaterial && bulb.userData.opticalInsert) {
+      bulb.emissiveIntensity = active ? 4 : 0;
+    }
+  }
+  return (l: boolean, r: boolean) => { power(left, l); power(right, r); };
+}
+
 export function sportsOptic(model: string, mesh: Mesh, m: Material) {
   if (!(m instanceof MeshStandardMaterial) || m.userData.opticalCover || m.userData.opticalInsert) return;
   const g = mesh.geometry;
@@ -107,6 +127,20 @@ export function sportsOptic(model: string, mesh: Mesh, m: Material) {
     clearLamp(cover);
     cover.userData.opticalCover = true;
     return cover;
+  }
+  if (miataFitId(model) === "review-miata-mx5-mx5" && matches("RLA_miata_signal_L", 183, 894)) {
+    const pane = m.clone();
+    clearLamp(pane);
+    pane.vertexColors = false;
+    pane.userData.opticalCover = true;
+    return pane;
+  }
+  if (miataFitId(model) === "review-miata-mx5-mx5" && matches("RLA_miata_halo_L", 706, 3264)) {
+    const bulb = insert(m, 0xc87932, .25, .22);
+    bulb.vertexColors = false;
+    bulb.map = bulb.emissiveMap = null;
+    bulb.emissive.setHex(0xff6505);
+    return bulb;
   }
   if (miataFitId(model) === "review-miata-mx5-mx5" && matches("RLA_miata_brakelight", 622, 1644)) {
     const part = insert(m, 0xffffff, .21, .32);
