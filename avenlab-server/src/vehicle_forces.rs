@@ -208,11 +208,6 @@ impl PhysicsWorld {
         self.drafting.paved.clear();
         self.drafting.drift_road.clear();
         // Reuse per-call buffers across vehicles; no data survives a substep.
-        let mut thermal_dt=0.0;
-        if self.tire_thermals {
-            self.tire_sample_elapsed+=dt;
-            if self.tire_sample_elapsed>=0.1 { thermal_dt=std::mem::take(&mut self.tire_sample_elapsed); }
-        }
         let decks: Vec<_> = self.vehicles.values().filter(|v| v.config.is_vessel())
             .map(|ship| ship.body).collect();
         let deck_response = -(-7.0 * dt).exp_m1();
@@ -232,14 +227,28 @@ impl PhysicsWorld {
             let Some(body_ro) = self.bodies.get(handle) else { continue };
             let Some(player_id) = self.body_to_player.get(&handle) else { continue };
             let Some(vehicle) = self.vehicles.get_mut(player_id) else { continue };
-            if vehicle.yard_custody || vehicle.carried_by.is_some() {
+            let health = self.vehicle_health.get_mut(player_id);
+            let disabled = health.as_ref().is_some_and(|h| h.defeated);
+            let mut wear = health.map(|h| &mut h.road_wear);
+            let thermal = self.tire_thermals && vehicle.config.wheeled_ground();
+            let ambient = vehicle.config.resources.ambient_c;
+            let stored = vehicle.yard_custody || vehicle.carried_by.is_some();
+            if thermal && let Some(wear) = wear.as_deref_mut() {
+                // A dropped semi keeps its tread history while the parked box cools.
+                for tire in wear.tires.iter_mut().take(vehicle.config.wheels).skip(wheels.len()) {
+                    tire.cool(dt, ambient, 0.);
+                }
+                if stored || disabled {
+                    for (wheel, tire) in wheels.iter_mut().zip(&mut wear.tires) {
+                        wheel.thermal = tire.cool(dt, ambient, 0.);
+                    }
+                }
+            }
+            if stored {
                 vehicle.landing = Default::default();
                 vehicle.hydraulics.recenter();
                 continue;
             }
-            let health = self.vehicle_health.get(player_id);
-            let disabled = health.is_some_and(|h|h.defeated);
-            let wear = health.map(|h| &h.road_wear);
             vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
             let road_vehicle = vehicle.config.wheeled_ground();
             if road_vehicle {
@@ -356,8 +365,9 @@ impl PhysicsWorld {
             let reference = (if solo { vehicle.config.mass } else { body_mass }) * 9.81 / 4.;
             let mut compression = [None; MAX_WHEELS];
             let mut loads = [0.; MAX_WHEELS];
-            let thermal=self.tire_thermals && !vehicle.config.tracked;
             let setup = vehicle.config.tire_setup;
+            let rubber = setup.rubber(vehicle.config.all_terrain_tires);
+            let mut moisture = [0.; MAX_WHEELS];
             let all_terrain = setup.all_terrain(vehicle.config.all_terrain_tires);
             let aired = vehicle.tires.aired_down;
             let flotation = setup.rut_footprint(aired);
@@ -378,7 +388,7 @@ impl PhysicsWorld {
             // not another smoothing pass; positive input turns toward local -X.
             vehicle.steer_angle = approach_steer_angle(vehicle.steer_angle, target, dt);
             let (mut fl, mut fr) = solve_steering(&cfg, body_ro.rotation(), vehicle.steer_angle);
-            if let Some(wear) = wear { wear.align_front(&mut fl, &mut fr); }
+            if let Some(wear) = wear.as_deref() { wear.align_front(&mut fl, &mut fr); }
             vehicle.steering.fl = fl;
             vehicle.steering.fr = fr;
 
@@ -422,7 +432,9 @@ impl PhysicsWorld {
                     if vehicle.config.pickup.is_some_and(|p| p.landing_damper) {
                         vehicle.landing[index].airborne(dt);
                     }
-                    if thermal && thermal_dt>0.0 {wheel.thermal.step(thermal_dt,vehicle.config.resources.ambient_c,longitudinal_speed,0.0,0.0,0.0);}
+                    if thermal && !disabled && let Some(wear) = wear.as_deref_mut() {
+                        wheel.thermal = wear.tires[index].cool(dt, ambient, longitudinal_speed);
+                    }
                     wheel.grounded = false;
                     wheel.compression = 0.0;
                     wheel.compression_ratio = 0.0;
@@ -478,7 +490,7 @@ impl PhysicsWorld {
                     1.0
                 };
                 let scale = vehicle.config.damper_scale[usize::from(rebound)] * factory_rebound
-                    * wear.map_or(1., |w| w.suspension[index].damping(rebound))
+                    * wear.as_deref().map_or(1., |w| w.suspension[index].damping(rebound))
                     * load.map_or(load_damping[usize::from(!id.is_front())],
                         |cargo| cargo.damping(&vehicle.config, index));
                 let terrain = &mut vehicle.landing[index].terrain;
@@ -555,14 +567,6 @@ impl PhysicsWorld {
                         pavement_grade[index] = Some(n.x.hypot(n.z) / n.y);
                     }
                 }
-                let grip=if thermal {
-                    if thermal_dt>0.0 {
-                        let sliding=if wheel.tire_state==crate::aven_tire::state::TireState::Slide {0.25*contact.v_long.abs()} else {0.0};
-                        let brake=brake.max(if !id.is_front(){handbrake}else{0.0});
-                        wheel.thermal.step(thermal_dt,vehicle.config.resources.ambient_c,contact.v_long,contact.normal_force/fz_ref.max(1.0),contact.v_lat.abs()+sliding,brake);
-                    }
-                    wheel.thermal.grip
-                } else {1.0};
                 parking_ground[index] = Some(support);
                 compression[index] = Some(contact.compression);
                 loads[index] = contact.normal_force;
@@ -570,7 +574,7 @@ impl PhysicsWorld {
                 wheel.compression = contact.compression;
                 wheel.compression_ratio = contact.compression_ratio;
 
-                let friction = vehicle.config.mu_base * grip * if road_nos { 1.14 } else { 1.0 };
+                let friction = vehicle.config.mu_base * if road_nos { 1.14 } else { 1.0 };
                 contacts.push(contact.tire_patch(wheel, body_ro, friction, vehicle.brake));
                 suspension_contacts.push((index, contact));
             }
@@ -658,6 +662,14 @@ impl PhysicsWorld {
                         contact.normal_force / fz_ref.max(1.), aired);
                     contact.mu_long *= long;
                     contact.mu_lat *= lat;
+                }
+                // Use the preceding completed substep for a single friction budget
+                // shared by braking, turn-in, drive torque, ABS and traction control.
+                if thermal && let Some(wear) = wear.as_deref() {
+                    moisture[index] = road_rain.max(depth);
+                    let grip = wear.tires[index].grip(rubber, moisture[index]);
+                    contact.mu_long *= grip;
+                    contact.mu_lat *= grip;
                 }
                 let support = 1. - vehicle.water_lift[index];
                 contact.mu_long *= support;
@@ -941,6 +953,18 @@ impl PhysicsWorld {
                     } else { 0. };
                     let locked = brake_breaks_grip(ctx.brake_force * share, cable, service, drive,
                         patch.mu_long * patch.normal_force);
+                    if thermal && let Some(wear) = wear.as_deref_mut() {
+                        // The solver owns slip, lock and load. Read each physical
+                        // patch once, including passive axles and touchdown slip.
+                        let loaded = patch.grounded && patch.normal_force >= 50.;
+                        let sample = crate::tire_thermals::Contact {
+                            load: if loaded { patch.normal_force / (reference * share).max(1.) } else { 0. },
+                            long: patch.v_long, lateral: patch.v_lat, spin: slip, locked,
+                            brake: control.brake, pavement: matches!(surfaces[index], Surface::Firm),
+                            water: moisture[index],
+                        };
+                        wheel.thermal = wear.tires[index].advance(dt, ambient, rubber, sample);
+                    }
                     let (age, intensity) = skid_sample(previous_skid[index], dt,
                         patch.grounded, patch.normal_force, patch.v_long, patch.v_lat, locked,
                         slip);
@@ -1212,7 +1236,7 @@ impl PhysicsWorld {
                         steering: wheel.steer, drive: wheel.drive, rotation: wheel.world_rotation,
                         wheel_speed: wheel.wheel_speed, steer_angle: wheel.steer_angle,
                         v_long, v_lat, slip_angle, slip_ratio,
-                        tire: (self.tire_thermals && !vehicle.config.tracked).then_some([wheel.thermal.temp_c,wheel.thermal.psi]),
+                        tire: (self.tire_thermals && vehicle.config.wheeled_ground()).then_some([wheel.thermal.temp_c,wheel.thermal.psi]),
                     });
                 }
                 if wheel.grounded {

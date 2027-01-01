@@ -250,7 +250,7 @@ export function WorldsPage({
             </label>
           </div>
           <label className="social-check"><input type="checkbox" checked={tireThermals}
-            onChange={event=>setTireThermals(event.currentTarget.checked)} /> SIMULATE TIRE HEAT AND PRESSURE</label>
+            onChange={event=>setTireThermals(event.currentTarget.checked)} /> TIRE HEAT, PRESSURE &amp; WEAR AFFECT GRIP</label>
           <AssistedInput
             label="PASSWORD · OPTIONAL"
             value={password}
@@ -335,7 +335,7 @@ export function WorldsPage({
                   <>
                     <button type="button" className="menu-control" aria-pressed={!!world.tire_thermals}
                       onClick={()=>void command("world_tire_thermals",{world_id:world.id,enabled:!world.tire_thermals},"World handling updated")}>
-                      TIRE HEAT &amp; PRESSURE: {world.tire_thermals ? "ON" : "OFF"}
+                      TIRE HEAT, PRESSURE &amp; WEAR · {world.tire_thermals ? "ON" : "OFF"}
                     </button>
                     {world.id !== view.main_world_id && <>
                     <button

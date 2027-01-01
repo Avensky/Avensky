@@ -2,7 +2,7 @@
 //! config, so restoring a preset cannot retain hidden values from an old tune.
 #[path = "road_tire_setup.rs"]
 mod road_tire_setup;
-pub(crate) use road_tire_setup::TireSetup;
+pub(crate) use road_tire_setup::{Compound, TireSetup};
 use crate::vehicle_state::VehicleConfig;
 use serde_json::{Map, Value};
 

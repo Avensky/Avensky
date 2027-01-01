@@ -197,6 +197,7 @@ export interface PhysicsEntitySnapshot {
   position: [number, number, number];
   rotation: [number, number, number, number];
   wheels?: WheelSnapshot[];
+  tire_condition?: import("../../net/tireCondition").TireCondition;
 
   // telemetry
   speed: number;

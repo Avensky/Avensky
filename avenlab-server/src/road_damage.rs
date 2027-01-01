@@ -17,6 +17,7 @@ use rapier3d::{parry::query::ShapeCastOptions, prelude::*};
 pub(crate) struct Wear {
     pub(crate) hood: Hood,
     pub(crate) suspension: [suspension::Strut; crate::vehicle_setup::physical_axles::MAX_WHEELS],
+    pub(crate) tires: [crate::tire_thermals::Condition; crate::vehicle_setup::physical_axles::MAX_WHEELS],
     pub(crate) pre_step_deck_velocity: Vector<Real>,
     pub(crate) scrape_pending: Real,
     separation: [Real; 7],
