@@ -27,6 +27,14 @@ function junction(x:number) {
     round(14626.4076 + .47268*k - .0014*k*k)];
 }
 
+// Project the 7th connector onto the same skew ramp as the street mesh.
+export function seventhRamp(x:number,z:number) {
+  const [,y,center,width]=samplePalm(profile,x);
+  const [,h,tip]=junction(x);
+  if(z<tip) return null;
+  return [x,h+(y-h)*Math.min(1,(z-tip)/(center-width/2-tip)),z];
+}
+
 export function buildPalmBeach() {
   // Each row carries X, road Y, north edge, south edge and outer sidewalk Z.
   const beach:Point[] = [], street:Mesh = [], deck:Mesh = [], soil:Mesh = [];

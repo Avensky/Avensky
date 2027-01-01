@@ -1,4 +1,5 @@
 import { samplePalm } from "../../world/palmAvenue.ts";
+import { seventhRamp } from "./palmBeach.ts";
 import { curbReturn } from "./curbReturn.ts";
 
 type Point = number[];
@@ -44,15 +45,20 @@ export const seventhBend=bend(4183.635,14577.82,.90038,.435,.001,[
 type Junction = "7th"|"Rainbow"|"Palm7th"|"PalmRainbow";
 type Road = "75"|"7th"|"Rainbow"|"Palm"|"access";
 type Direction = "NB"|"SB"|"EB"|"WB";
+type Rules={auxiliary?:"exit"|"right"|null;forbidden?:("left"|"u-turn")[]};
 function stop(junction:Junction,road:Road,dir:Direction,lanes:string[],
-    surface:Surface,cuts:number[][],crosswalk:boolean,provisional=false) {
+    surface:Surface,cuts:number[][],crosswalk:boolean,provisional=false,
+    {auxiliary=null,forbidden=[]}:Rules={}) {
+  if(cuts.length!==lanes.length || (auxiliary && lanes.at(-1)!=="R") ||
+      (forbidden.includes("left") && lanes.some(l=>l.includes("L"))))
+    throw Error("Conflicting approach at "+junction+" "+road+" "+dir);
   const left=surface(0,cuts[0][0]),right=surface(0,cuts.at(-1)![1]);
   const centers=cuts.map(([a,b])=>surface(0,(a+b)/2));
   const [x,,z]=surface(0,0), [u,,v]=surface(1,0);
-  return {junction,road,dir,lanes,left,right,centers,crosswalk,provisional,
+  return {junction,road,dir,lanes,left,right,centers,crosswalk,provisional,auxiliary,forbidden,
     markings:{surface,cuts},
     heading:[(u-x)/Math.hypot(u-x,v-z),(v-z)/Math.hypot(u-x,v-z)],
-    control:junction.startsWith("Palm")?"unverified":"signal"};
+    control:junction==="PalmRainbow"?"unverified":"signal"};
 }
 
 const rb=rainbowBend.at, sb=seventhBend.at;
@@ -67,6 +73,10 @@ function bendPoint(t:number,d:number) {
     start[2]+radius*rainbowBend.s-(radius-d)*Math.sin(a)];
 }
 export function seventhStreet(z:number,x:number) {
+  if(z>=14626 && z<14662) {
+    const ramp=seventhRamp(x,z);
+    if(ramp)return ramp;
+  }
   const north=z<14577;
   const skew=x-4183.635;
   const rise=north?z-14526.175-skew*.5:14629.197+skew*.45-z;
@@ -77,16 +87,28 @@ export const seventhStation=(x:number,v:number)=>{
   const u=(4183.635-x+s*v)/c;
   return u+s*.001*u*u/c;
 };
+// Travel order, starting at the median. The inbound guides on SR 75
+// remain fixed. A short curb pocket ends at the near side of the crossing.
+export const seventhEdges={NB:[3.05,6.45,10.25,13.4,16.4],SB:[1,4.2,7.65,11.1,14.55]};
+// Open the right pocket within the old buffer. At the upstream seam
+// the outer motor edge returns to the 3.65 m buffered cycle shoulder.
+export const seventhOpening=(x:number)=>ease(x,4215.635,4204);
+function seventhHighway(dir:"NB"|"SB") {
+  const edges=seventhEdges[dir], north=dir==="NB";
+  const sign=north?1:-1, x=north?4194.8:4175.8;
+  return stop("7th","75",dir,["T","T","T","R"],
+    (a,b)=>sb(seventhStation(x,sign*b)+sign*a,sign*b),
+    edges.slice(1).map((v,i)=>[edges[i],v]),north,false,
+    north?{auxiliary:"right",forbidden:["left","u-turn"]}:{auxiliary:"exit"});
+}
+const linkLanes=[[0,3],[3,6]];
 export const strandStops=[
-  stop("7th","75","EB",["T","T","R"],(a,b)=>sb(seventhStation(4175.8,-b)-a,-b),
-    [[4.2,7.65],[7.65,11.1],[11.1,14.55]],false,true),
-  stop("7th","75","WB",["T","T"],(a,b)=>sb(seventhStation(4194.8,b)+a,b),
-    [[6.45,10.25],[10.25,14.05]],true,true),
+  seventhHighway("SB"),seventhHighway("NB"),
   // The SB left pocket is a planning assumption, not a surveyed stripe.
   stop("7th","7th","SB",["L","TR"],(a,b)=>seventhStreet(14550+a,4183.635-b),
     [[-1.75,1.6],[1.6,4.95]],true,true),
-  stop("7th","7th","NB",["LTR"],(a,b)=>seventhStreet(14605-a,4183.635+b),
-    [[0,4.95]],true,true),
+  stop("7th","7th","NB",["L","TR"],(a,b)=>seventhStreet(14605-a,4183.635+b),
+    linkLanes,true),
   stop("Rainbow","75","NB",["L","T","T","R"],(a,b)=>rb(a-11.6,b),
     [[-3.15,.2],[.2,3.55],[3.55,6.9],[8.7,11.85]],true),
   stop("Rainbow","75","SB",["L","T","T"],(a,b)=>rb(8.5-a,-b),
@@ -96,16 +118,16 @@ export const strandStops=[
     [[-4.95,-1.65],[-1.65,1.65]],true),
   stop("Rainbow","access","WB",["LTR"],(a,b)=>sideRainbow(16.25-a,-b),
     [[0,3.6]],true,true),
-  // Retain anchors for local approaches. No signals assumed on Old Palm.
-  stop("Palm7th","7th","SB",["TR"],(a,b)=>[4183.635-b,5.92+a*.03,14635+a],
-    [[0,4.95]],false,true),
+  // The two intersections use separate controls and share a four-lane link.
+  stop("Palm7th","7th","SB",["T","R"],(a,b)=>seventhStreet(14635+a,4183.635-b),
+    linkLanes,true,true),
   stop("Palm7th","7th","NB",["LT"],(a,b)=>[4183.635+b,6.05,14662-a],
-    [[0,4.95]],false,true),
+    [[0,4.95]],true,true),
   // The one-way beach arm cannot receive eastbound traffic from Old Palm.
-  stop("Palm7th","Palm","EB",["L","R"],(a,b)=>[4175+a,6.104,14647.93+b],
-    [[1.55,4.65],[4.65,7.75]],false,true),
-  stop("Palm7th","Palm","WB",["LT","TR"],(a,b)=>[4192-a,6.044,14649-b],
-    [[-3.3,0],[0,3.3]],false,true),
+  stop("Palm7th","Palm","EB",["L","R"],(a,b)=>[4174+a,6.075+.195*(3.635-a)/17.635,14647.9+b],
+    [[1.55,4.65],[4.65,7.75]],true,true),
+  stop("Palm7th","Palm","WB",["LT","TR"],(a,b)=>[4193-a,6.044,14649-b],
+    [[-3.3,0],[0,3.3]],true,true),
   stop("PalmRainbow","Rainbow","SB",["LR"],(a,b)=>[3934.3-b,6.59,14635+a],
     [[0,3.6]],false,true),
 ];
