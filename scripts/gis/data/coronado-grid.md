@@ -39,9 +39,37 @@ python3 scripts/gis/audit-coronado-grid.py frontend/src/worldBuilder/roads/coron
 
 In the audited snapshot 593 of 634 distinct county segment IDs had a recorded crosswalk to at least one TIGER feature. A second, looser comparison sampled every other county segment at intervals up to 12 m and used a 15 m distance threshold and a 0.82 absolute tangent dot product. All samples passed for 24 segments, some passed for nine, and eight had no such match. The last group contains five SR-75 directional or ramp records and three Glorietta Boulevard records. These sample comparisons support visual review only.
 
-Near Coronado Cays, signed county segment 58289 connects to 58304 at county node
-111520. One source describes a shared centerline and the other a northbound
-carriageway. The incoming Census geometry is about 11–13 m from the county line.
-The current generator preserves that northbound gap pending a registered
-directional trace. At SR 75/7th, the southbound auxiliary exit leads toward
-Old Palm. The northbound auxiliary is a right turn.
+### Northbound passage at Coronado Cays
+
+County road segments 58289 and 58304 meet at node 111520. The 2022 USDA NAIP
+image shows two northbound lanes through the overlap between Census features
+636005456 and 195709648. The generator keeps both original source records.
+In the reviewed itinerary, one directed passage links **interior stations** on
+those records. Its two lane guides follow the measured pavement. At their ends,
+the carriageway center is 4.18 m and 7.57 m from the corresponding road traces.
+The exporter leaves adjacent lane alignment open at both boundaries.
+
+The survey uses 205 transverse observations and checks 14 recurring divider
+markings. The published image resolution is 0.6 m. The fit residual measures
+agreement with image picks. Ground profiles use the 2024 D24 bare-earth lidar.
+The surface has 816 triangles across two lanes. Checking 33,048 points on
+those triangles against the same D24 raster gave maximum differences of
+0.041 m in the median-side lane and 0.053 m in the bay-side lane.
+These differences measure agreement with that raster.
+
+The installed normal-room surface has tagged road beneath 210 of 421
+median-side center samples and 5 of 421 bay-side center samples in this
+window. Those are single-point ground queries. The native check separately
+probes all four wheel positions before driving the BRZ. The export keeps the
+two adjoining pavement transitions open until their geometry can be matched.
+
+The review photo is a cropped, WebP-compressed copy of the **USDA National
+Agriculture Imagery Program 2022**, served by the California Department of Fish
+and Wildlife, CC Attribution. Its request used the CDFW NAIP_2022 ImageServer,
+EPSG:6340 input/output, native X 2235–2745 m and Z 10305–10785 m, 850 × 800
+pixels, bilinear resampling and no aspect-ratio adjustment. The photo is included
+in the offline review so that moving the station cursor needs no requests.
+[Image source and license](https://publish.data.ca.gov/dataset/naip-2022-60cm-california)
+
+At SR 75/7th, the southbound auxiliary exit leads toward Old Palm. The
+northbound auxiliary is a right turn.

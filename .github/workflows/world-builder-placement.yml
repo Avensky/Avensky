@@ -47,6 +47,9 @@ on:
       - 'deploy/staging-access/regional-land.test.mjs'
       - 'deploy/staging-access/regional-crossing.test.mjs'
       - 'deploy/staging-access/south-bay-corridors.test.mjs'
+      - 'deploy/staging-access/cays-editor-drive.test.mjs'
+      - 'frontend/build-cays-drive-audit.mjs'
+      - 'frontend/tests/cays-native-audit.test.mjs'
       - 'frontend/tests/south-bay-corridors.test.mjs'
       - 'frontend/tests/south-bay-green.test.mjs'
       - 'frontend/tests/south-bay-road-paint.test.mjs'
@@ -245,7 +248,7 @@ jobs:
       - name: Verify South Bay corridor geometry, routes and preserved Coronado content
         run: |
           node scripts/build-south-bay-vegetation.mjs --check
-          node --test --test-concurrency=1 frontend/tests/south-bay-corridors.test.mjs frontend/tests/south-bay-green.test.mjs frontend/tests/south-bay-road-paint.test.mjs frontend/tests/offset-socket-turn.test.mjs
+          node --test --test-concurrency=1 frontend/tests/south-bay-corridors.test.mjs frontend/tests/south-bay-green.test.mjs frontend/tests/south-bay-road-paint.test.mjs frontend/tests/offset-socket-turn.test.mjs frontend/tests/cays-native-audit.test.mjs
       - run: node scripts/build-driving-map.mjs binational_practice --check
       - run: node --test frontend/tests/binational-*.test.mjs frontend/tests/baja-california-corridors.test.mjs frontend/tests/city-planning-blocks.test.mjs frontend/tests/san-diego-districts.test.mjs
       - run: node scripts/sync-world-builder-map.mjs
@@ -364,7 +367,7 @@ jobs:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
           AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
           SOUTH_BAY_DRIVE_REPORT: ${{ runner.temp }}/south-bay-corridors-native.json
-        run: node --test --test-concurrency=1 deploy/staging-access/south-bay-corridors.test.mjs
+        run: node --test --test-concurrency=1 deploy/staging-access/south-bay-corridors.test.mjs deploy/staging-access/cays-editor-drive.test.mjs
       - name: Retain South Bay native driving evidence
         if: always() && steps.scope.outputs.server != 'false'
         uses: actions/upload-artifact@v4

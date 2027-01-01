@@ -9,6 +9,10 @@ on:
       - 'frontend/build-coronado-streets.mjs'
       - 'frontend/build-coronado-review.mjs'
       - 'frontend/src/game/qa/CoronadoStreetsCheck.tsx'
+      - 'frontend/src/game/qa/CaysPassageMap.tsx'
+      - 'frontend/src/game/qa/assets/coronado-cays-naip-2022.webp'
+      - 'frontend/tests/cays-north*.test.mjs'
+      - 'scripts/gis/cays-*'
       - 'frontend/src/game/qa/coronadoStreets.css'
       - 'frontend/tests/coronado-street*.test.mjs'
       - 'scripts/gis/coronado-*'
@@ -32,6 +36,10 @@ on:
       - 'frontend/build-coronado-streets.mjs'
       - 'frontend/build-coronado-review.mjs'
       - 'frontend/src/game/qa/CoronadoStreetsCheck.tsx'
+      - 'frontend/src/game/qa/CaysPassageMap.tsx'
+      - 'frontend/src/game/qa/assets/coronado-cays-naip-2022.webp'
+      - 'frontend/tests/cays-north*.test.mjs'
+      - 'scripts/gis/cays-*'
       - 'frontend/src/game/qa/coronadoStreets.css'
       - 'frontend/tests/coronado-street*.test.mjs'
       - 'scripts/gis/coronado-*'
@@ -60,7 +68,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
       - run: python3 -B scripts/gis/test_coronado_grid.py
-      - run: node --test frontend/tests/surveyed-bridge.test.mjs frontend/tests/coronado-street*.test.mjs
+      - run: node --test frontend/tests/surveyed-bridge.test.mjs frontend/tests/coronado-street*.test.mjs frontend/tests/cays-north*.test.mjs
       - name: Pack the same street generator used by World Editor
         shell: bash
         run: |

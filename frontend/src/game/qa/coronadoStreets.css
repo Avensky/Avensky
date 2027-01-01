@@ -27,3 +27,17 @@
 .cs-roadlabel {font:600 8px system-ui;fill:#254b3d;stroke:#e8eee6;stroke-width:2.8px;paint-order:stroke;pointer-events:none}.cs-detail select {width:100%;min-width:0}.cs-detail label {min-width:0;grid-template-columns:minmax(0,1fr)}
 .cs-profile {width:100%;display:block;background:#edf3ed;border-radius:6px}.cs-detail .cs-profile-select {margin:14px 0 6px}
 .cs-checkpoints{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.cs-checkpoints button{min-height:31px;font-size:12px}.cs-checkpoints button[aria-pressed="true"]{background:#215943;color:white}.cs-hold{padding:10px;border-left:3px solid #ac642d;background:#f5e9da;font-size:13px}.cs-hold button{display:block;margin-top:8px;font-size:12px}
+
+.cs-cays-photo{background:#fbfaf6}.cs-cays-photo svg{background:#24352c;cursor:default}
+.cs-cays-photo .cs-source-trace{stroke:#ffbc75;stroke-width:2.6;stroke-dasharray:6 5}
+.cs-cays-photo .cs-lane-track{stroke:#38f5cb;stroke-width:2.2}.cs-cays-photo .cs-photo-marker{fill:#fff;stroke:#164e44;stroke-width:2.1;vector-effect:non-scaling-stroke}
+.cs-cays-tools,.cs-cays-layers,.cs-cays-lanes{display:flex;align-items:center;gap:10px;padding:8px 15px;flex-wrap:wrap}
+.cs-cays-tools label{flex:1 1 160px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:13px;font-weight:600}
+.cs-cays-tools input{width:100%;accent-color:#145f4b}.cs-cays-tools output,.cs-cays-tools span{font-variant-numeric:tabular-nums}
+.cs-cays-tools span,.cs-cays-layers label,.cs-cays-tools button,.cs-cays-lanes button{font-size:12px}
+.cs-cays-lanes button[aria-pressed="true"]{background:#215943;color:white}
+.cs-cays-layers label{display:flex;align-items:center;gap:4px}.cs-cays-layers input{accent-color:#145f4b}
+.cs-photo-credit{display:block;padding:2px 15px 12px;color:#46574c;font-size:11px}.cs-photo-credit a{color:#154e42}
+.cs-hold p{margin:4px 0}
+.cs-installed{margin-top:12px;padding:8px 10px;border:1px solid #cbd6ca;border-radius:6px;font-size:13px}.cs-installed summary{cursor:pointer;font-weight:650}.cs-detail .cs-installed dl{display:block;margin:8px 0}.cs-installed dl div{display:flex;justify-content:space-between;gap:8px}.cs-installed p{margin:6px 0}.cs-installed small{color:#52685b}
+.cs-cays-export{font-size:12px;padding:3px 15px 8px}.cs-cays-export summary{cursor:pointer;font-weight:650}.cs-cays-export label{display:inline-flex;align-items:center;gap:6px;margin:7px 7px 4px 0}.cs-cays-export input{width:6em;font:inherit;padding:5px}.cs-cays-export button{font-size:12px}
