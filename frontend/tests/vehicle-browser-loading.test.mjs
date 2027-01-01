@@ -34,8 +34,20 @@ test('Vehicle browsing promotes only the selected model for full inspection or c
     assert.equal(hasVehicleBrowseModel('unknown-car'), false);
   });
 
-  await t.test('six cold road choices use references until coherent art arrives and request zero full GLBs', async () => {
+  await t.test('six cold road choices use references until coherent art arrives and request zero full GLBs', async t => {
     const models = ['brz', 'mini', 'ae86', 'supra', 'sierra', 'camaro'];
+    // Warm only the JS module so Vite compilation cannot consume the settle
+    // interval. All model requests are cold. Delayed imports have their own test.
+    await fixture.load('game/preview/FleetVehiclePreview.tsx');
+    assert.deepEqual(fixture.trace, []);
+    // Count only the embedded traffic geometry, not unrelated base64 assets.
+    const payloads = new Set(models.flatMap(model => seeds[model].map(part => part.data)));
+    const decode = globalThis.atob;
+    let decoded = 0;
+    t.mock.method(globalThis, 'atob', data => {
+      if (payloads.has(data)) decoded++;
+      return decode(data);
+    });
     for (const [index, model] of models.entries()) {
       if (index === 0) await fixture.render();
       else await fixture.select(model);
@@ -48,6 +60,7 @@ test('Vehicle browsing promotes only the selected model for full inspection or c
       assert.equal(fixture.renderedAsset()?.name, near(model));
     }
     assert.deepEqual(fixture.trace.map(request => request.url), models.map(near));
+    assert.equal(decoded, 0, 'the garage must not construct discarded traffic mesh parts');
     assert.equal(fixture.loadouts.getState().ownerId, 'browser-audit-owner');
     assert.equal(fixture.loadouts.getState().defaultHero, 'brz', 'browsing never changes the saved main vehicle');
   });

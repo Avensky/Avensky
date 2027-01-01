@@ -69,7 +69,8 @@ class Quality(TestCase):
                  ("Cruise ship", "sea", ["marine", "transport"])]
         for kind, category, expected in cases:
             gates = required(vehicle(kind, category=category))
-            self.assertTrue(set(expected + ["surface", "branding", "exchange", "optics"]) <= set(gates))
+            self.assertTrue(set(expected + ["surface", "branding", "exchange", "optics",
+                                               "portrait", "handoff", "reuse", "preview_cost"]) <= set(gates))
             self.assertTrue(set(gates) <= CHECKS.keys())
             self.assertEqual(len(set(gates)), len(gates))
         carrier = dict(vehicle("Car carrier"), name="Auto Transporter")
@@ -80,6 +81,18 @@ class Quality(TestCase):
         self.assertNotIn("steering", required(vehicle("Motorcycle")))
         self.assertNotIn("seats", required(vehicle("Drone", category="air")))
         self.assertIn("emergency", required(vehicle("Pickup", "review-f150-raptor-crew")))
+
+    def test_preview_evidence_is_independent_and_invalidates_old_reviews(self):
+        for gate in ("portrait", "handoff", "reuse", "preview_cost"):
+            self.review["checks"][gate]["result"] = "pending"
+            self.save()
+            decision = self.get()
+            self.assertEqual(decision["remaining"], [gate])
+            self.assertEqual(decision["alpha"], "hold")
+            self.review["checks"][gate]["result"] = "pass"
+        self.review["build"]["policy"] = "vehicle-alpha-v1"
+        self.save()
+        self.assertEqual(self.get()["passed"], [])
 
     def test_every_check_independently_blocks_and_preview_never_passes(self):
         self.assertEqual(self.get()["alpha"], "pass")
