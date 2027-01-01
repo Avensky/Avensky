@@ -492,7 +492,16 @@ fn drafting_solo_brz_banks_one_mirrored_drift_only_after_recovery() {
     // Same 42.5 mph input sequence as drift_pad_one_tap_duration. Use a
     // single driver, below the minimum drafting speed, on a dry road.
     for side in [-1., 1.] {
-        for run in ["turn", "reset", "clean"] {
+        // The four-tick tap sustains the lower tier. A second pull during
+        // recovery must clear even a fully charged slide before it pays.
+        for (run, tap_ticks, expected_pending, expected_drift) in [
+            ("turn", 0, 0, 0),
+            ("passive", 11, 0, 0),
+            ("short", 4, 50, 50),
+            ("reset", 11, 100, 0),
+            ("rebrake", 11, 100, 0),
+            ("clean", 11, 100, 100),
+        ] {
             let (mut w, h, _) = track(0., 7.);
             w.despawn_vehicle_for_player("lead");
             let car = w.vehicles.get_mut("driver").unwrap();
@@ -500,14 +509,17 @@ fn drafting_solo_brz_banks_one_mirrored_drift_only_after_recovery() {
             car.vehicle_flags.set(VehicleStateFlags::TCS, false);
             w.bodies[h].set_linvel(Vector::z() * 19., true);
             let mut peak = 0;
+            let mut first_fifty = None;
+            let mut first_hundred = None;
             let mut award = None;
             for tick in 0..330 {
                 let car = w.vehicles.get_mut("driver").unwrap();
-                let catch = run != "turn" && (44..210).contains(&tick);
+                let catch = !matches!(run, "turn" | "passive") && (44..210).contains(&tick);
                 car.steer = side * if (10..44).contains(&tick) { 0.34 }
                     else if catch { -0.13 } else { 0. };
                 car.throttle = if catch { 1. } else { 0.32 };
-                car.handbrake = if run != "turn" && (15..26).contains(&tick) { 1. } else { 0. };
+                let rebrake = run == "rebrake" && tick == 210;
+                car.handbrake = if (15..15 + tap_ticks).contains(&tick) || rebrake { 1. } else { 0. };
                 if tick == 210 && run == "reset" {
                     let pose = *w.bodies[h].position();
                     w.relocate_vehicle("driver", pose);
@@ -516,19 +528,31 @@ fn drafting_solo_brz_banks_one_mirrored_drift_only_after_recovery() {
                 let t = w.drafting.telemetry(h).unwrap_or_default();
                 assert_eq!((t.points, t.skills.slipstream), (0, 0));
                 peak = peak.max(t.skills.pending);
-                if t.skills.drift != 0 {
-                    assert_eq!(run, "clean");
-                    assert_eq!(t.skills.drift, 100);
+                match t.skills.pending {
+                    0 => {}
+                    50 => { first_fifty.get_or_insert(tick); }
+                    100 => { first_hundred.get_or_insert(tick); }
+                    other => panic!("unexpected pending tier {other}"),
+                }
+                if tick == 210 && matches!(run, "reset" | "rebrake") {
+                    assert_eq!(t.skills.pending, 0);
+                }
+                if t.skills.drift != 0 || award.is_some() {
+                    assert_eq!(t.skills.drift, expected_drift);
                     assert_eq!(t.skills.pending, 0);
                     award.get_or_insert(tick);
                 }
             }
-            println!("DRIFT_SCORE side={side} run={run} pending={peak} award_tick={award:?}");
-            assert_eq!(peak, if run == "turn" { 0 } else { 100 });
-            assert_eq!(award.is_some(), run == "clean");
+            println!("DRIFT_SCORE side={side} run={run} pending={peak} award_tick={award:?} first_50={first_fifty:?} first_100={first_hundred:?}");
+            assert_eq!(peak, expected_pending);
+            assert_eq!(first_fifty.is_some(), peak >= 50);
+            if let Some(at) = first_hundred {
+                assert_eq!(at - first_fifty.unwrap(), 60);
+            }
+            assert_eq!(award.is_some(), expected_drift != 0);
             if let Some(at) = award {
                 assert!(at >= 210);
-                assert_eq!(w.drafting.telemetry(h).unwrap().skills.drift, 100);
+                assert_eq!(w.drafting.telemetry(h).unwrap().skills.drift, expected_drift);
             }
         }
     }
