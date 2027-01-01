@@ -1,3 +1,4 @@
+import {shoulderGain} from "./freewayShoulder.ts";
 import {samplePalm} from "../../world/palmAvenue.ts";
 import { northEntrance } from "./coronadoGrades.ts";
 import { i5NorthGrade } from "./i5NorthGrade.ts";
@@ -73,13 +74,17 @@ export function buildCoronadoNorth(westbound:Point[],eastbound:Point[],palm:Poin
   }
 
   const link=northLink(palm,freeway(stop),row);
+  // Expand only after the projected Palm rows reach true normal width.
+  // Return to the unchanged merge seat before the acceleration wedge.
+  const outsideWidth=(r:Row)=>half+shoulderGain(r(0)[2],15142,15175,15252,15285);
   for(let i=1;i<link.length;i++){
     const {ring:a,dash}=link[i-1],b=link[i].ring;
-    slab(a,b,-half,half);
+    const l=outsideWidth(a),r=outsideWidth(b);
+    slab(a,b,-half,l,r);
     stripe(a,b,-7.3,4);
     stripe(a,b,7.3);
     if(dash)for(const d of [-3.65,0,3.65])stripe(a,b,d);
-    quad(5,a(half,-.05),b(half,-.05),b(half+3,-.41),a(half+3,-.41));
+    quad(5,a(l,-.05),b(r,-.05),b(r+3,-.41),a(l+3,-.41));
   }
   const northToPalm=link.map(({ring})=>ring(5.475)).reverse();
 

@@ -1,3 +1,4 @@
+import {shoulderGain} from "./freewayShoulder.ts";
 import {i5NorthGrade} from "./i5NorthGrade.ts";
 import {freewayMedian} from "./freewayMedian.ts";
 import {buildCoronadoOverpass,southLoopThroat} from "./coronadoOverpass.ts";
@@ -62,7 +63,10 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
     const p=profile(main,z);
     p.scale=1+(p.scale-1)*ease(z0,14942,z);
     const extra=z<=split ? 3.65*ease(14940,start,z)+3.25*ease(start,split,z) : 0;
-    return {...p,left:p.x+8.95*p.scale,right:p.x-(8.95+extra)*p.scale};
+    // Keep the signed gore and the bridge loop intact. The intervening
+    // soil infill uses the same widened edge as the collision pavement.
+    const pad=shoulderGain(z,15220,15265,15353,15398);
+    return {...p,left:p.x+8.95*p.scale,right:p.x-(8.95+extra+pad)*p.scale};
   });
   // The last 54 cm of a short landing are available for an end fillet.
   const landing=.54;
