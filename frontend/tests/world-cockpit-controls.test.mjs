@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { ClusterFlags } from '../src/store/telemetry/clusterMasks.ts';
 import { ResourceFlags } from '../src/store/telemetry/resourceMasks.ts';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
@@ -806,6 +807,31 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       await pointer(control,'pointerup',7); await pointerClick(control,7);
       assert.equal(ui.getState().overlay,null,'opening another page cancels the old contact even after closing it');
       assert.equal(cameraEvents,0);
+    });
+
+    await t.test('one suspension warning identifies the damaged end and clears on repair or stale readings', async () => {
+      const original = telemetry.getState().data;
+      const { FRONT_SUSPENSION: front, REAR_SUSPENSION: rear } = ClusterFlags;
+      const report = async (clusterMask, signal = 'live', clusterFields = front | rear) => {
+        await act(async () => {
+          telemetry.setState({data:{...original, engineOn:false, signal, clusterMask, config:{...original.config, clusterFields}}});
+          root.render(h(VehicleStatusPage));
+        });
+        return [...document.querySelectorAll('dt')].filter(node => node.textContent === 'Suspension damage')
+          .map(node => node.nextElementSibling.textContent);
+      };
+      try {
+        assert.deepEqual(await report(front), ['Front']);
+        assert.deepEqual(await report(rear), ['Rear']);
+        assert.deepEqual(await report(front | rear), ['Front & rear']);
+        assert.match(document.body.textContent, /full service/i);
+        assert.deepEqual(await report(0), []);
+        assert.deepEqual(await report(front, 'stale'), []);
+        assert.deepEqual(await report(front, 'live', rear), []);
+        assert.deepEqual(await report(ClusterFlags.EPS_WARNING, 'live', 8191), []);
+      } finally {
+        await act(async () => telemetry.setState({data:original}));
+      }
     });
 
     await t.test('expanded car readings preserve NOS HP ULT, gate combat buildup and separate mechanical condition from combat HP', async () => {

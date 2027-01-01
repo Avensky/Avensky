@@ -229,8 +229,8 @@ export const ResourceLights = memo(function ResourceLights({
         x={80}
         y={50}
         color="#ffb94c"
-        active={state(ClusterFlags.EPS_WARNING)}
-        supported={supplied(ClusterFlags.EPS_WARNING)}
+        active={state(ClusterFlags.EPS_WARNING) || (live && state(ClusterFlags.FRONT_SUSPENSION))}
+        supported={supplied(ClusterFlags.EPS_WARNING) || supplied(ClusterFlags.FRONT_SUSPENSION)}
       />
       <Lamp
         name="Low fuel"
