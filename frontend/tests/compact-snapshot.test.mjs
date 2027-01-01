@@ -82,6 +82,36 @@ test('unknown versions and malformed tuples never reach game stores',()=>{
  assert(!('barrage' in decoded.data.entities[1]));
 });
 
+test('tire readings follow the driver without changing wheel tuples or leaking to peers', () => {
+ const decoder = new SnapshotDecoder(), key = structuredClone(fixture.keyframe);
+ for (const row of key.data[3]) for (const index of [10,11,12,17,18,19,20,24]) row[index] = null;
+ const original = JSON.stringify(key);
+ const packet = {type:'driver', world_id:key.world_id, data:[17,100,3,.5,null,12.25,85.5,124]};
+ const good = [[-30,100],[40,98],[100,14],[155,0]];
+ const read = () => decoder.decode(key,'beta').data.entities;
+ const send = tire_condition => {
+  assert(decoder.receiveDriver({...packet,tire_condition}));
+  return read()[1];
+ };
+ assert.deepEqual(send(good).tire_condition, good);
+ assert.equal(read()[0].tire_condition, undefined);
+ assert.deepEqual(decoder.decode(fixture.delta,'beta').data.entities[1].tire_condition, good);
+ assert.equal(JSON.stringify(key), original);
+ for (const invalid of [undefined, null, [], good.slice(1), [...good,...good], [...good,...good,...good],
+      ...[[-31,70],[156,70],[20,-1],[20,101],[31.5,75],[25,20.5],['25',99],[20],null]
+        .map(pair => [pair,...good.slice(1)])]) {
+  assert.deepEqual(send(good).tire_condition, good);
+  const car = send(invalid);
+  assert.equal(car.tire_condition, undefined);
+  assert.equal(car.fuel,12.25);
+ }
+ decoder.receiveDriver({...packet,world_id:99,tire_condition:good});
+ assert.equal(read()[1].tire_condition, undefined);
+ send(good);
+ decoder.reset();
+ assert.equal(read()[1].tire_condition, undefined);
+});
+
 test('private readings are world scoped, validated and projected only onto their owner',()=>{
  const decoder=new SnapshotDecoder(),key=structuredClone(fixture.keyframe);
  for(const row of key.data[3])for(const index of [10,11,12,17,18,19,20,24])row[index]=null;

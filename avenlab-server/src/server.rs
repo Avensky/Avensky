@@ -127,6 +127,24 @@ impl Server {
             max_players: limit("AVENLAB_MAX_PLAYERS", 24, 160),
         })
     }
+    pub(crate) async fn ensure_staging_regional_tires(&self) -> Result<(), String> {
+        if !self.private_staging {
+            return Ok(());
+        }
+        let configured = std::env::var_os("AVENLAB_TIRE_THERMALS")
+            .map(|_| crate::tire_thermals::server_default());
+        let mut data = self.data.lock().await;
+        let Some(world) = data.pending_regional_tire_default(configured) else {
+            return Ok(());
+        };
+        let previous = data.clone();
+        data.record_tire_setting(world, true);
+        drop(data);
+        self.commit(previous).await?;
+        println!("[maps] Enabled tire heat and wear for the regional Free Drive main world {world}.");
+        Ok(())
+    }
+
     async fn save(&self) -> Result<(), String> {
         let database_path = self.path.with_extension("sqlite3");
         if self.accounts.is_some() || database_path.exists() {
@@ -1151,7 +1169,7 @@ impl Server {
                 if world.tire_thermals==enabled {return Ok(json!({"enabled":enabled}));}
                 let previous=data.clone();
                 data.authored.approved.remove(&world_id);
-                data.worlds.get_mut(&world_id).unwrap().tire_thermals=enabled;
+                data.record_tire_setting(world_id, enabled);
                 drop(data);
                 self.commit(previous).await?;
                 let runtime=self.runtimes.lock().await.get(&world_id).cloned();
