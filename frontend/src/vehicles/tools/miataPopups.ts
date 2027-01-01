@@ -55,6 +55,21 @@ function inspect(root: Object3D, section: typeof sections[number]) {
   return { mesh, source, material, glass, frame, boxes, ranges, ids: index.array };
 }
 
+// The stationary steel also contains a raised manufacturer wordmark on
+// the trunk. Omit only the isolated lettering from the instance draw.
+function rearMark(source: BufferGeometry, frame: Matrix4) {
+  const indices = source.index!, p = source.attributes.position;
+  const point = new Vector3(), box = new Box3();
+  for (let i = 0; i < indices.count; i++) {
+    const v = indices.getX(i);
+    const letter = v >= 864 && v <= 1577;
+    if (letter !== (i >= 3030 && i < 3816)) return false;
+    if (letter) box.expandByPoint(point.fromBufferAttribute(p, v).applyMatrix4(frame));
+  }
+  return box.min.distanceTo(new Vector3(-.33727, .51803, -1.91339)) < .001 &&
+    box.max.distanceTo(new Vector3(-.22820, .54067, -1.88909)) < .001;
+}
+
 export function fitMiataPopups(root: Object3D) {
   root.updateWorldMatrix(true, true);
   const parts = sections.map(section => inspect(root, section));
@@ -79,7 +94,8 @@ export function fitMiataPopups(root: Object3D) {
     if (right < start || end < ids.length) {
       const keep = ids.slice(right, start + ids.length - end);
       keep.set(ids.subarray(end), start - right);
-      const fixed = piece(keep);
+      const fixed = k === 1 && rearMark(source, frame)
+        ? piece(keep.copyWithin(390, 1176).subarray(0, keep.length - 786)) : piece(keep);
       if (glass) fixed.addGroup(0, keep.length, 1);
       mesh.geometry = fixed;
       undo.push(() => {

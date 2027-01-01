@@ -1,3 +1,4 @@
+import { miataIndicators } from "./sportsOptics.ts";
 import { driveLights } from "../lightbody/runtime.mjs";
 import { bindSupra98Lights } from "./supra98Surfaces.ts";
 import { hasFleetPopups } from "./popupWink.ts";
@@ -23,6 +24,10 @@ export function prepareReviewLampDraw(id: string, root: Object3D, semiHitch?: Ma
     draw.material.defines.POPUP_LAMPS = 1;
     draw.material.uniforms.popupPower = { value: popupPower };
   }
+  const signals = miataIndicators(id, root);
+  // With both front bulbs installed the halo must not double as a turn
+  // signal. The dedicated amber chambers at the rear keep roles 6 and 7.
+  if (signals) draw.geometry.attributes.turnEdge.array.fill(0);
   const a80 = id === "stage-supra-1998" ? bindSupra98Lights(root, draw.geometry) : undefined;
   const backup = a80?.reversePower ?? draw.material.uniforms.reversePower;
   const mesh = new InstancedMesh(draw.geometry, draw.material, 1);
@@ -41,6 +46,7 @@ export function prepareReviewLampDraw(id: string, root: Object3D, semiHitch?: Ma
       const phase = elapsed % 1 < .5 ? 2 : 1;
       const left = mask & (VehicleFlags.BLINKER_LEFT | VehicleFlags.HAZARDS) ? phase : 0;
       const right = mask & (VehicleFlags.BLINKER_RIGHT | VehicleFlags.HAZARDS) ? phase : 0;
+      signals?.(left === 2, right === 2);
       if (id === "review-lightbody-85" && driveLights(root, {
         headlights: night > 0, high: night === 2, brake: !!brake,
         left: left === 2, right: right === 2, reverse: reversing, speed,
@@ -58,6 +64,7 @@ export function prepareReviewLampDraw(id: string, root: Object3D, semiHitch?: Ma
       draw.upload();
     },
     dispose() {
+      signals?.(false, false);
       a80?.dispose();
       mesh.dispose();
       draw.dispose();

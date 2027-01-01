@@ -1,3 +1,4 @@
+import { miataBaseId, miataModifiedId } from "../../vehicles/miataBase";
 import { isElectraGlide } from "../../vehicles/electraFleet";
 import {useTrialPortraitKey} from "../../vehicles/cosmetics/useTrialPaint";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
@@ -101,7 +102,10 @@ export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   const row = roadMetadata.get(craft.id);
   if (!portrait && (row?.make === "Avensky" || usesPickupProfile(craft.id))) return <FleetProfile craft={craft}/>;
   const truck = workshopPortraits.indexOf(craft.id);
-  const slot = truck >= 0 ? truck : row?.index;
+  // The two MX-5s share the factory shell. Use its rendered family tile
+  // until this copy has its own paint, roof and spoiler capture.
+  const slot = truck >= 0 ? truck : craft.id === miataBaseId && row?.index === -1
+    ? roadMetadata.get(miataModifiedId)?.index : row?.index;
   if (!portrait && slot !== undefined) {
     const [columns, rows] = truck >= 0 ? [5, 1] : [6, 7];
     const atlas = truck >= 0 ? "/textures/vehicles/workshop-trucks.webp" : "/textures/vehicles/normalized-portraits.webp";
