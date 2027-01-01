@@ -148,8 +148,13 @@ export function valleyLensMaterial(geometry: BufferGeometry) {
           vec3 pigment = texture2D(lensAtlas,atlasUV).rgb;
           float red = smoothstep(.045,.68,pigment.r-max(pigment.g,pigment.b));
           float tail = red*(.54*running+3.5*power.y);
-          float turn = bay(p,lensFrame[5],lensFrame[7].x);
-          float white = bay(p,lensFrame[6],lensFrame[7].y);
+          // Keep the wraparound signal and reserve the outer third of the
+          // rear-facing clear strip for drivers directly behind the SUV.
+          vec4 facing = lensFrame[6];
+          float divider = mix(facing.x,facing.y,.34);
+          float strip = bay(p,facing,lensFrame[7].y);
+          float turn = max(bay(p,lensFrame[5],lensFrame[7].x),strip*(1.-smoothstep(divider-2.,divider,p.x)));
+          float white = strip*smoothstep(divider+2.,divider+4.,p.x);
           light = vec3(1.,.014,.004)*tail+amber*flash*turn*3.6+vec3(.88,.945,1.)*reversePower*white*2.65;
         }
         float level = max(light.r,max(light.g,light.b));
