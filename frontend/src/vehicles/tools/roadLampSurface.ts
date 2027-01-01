@@ -346,7 +346,8 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
             return;
           #endif
           #ifdef TIMECAR_OPTICS
-            gl_FragColor=tcLight(optic.xy,role,lit);
+            tcLight(optic.xy,role,lit);
+            gl_FragColor=lit;
             #include <colorspace_fragment>
             return;
           #endif
