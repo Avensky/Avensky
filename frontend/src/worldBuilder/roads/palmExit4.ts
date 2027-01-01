@@ -1,3 +1,4 @@
+import {bendBank} from "./i5BendBank.ts";
 import {shoulderGain} from "./freewayShoulder.ts";
 import {i5NorthGrade} from "./i5NorthGrade.ts";
 import {freewayMedian} from "./freewayMedian.ts";
@@ -312,6 +313,7 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
     {from:14624,to:14673.8,lead:38,x:z=>7073+.018*(z-14661.4)-.96*ease(14651,14626,z)},
     {from:mid-9,to:mid+9,lead:32,x:z=>7536.5+.87*(z-mid)},
   ],quad,bridge.walls);
+  bendBank(soil);
   return {road,soil,paint,lamps,arrowGroups,walls:bridge.walls,walks:bridge.walks,walkEnds,curbs:bridge.curbs,divider,
     routes:{exit4West:guide,...bridge.routes,...north.routes}};
 }

@@ -1,3 +1,5 @@
+import {bankRows} from "../worldBuilder/roads/i5BendBank.ts";
+import bend from "../worldBuilder/roads/i5BendBank.json" with {type:"json"};
 import {gardenSequence} from "./palmGarden.ts";
 import {exit4PlantHeight} from "./palmExit4Surface.ts";
 import type {PlantKind} from "./palmPlacements.ts";
@@ -61,5 +63,20 @@ export function coronadoPlanting() {
   drift(7671,15534,24);
   drift(7649,15536,16);
   drift(7645,15526,12);
+  // Keep roots in the measured bank, on the same triangles as the tyres.
+  // Append after the ramp beds so their seeded placements stay unchanged.
+  const rows=bankRows(bend);
+  const trees=new Set([7,12,20,27,32,40]);
+  for(let i=5;i<rows.length-5;i++) {
+    const [,near,middle,far]=rows[i];
+    if(trees.has(i)){
+      const x=middle[0]*.55+far[0]*.45,z=middle[2]*.55+far[2]*.45;
+      plant(x,z,"tree",5.6+random()*1.7);
+    }
+    if(i%9===0 || i%9===1)continue;
+    const t=.18+.46*random();
+    const x=near[0]+(middle[0]-near[0])*t,z=near[2]+(middle[2]-near[2])*t;
+    plant(x,z,i%4===0?"bush":"flower",.77+random()*.48);
+  }
   return sites;
 }
