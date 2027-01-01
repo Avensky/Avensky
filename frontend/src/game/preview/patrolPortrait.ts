@@ -20,7 +20,7 @@ export function portraitModel(model:Object3D,id:string) {
   clone.traverse(node=>{
     if(!(node instanceof Mesh))return;
     const copy=(source:Material)=>{
-      const plate=source.userData.playerRegistration || source.userData.ambulanceRegistration ||
+      const plate=source.userData.playerRegistration || (id===AMBULANCE_ID && source.userData.ambulanceRegistration) ||
         source.name.startsWith("AvenskyPlayerPlate:") || /^custom-(front|rear)-plate$/.test(node.name);
       if(!plate && id!==AMBULANCE_ID)return source;
       let material=owned.get(source);
