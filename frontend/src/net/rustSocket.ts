@@ -9,6 +9,7 @@ import { ridePayload } from "./rideSetup";
 import { installGarageSpecs } from "./garageSpecs";
 import { resolveRustWebSocketUrl, STAGING_PORTAL_ORIGIN, STAGING_PORTAL_SOCKET } from "./deploymentEnvironment";
 import { returnToStagingSignIn } from "./stagingAccount";
+import { confirmStagingTabProfile, stagingPortalRequest, stagingSocketProtocol } from "./stagingTab";
 import { receiveHubActors, receiveHubCharacters, receiveNearbySpeech, resetHub } from "../game/hub/hubStore";
 import { receiveHubResult, resetHubControls } from "../game/hub/hubControls";
 import { resetHubQuest } from "../game/hub/hubQuestStore";
@@ -525,9 +526,8 @@ function openRustConnection(takeOver: boolean): WebSocket {
   const usesStagingPortal = url === STAGING_PORTAL_SOCKET && window.location.origin === STAGING_PORTAL_ORIGIN;
   // Keep the staging verifier's route unchanged. Only the explicit handoff
   // negotiates a subprotocol and requires the game to acknowledge it.
-  const connection = usesStagingPortal && takeOver
-    ? new WebSocket(url, "avensky-reconnect-v1")
-    : new WebSocket(url);
+  const protocol = usesStagingPortal ? stagingSocketProtocol(takeOver) : undefined;
+  const connection = protocol ? new WebSocket(url, protocol) : new WebSocket(url);
   socket = connection;
   let pendingResult: unknown;
   // Old callbacks cannot clear or close the replacement session.
@@ -543,8 +543,12 @@ function openRustConnection(takeOver: boolean): WebSocket {
     const issue = useSocialStore.getState().entryIssue;
     if (issue?.kind === "server") { pauseEntry(issue); return; }
     if (usesStagingPortal) {
-      const generation = sessionGeneration;
-      void fetch("/__alpha/verify", { cache: "no-store" }).then(response => {
+      // A late response from an earlier loss must not interrupt a newer retry.
+      const generation = ++sessionGeneration;
+      const request = stagingPortalRequest("/__alpha/verify");
+      void fetch(request.path, { cache: "no-store", headers: request.headers, redirect: "error" }).then(response => {
+        // The portal can be down during deploys. Only a confirmed rejection
+        // ends this session. Every retry still requires a verified handshake.
         if (response.status === 401 && generation === sessionGeneration && reconnectEnabled)
           pauseEntry({ kind: "session-expired" });
       }).catch(() => { /* The normal reconnect flow handles network loss. */ });
@@ -570,6 +574,11 @@ function openRustConnection(takeOver: boolean): WebSocket {
 
   connection.onopen = () => {
     if (!isCurrent()) return;
+    if (protocol?.startsWith("avensky-tab-") && connection.protocol !== protocol) {
+      // Mixed or outdated gateway/server must not open an unselected player.
+      pauseEntry({ kind: "session-expired" });
+      return;
+    }
     lastPacketMs = performance.now();
     useNetworkStore.getState().setConnected(true);
     setSocialConnection(connection);
@@ -714,6 +723,12 @@ function openRustConnection(takeOver: boolean): WebSocket {
         receiveRegionalReceipt(message);
         return;
       case "social_state":
+        if (usesStagingPortal && !confirmStagingTabProfile(message.data?.profile?.id)) {
+          // Never publish the wrong roster or send recovery actions for it.
+          // Public sign-in markup is safe and does not log out another tab.
+          pauseEntry({ kind: "session-expired" });
+          return;
+        }
         receiveSocialState(message.data);
         if(pendingResult&&useSocialStore.getState().view){
           receiveMatchResult(pendingResult);

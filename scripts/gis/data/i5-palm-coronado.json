@@ -1,0 +1,15 @@
+{
+  "segment": "I-5 Palm Avenue to Coronado Avenue",
+  "source": "City of San Diego, Palm Avenue Technical Report, Table 4-14 (existing conditions), https://www.sandiego.gov/sites/default/files/final_palm_avenue_technical_report.pdf",
+  "description": "4 northbound lanes, 4 southbound lanes",
+  "yaw": 180,
+  "forward": {
+    "through": 4,
+    "auxiliary": 0
+  },
+  "backward": {
+    "through": 4,
+    "auxiliary": 1
+  },
+  "shoulder": 3.05
+}

@@ -8,7 +8,8 @@ import "../../theme/suspensionShop.css";
 import {storageFor} from "../preview/vehicleStorage";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { supportsWorkPrint } from "../../vehicles/cosmetics/workPanel";
-import { pickupPatrol } from "../../vehicles/cosmetics/pickupPatrol";
+import { isEmsVan } from "../../vehicles/emergency/emergencyLenses";
+import { hasPickupEditor } from "../../vehicles/cosmetics/pickupEquipment";
 import { useStreetPending } from "../../vehicles/cosmetics/useStreetParts";
 import { TrialPaint } from "../../vehicles/cosmetics/TrialPaint";
 import { paintable as hasTrialPaint } from "../../vehicles/cosmetics/useTrialPaint";
@@ -298,7 +299,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const canFitTrial=!!trial && supportsFleetSetup(trial.id) &&
   (trial.id==="stage-supra-1998" || trialWorld?.regional_garage_fleet===true) && inspecting && !!owner && !referenceOnly && fleetPhase==="ready";
  const shopOpen=canFitTrial && !!trialShop;
- const finishAvailable=!!trial&&(!!owner||!!reviewHero)&&(!referenceOnly||((conversion||!!pickupPatrol(trial.id))&&!!reviewHero&&hasFleetTrial(trial.id)))&&hasTrialPaint(trial.id);
+ const finishAvailable=!!trial&&(!!owner||!!reviewHero)&&
+  (!referenceOnly||((conversion||hasPickupEditor(trial.id)||isEmsVan(trial.id))&&!!reviewHero&&hasFleetTrial(trial.id)))&&hasTrialPaint(trial.id);
  const artAvailable=!!trial&&!!owner&&!referenceOnly&&supportsWorkPrint(trial.id);
  const equipmentAvailable=!!trial&&!referenceOnly&&supportsWorkEquipment(trial.id);
  const fleetOptions=!!trial;

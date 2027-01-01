@@ -24,9 +24,9 @@ flowchart TD
   Kits -->|My cars| Collection["Select or buy a copy, spend Veyrite"]
   Visual -->|My cars · fleet| Collection
   Kits -->|Saved presets| Learned["Learn a build · preview parts or the set · apply"]
-  Visual -->|Compatible pickup| Patrol["Border Patrol"]
-  Visual -->|Single cab| Street["Mexican GTR"]
-  Visual -->|Chevrolet crew cab| Trail["Off-road equipment"]
+  Visual -->|Compatible pickup, Service SUV or Tactical Transport| Patrol["Border Patrol"]
+  Visual -->|Tacoma or F-150 Single Cab| Street["Mexican GTR"]
+  Visual -->|Chevrolet crew cab or Lightbody| Trail["Off-road equipment"]
   Visual -->|Raptor Crew Cab| Police["Police equipment"]
   Street & Patrol & Trail & Police --> PickupParts["Preview kit or individual parts"]
   PickupParts -->|Apply or discard| Visual
@@ -113,9 +113,15 @@ Show one card per family after filtering the authorized vehicles, including Favo
 
 In **Road → Pickups**, the Tacoma starts with the Single Cab. TRD Pro, Baja Sprint, Baja No. 27 and Strand Rescue use their own rigs, handling and saved favorites. The Sierra starts with the 1500 AT4X and keeps the 2500 HD Double Cab available for work. Searches and Utility filters can land directly on a matching build.
 
-Search for **Mexican GTR** or open **Road → Pickups**. Each single cab includes its matching parts in **Customize → Mexican GTR**. The Tacoma gets **Black Cherry** and the F-150 gets **Canyon Copper**. Neither kit needs a separate purchase. Use **Full kit** as a starting point or choose individual parts. **Factory truck** previews a reset. Apply to keep your choices or discard to restore the last saved truck.
+Search for **Mexican GTR** or open **Road → Pickups**. The Tacoma and F-150 single cabs include their matching parts in **Customize → Mexican GTR**. The Tacoma gets **Black Cherry** and the F-150 gets **Canyon Copper**. Neither kit needs a separate purchase. Use **Full kit** as a starting point or choose individual parts. **Factory truck** previews a reset. Apply to keep your choices or discard to restore the last saved truck.
 
 Find the same single cabs in **Law → Patrol** or search for **Border Patrol**. Open **Customize → Border Patrol** for the Tacoma’s **Pacific 14** in gloss white and teal or the F-150’s **Dune 26** in satin sand and green. **Patrol kit** adds the paint and equipment to your current setup. You can also choose the paint, side graphics, roof lightbar and brush guard independently. **Remove gear** keeps the paint. For the original finish, use **Body paint → Restore factory**. Choose **Apply** to save or **Discard** to go back. The lightbar follows the headlights when driving and stays steady with reduced motion enabled. These fictional kits grant no police abilities.
+
+Find **Tactical Transport** under **Utility → Service** or **Law → Patrol**, or search for **SWAT** or **Sentinel 44**. One truck costs **28,000 AVB**. In **Customize → Visual → Border Patrol · Sentinel 44**, choose **Patrol kit** for satin white with green and gold lettering or **SWAT kit** for matte navy. Mix either set of graphics and lightbar colors with the optional grille guard. **Remove gear** keeps the paint and window tint. **Factory truck** resets the look. **Apply** saves it on the selected copy.
+
+Find **Service SUV** under **Road → SUVs & crossovers** or search **Valley 32** in **Law → Patrol**. Each owned SUV has its own **Customize → Visual → Border Patrol · Valley 32** choices. **Patrol kit** applies the white, green and gold finish. **Police kit** applies navy police markings. You can also choose graphics, a lightbar and the front guard individually. **Remove gear** preserves the paint and tint. **Factory SUV** restores the original finish. Apply or discard the preview before changing copies. Both packages keep the base SUV's title, handling and ordinary garage departure.
+
+On the **Lightbody Pickup ’85**, choose **Customize → Visual → Off-road equipment**. Tap **Front guard**, **Bed bar + lights** or **Side steps** to remove or refit that part. The five roof lamps stay with the bar. **Apply** keeps the setup on this copy. **Discard** brings back your last setup. Open **Lights** to check low and high beams, brake lights, reverse and indicators.
 
 On the **F-150 Raptor Crew Cab**, open **Customize → Visual → Police equipment**. Tap **Push bar** or **Police lightbar** to fit it. Tap again to remove it. Each part replaces only the matching Ridge 62 part and keeps your paint and side graphics. Choose **Border Patrol → Patrol kit** to restore the complete Ridge 62 package or **Factory truck** to return to stock. Apply saves the preview on the same truck. Police equipment grants no police abilities.
 

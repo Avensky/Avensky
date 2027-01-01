@@ -1,6 +1,6 @@
 import workProfiles from "../../../../avenlab-server/src/assets/work-suspension.json" with { type: "json" };
 import workFleet from "../../../../avenlab-server/src/assets/regional-work-fleet.json" with { type: "json" };
-import { platinumId, raptorCrewId, workshopMetadata, type StagingTestVehicle } from "../stagingTestVehicles.ts";
+import { platinumId, raptorCrewId, tacticalId, workshopMetadata, type StagingTestVehicle } from "../stagingTestVehicles.ts";
 
 // The semi's rolling groups come from splitRoadWheels, not catalog nodes.
 const packedSemi = "stage-semi-truck-white-trailer";
@@ -31,11 +31,21 @@ export function hubSampleIndex(
 export function workHubHeight(parked: number, localY: number, originY: number, radius: number, id = "") {
   const travel = localY + originY - radius;
   if (!Number.isFinite(travel)) return parked;
+  // The SUV and armored transport retain their physical suspension. Limit only the visual liner travel.
+  if (id === tacticalId) return parked + Math.max(-.06, Math.min(.06, travel));
+  if (id === "review-valley-32") return parked + Math.max(-.03, Math.min(.03, travel));
+  // The two EMS bodies have different clearance above the tire crowns.
+  if (id === "review-vito-ambulance") return parked + Math.max(-.095, Math.min(.04, travel));
+  if (id === "review-shvan-92") return parked + Math.max(-.095, Math.min(.02, travel));
+  // The tractor uses the same extension strap and liner stop on both axles.
+  if (id === "review-s730-2016") return parked + Math.max(-.095, Math.min(.05, travel));
   // Match the F-450 and crew Raptor's longer measured bump travel on the server.
   if (id === platinumId || id === raptorCrewId) return parked + Math.max(-.125, Math.min(.155, travel));
-  // The workshop pickups have 125 mm of droop. Stop short of the inner
-  // front arch, measured 129 mm above the parked tread.
-  if (workshopMetadata.has(id)) return parked + Math.max(-.125, Math.min(.125, travel));
+  // The Lightbody has its own compression stop and a 125 mm droop strap.
+  if (workshopMetadata.has(id)) {
+    const bump = Object.hasOwn(workProfiles, id) ? workProfiles[id as keyof typeof workProfiles].bumpMm / 1000 : .125;
+    return parked + Math.max(-.125, Math.min(bump, travel));
+  }
   if (Object.hasOwn(workProfiles, id)) {
     const { sagMm, bumpMm } = workProfiles[id as keyof typeof workProfiles];
     // At the softest setting the spring uses 1/0.8 of curb sag. A raised

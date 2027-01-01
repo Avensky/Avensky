@@ -1,6 +1,7 @@
 import { createStationFleet } from "./stationFleet";
 import { stationCars } from "./palmStation";
 import { LoganShuttle } from "./LoganShuttle";
+import { createHotelDelLandmark } from "./hotelDelLandmark";
 import { createRegionalHorizon } from "./regionalHorizon";
 import { bayColors, bayEmission } from "./bayColors";
 import { detailPalmMaterials } from "./palmMaterials";
@@ -64,6 +65,8 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
         color, side: DoubleSide, roughness: .88,
         emissive: bayEmission(color), emissiveIntensity: .65,
       }))];
+    const shoreWater = materials[5].clone();
+    shoreWater.vertexColors = true;
     const releaseDetail = palmCrossings.has(manifest) ? detailPalmMaterials(materials) : undefined;
     const life = new AbortController();
     const signals = palmCrossings.has(manifest) ? createPalmSignalCycle(life.signal) : undefined;
@@ -72,8 +75,10 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
     const fleet = palmCrossings.has(manifest) ? createStationFleet(root,life.signal) : undefined;
     const planting = palmCrossings.has(manifest) || usesCoastalFrame(manifest)
       ? createPalmVegetation(root,life.signal) : undefined;
+    const hotel = usesCoastalFrame(manifest) ? createHotelDelLandmark(root) : undefined;
     const loaded = new Map<string, Mesh[]>();
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
+      if(key==="coastal-relief") hotel?.replace(cameraPosition.current.x,cameraPosition.current.z,layers);
       if(key==="palm-station") fleet?.replace(key,layers.length?stationCars:[]);
       planting?.replace(key,layers);
       lamps?.replace(key,layers);
@@ -82,7 +87,10 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       for (const mesh of loaded.get(key) ?? []) root.remove(mesh);
       loaded.delete(key);
       if (!layers.length) return;
-      const meshes = layers.map(({layer, geometry}) => new Mesh(geometry, signals?.materialFor(geometry) ?? materials[layer - 1]));
+      const meshes = layers.map(({layer, geometry}) => {
+        const material = layer === 6 && geometry.hasAttribute("color") ? shoreWater : materials[layer - 1];
+        return new Mesh(geometry, signals?.materialFor(geometry) ?? material);
+      });
       root.add(...meshes);
       loaded.set(key, meshes);
     });
@@ -119,7 +127,9 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
         root.remove(mountains.mesh);
         mountains.dispose();
       }
+      hotel?.dispose();
       life.abort();
+      shoreWater.dispose();
       materials.forEach(material => material.dispose());
       releaseDetail?.();
     };

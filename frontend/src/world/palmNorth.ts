@@ -14,8 +14,14 @@ const at=([z,x,u,y,h]:Pt,px:number,dy=.04)=>[px,y+(h-y)*clamp((px-x)/(u-x))+dy,z
 // Offset sections turn from east to north. Keep the camera's residency
 // test on the actual deck edges, including the skewed width at both ends.
 const side=([x,y,z,dx,dz]:Pt,d:number)=>[x+d*dx,y,z+d*dz];
+const spanBounds=[
+  Math.min(...span.map(([x,,,dx])=>x-Math.abs(dx))),
+  Math.max(...span.map(([x,,,dx])=>x+Math.abs(dx))),
+  Math.min(...span.map(([,,z,,dz])=>z-Math.abs(dz))),
+  Math.max(...span.map(([,,z,,dz])=>z+Math.abs(dz))),
+];
 function onSpan(x:number,z:number) {
-  if (x<6935.63 || x>7106 || z<14575.38 || z>14698) return false;
+  if (x<spanBounds[0]-.001 || x>spanBounds[1]+.001 || z<spanBounds[2]-.001 || z>spanBounds[3]+.001) return false;
   for(let i=1;i<span.length;i++) {
     const a=span[i-1],b=span[i];
     if (x<a[0]-6 || x>b[0]+6 || z>b[2]+12 || z<b[2]-6) continue;

@@ -25,6 +25,7 @@ import { FACTORY_APPEARANCE, useHeroLoadouts } from "../../vehicles/cosmetics/he
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { disposeVehicleAsset } from "./disposeVehicleAsset";
+import { fitTimecarMolding } from "../../vehicles/tools/timecarMolding";
 import { prepareVehicleVisual } from "../../vehicles/tools/vehicleMaterials";
 import {
   VEHICLE_MODEL_PATHS,
@@ -50,7 +51,7 @@ import { GARAGE_STATIONS, garageStationCamera } from "./garageStations";
 import { usePreviewPaint } from "./usePreviewPaint";
 import { splitAe86DriverDoor } from "./ae86DriverDoor";
 import { splitGarageSteering } from "./splitGarageSteering";
-import { splitTimecarDriverDoor } from "./timecarDriverDoor";
+import { splitTimecarDoors } from "./timecarDriverDoor";
 import { garageCamera, useGarageDrive } from "./garageDriveStore";
 import { useCharacterPreviewStore } from "../characters/characterPreviewStore";
 import { prepareGarageDashboard } from "./garageDashboard";
@@ -100,10 +101,11 @@ function setLampEmission(material: MeshStandardMaterial, color: number | Color, 
 
 // Use the same running lamps as the road rig in Browse and Inspect. The
 // diagnostics scene takes over in Customize, including its beam controls.
-function PatrolRunningLights({ model }: { model: string }) {
+function PreviewLenses({ model }: { model: string }) {
   const create = useCallback(() => {
     const lens = prepareRoadLampSurface(lensProfiles[model], 1);
-    lens.state.setX(0, 1);
+    // Keep the fitted reverse housings visible on the parked Charger.
+    if (!lens.housings) lens.state.setX(0, 1);
     lens.upload();
     return lens;
   }, [model]);
@@ -152,14 +154,15 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   const driverReady = usePreviewPaint(Boolean(driver && allowDriver));
   const prepared = useMemo(
     () => {
-      const visual = prepareVehicleVisual(scene, model);
+      const visual = prepareVehicleVisual(scene, model, { deferTimecarMolding: true });
       prepareGarageMirrors(visual.root, model, visual.materials);
       if (!showroomPath) prepareWorkshopHubs(visual.root, model);
       const brzHardware = BRZ_GARAGE_ENABLED && model === "brz" && !showroomPath ? prepareBrzHardware(visual.root) : undefined;
       const brzCabin = brzHardware ? prepareBrzCabin(visual.root) : undefined;
       const releaseDoor = model === "ae86" ? splitAe86DriverDoor(visual.root) : undefined;
       const releaseSteering = splitGarageSteering(visual.root, model);
-      const gullwing = model === "timecar" ? splitTimecarDriverDoor(visual.root) : undefined;
+      const gullwing = model === "timecar" ? splitTimecarDoors(visual.root) : undefined;
+      const releaseMolding = model === "timecar" ? fitTimecarMolding(visual.root, gullwing?.hinges) : undefined;
       prepareGarageVehiclePaint(visual.root, model);
       const dashboard = prepareGarageDashboard(visual.root, GARAGE_STATIONS[model]);
       const headlightGlass = prepareGarageHeadlightGlass(visual.root, garageMounts(model, "headlights"));
@@ -167,7 +170,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       prepareGaragePointLights(visual.root, garageCameraAnchors ? "vehicle" : "room");
       return { ...visual, gullwing, dashboard, headlightGlass, brzHardware, brzCabin, dispose: () => {
         brzCabin?.dispose(); brzHardware?.dispose();
-        headlightGlass.dispose(); dashboard?.dispose(); gullwing?.dispose(); releaseSteering?.(); releaseDoor?.(); visual.dispose();
+        headlightGlass.dispose(); dashboard?.dispose(); releaseMolding?.();
+        gullwing?.dispose(); releaseSteering?.(); releaseDoor?.(); visual.dispose();
       } };
     },
     [scene, model, showroomPath, garageCameraAnchors],
@@ -209,7 +213,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
         hood.handle.position.copy(hood.pivot.worldToLocal(bonnetSkin.localToWorld(new Vector3(.229, .659, -1.985))));
       }
     }
-    if (!showroomPath && prepared.gullwing) parts.push(prepared.gullwing.hinge);
+    if (!showroomPath && prepared.gullwing) parts.push(...prepared.gullwing.hinges);
     return { parts, dispose() { for (const hinge of parts) hinge.releaseLever?.dispose(); } };
   }, [prepared, model, showroomPath]);
   const rig = useCommittedResource(createPartRig);
@@ -629,7 +633,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
               }}/>}
 
           {active && <VehicleDragVolume bounds={measurements.bounds} />}
-          {showPatrolLights && <PatrolRunningLights model={model} />}
+          {(showPatrolLights || (active && model === "charger70" && !showroomPath && !(diagnostics && garageOpen))) &&
+            <PreviewLenses model={model} />}
           {active && diagnostics && garageOpen && vehicleSystems(model) === "road" && <GarageVehicleDiagnosticsScene vehicle={model} ae86Lights={ae86Lights} popup={popup} trunk={lampTrunk} />}
         </group>
       </group>

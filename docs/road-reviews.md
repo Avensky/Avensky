@@ -15,6 +15,52 @@ Open [staging reviews](https://staging.avensky.com/reviews.html) in a signed-in 
 
 For an installed-world review record the client SHA, map revision, room manifest when available, observed location and camera. Compare the actual render and drive against the intended lanes, terrain supports and underpass space. Record observed failures separately from compiler and browser smoke tests. Integration, physical device testing and release approval require their own evidence.
 
+## Orange Avenue, the island shore and Hotel del Coronado
+
+Open the [Coronado island review](https://staging.avensky.com/?ib-loop-check#coronado-island)
+or choose **Continue on Orange** at the final Silver Strand stop. The
+review leaves the active Free Drive connection available to its player.
+Use **Next** to inspect each crossing on the selected carriageway. The
+outbound route runs from Avenida del Sol past the hotel to a right turn
+at 4th Street and on to the island bridge landing. Returning from the
+bridge uses Pomona, westbound 3rd and a left onto Orange. Each direction
+has its own mapped centerline, junction sequence and distance. Confirm
+the one-way couplet in the [City circulation plan, p. 108](https://www.coronado.ca.us/DocumentCenter/View/1580/General-Plan-PDF#page=108).
+
+Green signal markers identify documented controls. A plain marker locates
+a crossing whose detailed layout still needs verification. The route
+can be inspected in both directions with **World Editor → Silver Strand
+and Coronado routes**. Its pavement preview uses estimated widths and grades.
+The previous private-room measurement found about 1.7 km of missing Orange
+pavement. The native Silver Strand drive ends at the first Orange approach.
+See the [state signal inventory, p. 65](https://catc.ca.gov/-/media/ctc-media/documents/programs/local-streets-and-roads/2023/cities-draft-list-dor.pdf#page=65).
+
+The existing post-merge Palm native job audits each island approach in the
+pinned normal room. It samples five stations within 24 m of each stop, and
+checks for road or deck across a narrow band around the mapped carriageway.
+Each result row counts stations classified as road, ground, or unmatched. Partial and ground-only rows
+locate future pavement work. These probes do not establish a drivable lane
+or turn. Reproduce the public guide with `node frontend/build-coronado-island-audit.mjs`.
+
+**Coastline** follows the mapped water's edge from the Del around North Island
+to Ferry Landing and Glorietta Bay Park. Its nine stops select places on the
+waterline, including parts of the naval shoreline. Driving directions are
+available in **Intersections**. **Hotel del** lets you inspect the Ballroom
+tower, Crown Room wing, entrance veranda and garden court. The exterior uses
+the same geometry as the coastal Free Drive scenery. Its proportions are
+fitted to public historic plans and imagery. See the [Library of Congress
+architectural survey](https://www.loc.gov/item/ca0567/).
+
+Regenerate the street and shore data from the pinned 2025 county
+TIGER/Line edges and area-water archives. The shoreline command appears
+under **Palm at 9th to Orange Avenue** below.
+
+```sh
+python3 scripts/gis/coronado-island.py tl_2025_06073_edges.zip > coronadoIsland.json
+cmp coronadoIsland.json frontend/src/worldBuilder/roads/coronadoIsland.json
+node --test frontend/tests/regional-strand-island-route.test.mjs frontend/tests/regional-strand-shore.test.mjs
+```
+
 ## Palm at 9th to Orange Avenue
 
 Open the [northbound route plan](https://staging.avensky.com/?ib-loop-check#strand-north).
@@ -33,10 +79,22 @@ Use `strandStops` in `worldBuilder/roads/strandJunctions.ts` to adjust a
 stop line. Specify travel direction, local surface and motor-lane edges
 from the driver's left to right. Leave a gap for bike space. Paint and
 signal heads use these same points and the approach bearing. The grid
-exports the positions with each estimate flag. The Old Palm junction
-controls, 7th lane assignments, opposite driveway and taper lengths still
-need field confirmation. The fit uses the existing one-way Old Palm
-branch east of 7th. The [city review, pp. J-28–29](https://files.ceqanet.lci.ca.gov/334184-2/attachment/is7yNAdagQ-7Kl0I8iR2uOiwxzKtDk4Mexqs2NNzen5-SWACEl5-Sx7t0UQvs9efWOb59JFIC3t_5rjs0#page=29)
+exports the positions, auxiliary lane type, turn restrictions and estimate flag.
+
+At **SR 75 and 7th**, use route directions. Each approach carries three
+through lanes. The fourth lane exits toward Old Palm southbound and turns
+right northbound. Northbound has no left turn or U-turn. Two overhead
+circular heads and one curb repeater serve that approach. Keep the turn
+restriction local so Rainbow retains its northbound left. Check the bike
+shoulder outside the turn lane and the transition to two through lanes
+on the way to Rainbow.
+
+At **Old Palm and 7th**, look for low signals on four shared corner
+posts. Each Palm approach has a streetlight on the right. The short
+link on 7th carries two lanes each way. The turn assignments marked
+as estimates, exact post positions, taper lengths and the opposite
+driveway at Rainbow still need field confirmation. The fit uses the
+existing one-way Old Palm branch east of 7th. The [city review, pp. J-28–29](https://files.ceqanet.lci.ca.gov/334184-2/attachment/is7yNAdagQ-7Kl0I8iR2uOiwxzKtDk4Mexqs2NNzen5-SWACEl5-Sx7t0UQvs9efWOb59JFIC3t_5rjs0#page=29)
 describes the two Rainbow lefts, eastbound right at 7th and separate
 Delaware access. Proposed reconstruction is excluded.
 
@@ -69,7 +127,27 @@ verify a continuous drive.
 The live markings follow measured asphalt. Check the cycle buffer taper at
 7th and bus stop bypass at Rainbow. The bay-side path needs a clear strip
 of dry ground. Leave unverified road widths, missing ground and the Cays
-crossing clear. This pass adds no land, crossing deck or cycling collision.
+crossing clear.
+
+Northbound, select **Highway after Rainbow** to inspect the taper exit. Two
+lanes per direction continue along the measured asphalt. Each set of dashes
+follows its carriageway through the bends. The fitted taper ends 74 m past
+the signal. Lane widths and taper lengths are gameplay estimates.
+
+Use the coastline on the route plan to compare the Pacific beach, Cays inlets
+and bay with Free Drive. The shore is clipped from the
+[2025 Census county area-water polygons](https://www2.census.gov/geo/tiger/TIGER2025/AREAWATER/tl_2025_06073_areawater.zip).
+Refresh the checked-in footprint with GDAL and the pinned archive.
+
+```sh
+python3 scripts/gis/strand-shore.py tl_2025_06073_areawater.zip > strandShore.json
+cmp strandShore.json frontend/src/worldBuilder/roads/strandShore.json
+```
+
+From the open Strand, look toward the north end of the bay for the curved
+bridge, and inland for the hills. The bridge uses the same crest as the
+drivable deck. Distance, weather and intervening ridges affect the view.
+The visible beach slope, seabed and distant piers are approximate.
 
 ## Palm intersections and divided streets
 
@@ -192,6 +270,59 @@ to reproduce the road traces. The planning map uses one line per arterial. Fitti
 existing Palm intersection positions, adjusts survey offsets and preserves the installed elevation
 at each join. Six more streets cross Donax, including Emory, 10th, Florida, 12th, Georgia and 18th.
 Florence and 16th stop at Donax in the fitted grid. Do not infer through connections from partial traces.
+
+### IB Boulevard and Coronado Avenue grade check
+
+Drive east from 9th along Imperial Beach Boulevard and Coronado Avenue to
+the Saturn stop. Return west on the existing route. Check the descent
+east of 13th, the Thermal crossing, braking on the Saturn approach and
+both directions on Saturn between Donax and Coronado. The eastbound BRZ
+fixture starts on the 9th apron and stops before the Saturn crosswalk.
+It does not exercise the shore side of 9th.
+
+The road uses the relative rise of the LiDAR ground profile, anchored at
+the installed 3.09 m crown at 9th. The Saturn landing is 8.591 m higher.
+Intersection pads are level and the transitions are smoothed. The block
+interiors are estimates constrained by pavement, sidewalks and the shared
+coast and channel edges. Palm's bridge approach remains fixed. This pass
+does not establish absolute curb heights, bridge grades or lane counts.
+
+Check the reviewed input with `python3 scripts/gis/ib-road-profile.py /path/to/Street-controls.csv --check`.
+Run `node frontend/build-palm-blocks.mjs --check` for street geometry and
+`node scripts/gis/street-ground.mjs /path/to/collision.bin --check` for terrain.
+Run `node --test tests/regional-palm-ib-profile.test.mjs` from the frontend directory
+to check crossings, drive guides and shared edge controls.
+
+### Saturn to the shore and back to Palm
+
+In the same grid choose **Review shore route**. Use **Next block** to go west from
+Saturn along Coronado Avenue and Imperial Beach Boulevard. Turn north at Seacoast
+Drive, then east at Palm Avenue. The last editable block ends at 7th. The return
+guide follows the existing movement north on 7th to eastbound SR 75 and ends at
+Palm and 9th. Confirm that movement and lane assignments on site. The inbound
+beach fork from Delaware ends at 7th and stays westbound only.
+
+Rebuild the centerlines and junction arms with
+`python3 scripts/gis/palm-shore.py tl_2025_06073_edges.zip > frontend/src/worldBuilder/roads/palmShoreTrace.json`.
+The same `--grid` export includes `shore.blocks` in travel order, junction distances
+from Saturn, approach names and sides, and a list of segments where a lane choice
+would block the route. The 69 source nodes count offset arms separately. Their
+shapes describe mapped branches, not signals, stop signs or turn permissions.
+Keep the paired mouths at Delaware, 7th and 4th separate. Keep Donax discontinuous
+and follow the two different Elm connections on 7th.
+
+Use the [completed boulevard project](https://www.savecaliforniastreets.org/wp-content/uploads/2021/01/2021-01-29_601482c28546b_IBBlvdAwardSubmittal_SupportDocs_2021SaveCAStreets.pdf)
+and [bikeway scope](https://catc.ca.gov/-/media/ctc-media/documents/ctc-meetings/2021/2021-10/79-4-16.pdf)
+as starting points. Check where the center lane ends, where the bike path separates,
+and how angled parking, crosswalks and curb extensions affect each approach.
+The [city circulation map](https://www.imperialbeachca.gov/DocumentCenter/View/2388/General-Plan-LCP-Updated-2024#page=24)
+provides historical context only. Lane suggestions stay within each profile.
+
+The route is a planning layer. Before driving, fit west from the existing boulevard
+lip at X 4515.635, extend the terrain and native surface, and resolve the 11.33 m
+offset from the mapped Seacoast junction to the installed Palm edge at X 2925.
+The first Palm block remains marked planned pending that join. Check curb returns,
+road contacts, grading and traffic movements in the installed room separately.
 
 ### Exit 4 southbound to Imperial Beach
 
@@ -988,3 +1119,49 @@ offsets, heights and crossfalls to `gradedStreet` with the street section.
 Its `paths` method returns each directed lane on the grade with its 3D
 length. The standard editor pieces still use local coordinates. Check each
 site against the existing ground, structures and adjoining directions.
+
+## Imperial Beach ground between roads
+
+The existing mixed installation uses the original ground and street geometry.
+The additional `native.ib_ground = 1` capability is issued on the same verified
+room only after installing the extra ground. Older servers keep their original
+rendering. Dirt is never proof of pavement for admission, route planning or
+a jump. Water, wetland margins and the I-5 grade separations stay outside the
+dry infill areas. These bounds cover gaps within the Palm / Coronado
+Avenue / Seacoast study area. They do not represent all land west of I-5.
+
+Rebuild from the [USGS San Diego County D24 DEM](https://www.fisheries.noaa.gov/inport/item/80431)
+using the 12 unmodified 0.5 m GeoTIFFs under
+[CA_SanDiegoCo_2_D24](https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/CA_SanDiegoCo_D24/CA_SanDiegoCo_2_D24/TIFF/).
+Use the filenames matching the Bash expansion below in a dedicated tile
+directory. Use GDAL 3.10, Python 3.12, NumPy and SciPy. Keep the signed
+installation and the survey mosaic outside the repository.
+
+```bash
+gdalbuildvrt -q "$TILES/ib.vrt" "$TILES"/USGS_OPR_CA_SanDiegoCo_D24_11SMS{487..492}{604,605}.tif
+gdal_translate -q -of ENVI "$TILES/ib.vrt" "$TILES/ground.bin"
+python3 scripts/gis/ib-ground.py "$TILES/ground.bin" "$ROOM/normal/collision.bin" --check
+node --test frontend/tests/regional-street-ground.test.mjs
+cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_ib_ground
+```
+
+The generator verifies both input hashes. Omit `--check` to regenerate.
+The ground reference is NAVD88 minus 0.765 m for local mean sea level at
+[NOAA station 9410120](https://tidesandcurrents.noaa.gov/datums.html?id=9410120).
+The game fits this estimate to installed pavement and old terrain at seams.
+
+The fill stops on the Cerrissa side of the channel near Green Street.
+A 5 m lattice retains four quads in each 10 m native page, with a common
+southwest–northeast diagonal. More detail is retained along road traces
+than in block interiors. A 20 m Gaussian filter suppresses lot-scale bumps
+away from those traces. Grade changes are bounded to 10.5% per grid axis.
+Stored half-centimetre increments preserve the midpoints of old 10 m edges
+exactly. That encoding precision does not imply survey accuracy.
+
+For a staging drive check the receipt and use the existing Free Drive room.
+Cross the old western boundary at X 4485.635, Z 15020, the former southern
+edge at X 4370, Z 14735.387 and the coast blocks at X 2940–2990, Z 15020. Also drive east along Elm
+at Z 15014 from X 6740 to 6800 through the Raedel extension.
+Verify the four wheel contacts and the braking sweep in both directions.
+Do not report a live drive from generated terrain, render tests or a CI
+fixture alone.

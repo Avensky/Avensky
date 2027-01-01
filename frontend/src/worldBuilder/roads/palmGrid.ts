@@ -1,3 +1,4 @@
+import { oldPalmSeventh, shorePlan, shoreSegments } from "./palmShore.ts";
 import { strandStops } from "./strandJunctions.ts";
 import { palmNinth } from "./streetSection.ts";
 import { palmFork } from "./palmFork.ts";
@@ -13,7 +14,9 @@ import { streetFlow, streetSection, type DirectedLanes } from "./streetSection.t
 type Counts=DirectedLanes & {center:boolean};
 export type GridEdit=Counts & {verified:boolean};
 type Kind="arterial"|"connector"|"local"|"ramp"|"freeway"|"fork";
-type Segment={
+export type GridSegment={
+  shore?:boolean;
+  fieldCheck?:string;
   id:string; street:string; from:string; to:string; points:number[][];
   kind:Kind; installed:boolean; group:string; lanes:Counts|null;
   approach?:typeof coronadoExit;
@@ -38,9 +41,9 @@ function slice(points:number[][],start:number[],end:number[]) {
 // TIGER supplies topology, not counts, grades or turn permissions. Use one
 // representative carriageway for dual roads. Only split at named nodes.
 function survey() {
-  const list:Segment[]=[];
+  const list:GridSegment[]=[];
   function add(id:string,street:string,from:string,to:string,points:number[][],kind:Kind,
-      installed:boolean,lanes:Counts|null,group=id,source:Segment["source"]="mapped") {
+      installed:boolean,lanes:Counts|null,group=id,source:GridSegment["source"]="mapped") {
     list.push({id,street,from,to,points,kind,installed,lanes,group,source});
   }
   const crossings=gridCrossings();
@@ -127,6 +130,7 @@ function survey() {
     add("south-"+key(a.name),isIB?"Imperial Beach Blvd":"Coronado Ave",a.p===terminal?"West approach":a.name,b.name,
       points,"arterial",true,shared?{...coronadoLanes}:pair(isIB?1:2),
       shared?"coronado-access":i===1?"interchange":isIB?"ib-west":"coronado",shared||i===1?"photo":"estimate");
+    if(a.p[0]<=trace.saturn.at(-1)![0])list.at(-1)!.shore=true;
     if(shared||i===1)list.at(-1)!.bikes=true;
   }
   add("outer","Hollister / Outer Rd","Palm","Coronado",trace.hollisterOuter,"connector",true,pair(1),"outer","estimate");
@@ -155,7 +159,8 @@ function survey() {
     {forward:2,backward:3,center:false},"ninth-merge","photo");
   const movement={forward:2,backward:0,center:false};
   add("strand","Palm fork","Delaware","Silver Strand",trace.strandCurve.slice(fork),"fork",true,movement);
-  add("beach","Palm fork","Delaware","Old Palm",[node,...trace.palmBeach.filter(p=>p[0]<node[0])],"fork",true,movement);
+  add("beach","Palm fork","Delaware","Old Palm",[node,...trace.palmBeach.filter(p=>p[0]<node[0] && p[0]>=oldPalmSeventh[0])],"fork",true,movement);
+  list.push(...shoreSegments());
   return list;
 }
 
@@ -174,7 +179,7 @@ export function buildPalmGrid(edits:Record<string,GridEdit>={}) {
   if(!edits || typeof edits!=="object" || Array.isArray(edits))throw Error("Expected lane choices by segment.");
   const list=survey();
   const byId=new Map(list.map(s=>[s.id,s]));
-  const selected:Segment[]=[];
+  const selected:GridSegment[]=[];
   for(const [id,change] of Object.entries(edits)) {
     const s=byId.get(id);
     if(!s || !change || typeof change.center!=="boolean" || typeof change.verified!=="boolean")
@@ -203,5 +208,5 @@ export function buildPalmGrid(edits:Record<string,GridEdit>={}) {
   // Keep turn storage and the bus berth out of the through count. Carry
   // approach-specific observations separately from propagating road edits.
   const stops=strandStops.map(({markings,...stop})=>({...stop,bounds:markings.cuts}));
-  return {segments,approaches:structuredClone({ninth:palmNinth,fork:palmFork,stops})};
+  return {segments,shore:shorePlan(segments),approaches:structuredClone({ninth:palmNinth,fork:palmFork,stops})};
 }

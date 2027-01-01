@@ -52,6 +52,12 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
   sierra: ["GMC", "Off-road", "Weekend trips"],
   "review-tacoma-single-cab": ["Toyota", "Weekend trips"],
   "review-cars3-ford-f-150-raptor": ["Ford", "American muscle", "Weekend trips"],
+  "review-vito-ambulance": ["Mercedes-Benz", "Emergency response", "City services"],
+  "review-shvan-92": ["Shvan", "Emergency response", "City services"],
+  "review-s730-2016": ["Scania", "Heavy haulers"],
+  "review-tactical-44": ["Avensky"],
+  "review-valley-32": ["Avensky", "City services", "Emergency response"],
+  "review-lightbody-85": ["Lightbody", "Classics", "Off-road", "Weekend trips"],
   "review-colorado-z71": ["Chevrolet", "Off-road", "Weekend trips"],
   "review-silverado-centennial": ["Chevrolet", "Off-road", "Weekend trips"],
   "review-f150-raptor-crew": ["Ford", "Off-road", "Weekend trips"],
@@ -147,6 +153,7 @@ function tags(item: VehicleEntry, mode: GroupMode): string[] {
   const details = road[favoriteVehicleId(item)];
   if (workshopMetadata.has(item.id)) {
     if (mode === "Make" && details) return [details[0]];
+    if (mode === "Collection" && item.group === "Freight") return ["Heavy haulers"];
     if (mode === "Collection") return ["City services", ...(details?.slice(1) ?? []), ...(patrolTerms(item) ? ["Emergency response"] : [])];
   }
   if (isElectraGlide(item.id)) {

@@ -99,7 +99,11 @@ export const fleetFamilyLabel = (id: string) => byId.get(buildId(id))?.name;
 export const buildLabel = (id: string) => byId.get(buildId(id))?.label;
 // The declared lineup is the same order in the card and its complete-build
 // picker. Filtering cannot change the fallback to an arbitrary sibling.
-export const fleetBuildRank = (id: string) => byId.get(buildId(id))?.rank ?? 0;
+const fleetBuildRank = (id: string) => byId.get(buildId(id))?.rank ?? 0;
+export function compareFamilyBuilds(a: {id: string}, b: {id: string}) {
+  return fleetBuildRank(a.id) - fleetBuildRank(b.id) ||
+    Number(b.id === fleetFamilyId(b.id)) - Number(a.id === fleetFamilyId(a.id));
+}
 
 export function groupFleet<T extends {id: string}>(fleet: readonly T[], activeId?: string | null): T[] {
   const chosen = new Map<string, T>();
@@ -107,8 +111,7 @@ export function groupFleet<T extends {id: string}>(fleet: readonly T[], activeId
     const key = fleetFamilyId(row.id);
     const previous = chosen.get(key);
     if (!previous || row.id === activeId ||
-        (previous.id !== activeId && (fleetBuildRank(row.id) < fleetBuildRank(previous.id) ||
-          (fleetBuildRank(row.id) === fleetBuildRank(previous.id) && row.id === key && previous.id !== key))))
+        (previous.id !== activeId && compareFamilyBuilds(row, previous) < 0))
       chosen.set(key, row);
   }
   return [...chosen.values()];

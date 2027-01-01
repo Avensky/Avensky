@@ -18,8 +18,8 @@ check_game_version() {
     -p EnvironmentFile=/etc/avensky/staging-alpha.env -p "LoadCredential=game-bridge.mjs:$1/game-bridge.mjs" \
     /usr/bin/node --input-type=module -e '
       const { gameBridge } = await import(process.env.CREDENTIALS_DIRECTORY + "/game-bridge.mjs");
-      if (!await gameBridge(process.env.AVENSKY_ALPHA_GAME_KEY).supportsSessionTakeover())
-        throw Error("Publish the session-aware staging game before refreshing the portal.");
+      if (!await gameBridge(process.env.AVENSKY_ALPHA_GAME_KEY).supportsTabGrants())
+        throw Error("Publish the tab-grant-aware staging game before refreshing the portal.");
     '
 }
 if [[ ${1:-} == --portal-only || ${1:-} == --ui-only ]]; then
@@ -51,6 +51,13 @@ if [[ ${1:-} == --portal-only || ${1:-} == --ui-only ]]; then
   url=http://127.0.0.1:9061
   curl --noproxy '*' --retry 8 --retry-all-errors --retry-delay 1 -fsS "$url/sign-in" -o "$backup/login.html"
   grep -q '/__alpha/entry/sign-in-input.js' "$backup/login.html"
+  grep -q 'data-tab-grants="1"' "$backup/login.html"
+  # The real staging vhost must forward the versioned account route. No real
+  # account, session cookie or upgrade is required for this denial check.
+  scoped_status=$(curl --noproxy '*' --resolve staging.avensky.com:443:127.0.0.1 -sS -o /dev/null -w '%{http_code}' \
+    -H 'Accept: application/json' -H 'X-Avensky-Tab-Slot: 00000000000000000000000000000000' \
+    https://staging.avensky.com/__alpha/tab-session/session)
+  [[ $scoped_status == 401 ]]
   gate_status=$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' \
     -H 'Origin: https://staging.avensky.com' http://127.0.0.1:9062/socket)
   [[ $gate_status == 401 ]]
@@ -210,5 +217,10 @@ cat "$candidate/Caddyfile" > "$config"
 systemctl reload caddy
 curl --noproxy '*' --resolve staging.avensky.com:443:127.0.0.1 -fsS https://staging.avensky.com/sign-in -o "$candidate/public.html"
 grep -q 'data-live-garage' "$candidate/public.html"
+grep -q 'data-tab-grants="1"' "$candidate/public.html"
+scoped_status=$(curl --noproxy '*' --resolve staging.avensky.com:443:127.0.0.1 -sS -o /dev/null -w '%{http_code}' \
+  -H 'Accept: application/json' -H 'X-Avensky-Tab-Slot: 00000000000000000000000000000000' \
+  https://staging.avensky.com/__alpha/tab-session/session)
+[[ $scoped_status == 401 ]]
 trap - ERR
 echo "Staging is serving the garage at https://staging.avensky.com/sign-in"

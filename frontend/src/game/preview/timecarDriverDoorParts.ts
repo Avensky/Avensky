@@ -1,9 +1,9 @@
 // Driver-side gullwing components in the bundled Time Machine export.
 export const TIMECAR_DRIVER_DOOR = [
   { material: "Time:BTTF_TimeMachine1_1985Base_Material1", count: 1422, vertex: 28, point: [0.7049174, -0.0225777, 0.4947474],
-    ranges: [[23, 28], [37, 40], [72, 82]] },
+    ranges: [[23, 28], [37, 40], [72, 106]] },
   { material: "Time:BTTF_TimeMachine1_1985Coloured_Material1", count: 28500, vertex: 22, point: [0.6639539, -0.1301830, -0.5077796],
-    ranges: [[16, 57], [338, 348], [478, 534], [5071, 5119], [9499, 9500]] },
+    ranges: [[16, 57], [338, 348], [466, 534], [5071, 5119], [9499, 9500]] },
   { material: "Time:BTTF_TimeMachine1_1985GrilleNoAlpha9A_Material1", count: 24147, vertex: 2445, point: [0.8622657, -0.0516742, -0.4799121],
     ranges: [[1856, 1867], [6948, 7117], [7344, 7349], [8008, 8009]] },
   { material: "Time:BTTF_TimeMachine1_1985InteriorA_Material1", count: 22314, vertex: 48, point: [0.6656694, -0.0755562, -0.3912545],

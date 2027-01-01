@@ -51,7 +51,14 @@ pub(super) fn footprint(config: &VehicleConfig) -> f64 {
     let r = (w + x.abs() + 0.12)
         .hypot(h + y.abs())
         .hypot(l + z.abs() + 0.18);
-    f64::from(r).max(3.05)
+    // A swept trailer corner can go farther from the vehicle origin than
+    // the straight hull. Bound it by the two distances via the kingpin.
+    let swept = config.kingpin().map_or(r, |pin| {
+        pin.coords.norm() + (w + x.abs() + 0.12)
+            .hypot(h + (y - pin.y).abs())
+            .hypot(l + (z - pin.z).abs() + 0.18)
+    });
+    f64::from(swept).max(3.05)
 }
 
 impl MixedRoom {
@@ -195,6 +202,8 @@ pub(super) fn assert_drive_and_stop(
 ) {
     let body = w.vehicles[player].body;
     let config = w.vehicles[player].config;
+    let deck = w.semis.get(&body).copied();
+    assert_eq!(deck.is_some(), config.kingpin().is_some(), "{id}");
     let start = *w.bodies[body].translation();
     let pickup = id == BAJA || crate::vehicle_setup::workshop_truck_config(id).is_some();
     let mut braking_at = None;
@@ -237,14 +246,30 @@ pub(super) fn assert_drive_and_stop(
         if distance > (if pickup { 15. } else { 5. }) {
             braking_at.get_or_insert((distance, speed));
         }
-        if braking_at.is_some() && speed < 0.25 {
+        if braking_at.is_some() && speed < 0.25
+            && deck.is_none_or(|h| w.bodies[h].linvel().norm() < 0.25)
+        {
             break;
         }
     }
     let car = &w.bodies[body];
     let (distance, speed) = braking_at.unwrap_or_else(|| panic!("{id} failed to drive"));
     assert!(car.linvel().norm() < 0.25 && !room.halted, "{id}");
-    assert_eq!(paved_wheels(w, config, *car.position()), config.wheels, "{id}");
+    if let Some(h) = deck {
+        // Braking pitches the tractor independently. Projecting its pitch down
+        // the length of the trailer puts the rear probes above the pavement.
+        let trailer = &w.bodies[h];
+        assert!(w.native_mixed_ground && trailer.linvel().norm() < 0.25, "{id}");
+        for part in [car, trailer] {
+            assert!((part.rotation() * Vector::y()).y >= 0.85, "{id}");
+        }
+        let support = mounted_support(w, config, *car.position(), Some(*trailer.position()));
+        assert_eq!(support.pavement, config.wheels, "{id}");
+        assert!(w.wheels[&body].iter().all(|wheel| wheel.grounded), "{id}");
+        eprintln!("{id} Palm stop with {} paved mounts", support.pavement);
+    } else {
+        assert_eq!(paved_wheels(w, config, *car.position()), config.wheels, "{id}");
+    }
     if pickup {
         let stop = start.x - car.translation().x - distance;
         eprintln!("{id} Palm speed {speed:.2} m/s, braking {stop:.2} m, roll {peak_roll:.2} deg");
@@ -323,6 +348,49 @@ mod tests {
             assert_drive_and_stop(&mut room, &mut w, "driver", id);
             w.despawn_vehicle_for_player("driver");
         }
+    }
+
+    #[test]
+    fn regional_work_fleet_tractor_drives_away_from_a_stationary_box() {
+        let (mut w, mut room) = recovery_fixture();
+        let id = "stage-heavy-truck-01";
+        let h = room.spawn_fleet_at(&mut w, "driver", id, "red",
+            [4., 1., 250., 0.], true).unwrap();
+        let deck = w.semis[&h];
+        let v = w.vehicles.get_mut("driver").unwrap();
+        v.powertrain.engine_requested = true;
+        v.brake = 1.;
+        for _ in 0..120 {
+            assert!(room.before_step(&mut w));
+            w.step(SIMULATION_DT);
+            room.after_step(&mut w);
+        }
+        let v = w.vehicles.get_mut("driver").unwrap();
+        v.cockpit.enabled = true;
+        v.cockpit.parking_fraction = 1.;
+        w.semi_command("driver", "detach").unwrap();
+        let parked = *w.bodies[deck].position();
+        let start = *w.bodies[h].translation();
+        let v = w.vehicles.get_mut("driver").unwrap();
+        v.cockpit.enabled = false;
+        v.cockpit.parking_fraction = 0.;
+        v.brake = 0.;
+        v.handbrake = 0.;
+        v.throttle = 0.60;
+        for _ in 0..300 {
+            assert!(room.before_step(&mut w));
+            w.step(SIMULATION_DT);
+            room.after_step(&mut w);
+            assert_eq!(*w.bodies[deck].position(), parked);
+            if w.bodies[h].translation().z - start.z > 12. { break; }
+        }
+        let moved = w.bodies[h].translation().z - start.z;
+        assert!(moved > 10. && !room.halted, "tractor moved {moved} m");
+        assert_eq!(w.wheels[&h].len(), 4);
+        assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+        println!("Semi parked {id} tractor_m={moved:.2} box_m=0");
+        w.despawn_vehicle_for_player("driver");
+        assert!(room.before_step(&mut w));
     }
 
     #[test]
@@ -525,13 +593,25 @@ mod tests {
             assert!(!palm_vehicle(rejected));
             assert!(palm_vehicle_config(rejected).is_none());
         }
-        assert_eq!(MODELS.len(), 16);
+        assert_eq!(MODELS.len(), 22);
+        for van in ["review-vito-ambulance", "review-shvan-92"] {
+            assert!(work_vehicle(van) && !road_pilot(van));
+            assert!(crate::emergency_vehicle::has_signals(van));
+            assert_eq!(palm_vehicle_config(van).unwrap().resources.nos_seconds, 0.);
+        }
+        assert!(work_vehicle("review-s730-2016"));
+        assert!(!road_pilot("review-s730-2016"));
         assert!(work_vehicle("review-cars3-ford-f-150-raptor"));
         assert!(work_vehicle("review-f450-platinum"));
         assert!(work_vehicle("review-cars3-2021-ram-1500-trx"));
         assert!(work_vehicle("review-colorado-z71"));
         assert!(work_vehicle("review-silverado-centennial"));
         assert!(work_vehicle("review-f150-raptor-crew"));
+        assert!(work_vehicle("review-lightbody-85"));
+        assert!(work_vehicle("review-valley-32"));
+        assert!(!road_pilot("review-valley-32"));
+        assert!(work_vehicle("review-tactical-44"));
+        assert!(!road_pilot("review-tactical-44"));
         assert!(!work_vehicle(BAJA));
         let ems = crate::emergency_vehicle::AMBULANCE_ID;
         assert!(!work_vehicle(ems) && !road_pilot(ems));

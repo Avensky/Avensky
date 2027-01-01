@@ -15,6 +15,8 @@ export const ClusterFlags = {
   FOG_LIGHT: 1 << 11,
   LOW_FUEL: 1 << 12,
   SKID_ACTIVE: 1 << 13,
+  FRONT_SUSPENSION: 1 << 14,
+  REAR_SUSPENSION: 1 << 15,
 } as const;
 export const CLUSTER_KNOWN_MASK = Object.values(ClusterFlags).reduce(
   (mask, flag) => mask | flag,

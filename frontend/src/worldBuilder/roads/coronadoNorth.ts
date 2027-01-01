@@ -1,3 +1,7 @@
+import {shoulderGain} from "./freewayShoulder.ts";
+import {samplePalm} from "../../world/palmAvenue.ts";
+import { northEntrance } from "./coronadoGrades.ts";
+import { i5NorthGrade } from "./i5NorthGrade.ts";
 import {northLink} from "./northLink.ts";
 import {outerJunction as layout} from "./splitRampIntersection.ts";
 import { buildNorthExit } from "./coronadoNorthExit.ts";
@@ -13,7 +17,7 @@ const row=(x:number,y:number,z:number,dx:number,dz:number):Row=>
 
 // The Outer Rd ramp pair occupies the south side of the east bridge seat.
 // Offsets are measured normal to I-5, positive to the northbound driver's right.
-export function buildCoronadoNorth(westbound:Point[],palm:Point[]) {
+export function buildCoronadoNorth(westbound:Point[],eastbound:Point[],palm:Point[]) {
   const road:Point[][]=[],soil:Point[][]=[],paint:Paint[]=[];
   const coronadoUnderNorth:Point[]=[],coronadoLoopNorth:Point[]=[];
   function triangle(layer:number,a:Point,b:Point,c:Point) {
@@ -35,9 +39,9 @@ export function buildCoronadoNorth(westbound:Point[],palm:Point[]) {
     quad(color,a(d-.07,.032),b(end-.07,.032),b(end+.07,.032),a(d+.07,.032));
   }
 
-  const x0=7553.04,z0=15475.615,low=4.58,high=10.75,lip=15489.615;
+  const x0=7553.04,z0=15475.615,high=10.75,lip=15489.615;
   const slope=.87,norm=Math.hypot(1,slope),nx=1/norm,nz=-slope/norm;
-  const freeway=(s:number,d=0,y=low)=>row(x0+s*nz+d*nx,y,z0-s*nx+d*nz,nx,nz);
+  const freeway=(s:number)=>row(x0+s*nz,i5NorthGrade(z0-s*nx),z0-s*nx,nx,nz);
   const join=-35,finish=175,half=8.95,rampHalf=3.3,entry=half+rampHalf;
   const lane=(s:number)=>entry+(9.125-entry)*ease(join,12,s);
   const outer=(s:number)=>lane(s)+1.825-3.65*ease(85,finish,s);
@@ -69,32 +73,31 @@ export function buildCoronadoNorth(westbound:Point[],palm:Point[]) {
     if(t>=20)quad(5,a(edge(t),-.05),b(edge(s),-.05),b(edge(s)+3,-.41),a(edge(t)+3,-.41));
   }
 
-  const link=northLink(palm,freeway(stop),slope,row);
+  const link=northLink(palm,freeway(stop),row);
+  // Expand only after the projected Palm rows reach true normal width.
+  // Return to the unchanged merge seat before the acceleration wedge.
+  const outsideWidth=(r:Row)=>half+shoulderGain(r(0)[2],15142,15175,15252,15285);
   for(let i=1;i<link.length;i++){
     const {ring:a,dash}=link[i-1],b=link[i].ring;
-    slab(a,b,-half,half);
+    const l=outsideWidth(a),r=outsideWidth(b);
+    slab(a,b,-half,l,r);
     stripe(a,b,-7.3,4);
     stripe(a,b,7.3);
     if(dash)for(const d of [-3.65,0,3.65])stripe(a,b,d);
-    quad(5,a(half,-.05),b(half,-.05),b(half+3,-.41),a(half+3,-.41));
+    quad(5,a(l,-.05),b(r,-.05),b(r+3,-.41),a(l+3,-.41));
   }
   const northToPalm=link.map(({ring})=>ring(5.475)).reverse();
 
-  // Start tangent to Outer Rd. Solve the arc radius from the required
-  // lateral clearance, then close the last four metres on the straight.
-  const {center:mouth,half:throat}=layout.entrance,bend=15520,theta=Math.PI-Math.atan(slope),clearance=entry+4;
-  const radius=((mouth-x0)*nx+(bend-z0)*nz-clearance)/(1+nx);
-  const arcEnd=(mouth-radius-x0)*nz-(bend-z0)*nx;
-  const lead=bend-lip,arc=lead+radius*theta,length=arc+join-arcEnd;
+  // Solve both limits from the road sections. The merge shares the exact
+  // lane center, tangent, height and first grade of the acceleration wedge.
+  const {center:mouth,half:throat}=layout.entrance,lead=15520-lip;
+  const end=freeway(join)(entry),nextGrade=freeway(join+3)(entry)[1];
+  const {section,length}=northEntrance(mouth,lip,end,nz,-nx,(nextGrade-end[1])/3);
+  const arc=134;
   function loop(u:number) {
-    const y=high+(low-high)*ease(18,length,u);
-    if(u<=lead)return row(mouth,y,lip+u,-1,0);
-    if(u>=arc) {
-      const s=arcEnd+u-arc;
-      return freeway(s,clearance-4*ease(arcEnd,join,s),y);
-    }
-    const angle=(u-lead)/radius,c=Math.cos(angle),v=Math.sin(angle);
-    return row(mouth+radius*(c-1),y,bend+radius*v,-c,-v);
+    if (u===length) return (d:number,h=0)=>freeway(join)(entry+d,h);
+    const [x,y,z,dx,dz]=section(u);
+    return row(x,y,z,dx,dz);
   }
   // Release the second lane before the single-lane acceleration wedge.
   const fade=(u:number)=>ease(arc-38,arc+6,u);
@@ -117,17 +120,18 @@ export function buildCoronadoNorth(westbound:Point[],palm:Point[]) {
   const turn=12,corner=turn+track(0)-throat,gate=mouth-track(0)-turn;
   const startZ=z0+12.28,turnEnd=startZ+turn-lip;
   const guide:Point[]=[];
+  const deckHeight=(x:number)=>samplePalm(eastbound,x)[1];
   for(let x=7590;x<gate;x+=4) {
     const {inside}=coronadoProfile(x);
     const z=inside+1.5*3.35;
-    guide.push(point(x,high+1.6*ease(7680,7590,x),z0+z+(12.28-z)*ease(7629,7667,x)));
+    guide.push(point(x,deckHeight(x),z0+z+(12.28-z)*ease(7629,7667,x)));
   }
   for(let j=0;j<=14;j++){
     const t=j*Math.PI/28;
     const u=startZ+turn*(1-Math.cos(t))-lip;
     guide.push(point(gate+turn*Math.sin(t),loop(Math.max(u,0))(0)[1],lip+u));
   }
-  const cuts=[0,turnEnd,lead];
+  const cuts=[0,turnEnd,lead,15,23];
   const rim:Point[]=[];
   const innerGuide:Point[]=[];
   const through=layout.approaching.at(-1)!;
@@ -135,7 +139,7 @@ export function buildCoronadoNorth(westbound:Point[],palm:Point[]) {
     innerGuide.push(point(through+(mouth+track(0)-through)*ease(-31,0,u),high,lip+u));
   for(let i=1;i<=9;i++)cuts.push(corner*(1-Math.cos(i*Math.PI/18)));
   const steps=Math.ceil((length-turnEnd)/3);
-  for(let i=1;i<=steps;i++)cuts.push(turnEnd+(length-turnEnd)*i/steps);
+  for(let i=1;i<=steps;i++)cuts.push(i===steps?length:turnEnd+(length-turnEnd)*i/steps);
   cuts.sort((a,b)=>a-b);
   const inner=(u:number)=>u>=corner ? width(u) : track(0)+turn-Math.sqrt(u*(2*corner-u));
   const white=(u:number)=>u>=turnEnd ? outside(u) : Math.min(inner(u)-.24,track(0)+turn-Math.sqrt((turn-1.825)**2-(turnEnd-u)**2));
@@ -162,7 +166,7 @@ export function buildCoronadoNorth(westbound:Point[],palm:Point[]) {
   const toe=Math.ceil((gore[0]+(next[0]-gore[0])*(lip-gore[2])/(next[2]-gore[2]))*10000)/10000;
   let last=gore;
   for(const x of [toe,7600,7610,7620,7630,7640,7650,7660,gate]) {
-    const p=point(x,low+(10.7-low)*ease(7600,7660,x),lip);
+    const p=point(x,gore[1]+(10.7-gore[1])*ease(7600,7660,x),lip);
     hill(last,p);
     last=p;
   }

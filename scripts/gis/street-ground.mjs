@@ -8,6 +8,9 @@ const data = name => new URL("../../avenlab-server/src/world/"+name+".json", imp
 const [plan,west,walks,baja,junction] = ["palmStreets","palmWest","palmWalks","bajaTrail","palmCrossing"]
   .map(name => JSON.parse(readFileSync(data(name),"utf8")));
 const reducer = fileURLToPath(new URL("street-ground-controls.py",import.meta.url));
+// Shared boundary with the 5 m coast and channel patches. Lock these
+// reviewed 10 m samples before smoothing, so the midpoints also agree.
+const boundary = JSON.parse(readFileSync(new URL("ib-perimeter.json",import.meta.url),"utf8"));
 const native = JSON.parse(execFileSync(process.env.PYTHON || "python3",[reducer,process.argv[2]],{
   input: JSON.stringify([...west.cut,...plan.cut]), encoding:"utf8",
 }));
@@ -70,6 +73,17 @@ function patch(x0,z0,east,south,step,mask,add) {
       h[k]-=excess*w/norm;
     }
   }
+  const ties=new Map();
+  if(step===10) for(const {x:u,z:v,dx,dz,cm} of boundary) {
+    cm.forEach((height,m)=>{
+      const col=(u+dx*m-x0)/step, row=(v+dz*m-z0)/step, k=row*width+col;
+      if(!Number.isInteger(col)||!Number.isInteger(row)||!mask(u+dx*m,v+dz*m)||ties.has(k))
+        throw Error("Invalid IB ground edge");
+      ties.set(k,height);
+      fixed.add(k);
+      h[k]=height/100;
+    });
+  }
   const interior=queue.filter(k=>!fixed.has(k)).map(k=>[k,adjacent(k)]);
   for(let pass=0;pass<160;pass++) for(const [k,near] of interior) {
     h[k]=near.reduce((sum,n)=>sum+h[n],0)/near.length;
@@ -88,6 +102,9 @@ function patch(x0,z0,east,south,step,mask,add) {
   }
   const rows=Array.from({length:depth},(_,j)=>Array.from({length:width},(_,i)=>
     mask(x0+i*step,z0+j*step) ? Math.floor(h[j*width+i]*100+1e-7) : hole));
+  for(const [k,height] of ties) {
+    if(rows[Math.floor(k/width)][k%width]!==height) throw Error("IB ground edge exceeded grade limit at "+k);
+  }
   return {x,z,step,rows};
 }
 

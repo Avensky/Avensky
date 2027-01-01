@@ -13,7 +13,7 @@ export const saturnQueue={
 };
 export const saturnSouth={
   ...throat,dir:-1,forward:2,backward:4,
-  limit:14847.8,start:14792,full:14736,lip:14711.75,stop:14690.8,curb:14685.337,
+  limit:14856.03,start:14792,full:14736,lip:14711.75,stop:14690.8,curb:14685.337,
 };
 export type SaturnApproach=typeof saturnQueue;
 

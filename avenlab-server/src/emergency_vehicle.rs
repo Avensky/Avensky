@@ -3,6 +3,12 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) const AMBULANCE_ID: &str = "stage-silverado-ambulance";
 
+// Only the original Silverado has the special fleet trial. The two vans use
+// normal work-vehicle ownership, but all three have room-owned EMS signals.
+pub(crate) fn has_signals(model: &str) -> bool {
+    matches!(model, AMBULANCE_ID | "review-vito-ambulance" | "review-shvan-92")
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Mode {
@@ -37,7 +43,7 @@ impl crate::world_sessions::WorldRuntime {
             return Err("Emergency controls require your active ambulance in this world.");
         }
         let entity = self.game.entities.get_mut(player).ok_or("No active vehicle.")?;
-        if entity.vehicle_id.as_deref() != Some(AMBULANCE_ID) || entity.awaiting_control_release
+        if !entity.vehicle_id.as_deref().is_some_and(has_signals) || entity.awaiting_control_release
             || !self.physics.vehicles.get(player).is_some_and(|v|
                 v.body == entity.body_handle && self.physics.bodies.contains(v.body)
                 && !v.yard_custody && v.carried_by.is_none()) {

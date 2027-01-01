@@ -1,3 +1,4 @@
+import {exit4Axis} from "../src/world/palmExit4Sign.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
@@ -12,6 +13,7 @@ import north from "../../avenlab-server/src/world/palmNorth.json" with { type: "
 import streets from "../../avenlab-server/src/world/palmStreets.json" with { type: "json" };
 import { westSection } from "../src/world/palmWestSurface.ts";
 import { palmVistas } from "../src/game/qa/palmVistas.ts";
+import { gridCrossings } from "../src/worldBuilder/roads/palmGridLinks.ts";
 import trace from "../src/worldBuilder/roads/palmGridTrace.json" with {type:"json"};
 import { samplePalm } from "../src/world/palmAvenue.ts";
 import { createPalmSignalCycle } from "../src/world/palmSignalCycle.ts";
@@ -288,6 +290,31 @@ test("Switching from the crossing to Main and Saturn cannot reuse the previous t
 });
 
 
+test("The Donax and Coronado cameras follow their drive guides and frame the traced crossings",()=>{
+  const grid=gridCrossings(), saturn=grid.find(c=>c.name==="Saturn");
+  const thermal=grid.find(c=>c.name==="Thermal");
+  const arm=streets.roads.find(r=>r.name==="Saturn" && r.queue.dir===-1);
+  const avenue=streets.links.find(r=>r.name==="Imperial Beach / Coronado");
+  for(const [mode,point,road,guide] of [
+    ["donax",saturn.donax,arm,streets.routes.saturnSouth],
+    ["coronado",thermal.south,avenue,streets.routes.coronadoWest],
+    ["coronadosaturn",saturn.south,avenue],
+  ]) {
+    const {eye,aim,focus}=palmVistas[mode], [x,z]=point;
+    assert.deepEqual(focus,point,mode);
+    const owner=palmStreetKeyAt(x,z);
+    assert.ok(owner,mode);
+    for(const [u,,v] of [eye,aim])assert.equal(palmStreetKeyAt(u,v),owner,mode);
+    // These two road-level views sit two metres over a lane waypoint.
+    if(guide)assert.ok(guide.some(([u,h,v])=>Math.hypot(u-eye[0],h+2-eye[1],v-eye[2])<.02),mode);
+    const show=frame(mode),[,,h,w]=samplePalm(road.rows,road===arm?z:x);
+    for(const d of [-w,w]) {
+      if(road===arm)show(x+d,h,z);
+      else show(x,h,z+d);
+    }
+  }
+});
+
 test("The Coronado aerial shows both ends of the avenue and both curbs",()=>{
   const show=frame("hollistersaturn");
   for(const [x,z] of [trace.saturn.at(-1),trace.exitCoronadoSB.at(-1)]) {
@@ -324,7 +351,10 @@ test("The Exit 4 cameras frame the full west-facing ramp, overhead sign and thre
   }
   const overview=frame("exit4west"),sign=frame("exit4sign"),turn=frame("exit4");
   for(const face of exit4.road)for(const point of face)overview(...point);
-  for(const x of [7170.8,7178])for(const h of [9.8,13.06])sign(x,h,15094.85);
+  const {x,y,z,dx,dz}=exit4Axis();
+  assert.deepEqual(palmVistas.exit4sign.focus,[x,z]);
+  for(const edge of [-3.6,3.6])for(const h of [5.8,9.05])
+    sign(x-edge*dz-.16*dx,y+h,z+edge*dx-.16*dz);
   for(const x of [7376.37,7379.97,7383.57]) {
     turn(x,11.64,15453.5);
     turn(x,17.1,15486.75);

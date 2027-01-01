@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, ShaderLib } from "three";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
+import { editWheels, initialWheels } from "../src/game/heroes/wheelStudio.ts";
+import { applyGarageRims } from "../src/vehicles/cosmetics/garageRims.ts";
 import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
 import { fitCharger70Surfaces } from "../src/vehicles/tools/charger70Surfaces.ts";
 import { sharedFleetRoughness } from "../src/vehicles/tools/fleetMaterialLibrary.ts";
@@ -47,10 +49,11 @@ test("Charger retains stock wheel geometry and all measured inserts on the extra
   }
   const { scene } = await loadVehicleGeometry(bytes);
   const road = scene.clone(true);
-  const carriers = ["FL", "FR", "RL", "RR"].map(c => extractWheelAssembly(road, {
+  const rigs = ["FL", "FR", "RL", "RR"].map(c => extractWheelAssembly(road, {
     model: "charger70", corner: c.toLowerCase(), rootNames: ["WHEEL_" + c],
     isFixedPart: part => part.name === "CALIPER_" + c,
-  }).carrier);
+  }));
+  const carriers = rigs.map(rig => rig.carrier);
   const release = fitCharger70Surfaces("charger70", road, carriers);
   const changed = [];
   const roles = {};
@@ -74,6 +77,32 @@ test("Charger retains stock wheel geometry and all measured inserts on the extra
     if (role === "backing") assert.equal(m.material.map, null);
   });
   assert.deepEqual(roles, {front: 2, rear: 2, rim: 4, caliper: 8, reflector: 1, lens: 2, backing: 2});
+  for (const { carrier, spinner, axleAxis } of rigs) {
+    const outward = axleAxis.clone().multiplyScalar(Math.sign(carrier.position.x));
+    const rolling = spinner.getObjectsByProperty("isMesh", true);
+    assert.equal(rolling.length, 2);
+    for (const { material } of rolling) {
+      const shader = { ...ShaderLib.standard, uniforms: {} };
+      material.onBeforeCompile(shader);
+      const axis = shader.uniforms.chargerAxle.value;
+      assert.ok(axis.clone().setZ(0).distanceTo(outward) < 1e-8);
+      const rim = material.name === "rim";
+      assert.equal(axis.z, rim && carrier.position.z < 0 ? .012 : 0);
+      assert.equal((shader.fragmentShader.match(/float brushing=/g) ?? []).length, rim ? 1 : 0);
+    }
+  }
+  const factory = new Map(changed.map(mesh => [mesh, mesh.material]));
+  const assembly = new Group().add(road, ...carriers);
+  const setup = editWheels(initialWheels("charger70"), "rear", { face: "#ab4600", tread: "sport" });
+  const restore = applyGarageRims(assembly, "charger70", "factory", "factory", road, setup);
+  for (const { carrier, spinner } of rigs) {
+    const custom = spinner.getObjectByName("Garage rim");
+    assert.equal(custom.material[0].color.getHexString(), carrier.position.z < 0 ? "ab4600" : "dce2e6");
+    assert.equal(custom.parent.material.visible, false);
+  }
+  restore();
+  assert.equal(assembly.getObjectByName("Garage rim"), undefined);
+  for (const [mesh, material] of factory) assert.equal(mesh.material, material);
   release();
   for (const m of changed) assert.equal(m.material, scene.getObjectByName(m.name).material);
 });
@@ -84,7 +113,8 @@ test("Charger circuit selects the four sealed beams, red strips and independent 
   for (const i of g.index.array) {
     const role = roles.getX(i), x = p.getX(i), z = p.getZ(i);
     const side = x > 0 ? "L" : "R";
-    if (role === 1) {
+    if (role === 1 || role === 12) {
+      assert.equal(role, Math.abs(x) > .60 ? 1 : 12);
       assert.ok(z > 2.39 && Math.abs(x) > .44 && Math.abs(x) < .76);
       regions.add(side + (Math.abs(x) > .60 ? "outer" : "inner"));
     }

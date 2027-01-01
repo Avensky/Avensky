@@ -46,3 +46,24 @@ test("Public northbound trace meets the Palm survey and keeps the Cays drive on 
   assert.ok(x-atZ(south)>65 && x-atZ(south)<80);
   assert.ok(y>2 && y<4);
 });
+
+test("The Cays merge keeps both BRZ wheel tracks inside the steering band",()=>{
+  const merge=sections[2].guide.filter(p=>p[2]>=9650 && p[2]<=9730);
+  let previous,checked=0;
+  for(let i=1;i<merge.length;i++) {
+    const [a,,b]=merge[i-1], [x,,z]=merge[i];
+    const heading=Math.atan2(a-x,b-z);
+    if(previous!==undefined) assert.ok(Math.abs(heading-previous)<.04,"abrupt change of heading");
+    previous=heading;
+    if(z<9684 || z>9696) continue;
+    // Compare to the public carriageway trace. Project the stock 1.78 m
+    // rear track onto this constant-Z section, including the road angle.
+    const j=north.findIndex(p=>p[1]<=z);
+    const [u,v]=north[j-1],[s,t]=north[j];
+    const center=u+(s-u)*(z-v)/(t-v)-x;
+    const half=.89/Math.cos(heading);
+    assert.ok(center-half>9.5 && center+half<12,"wheel track left the Cays guide band");
+    checked++;
+  }
+  assert.equal(checked,4);
+});

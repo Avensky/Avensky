@@ -4,6 +4,29 @@ on:
   pull_request:
     paths:
       - '.github/workflows/offline-street-tools.yml'
+      - 'scripts/gis/*ground_mesh.py'
+      - 'frontend/scripts/verify-ground-mesh.mjs'
+      - 'frontend/build-coronado-streets.mjs'
+      - 'frontend/build-coronado-review.mjs'
+      - 'frontend/src/game/qa/CoronadoStreetsCheck.tsx'
+      - 'frontend/src/game/qa/CaysPassageMap.tsx'
+      - 'frontend/src/game/qa/assets/coronado-cays-naip-2022.webp'
+      - 'frontend/tests/cays-*.test.mjs'
+      - 'frontend/src/world/caysBaySurface.ts'
+      - 'frontend/src/game/qa/CaysBayRepairReview.tsx'
+      - 'frontend/src/game/qa/assets/coronado-bay-repair-2022.webp'
+      - 'avenlab-server/src/world/caysBayRepair.json'
+      - 'avenlab-server/src/world/caysBayGround.json'
+      - 'scripts/gis/cays-*'
+      - 'frontend/src/game/qa/coronadoStreets.css'
+      - 'frontend/tests/coronado-street*.test.mjs'
+      - 'scripts/gis/coronado-*'
+      - 'scripts/gis/coronado_county_dem.py'
+      - 'scripts/gis/test_coronado_grid.py'
+      - 'scripts/gis/audit-coronado-grid.py'
+      - 'scripts/gis/data/coronado-*'
+      - 'frontend/build-surveyed-bridge.mjs'
+      - 'frontend/tests/surveyed-bridge.test.mjs'
   push:
     branches: [main]
     paths:
@@ -13,6 +36,29 @@ on:
       - 'scripts/gis/south-bay-ground.mjs'
       - 'scripts/gis/logan-census.py'
       - 'scripts/gis/offline-streets.md'
+      - 'scripts/gis/*ground_mesh.py'
+      - 'frontend/scripts/verify-ground-mesh.mjs'
+      - 'frontend/build-coronado-streets.mjs'
+      - 'frontend/build-coronado-review.mjs'
+      - 'frontend/src/game/qa/CoronadoStreetsCheck.tsx'
+      - 'frontend/src/game/qa/CaysPassageMap.tsx'
+      - 'frontend/src/game/qa/assets/coronado-cays-naip-2022.webp'
+      - 'frontend/tests/cays-*.test.mjs'
+      - 'frontend/src/world/caysBaySurface.ts'
+      - 'frontend/src/game/qa/CaysBayRepairReview.tsx'
+      - 'frontend/src/game/qa/assets/coronado-bay-repair-2022.webp'
+      - 'avenlab-server/src/world/caysBayRepair.json'
+      - 'avenlab-server/src/world/caysBayGround.json'
+      - 'scripts/gis/cays-*'
+      - 'frontend/src/game/qa/coronadoStreets.css'
+      - 'frontend/tests/coronado-street*.test.mjs'
+      - 'scripts/gis/coronado-*'
+      - 'scripts/gis/coronado_county_dem.py'
+      - 'scripts/gis/test_coronado_grid.py'
+      - 'scripts/gis/audit-coronado-grid.py'
+      - 'scripts/gis/data/coronado-*'
+      - 'frontend/build-surveyed-bridge.mjs'
+      - 'frontend/tests/surveyed-bridge.test.mjs'
       - '.github/workflows/offline-street-tools.yml'
 permissions:
   contents: read
@@ -31,6 +77,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
+      - run: python3 -B scripts/gis/test_coronado_grid.py
+      - run: node --test frontend/tests/surveyed-bridge.test.mjs frontend/tests/coronado-street*.test.mjs frontend/tests/cays-*.test.mjs
       - name: Pack the same street generator used by World Editor
         shell: bash
         run: |
@@ -44,7 +92,9 @@ jobs:
           import { rolldown } from "rolldown";
           const out=process.env.RUNNER_TEMP+"/streets/";
           const pack=await rolldown({
-            input:{'build-streets':'build-real-streets.mjs','south-bay-ground':'../scripts/gis/south-bay-ground.mjs'},
+            input:{'build-streets':'build-real-streets.mjs','south-bay-ground':'../scripts/gis/south-bay-ground.mjs',
+                   'build-coronado-streets':'build-coronado-streets.mjs',
+                   'verify-ground-mesh':'scripts/verify-ground-mesh.mjs','build-surveyed-bridge':'build-surveyed-bridge.mjs'},
             platform:"node",
             plugins:[{name:"data-arrays", load(id){
               if(!id.endsWith(".json"))return null;
@@ -66,7 +116,9 @@ jobs:
           await pack.close();
           JS
           )
+          node frontend/build-coronado-review.mjs "$work/Coronado-Street-Review.html"
           cp "$RUNNER_TEMP/reference/recipe.json" "$work/"
+          cp scripts/gis/ground_mesh.py scripts/gis/test_ground_mesh.py "$work/"
           cp scripts/gis/logan-census.py "$work/"
           cp scripts/gis/verify-street-index.py "$work/"
           cp scripts/gis/test_street_index.py "$work/"
@@ -80,6 +132,16 @@ jobs:
           node --permission --allow-fs-read=. --allow-fs-write=. build-streets.mjs district recipe.json
           diff -rq "$RUNNER_TEMP/reference" district
           python3 -B test_street_index.py
+          node --permission --allow-fs-read=. build-surveyed-bridge.mjs --help
+          node --permission --allow-fs-read=. --allow-fs-write=. build-coronado-streets.mjs coronado-smoke.json
+          node --permission --allow-fs-read=. --allow-fs-write=. build-coronado-streets.mjs coronado-smoke.json --navd88-at-zero 2 --inventoried-sections
+          test -s coronado-smoke.json
+          rm coronado-smoke.json
+          python3 -B test_ground_mesh.py
+          echo '{"patches":[{"x":4000,"z":15000,"step":1,"rows":[[1,2],[3,4]]}]}' > sample-ground.json
+          python3 ground_mesh.py sample-ground.json sample-ground.glb
+          node verify-ground-mesh.mjs sample-ground.glb sample-ground.json
+          rm sample-ground.json sample-ground.glb
           echo '{"id":1,"name":"Sample","mtfcc":"S1400","lonlat":[[-117.16,32.696],[-117.16,32.697]]}' > input.ndjson
           node --permission --allow-fs-read=. south-bay-ground.mjs input.ndjson > sample.ndjson
           test -s sample.ndjson

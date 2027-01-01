@@ -1,3 +1,5 @@
+import {bridgeGrade} from "./coronadoGrades.ts";
+import {i5NorthGrade} from "./i5NorthGrade.ts";
 import {bearingLimits,deck,deckEdge} from "./coronadoDeck.ts";
 import {outerCorners,outerJunction as layout} from "./splitRampIntersection.ts";
 import {buildStreetCorner} from "./curbReturn.ts";
@@ -33,14 +35,14 @@ export function coronadoProfile(x:number) {
 
 export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approach:P[],grade:number,hollisterTangent:number) {
   const walls:P[][]=[],walks:P[][]=[],curbs:P[][]=[],coronadoOverEast:P[]=[],coronadoLoopSouth:P[]=[];
-  const level=(x:number)=>grade+(12.35-grade)*ease(7420,7490,x)-1.60*ease(7590,7680,x);
+  const level=bridgeGrade(grade);
   const at=(x:number,d:number,h=0)=>p(x,level(x)+h,centre+d);
   const face=(a:P,b:P,c:P,d:P)=>{walls.push([a,b,c],[a,c,d]);};
   const corner=layout.entrance.lanes[0]-12;
   const {west,east,off}=outerCorners;
   const xs=[westStop,hollisterTangent,7395,7400,7406,deck.hollisterLanding,7418,7420,7427,7443,7462,7488,7490,7590,7629,
     7640,7667,7680,deck.outerLanding,corner,west.cap,7702,7708,east.cap,off.cap,7730,7778];
-  for(let x=7430;x<7778;x+=10)if(!xs.includes(x))xs.push(x);
+  for(let x=7430;x<7778;x+=5)if(!xs.includes(x))xs.push(x);
   xs.sort((a,b)=>a-b);
   // The eastbound sidewalk starts at the tangent of the Hollister flare,
   // 2.4 m beyond the opposite stop bar. Keep this short seam straight.
@@ -68,7 +70,7 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
         if(d>0)face(bottom,cap,endCap,top);
         else face(top,endCap,cap,bottom);
       } else if(d>0 && b<=7470) {
-        const toe=(x:number,z:number)=>at(x,z+6,4.53+(level(x)-4.63)*ease(7470,7420,x)-level(x));
+        const toe=(x:number,z:number)=>at(x,z+6,(i5NorthGrade(centre)-level(x)) * ease(7420,7470,x)-.1);
         quad(5,u,v,toe(b,end),toe(a,start));
       } else if(d<0 && a>=7600 || d>0 && a>=off.cap) {
         quad(5,u,v,at(b,end+d*7,-1.5),at(a,start+d*7,-1.5));
@@ -78,12 +80,13 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
   // Cast the same median supports and skewed abutments as the visual span.
   for(const d of [-7,0,7]){
     const post=(k:number,h:number)=>p(7536.5+d*.87+.82*Math.cos(k*Math.PI/5),h,centre+d+.82*Math.sin(k*Math.PI/5));
-    for(let i=0;i<10;i++)face(post(i,3.83),post(i,10.65),post(i+1,10.65),post(i+1,3.83));
+    const top=level(7536.5+d*.87)-1.70;
+    for(let i=0;i<10;i++)face(post(i,3.83),post(i,top),post(i+1,top),post(i+1,3.83));
   }
   for(const x of [7475,7597]){
     const [a,b]=bearingLimits(x);
     const seat=(z:number,h:number)=>p(x+.87*z,h,centre+z);
-    face(seat(a,3),seat(a,11.29),seat(b,11.29),seat(b,3));
+    face(seat(a,3),seat(a,level(x+.87*a)-1.06),seat(b,level(x+.87*b)-1.06),seat(b,3));
   }
   function paintAt(x:number,d:number,h=.032) {
     const k=xs.findIndex(t=>t>=x);
@@ -165,13 +168,13 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
 
   // Cut the sampled ground between the depressed carriageways as well.
   for(let z=15285;z<15635;z+=14){
-    const base=(v:number,u:number)=>p(7553+.87*(v-centre)+u,3.88,v);
+    const base=(v:number,u:number)=>p(7553+.87*(v-centre)+u,i5NorthGrade(v)-.9,v);
     quad(5,base(z,-58),base(z+14,-58),base(z+14,26),base(z,26));
   }
   // Run the bank under the narrowed curb up to the actual pavement edge.
   // Keep its outside toe on the existing loop, below the bridge approach.
   const bankEnd=centre-coronadoProfile(deck.start).edge(-1);
-  quad(5,p(7412,grade-.06,centre-14),p(deck.start,7.4,15460),p(deck.start,8.35,bankEnd),p(7412,grade-.06,15461));
+  quad(5,p(7412,grade-.06,centre-14),p(deck.start,i5NorthGrade(15460)-.4,15460),p(deck.start,level(deck.start)-3,bankEnd),p(7412,grade-.06,15461));
   const guide=(x:number,d:number)=>{
     if(x<approach.at(-1)![0]) {
       const [,z,y]=samplePalm(approach,x);
@@ -262,6 +265,6 @@ function buildSouthLoop(quad:Quad,motor:Cross[],grade:number) {
     }
   }
   const end=rows.find(q=>q(0)[2]>=15468.3)!;
-  quad(5,fan,end(1,-.065),p(7470,7.4,15460),foot);
+  quad(5,fan,end(1,-.065),p(7470,i5NorthGrade(15460)-.4,15460),foot);
   return route;
 }

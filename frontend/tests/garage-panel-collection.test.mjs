@@ -7,7 +7,7 @@ import pending from "../scripts/pending-fleet.json" with { type: "json" };
 import trucks from "../scripts/staging-truck-previews.json" with { type: "json" };
 import staging from "../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
 
-test("a second car, its crystal paint and its receipts stay on the selected career and copy", async () => {
+test("a second car, its crystal paint and its receipts stay on the selected career and copy", async t => {
   const dom = new JSDOM("<main></main>", {url:"http://localhost/", pretendToBeVisual:true});
   const {window} = dom;
   const saved = new Map();
@@ -35,7 +35,7 @@ test("a second car, its crystal paint and its receipts stay on the selected care
     const {HeroWorkshop} = await load("game/heroes/HeroWorkshop.tsx");
     const {useUIStore} = await load("store/menus/uiStore.ts");
     const career = (slot,full=false) => act(async()=>store.setState({registeredProfile:true,view:{worlds:[],full_garage:full,
-      profile:{id:"driver",active_character_id:slot,progression:{garage_revision:0,cosmetics_revision:0,default_hero:"supra",
+      profile:{id:"driver",name:"Driver",active_character_id:slot,progression:{garage_revision:0,cosmetics_revision:0,default_hero:"supra",
         garage_vehicles:["supra"],cash:56000,garage_suspension:{},hero_loadouts:{supra:{body:"#123456"}},
         garage_collection:{active:{},counts:{},finishes:{},veyrite:4}}}}}));
     const inventory = () => store.getState().view.profile.progression;
@@ -114,6 +114,30 @@ test("a second car, its crystal paint and its receipts stay on the selected care
       ...active,counts:{supra:3},veyrite:0,finishes:{supra:["nightfall","tideglass"]}}});
     assert.equal(inventory().garage_collection.veyrite,4);
     assert.equal(inventory().cash,56000);
+
+    await t.test("buying the tactical transport adds one base title on the current character", async () => {
+      const id="review-tactical-44", card="[data-showroom-car="+id+"]";
+      const {GarageCollection}=await load("game/heroes/GarageCollection.tsx");
+      await act(async()=>root.render(h(GarageCollection,{owner:"driver",slot:"two",vehicle:"supra",
+        disabled:false,preview:()=>{},flush:async()=>true})));
+      assert.match(get(card).textContent,/Tactical Transport/);
+      const count=sent.length;
+      await click(card);
+      await click('[data-order="buy"]');
+      assert.match(get(confirm).textContent,/28,000 AVB/);
+      assert.equal(sent.length,count);
+      await click(confirm);
+      const order={...buy,vehicle:id,number:1};
+      assert.equal(sent.length,count+1);
+      assert.equal(sent.at(-1).character_slot_id,"two");
+      assert.deepEqual(sent.at(-1).order,order);
+      assert.deepEqual(inventory().garage_vehicles,["supra"]);
+      await reply({...receipt,character_slot_id:"two",order,garage_vehicles:["supra",id],
+        garage_collection:{...inventory().garage_collection,counts:{[id]:1}}});
+      assert.equal(inventory().cash,28000);
+      assert.deepEqual(inventory().garage_vehicles,["supra",id]);
+      assert.equal(get(card),null);
+    });
   } finally {
     if(root) await act(async()=>root.unmount());
     await vite?.close();

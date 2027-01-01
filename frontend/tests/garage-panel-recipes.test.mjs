@@ -38,7 +38,8 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     const key = "avensky.builds.1."+JSON.stringify([profile,slot,vehicle]);
     localStorage.setItem(key, JSON.stringify([{name:"Legacy",appearance:{body:"#931d29"},tint}]));
     const originalLook = normalize({body:"#ce1818",spoiler:"track",frontBumper:"sport"},vehicle);
-    const secondLook = normalize({body:"#f6f6f6",rearBumper:"sport"},vehicle);
+    const wheelsBefore = editWheels(editWheels(initialWheels(vehicle),"front",{tread:"rain",rim:"mesh"}),"rear",{tread:"sport"});
+    const secondLook = normalize({body:"#f6f6f6",rearBumper:"sport",wheels:wheelsBefore},vehicle);
     const garage = { 1:originalLook, 2:secondLook };
     const gear = () => installedGear(vehicle);
     const stages = () => buildFor(vehicle).stages;
@@ -81,6 +82,22 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     await open(1);
     const originalGear = gear();
     await layer('trail');
+    const fullSet = kit => '[data-trail-package="'+kit+'"]';
+    const equipment = kit => '[data-trail-kit="'+kit+'"]';
+    for (const kit of ["baja","rally"]) {
+      for (const part of ["rally","baja","factory"]) {
+        await click(fullSet(kit));
+        assert.equal(get(equipment(kit)).getAttribute("aria-pressed"),"false");
+        await click(equipment(part));
+        assert.equal(get(equipment(part)).getAttribute("aria-pressed"),"true");
+        assert.equal(get(fullSet(kit)).getAttribute("aria-pressed"),"false");
+        assert.equal(get("[data-pending-gear]")?.textContent,undefined,kit+" → "+part+" equipment left a pending setup");
+        assert.deepEqual(suspensionView(vehicle).road,originalGear.suspension.ride);
+        assert.deepEqual(preview,{...originalLook,trailKit:part});
+        assert.deepEqual(gear(),originalGear);
+        if (part!=="factory") await click(discard);
+      }
+    }
     await click('[data-trail-package="baja"]');
     assert.equal(preview.trailKit,"baja");
     assert.equal(preview.wheels.front.tread,"mud");
@@ -107,6 +124,22 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     await open(2);
     await layer("presets");
     const before = gear();
+    await layer("trail");
+    await click(fullSet("baja"));
+    await layer("presets");
+    await click('[data-preset-mix="Dust"]');
+    await piece("rims");
+    await piece("tires");
+    await layer("trail");
+    await click(equipment("rally"));
+    assert.equal(preview.wheels.front.rim,initialWheels(vehicle).front.rim);
+    assert.equal(preview.wheels.front.tread,"rain");
+    assert.equal(preview.wheels.rear.tread,"sport");
+    assert.deepEqual(suspensionView(vehicle).road,before.suspension.ride);
+    assert.match(get("[data-pending-gear]").textContent,/all-terrain tires · Stage 3/);
+    await click(discard);
+    assert.deepEqual(preview,secondLook);
+    await layer("presets");
     await click('[data-preset-mix="Dust"]');
     await piece("tires");
     assert.deepEqual(gear(),before);
@@ -114,12 +147,19 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     await piece("spoiler");
     await piece("suspension");
     assert.deepEqual(preview,{...secondLook,spoiler:"track"});
+    await layer("trail");
+    await click(fullSet("rally"));
+    await click(fullSet("baja"));
+    await click(equipment("rally"));
+    assert.deepEqual(preview,{...secondLook,spoiler:"track",trailKit:"rally"});
+    assert.deepEqual(suspensionView(vehicle).road,ridePresets.Baja,"keep the suspension explicitly mixed before the sets");
     assert.deepEqual(gear(),before);
     await click(apply);
-    assert.deepEqual(garage[2],{...secondLook,spoiler:"track"});
+    assert.deepEqual(garage[2],{...secondLook,spoiler:"track",trailKit:"rally"});
     assert.deepEqual(gear().suspension.ride,ridePresets.Baja);
     assert.deepEqual(gear().tires,before.tires);
     assert.deepEqual(stages(),{tires:1,suspension:2,engine:3});
+    await layer("presets");
     await click('[data-load-preset="Dust"]');
     assert.equal(preview.frontBumper,"sport");
     assert.equal(preview.trailKit,"baja");
@@ -174,6 +214,31 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     await click(apply);
     assert.deepEqual(garage[3],{...crew,trailKit:"rally"});
     assert.deepEqual(installedGear("sierra"),originalTruckGear);
+
+    // Equipment-only Apply preserves the installed setup, including a previously applied complete set.
+    const brz = normalize({rimStyle:"wire",rimColor:"#223344"},"brz");
+    garage[4] = brz;
+    await act(async()=>{
+      saveTires("brz",{compound:"rain",front:-1,rear:-2});
+      root.render(h(Workshop,{key:"brz",copy:4,model:"brz"}));
+    });
+    const street = installedGear("brz");
+    await click('[data-look="kits"]');
+    await layer("trail");
+    await click(fullSet("baja"));
+    await click(equipment("rally"));
+    await click(apply);
+    assert.deepEqual(garage[4],{...brz,trailKit:"rally"});
+    assert.deepEqual(installedGear("brz"),street);
+    await click(fullSet("baja"));
+    await click(apply);
+    const fitted = installedGear("brz");
+    assert.deepEqual(fitted.suspension.ride,ridePresets.Baja);
+    assert.equal(fitted.tires.setup.compound,"all-terrain");
+    await click(equipment("rally"));
+    await click(apply);
+    assert.equal(garage[4].wheels.front.tread,"mud");
+    assert.deepEqual(installedGear("brz"),fitted);
   } finally {
     if (root) await act(async () => root.unmount());
     await server?.close();

@@ -5,10 +5,11 @@ import { corridorPavement } from "../roads/streetCorridor.ts";
 import "./corridorReview.css";
 
 type Builder = typeof import("../roads/coronadoCorridor.ts").buildCoronadoCorridor;
-type Approach = Parameters<Builder>[0] | "strand";
+type Island = ReturnType<typeof import("../roads/coronadoIslandPavement.ts").buildCoronadoIslandPavement>;
+type Approach = Parameters<Builder>[0] | "strand" | Island["direction"];
 type Corridor = ReturnType<Builder>;
 type Strand = ReturnType<typeof import("../roads/strandCorridor.ts").buildStrandCorridor>;
-const approaches={northbound:"I-5 North",southbound:"I-5 South",strand:"9th → Orange"} as const;
+const approaches={northbound:"I-5 North",southbound:"I-5 South",strand:"9th → Orange",toBridge:"Orange → Bridge",fromBridge:"Bridge → Orange"} as const;
 
 function RouteTrace({route}:{route:Corridor|Strand}) {
   // Project X/Z in native metres, north up. Each guide ends at its own
@@ -72,21 +73,50 @@ function JointPlan({route}:{route:Corridor}) {
   const [joint,select]=useState(5);
   const {guide,startM}=route.sections[joint];
   const [x,,z]=guide[0];
-  const pieces=useMemo(()=>Array.from(corridorPavement(route,startM-90,startM+90)),[route,startM]);
+
   return <div className="ww-joint-plan">
     <label>Inspect
       <select value={joint} onChange={e=>select(Number(e.target.value))}>
         {route.sections.slice(1).map((s,i)=><option value={i+1} key={s.name}>{s.name}</option>)}
       </select>
     </label>
-    <svg role="img" aria-label="Generated pavement at the selected transition, north up"
+    <PavementView route={route} station={startM} x={x} z={z}/>
+    <small>Teal follows the test lane from {route.sections[joint-1].name}.</small>
+  </div>;
+}
+
+function PavementView({route,station,x,z}:{route:Corridor|Island;station:number;x:number;z:number}) {
+  const pieces=useMemo(()=>Array.from(corridorPavement(route,station-90,station+90)),[route,station]);
+  return <svg role="img" aria-label="Generated pavement at the selected transition, north up"
       viewBox={[x-64,z-44,128,88].join(" ")}>
+      {"streets" in route && route.streets.map(street=><polyline key={street.tlid} points={street.points.map(p=>p.join(",")).join(" ")}
+        stroke="#708493" strokeWidth=".9" fill="none"/> )}
       {pieces.flatMap(({built})=>built.objects.map(o=><polygon key={o.id}
         points={terrainOutline(o).join(" ")} fill={o.color} stroke={o.color} strokeWidth={o.solid ? .05 : .16}/>))}
       {pieces.map(({input,travel})=><polyline key={input.id} fill="none" stroke="#70f6e1"
         strokeWidth="1" points={travel.map(([a,,b])=>a+","+b).join(" ")}/>)}
-    </svg>
-    <small>Teal follows the test lane from {route.sections[joint-1].name}.</small>
+    </svg>;
+}
+
+function IslandReview({route}:{route:Island}) {
+  const turn=route.direction==="toBridge"?"orange-4th":"orange-3rd";
+  const [selected,select]=useState(()=>route.stops.findIndex(s=>s.id===turn));
+  const stop=route.stops[selected];
+  const [x,z]=stop.point;
+  return <div className="ww-joint-plan">
+    <p>{(route.mappedLengthM/1000).toFixed(2)} km · {route.stops.length} mapped stops</p>
+    <label>Inspect intersection
+      <select value={selected} onChange={e=>select(Number(e.target.value))}>
+        {route.stops.map((s,i)=><option key={s.id} value={i}>{s.name}</option>)}
+      </select>
+    </label>
+    <PavementView route={route} station={stop.pavementM} x={x} z={z}/>
+    <div className="ww-action-row">
+      <WorldButton disabled={selected===0} onPress={()=>select(selected-1)}>Previous</WorldButton>
+      <WorldButton disabled={selected===route.stops.length-1} onPress={()=>select(selected+1)}>Next</WorldButton>
+    </div>
+    <p>{stop.note??stop.name} {stop.signal?"Documented traffic signal.":""}</p>
+    <small>Gray shows surveyed streets. Teal follows a generated lane. Lane widths, approaches and grades are estimates. Orange Avenue has a gap in the installed pavement.</small>
   </div>;
 }
 
@@ -117,7 +147,7 @@ function Review({route}:{route:Corridor}) {
 
 export function CorridorReview() {
   const [approach,setApproach]=useState<Approach>("northbound");
-  const [route,setRoute]=useState<Corridor|Strand|null>(null);
+  const [route,setRoute]=useState<Corridor|Strand|Island|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   async function generate() {
@@ -125,7 +155,10 @@ export function CorridorReview() {
     setRoute(null);
     setError("");
     try {
-      if(approach==="strand") {
+      if(approach==="toBridge" || approach==="fromBridge") {
+        const {buildCoronadoIslandPavement}=await import("../roads/coronadoIslandPavement.ts");
+        setRoute(buildCoronadoIslandPavement(approach));
+      } else if(approach==="strand") {
         const {buildStrandCorridor}=await import("../roads/strandCorridor.ts");
         setRoute(buildStrandCorridor());
       } else {
@@ -141,8 +174,12 @@ export function CorridorReview() {
 
   return <details className="ww-corridor">
     <summary>Silver Strand and Coronado routes</summary>
+    <a href="/?ib-loop-check#coronado-streets" target="_blank" rel="noreferrer">Inspect street grades, junctions and lane evidence</a>
+    <a href="/?ib-loop-check#coronado-island" target="_blank" rel="noreferrer">Inspect Orange Avenue intersections and the Coronado Bridge approach</a>
+    {approach==="strand" && <a href="/?ib-loop-check&checkpoint=cays#coronado-streets" target="_blank" rel="noreferrer">Inspect and export the measured Cays northbound lanes</a>}
     <div className="ww-corridor-tools">
-      <p>{approach==="strand"?"Follow Palm Avenue west from 9th Street, then take Silver Strand north to Orange Avenue.":"Take the Coronado Bridge from I-5 and follow Silver Strand to Imperial Beach."} Previewing leaves the world unchanged.</p>
+      <p>{approach==="toBridge" || approach==="fromBridge" ?
+        "Inspect the island carriageways and the bridge turn in World Builder." : approach==="strand"?"Follow Palm Avenue west from 9th Street, then take Silver Strand north to Orange Avenue.":"Take the Coronado Bridge from I-5 and follow Silver Strand to Imperial Beach."} Previewing leaves the world unchanged.</p>
       <div className="ww-action-row" role="group" aria-label="Route">
         {(Object.keys(approaches) as Approach[]).map(side=>
           <WorldButton key={side} selected={approach===side} disabled={busy} onPress={()=>{
@@ -153,7 +190,7 @@ export function CorridorReview() {
         {busy?"Generating…":"Generate corridor"}
       </WorldButton>
       {error && <p role="alert">{error}</p>}
-      {route && ("holds" in route?<Review route={route}/>:<StrandReview route={route}/>)}
+      {route && ("centered" in route?<IslandReview route={route}/>:"holds" in route?<Review route={route}/>:<StrandReview route={route}/>)}
     </div>
   </details>;
 }

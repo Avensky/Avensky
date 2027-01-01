@@ -16,13 +16,17 @@ const bases = new Map(Object.entries(catalog).flatMap(([base,ids]) => ids.map(id
 export function buildOffers(titles?: readonly string[]): BuildOffer[] {
   if (!titles) return [];
   const owned = new Set(titles);
-  const installed = new Set(entries.filter(item => item.access !== "preview").map(item => item.hero?.vehicle ?? item.id));
-  return entries.flatMap(item=>{
-    const base = bases.get(item.id);
-    if (!base || !owned.has(base) || !installed.has(base) || owned.has(item.id)
-        || item.access !== "trial" || !hasFleetTrial(item.id) || fleetFamilyId(item.id) !== fleetFamilyId(base)) return [];
-    return [{base,item}];
-  });
+  const installed = new Map(entries.filter(item => item.access !== "preview")
+    .map(item => [item.hero?.vehicle ?? item.id, item] as const));
+  // Follow the registered claim order even when the browse list is alphabetical.
+  const offers: BuildOffer[] = [];
+  for (const [id, base] of bases) {
+    const item = installed.get(id);
+    if (!owned.has(base) || !installed.has(base) || owned.has(id) ||
+        item?.access !== "trial" || item.id !== id || !hasFleetTrial(id) || fleetFamilyId(id) !== fleetFamilyId(base)) continue;
+    offers.push({base, item});
+  }
+  return offers;
 }
 
 export async function claimGarageBuild(owner: string, slot: string, vehicle: string, copy?: number) {

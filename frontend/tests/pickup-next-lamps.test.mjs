@@ -41,9 +41,13 @@ function checkLights(root,id,[headlights,tail,stop,reverse]) {
   const {geometry,material}=draw.mesh;
   const {position,lensRole,lampState,turnEdge}=geometry.attributes;
   const sides={1:[0,0],4:[0,0],5:[0,0],11:[0,0]};
+  if(id===crew) Object.assign(sides,{6:[0,0],7:[0,0]});
   for(const i of geometry.index.array) {
     const role=lensRole.getX(i);
     sides[role][Number(position.getX(i)>0)]++;
+    if(id===crew && role===4) assert.equal(turnEdge.getX(i),0);
+    if(id===crew && role===5) assert.ok(position.getY(i)>1.85 && position.getZ(i)<-.95);
+    if(id===crew && (role===6 || role===7)) assert.ok(position.getZ(i)<-2.7);
     if(role===1) assert.ok(position.getZ(i)>2.2);
     if(role===4 || role===11) assert.ok(position.getZ(i)<-2.7);
     if(role===5 || role===11) assert.equal(turnEdge.getX(i),0);
@@ -52,6 +56,10 @@ function checkLights(root,id,[headlights,tail,stop,reverse]) {
     assert.deepEqual(sides[role],[n*1.5,n*1.5]);
   }
   assert.equal(sides[5][0]+sides[5][1],stop*3);
+  if(id===crew) {
+    assert.deepEqual(sides[6],[0,114]);
+    assert.deepEqual(sides[7],[114,0]);
+  }
   if(id===centennial)assert.deepEqual(sides[5],[66,66]);
   const unbind=bindLampFit("pickup",id,geometry);
   const mounts=fittedBeamMounts("pickup",id);
@@ -140,8 +148,8 @@ const crewCab=["F150_Dash","F150_Leather","F150_Gauges"];
 for(const [id,env,counts,glazing,cabin,rear] of [
   [colorado,"AVENSKY_COLORADO_GLB",[458,534,80,18],3,["Seat_Driver","Steering_Wheel","Colorado_Dashboard","Colorado_Cluster"],"Colorado_Reverse"],
   [centennial,"AVENSKY_CENTENNIAL_GLB",[232,368,44,44],1,["CEN_Seats","CEN_Steering","CEN_Interior","CEN_InstrumentInsert"],"CEN_ReverseBulbs"],
-  [crew,"AVENSKY_RAPTOR_CREW_GLB",[222,140,0,16],1,crewCab,"F150_Tail"],
-  [crew,"AVENSKY_RAPTOR_CREW_DISTANCE_GLB",[222,140,0,16],1,crewCab,"F150_Tail"],
+  [crew,"AVENSKY_RAPTOR_CREW_GLB",[222,140,4,16],1,crewCab,"F150_Tail"],
+  [crew,"AVENSKY_RAPTOR_CREW_DISTANCE_GLB",[222,140,4,16],1,crewCab,"F150_Tail"],
 ]){
   if(!process.env[env])continue;
   test(env+" maps real wheel and cabin textures and switches each fitted lamp circuit",async()=>{

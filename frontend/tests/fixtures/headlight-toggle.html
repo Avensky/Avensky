@@ -118,17 +118,30 @@ function checkLensPixels() {
       const mesh = new InstancedMesh(lamp.geometry, lamp.material, 1);
       mesh.frustumCulled = false;
       scene.add(mesh);
-      function frame(end, night, brake, turn = 0) {
+      function frame(end, night, brake, turn = 0, reverse = false, rightTurn = turn) {
         camera.position.set(0, 0, end * 4);
         camera.lookAt(0, 0, 0);
-        lamp.state.setXYZW(0, night, brake, turn, turn);
+        lamp.write(0, night, brake, turn, rightTurn, 0, 0, reverse);
         lamp.upload();
         renderer.render(scene, camera);
         renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
         if (renderer.info.render.calls !== 1) throw Error(id + ' lens draw count');
         let left = 0, right = 0, lit = 0, bright = 0;
+        const housings = [0, 0], backup = [0, 0];
         for (let i = 0; i < pixels.length; i += 4) {
           if (!pixels[i + 3]) continue;
+          // Unpowered valance glass still has coverage. Only the measured
+          // apertures may contain pixels after all rear circuits switch off.
+          if (id === 'charger70' && end < 0) {
+            const x = ((i / 4 % w + .5) / w - .5) * 2.2;
+            const y = (Math.floor(i / 4 / w) + .5) / h * 1.65 - .4;
+            if (Math.hypot((Math.abs(x) - .375) / .042, (y + .170) / .0375) <= 1.04) {
+              const side = Number(x > 0);
+              housings[side]++;
+              if (pixels[i] > 150 && pixels[i + 1] > 125 && pixels[i + 2] > 96) backup[side]++;
+              if (Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) <= 64) continue;
+            }
+          }
           lit++;
           const hot = end > 0 ? pixels[i + 2] > 96 : pixels[i] > 140 && pixels[i + 1] < 100;
           if (hot) {
@@ -136,15 +149,66 @@ function checkLensPixels() {
           }
           bright += pixels[i + 2];
         }
-        return { left, right, lit, bright };
+        return { left, right, lit, bright, housings, backup };
       }
       try {
         const off = frame(1, 0, 0), low = frame(1, 1, 0), stop = frame(-1, 0, 1);
         if (off.lit || !low.left || !low.right || !stop.left || !stop.right)
           throw Error(id + ' missing projector or brake light');
-        if (frame(-1, 0, 0).lit) throw Error(id + ' brake lights stuck on');
-        if (id === 'charger70' && frame(-1, 0, 1, 1).lit >= stop.lit)
-          throw Error('Charger brake overrode inactive indicator chamber');
+        const released = frame(-1, 0, 0);
+        if (released.lit) throw Error(id + ' brake lights stuck on');
+        if (id === 'timecar') {
+          // Average a small patch in each chamber so a single flute or hot
+          // pixel cannot stand in for a working lamp. Rear view reverses X.
+          function cell(end, x, y) {
+            const col = Math.floor((end * x + 1.1) * w / 2.2);
+            const row = Math.floor((y + .4) * h / 1.65);
+            const rgb = [0, 0, 0];
+            for (let j = row - 3; j <= row + 3; j++) for (let i = col - 3; i <= col + 3; i++) {
+              for (let c = 0; c < 3; c++) rgb[c] += pixels[4 * (j * w + i) + c] / 49;
+            }
+            return rgb;
+          }
+          const sides = [-1, 1], rows = [.054, .102, .149];
+          for (const beam of [1, 2, 1]) {
+            frame(1, beam, 0);
+            for (const side of sides) {
+              const outer = cell(1, side * .622, -.068), inner = cell(1, side * .442, -.068);
+              if (outer[2] < 90 || (beam === 1 ? inner[2] !== 0 : inner[2] < 90))
+                throw Error('Timecar low and high sealed beams did not switch independently');
+            }
+          }
+          function redBank(brake) {
+            frame(-1, 1, brake);
+            return sides.flatMap(side => rows.flatMap(y => [.377, .463, .55].map(x => cell(-1, side*x, y))));
+          }
+          const running = redBank(0), braking = redBank(1);
+          if (running.some(([r,g,b], i) => r < 15 || r <= 2 * Math.max(g,b) || braking[i][0] < r + 35))
+            throw Error('Timecar brake must brighten each red running lamp');
+          for (const end of [-1, 1]) for (const side of sides) {
+            frame(end, 0, 0, side > 0 ? 2 : 0, false, side < 0 ? 2 : 0);
+            const x = side * (end > 0 ? .495 : .613), y = end > 0 ? -.202 : .102;
+            const [r,g,b] = cell(end, x, y);
+            if (r < 90 || g < 20 || g <= b || cell(end, -x, y).some(Boolean))
+              throw Error('Timecar turn signal must light only the selected side');
+          }
+          const reverse = frame(-1, 0, 0, 0, true);
+          if (reverse.left || reverse.right || sides.some(side => rows.some(y =>
+              Math.min(...cell(-1, side * .3135, y)) < 90)))
+            throw Error('Timecar reverse must light all six clear panes without braking');
+          if (frame(-1, 0, 0).lit) throw Error('Timecar reverse lights stuck on');
+        }
+        if (id === 'charger70') {
+          if (released.housings.some(count => count < 450)) throw Error('Missing Charger reverse housing');
+          if (frame(-1, 0, 1, 1).lit) throw Error('Charger brake overrode inactive indicator chambers');
+          const reverse = frame(-1, 0, 0, 0, true);
+          if (reverse.backup.some(count => count < 120) || reverse.left || reverse.right)
+            throw Error('Charger reverse must light both clear lenses without the brakes');
+          if (frame(-1, 0, 0).lit) throw Error('Charger reverse lights stuck on');
+          const high = frame(1, 2, 0);
+          if (high.left < 1.5 * low.left || high.right < 1.5 * low.right)
+            throw Error('Charger inner sealed beams did not switch independently');
+        }
         if (id === 'mini' && frame(1, 2, 0).bright <= low.bright)
           throw Error('Mini high beams did not widen');
         passed++;

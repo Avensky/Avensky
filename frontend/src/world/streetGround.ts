@@ -1,8 +1,10 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import plan from "../../../avenlab-server/src/world/streetGround.json" with { type: "json" };
+import ib from "../../../avenlab-server/src/world/ibGround.json" with { type: "json" };
+import { ibGroundInstallations, streetGroundInstallations, type SurfaceManifest } from "./regionalSurface.ts";
 import { streetBlockIndex, streetBlockSize } from "../worldBuilder/roads/streetBlockStream.ts";
 
-type Patch = { x: number; z: number; step: number; rows: number[][] };
+type Patch = { x: number; z: number; step: number; rows: number[][]; unitsPerMetre?: number };
 type Span = { start: number; end: number; center: number };
 type Tile = { patch: Patch; cols: Span; rows: Span };
 
@@ -23,14 +25,14 @@ function spans(origin: number, step: number, cells: number) {
 function draw(tiles: Tile[]) {
   const positions: number[] = [], indices: number[] = [];
   for (const { patch, cols, rows } of tiles) {
-    const { x, z, step, rows: heights } = patch;
+    const { x, z, step, rows: heights, unitsPerMetre = 100 } = patch;
     const stride = cols.end - cols.start + 1;
     const ids = new Int32Array(stride * (rows.end - rows.start + 1)).fill(-1);
     function vertex(r: number, c: number) {
       const id = (r - rows.start) * stride + c - cols.start;
       if (ids[id] === -1) {
         ids[id] = positions.length / 3;
-        positions.push(x + c * step, heights[r][c] / 100, z + r * step);
+        positions.push(x + c * step, heights[r][c] / unitsPerMetre, z + r * step);
       }
       return ids[id];
     }
@@ -64,4 +66,13 @@ export function streetGroundBlocks(patches: Patch[] = plan.patches) {
     }
   }
   return blocks;
+}
+
+// A room running the previous native grid must keep its original mesh. The
+// new half-centimetre samples can meet a 10 m edge at its exact midpoint.
+export function installedStreetGroundBlocks(manifest: SurfaceManifest) {
+  if (!streetGroundInstallations.has(manifest)) return;
+  if (!ibGroundInstallations.has(manifest)) return streetGroundBlocks();
+  const extension = ib.patches.map(p => ({ ...p, unitsPerMetre: ib.unitsPerMetre }));
+  return streetGroundBlocks([...plan.patches, ...extension]);
 }

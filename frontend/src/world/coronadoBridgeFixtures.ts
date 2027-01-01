@@ -1,3 +1,4 @@
+import {bridgeGrade} from "../worldBuilder/roads/coronadoGrades.ts";
 import {bearingLimits,deck,northInset} from "../worldBuilder/roads/coronadoDeck.ts";
 import {southboundMast} from "./palmSignals.ts";
 import {outerJunction} from "../worldBuilder/roads/splitRampIntersection.ts";
@@ -61,22 +62,39 @@ function signal(g:Brush,x:number,y:number,z:number,d:number,text:string) {
 }
 
 export function bridgeFixtures(add:Add) {
+  // Both abutments are inside the measured span, independent of the
+  // western street tie. Carry the road grade into each skew bearing.
+  const level=bridgeGrade(11.6);
   add(7536,mid,(g,full)=>{
     // The piers follow the skew of the median. Neither opening contains a
     // column on a shoulder or in the parallel acceleration lane.
     for(const d of [-7,0,7]){
       const x=7536.5+d*.87;
-      g.post(concrete,x,3.83,mid+d,.82,6.82);
-      g.box(concrete,x,10.55,mid+d,3.9,.75,3.5);
+      g.post(concrete,x,3.83,mid+d,.82,level(x)-1.70-3.83);
+      g.box(concrete,x,level(x)-1.8,mid+d,3.9,.75,3.5);
     }
     for(const x of [7475,7597]){
       const row=(d:number,y:number)=>[x+.87*d,y,mid+d];
       const [a,b]=bearingLimits(x);
-      g.quad(concrete,row(a,3),row(a,11.29),row(b,11.29),row(b,3));
+      g.quad(concrete,row(a,3),row(a,level(x+.87*a)-1.06),row(b,level(x+.87*b)-1.06),row(b,3));
     }
-    for(let i=-4;i<=4;i++)g.box(concrete,7536.5,10.91,mid+i*2.36,132,.35,.82);
+    // The girder soffit follows the deck. A flat beam would dip into
+    // the acceleration lane or emerge through the western approach.
+    for(let i=-4;i<=4;i++){
+      const z=mid+i*2.36;
+      const ring=(x:number)=>{
+        const h=level(x)-1.44;
+        return [[x,h,z-.41],[x,h,z+.41],[x,h+.35,z+.41],[x,h+.35,z-.41]];
+      };
+      let a=ring(7475+i*2.36*.87);
+      for(let j=1;j<=25;j++){
+        const b=ring(7475+i*2.36*.87+122*j/25);
+        for(let k=0;k<4;k++)g.quad(concrete,a[k],b[k],b[(k+1)%4],a[(k+1)%4]);
+        a=b;
+      }
+    }
     if(full)for(const d of [-1,1]) {
-      g.sign({kind:"street",text:"CORONADO AVE",position:[7536.5+d*26,11.68,mid+11.73*d+(d<0?northInset:0)],yaw:d>0?0:Math.PI,width:5.9,height:.85});
+      g.sign({kind:"street",text:"CORONADO AVE",position:[7536.5+d*26,level(7536.5+d*26)-.67,mid+11.73*d+(d<0?northInset:0)],yaw:d>0?0:Math.PI,width:5.9,height:.85});
     }
   });
   for(const [x,z,d,name] of [[7723,15491,1,"OUTER RD"],

@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+import { garageWink, subscribeWink } from "../../vehicles/tools/popupWink";
 import { useVehicleStudioStore } from "../heroes/vehicleStudioStore";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import {
@@ -26,13 +28,19 @@ function Choices<T extends string>({ label, modes, active, choose }: {
   </fieldset>;
 }
 
-export function GarageLampSwitches({ test, change, reverse }: {
+export function GarageLampSwitches({ vehicle, test, change, reverse }: {
+  vehicle: string;
   test: GarageVehicleTest;
   change: (patch: Partial<Pick<GarageVehicleTest, "lights" | "signal" | "brake" | "reverse">>) => void;
   reverse: boolean;
 }) {
+  const wink = useSyncExternalStore(subscribeWink, () => garageWink(vehicle), () => undefined);
   return <>
     <Choices label="Headlights" modes={lightModes} active={test.lights} choose={lights => change({ lights })} />
+    {wink && <div className="garage-test-row" data-controller-row>
+      <button type="button" className="menu-control" onClick={() => wink("left")}>Wink left</button>
+      <button type="button" className="menu-control" onClick={() => wink("right")}>Wink right</button>
+    </div>}
     <Choices label="Turn signals" modes={signalModes} active={test.signal} choose={signal => change({ signal })} />
     <div className="garage-test-row">
       <button type="button" className="menu-control" aria-pressed={test.brake}
@@ -105,7 +113,7 @@ export function GarageVehicleDiagnostics({ vehicle }: { vehicle: string }) {
   return <>
     <section className="vehicle-studio-card garage-diagnostics" aria-label="Garage lamp tests">
       <header><small>GARAGE TEST</small><h3>Lights</h3></header>
-      <GarageLampSwitches test={test} change={change} reverse={vehicle === "ae86"} />
+      <GarageLampSwitches vehicle={vehicle} test={test} change={change} reverse={vehicle === "ae86" || vehicle === "charger70" || vehicle === "timecar"} />
       {lensCount ? <Choices label="Headlight glass" modes={lensStyles} active={test.lens}
         choose={lens => change({ lens })} /> : <p>{lensCount === null ? "Checking headlight glass…" : "No separate headlight covers in this model."}</p>}
     </section>

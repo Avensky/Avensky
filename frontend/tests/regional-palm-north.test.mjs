@@ -10,11 +10,13 @@ import {elevation} from '../src/world/palmNorthGarden.ts';
 import {flyoverDrive} from '../src/game/qa/palmNorthDrive.ts';
 
 test("The old ridge stays under the planted bank from the flyover landing to Palm",()=>{
-  for(const [x,z,height] of [[7095.635,14451.387,6.8554],[7095.635,14525.387,3.3352],
+  for(const [x,z,height] of [[7095.635,14451.387,8.21095],[7095.635,14525.387,3.3352],
       [7115.635,14555.137,4.5036],[7115.635,14575.387,3.6605],[7105.635,14605.387,3.172]]) {
     const u=Math.fround(x),v=Math.fround(z);
     assert.ok(Math.abs(elevation(north.banks,u,v)-height)<.002);
-    assert.ok(Math.abs(palmEarth(u,10,v)-(height-.35))<.002);
+    // The wider turn now extends the protected under-deck cut to the east.
+    const expected=z===14555.137?2:height-.35;
+    assert.ok(Math.abs(palmEarth(u,10,v)-expected)<.002);
     assert.equal(palmEarth(u,1,v),1);
   }
   // Immediately under the freeway and beyond the return, keep the old
@@ -155,7 +157,8 @@ test("A stock BRZ starts on each flyover lane and brakes only beyond the second 
     assert.ok(rows[entry-1][0][2]>14440 && rows[entry][0][2]<=14440);
     assert.ok(rows[joined-1][0][2]>14170 && rows[joined][0][2]<=14170);
     assert.ok(rows.slice(0,joined+1).every(row=>row[2]===9));
-    assert.ok(rows.slice(0,entry).some(([[,y]])=>y>21.8));
+    const crest=Math.max(...rows.slice(0,entry).map(([[,y]])=>y));
+    assert.ok(Math.abs(crest-(20.16-.765))<.01);
     for(let i=1;i<rows.length;i++){
       const [x,y,z]=rows[i][0], [u,h,v]=rows[i-1][0];
       const step=Math.hypot(x-u,z-v);

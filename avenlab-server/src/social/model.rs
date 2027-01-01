@@ -413,6 +413,29 @@ impl SocialData {
         hubs.next().is_none().then_some(hub.id)
     }
 
+    // Only the installed, selected system hub receives the one-time default.
+    // regional_entry() can also resolve to a player world or a fallback room.
+    pub(crate) fn pending_regional_tire_default(&self, configured: Option<bool>) -> Option<usize> {
+        let id = self.authored.main_world?;
+        if configured == Some(false)
+            || self.authored.regional_tire_defaults.contains(&id)
+            || self.authored.approved.contains_key(&id)
+            || !self.worlds.get(&id)?.is_regional_hub()
+            || self.regional_entry() != Some(id)
+        {
+            return None;
+        }
+        Some(id)
+    }
+
+    pub(crate) fn record_tire_setting(&mut self, id: usize, enabled: bool) {
+        let world = self.worlds.get_mut(&id).expect("validated world");
+        world.tire_thermals = enabled;
+        if world.is_regional_hub() {
+            self.authored.regional_tire_defaults.insert(id);
+        }
+    }
+
     pub fn ensure_regional_entry(&mut self) -> anyhow::Result<()> {
         if self.regional_entry().is_some() { return Ok(()); }
         anyhow::ensure!(self.worlds.len() < 256 && !self.worlds.contains_key(&self.next_world),
@@ -704,6 +727,42 @@ mod regional_entry_tests {
         data.authored.main_world_cleared = true;
         let saved = SocialData::decode(&serde_json::to_vec(&data).unwrap()).unwrap();
         assert_eq!(saved.unassigned_regional_hub(), None);
+    }
+
+    #[test]
+    fn regional_tire_default_is_scoped_and_a_staff_switch_survives_reload() {
+        let mut data = SocialData::default();
+        data.ensure_regional_entry().unwrap();
+        let id = data.regional_entry().unwrap();
+        data.worlds.get_mut(&id).unwrap().tire_thermals = false;
+        assert_eq!(data.pending_regional_tire_default(None), None);
+        data.authored.main_world = Some(id);
+        assert_eq!(data.pending_regional_tire_default(Some(false)), None);
+
+        let mut other = data.worlds[&id].clone();
+        other.id = data.next_world;
+        data.worlds.insert(other.id, other);
+        let world = data.worlds.get_mut(&id).unwrap();
+        world.owner_id = Some("player".into());
+        assert_eq!(data.pending_regional_tire_default(None), None);
+        data.worlds.get_mut(&id).unwrap().owner_id = None;
+        data.worlds.get_mut(&id).unwrap().mode = Some(crate::alpha::Mode::Quickplay);
+        assert_eq!(data.pending_regional_tire_default(None), None);
+        data.worlds.get_mut(&id).unwrap().mode = None;
+        data.authored.approved.insert(id, "reviewed".into());
+        assert_eq!(data.pending_regional_tire_default(None), None);
+        data.authored.approved.remove(&id);
+
+        let mut saved = SocialData::decode(&serde_json::to_vec(&data).unwrap()).unwrap();
+        assert_eq!(saved.pending_regional_tire_default(None), Some(id));
+        saved.record_tire_setting(id, true);
+        assert!(saved.worlds[&id].tire_thermals);
+        assert!(!saved.worlds[&data.next_world].tire_thermals);
+        saved.record_tire_setting(id, false);
+        let restored = SocialData::decode(&serde_json::to_vec(&saved).unwrap()).unwrap();
+        assert!(!restored.worlds[&id].tire_thermals);
+        assert_eq!(restored.pending_regional_tire_default(None), None);
+        assert_eq!(restored.pending_regional_tire_default(Some(true)), None);
     }
 
     #[test]

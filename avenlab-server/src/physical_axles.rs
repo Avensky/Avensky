@@ -19,6 +19,7 @@ pub(crate) struct Axle {
     pub(crate) half_track: f32,
     /// Fraction of the original front or rear group's spring, damper and bar.
     pub(crate) share: f32,
+    trailer_pin_y: Option<f32>,
 }
 
 // Resolve once from immutable catalog data. Config copies and solver steps
@@ -36,27 +37,27 @@ static LAYOUTS: LazyLock<BTreeMap<&'static str, Vec<Axle>>> = LazyLock::new(|| {
 fn stations(entry: &StagingTestVehicle) -> Vec<Axle> {
     let id = &entry.id;
     let scale = entry.model_scale.unwrap_or(1.);
-    // The packed semi has no separate nodes in the catalog. Keep the
-    // calibrated steering station and tracks. Use the road bands verified
-    // by garage-packed-wheels.test.mjs, excluding the horizontal spares.
+    // Road bands fitted from both sides of the packed tire primitive.
+    // Average the dual drive hubs and exclude the horizontal spares.
     let mut axles = if id == PACKED_SEMI && entry.wheels.is_empty() {
-        [entry.front_axle, 2.8, -2.8, -4., -5.3]
+        [(6.195, 1.057), (2.827, 0.9964), (-2.833, 1.014), (-4.049, 1.014), (-5.265, 1.014)]
             .into_iter()
-            .enumerate()
-            .map(|(i, z)| Axle {
-                half_track: 0.5
-                    * if i == 0 {
-                        entry.front_track
-                    } else {
-                        entry.rear_track
-                    },
+            .map(|(z, half_track)| Axle {
+                half_track,
                 z,
                 share: 1.,
+                trailer_pin_y: None,
             })
             .collect::<Vec<_>>()
     } else {
         measured_stations(entry, scale)
     };
+    if matches!(id.as_str(), "stage-heavy-truck-01" | PACKED_SEMI) {
+        assert_eq!(axles.len(), 5, "{id}: verify fifth-wheel attachment");
+        // Preserve this body-local offset when a saved suspension raises
+        // the entire truck. Both render and physics rotate about the same pin.
+        for axle in &mut axles[2..] { axle.trailer_pin_y = Some(1.20 - entry.origin_y); }
+    }
     balance(entry, &mut axles);
     axles
 }
@@ -89,6 +90,7 @@ fn measured_stations(entry: &StagingTestVehicle, scale: f32) -> Vec<Axle> {
             z: z / row.len() as f32,
             half_track: (track[1] - track[0]) / row.len() as f32,
             share: 1.,
+            trailer_pin_y: None,
         });
     }
     axles
@@ -103,12 +105,10 @@ fn balance(entry: &StagingTestVehicle, axles: &mut [Axle]) {
     if axles.len() <= 2 {
         return;
     }
-    // Keep the calibrated front station (rounded to the nearest millimetre).
-    assert!(
-        (axles[0].z - entry.front_axle).abs() < 0.001,
-        "{id}: front station"
-    );
-    axles[0].z = entry.front_axle;
+    if id != PACKED_SEMI {
+        assert!((axles[0].z - entry.front_axle).abs() < 0.001, "{id}: front station");
+        axles[0].z = entry.front_axle;
+    }
     let rear = &mut axles[1..];
     let n = rear.len() as f32;
     let mean = rear.iter().map(|a| a.z).sum::<f32>() / n;
@@ -124,12 +124,35 @@ fn balance(entry: &StagingTestVehicle, axles: &mut [Axle]) {
 
 pub(super) fn fit(id: &str, config: &mut VehicleConfig) {
     if let Some(axles) = LAYOUTS.get(id) {
+        if id == PACKED_SEMI {
+            // A pickup's 54% steer load and high box centroid can lift
+            // the drive axle under braking once the box can pitch separately.
+            // Use a curb target for the tractor and unladen van together.
+            if let Some(p) = &mut config.pickup {
+                p.empty_front = 0.32;
+            }
+            config.center_of_mass_height = 1.20;
+            config.front_axle_z = axles[0].z;
+            config.front_track_width = 2. * axles[0].half_track;
+            config.rear_track_width = 2. * axles[1].half_track;
+        }
         config.axles = Some(axles);
         config.wheels = 2 * axles.len();
     }
 }
 
 impl VehicleConfig {
+    #[inline]
+    pub(crate) fn trailer_mount(&self, index: usize) -> bool {
+        self.axles.and_then(|rows| rows.get(index / 2)).is_some_and(|a| a.trailer_pin_y.is_some())
+    }
+
+    /// The tractor pivot is over its powered rear axle, 1.20 m above level ground.
+    pub(crate) fn kingpin(&self) -> Option<rapier3d::prelude::Point<f32>> {
+        let rows = self.axles?;
+        Some(rapier3d::prelude::Point::new(0., rows.last()?.trailer_pin_y?, rows[1].z))
+    }
+
     #[inline]
     pub(crate) fn support_share(&self, index: usize) -> f32 {
         self.axles
@@ -190,8 +213,8 @@ mod tests {
         let config = staging_fleet_config(PACKED_SEMI).unwrap();
         let axles = config.axles.unwrap();
         assert_eq!(config.wheels, 10);
-        for (a, target) in axles.iter().zip([6.2, 2.8, -2.8, -4., -5.3]) {
-            assert!((a.z - target).abs() < 0.1);
+        for (a, target) in axles.iter().zip([6.195, 2.827, -2.833, -4.049, -5.265]) {
+            assert!((a.z - target).abs() < 0.001);
         }
         let rear = &axles[1..];
         assert!((rear.iter().map(|a| a.share).sum::<f32>() - 1.).abs() < 1e-6);

@@ -33,13 +33,13 @@ test("Replaying the compact street brush preserves every lamp and canopy without
   const original=draw(t,sites,false,97);
   assert.deepEqual(direct.lamps.toReversed(),original.lamps);
   assert.deepEqual(direct.plants,original.plants);
-  // Frozen after widening both Saturn approaches. An off-by-one in a skipped
-  // branch draw moves every subsequent lamp even across street boundaries.
+  // Frozen after fitting the IB grades. Include the nine sites added by
+  // the longer runs while retaining the original side and seed east of Saturn.
   const digest=value=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
-  assert.equal(digest(original.lamps),"bb6b28ffe6fe16e95eeb8bd6817fe7fc48f9080941802e965fd712a34894a73c");
-  assert.equal(digest(original.plants),"1aecf86a3cc170537e89822220d2df611e49ce40e7411ac8e03218d86946537c");
+  assert.equal(digest(original.lamps),"17023efe0a371ff550954bedb05ceeae283bc8ffb92c8d4a17b215d7247564b8");
+  assert.equal(digest(original.plants),"ee84ecb96a5c893efbd9a613cb9cd291cef92b7f1080e399cc2a4e9eb014fc92");
   const count=original.layers.slice(1).reduce((sum,l)=>sum+l.geometry.attributes.position.count/3,0);
-  assert.equal(count,118904);
+  assert.equal(count,120815);
   const last=draw(t,sites.slice(-1),true,0);
   assert.equal(last.plants.length,2);
   assert.deepEqual(last.lamps,[original.lamps.at(-1)]);

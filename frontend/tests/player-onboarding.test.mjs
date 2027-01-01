@@ -939,7 +939,7 @@ test("duplicate staging tab offers a manual account switch without signing out t
   const previous = Object.getOwnPropertyDescriptor(globalThis, "WebSocket");
   Object.defineProperty(globalThis, "WebSocket", { configurable: true, value: TabSocket });
   t.after(() => Object.defineProperty(globalThis, "WebSocket", previous));
-  window.avenskyPortalNavigation = { async showSignIn(...args) {
+  window.avenskyPortalNavigation = { independentTabGrants: 1, async showSignIn(...args) {
     requests.push(args);
     if (requests.length === 1) throw Error("Portal unavailable");
   } };
@@ -960,7 +960,7 @@ test("duplicate staging tab offers a manual account switch without signing out t
   assert.equal(recovery.querySelector("h1").textContent, "Play here?");
   const description = label => document.getElementById(button(label).getAttribute("aria-describedby"))?.textContent;
   assert.match(description("Reconnect"), /pause the other tab/i);
-  assert.match(description("Use another account"), /private window/i);
+  assert.match(description("Use another account"), /without changing the other tabs/i);
   // Mobile wraps the second choice below the first. Only the visible row changes.
   button("Reconnect").getBoundingClientRect = () => ({ top: 0, height: 48 });
   button("Use another account").getBoundingClientRect = () => ({ top: 56, height: 48 });
@@ -999,6 +999,7 @@ test("duplicate staging tab offers a manual account switch without signing out t
   assert.equal(requests.length, 1);
   assert.equal(requests[0][0], false);
   assert.match(requests[0][1], /\S/);
+  assert.equal(requests[0][2], true);
   assert.ok(document.querySelector('[role="alert"]')?.textContent, "portal failure is visible and retryable");
   await act(async () => button("Use another account").click());
   assert.equal(requests.length, 2);

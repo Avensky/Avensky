@@ -212,8 +212,14 @@ const RAM_TRX: &str = "review-cars3-2021-ram-1500-trx";
 const COLORADO_Z71: &str = "review-colorado-z71";
 const SILVERADO_CENTENNIAL: &str = "review-silverado-centennial";
 const RAPTOR_CREW: &str = "review-f150-raptor-crew";
+pub(crate) const LIGHTBODY_85: &str = "review-lightbody-85";
+pub(crate) const VALLEY_32: &str = "review-valley-32";
+pub(crate) const VITO: &str = "review-vito-ambulance";
+pub(crate) const SHVAN: &str = "review-shvan-92";
+pub(crate) const S730: &str = "review-s730-2016";
+pub(crate) const TACTICAL_44: &str = "review-tactical-44";
 
-// Workshop pickups use regional garage departure and the Palm route. Keep
+// Workshop utility vehicles use regional garage departure and the Palm route. Keep
 // them out of STAGING_TEST_VEHICLES, which also authorizes editor and marina.
 static WORKSHOP_TRUCKS: std::sync::LazyLock<Vec<StagingTestVehicle>> =
     std::sync::LazyLock::new(|| {
@@ -332,7 +338,7 @@ fn ambulance_road_config() -> VehicleConfig {
         front_wheel_drive: false,
         differential: Differential::LimitedSlip { preload_nm: 100., power_lock: 0.42 },
         pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.47, helper_rate: 0.75,
-            independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
+            independent_rear: false, baja_skid_plate: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
         all_terrain_tires: false,
         front_axle_z: 2.738,
         rear_axle_z: -1.693,
@@ -377,13 +383,127 @@ fn fit_trail_struts(c: &mut VehicleConfig, strapped: bool) {
     }
 }
 
+// Six-speed game calibration for the short pickup. The work profile owns
+// axle weights, load response, bump travel, damping and roll stiffness.
+fn fit_lightbody(c: &mut VehicleConfig) {
+    c.engine_force = c.mass * 3.5;
+    c.all_terrain_tires = true;
+    c.differential = FORTUNER.differential;
+    c.max_steer_angle = 0.55;
+    c.suspension_rest_length = 0.117;
+    // The 105 mm curb droop leaves 20 mm for a raised perch or softer
+    // spring. Apply the strap after fit() replaces the pickup settings.
+    let axle = c.pickup.as_mut().expect("compact pickup suspension");
+    axle.droop_limit = Some(0.125);
+    c.resources.model.redline_rpm = 5200.;
+    c.resources.model.max_rpm = 5700.;
+    c.resources.shift_seconds = 0.31;
+    c.resources.model.gear_ratios = [3.60, 2.09, 1.49, 1.12, 0.87, 0.69];
+}
+
+// Gameplay calibration for the service SUV. Use the automatic transfer case
+// and independent rear suspension regardless of the cosmetic equipment fitted.
+fn fit_valley_32(c: &mut VehicleConfig) {
+    // The front guard extends the shared shell from -2.373407 to +2.518 m.
+    // Keep the fitted hub stations fixed when the cosmetic guard is hidden.
+    c.chassis_com_offset[2] = 0.0722965;
+    c.engine_force = c.mass * 4.25;
+    c.all_terrain_tires = true;
+    c.differential = FORTUNER.differential;
+    // Leave room for the inside tire at full Ackermann lock.
+    c.max_steer_angle = 0.46;
+    c.suspension_rest_length = 0.135;
+    let axle = c.pickup.as_mut().expect("service SUV suspension");
+    axle.independent_rear = true;
+    axle.droop_limit = Some(0.116);
+    c.resources.model.redline_rpm = 5900.;
+    c.resources.model.max_rpm = 6400.;
+    c.resources.shift_seconds = 0.26;
+    c.resources.model.gear_ratios = [4.17, 2.34, 1.52, 1.14, 0.87, 0.69];
+}
+
+// One six-speed diesel calibration for the bare transport and all cosmetic
+// kits. Keep the linked rear and payload split from the work profile.
+fn fit_tactical_44(c: &mut VehicleConfig) {
+    c.engine_force = c.mass * 3.25;
+    c.brake_force = c.mass * 8.0;
+    c.all_terrain_tires = true;
+    c.differential = SIERRA.differential;
+    c.max_steer_angle = 0.46;
+    c.suspension_rest_length = 0.150;
+    c.pickup.as_mut().expect("transport suspension").droop_limit = Some(0.125);
+    c.resources.shift_seconds = 0.35;
+    let engine = &mut c.resources.model;
+    engine.idle_rpm = 700.;
+    engine.redline_rpm = 3500.;
+    engine.max_rpm = 3900.;
+    engine.gear_ratios = [3.98, 2.32, 1.52, 1.15, 0.85, 0.67];
+    engine.fuel_capacity_liters = 140.;
+    engine.fuel_density_grams_per_liter = 835.;
+    engine.bsfc_grams_per_kwh = 240.;
+}
+
+// Bobtail game tune. One driven hub per rear dual, a short road suspension
+// and a six-ratio approximation of the low-speed diesel. Trailer controls
+// stay unavailable until a separate articulated rig is ready.
+fn fit_s730(c: &mut VehicleConfig) {
+    c.engine_force = c.mass * 3.2;
+    c.brake_force = c.mass * 8.;
+    c.differential = Differential::LimitedSlip { preload_nm: 180., power_lock: 0.40 };
+    c.max_steer_angle = 0.46;
+    c.suspension_rest_length = 0.16;
+    // Let the tire follow a receding road while the upper stop stays fixed.
+    c.pickup.as_mut().expect("road tractor suspension").droop_limit = Some(0.095);
+    c.resources.shift_seconds = 0.42;
+    let engine = &mut c.resources.model;
+    engine.idle_rpm = 550.;
+    engine.redline_rpm = 2100.;
+    engine.max_rpm = 2350.;
+    engine.gear_ratios = [5.20, 3.24, 2.17, 1.54, 1.11, 0.82];
+    engine.fuel_capacity_liters = 600.;
+    engine.fuel_density_grams_per_liter = 835.;
+    engine.bsfc_grams_per_kwh = 215.;
+}
+
+// The two patient vans use road tires and their own work profiles. The
+// inside wheel gains angle from Ackermann, so the rack stops before the
+// tested 30° (Vito) and 25° (Shvan) inner steering limits.
+fn fit_ambulance_van(id: &str, c: &mut VehicleConfig) {
+    let vito = id == VITO;
+    c.engine_force = c.mass * if vito { 3.75 } else { 3.35 };
+    c.brake_force = c.mass * if vito { 8.6 } else { 8.3 };
+    c.differential = Differential::LimitedSlip { preload_nm: 85., power_lock: 0.32 };
+    c.max_steer_angle = if vito { 0.46 } else { 0.390 };
+    c.suspension_rest_length = if vito { 0.135 } else { 0.15 };
+    let axle = c.pickup.as_mut().expect("ambulance van suspension");
+    axle.independent_rear = vito;
+    axle.droop_limit = Some(0.095);
+    c.resources.shift_seconds = if vito { 0.27 } else { 0.35 };
+    let engine = &mut c.resources.model;
+    if vito {
+        engine.idle_rpm = 760.;
+        engine.redline_rpm = 4300.;
+        engine.max_rpm = 4700.;
+        engine.gear_ratios = [4.12, 2.37, 1.56, 1.16, 0.91, 0.72];
+        engine.fuel_capacity_liters = 75.;
+        engine.fuel_density_grams_per_liter = 835.;
+        engine.bsfc_grams_per_kwh = 245.;
+    } else {
+        engine.redline_rpm = 4800.;
+        engine.max_rpm = 5300.;
+        engine.gear_ratios = [3.24, 2.07, 1.54, 1.16, 0.92, 0.74];
+        engine.fuel_capacity_liters = 100.;
+    }
+}
+
 fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     // Dormant until a licensed release adds the exact Utility profile.
     // Never substitute the generic truck tune for this tall chassis.
     if entry.id == "stage-silverado-ambulance" { return ambulance_road_config(); }
     let id = entry.id.as_str();
     let [width, height, length] = entry.dimensions;
-    let light = entry.mass < 2000.0;
+    // The compact pickup is lighter than the generic car cutoff.
+    let light = id != LIGHTBODY_85 && entry.mass < 2000.0;
     let mut config = if light { GT86 } else { SIERRA };
     // A borrowed donor chassis is not proof that the new body has a mount.
     config.resources.nos_seconds = 0.0;
@@ -406,6 +526,7 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
         config.wheel_radius = 0.470;
         if let Some(pickup) = &mut config.pickup {
             pickup.independent_rear = true;
+            pickup.baja_skid_plate = true;
             pickup.landing_damper = true;
         }
     }
@@ -488,7 +609,16 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     } else {
         config.center_of_mass_height = entry.origin_y * if light { 0.8 } else { 0.85 };
     }
+    config.max_steer_angle = if length > 8.0 { 0.43 } else { 0.56 };
     work_suspension::fit(id, &mut config);
+    match id {
+        LIGHTBODY_85 => fit_lightbody(&mut config),
+        VALLEY_32 => fit_valley_32(&mut config),
+        TACTICAL_44 => fit_tactical_44(&mut config),
+        S730 => fit_s730(&mut config),
+        VITO | SHVAN => fit_ambulance_van(id, &mut config),
+        _ => {}
+    }
     physical_axles::fit(id, &mut config);
     config.wheel_y = config.wheel_radius + config.suspension_rest_length
         + config.suspension_max_length - config.suspension_sag - entry.origin_y;
@@ -497,7 +627,6 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     if entry.id.starts_with("review-kawasaki-") {
         config.center_of_mass_height = 0.22;
     }
-    config.max_steer_angle = if length > 8.0 { 0.43 } else { 0.56 };
     config.ackermann = 0.8;
     config.resources.utility = false;
     config.resources.model.final_drive = config.resources.model.effective_final_drive(config.wheel_radius, config.max_speed);
@@ -560,7 +689,8 @@ impl PhysicsWorld {
                 _ => WheelId::RR,
             };
             let steer = id.is_front() && !config.tracked;
-            let drive = config.tracked || id.is_front() == config.front_wheel_drive;
+            let drive = !config.trailer_mount(i)
+                && (config.tracked || id.is_front() == config.front_wheel_drive);
             let share = config.support_share(i) * config.pickup.map_or(1., |p| {
                 if id.is_front() { 2. * p.empty_front } else { 2. * (1. - p.empty_front) }
             });
@@ -774,7 +904,7 @@ pub const SIERRA: VehicleConfig = VehicleConfig {
     // Gameplay targets for the empty bed. Preserve the nominal mount height
     // while giving the chassis another 40 mm of travel over sharp crests.
     pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.54, helper_rate: 0.65,
-        independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
+        independent_rear: false, baja_skid_plate: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
     suspension_rest_length: 0.140, suspension_max_length: 0.205,
     suspension_sag: 0.110, suspension_damping_ratio: 0.90,
     max_steer_angle: 0.66, ackermann: 0.92,
@@ -1091,14 +1221,21 @@ fn regional_work_fleet_workshop_trucks_only_use_the_palm_pickup_chassis() {
         assert!(staging_test_config(id).is_none(), "{id}");
         assert!(staging_fleet_config(id).is_none(), "{id}");
         let c = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
-        assert!(c.pickup.is_some() && c.all_terrain_tires && c.suspension_fit.is_none(), "{id}");
+        assert!(c.pickup.is_some() && c.suspension_fit.is_none(), "{id}");
+        assert_eq!(c.all_terrain_tires, !matches!(id, S730 | VITO | SHVAN), "{id}");
         assert!(c.center_of_mass_height < 0.5 * c.front_track_width.min(c.rear_track_width), "{id}");
-        let bump = match id {
-            RAM_TRX | COLORADO_Z71 | SILVERADO_CENTENNIAL => 0.125,
-            _ => 0.155,
+        let (sag, bump) = match id {
+            LIGHTBODY_85 => (0.105, 0.118),
+            VALLEY_32 => (0.096, 0.100),
+            TACTICAL_44 => (0.105, 0.120),
+            S730 => (0.095, 0.050),
+            VITO => (0.095, 0.040),
+            SHVAN => (0.095, 0.020),
+            RAM_TRX | COLORADO_Z71 | SILVERADO_CENTENNIAL => (0.125, 0.125),
+            _ => (0.125, 0.155),
         };
         assert!((c.suspension_max_length - c.suspension_sag - bump).abs() < 1e-5, "{id}");
-        assert!((c.suspension_sag - 0.125).abs() < 1e-5, "{id}");
+        assert!((c.suspension_sag - sag).abs() < 1e-5, "{id}");
         assert!((c.nominal_chassis_y(0.) - row.origin_y).abs() < 1e-5, "{id}");
         assert!((c.nominal_wheel_center_y() + row.origin_y - row.wheel_radius).abs() < 1e-5, "{id}");
         let bounds = crate::road_hulls::shape(&c).compute_local_aabb();
@@ -1108,8 +1245,14 @@ fn regional_work_fleet_workshop_trucks_only_use_the_palm_pickup_chassis() {
 }
 
 #[test]
-fn regional_work_fleet_full_size_and_midsize_pickups_keep_their_own_hubs() {
+fn regional_work_fleet_pickups_keep_their_own_hubs() {
     for (id, front, rear, front_track, rear_track, radius, shell_center) in [
+        (VITO, 1.832248, -1.625375, 1.626157, 1.626161, 0.350429, 0.),
+        (SHVAN, 1.835791, -1.299444, 1.658041, 1.658041, 0.350, 0.),
+        (S730, 1.495016, -2.195506, 2.07656, 1.817598, 0.526908, 0.),
+        (TACTICAL_44, 2.237, -2.04775, 2.42, 2.4148, 0.48629, 0.),
+        (VALLEY_32, 1.485131, -1.374941, 1.554979, 1.554979, 0.379230, 0.0722965),
+        (LIGHTBODY_85, 1.583289, -1.31446, 1.572, 1.572, 0.34845, 0.),
         (F450_PLATINUM, 2.16764, -2.02236, 1.798, 1.9, 0.449, 0.),
         (RAM_TRX, 1.8435, -1.8435, 1.8542, 1.8742, 0.452, -0.1228),
         (COLORADO_Z71, 1.7745, -1.7855, 1.644, 1.676, 0.449, 0.),
@@ -1133,7 +1276,7 @@ fn regional_work_fleet_lift_and_mud_tires_preserve_the_fitted_arch_limits() {
         "height": 2, "spring": -2, "compression": -1, "rebound": 1,
         "tire_setup": {"compound": "mud", "pressure": -1}
     });
-    for (id, limit) in [(COLORADO_Z71, 0.125), (SILVERADO_CENTENNIAL, 0.125), (RAPTOR_CREW, 0.155)] {
+    for (id, limit) in [(VITO, 0.040), (SHVAN, 0.020), (S730, 0.050), (TACTICAL_44, 0.120), (VALLEY_32, 0.100), (LIGHTBODY_85, 0.118), (COLORADO_Z71, 0.125), (SILVERADO_CENTENNIAL, 0.125), (RAPTOR_CREW, 0.155)] {
         let base = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
         let fitted = crate::vehicle_tuning::regional_ride(base, Some(&ride)).unwrap();
         assert_eq!(fitted.tire_setup.fitted_compound(fitted.all_terrain_tires), "mud", "{id}");

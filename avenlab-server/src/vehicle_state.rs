@@ -14,6 +14,8 @@ pub struct Pickup {
     pub helper_rate: f32,
     /// Independent wishbones instead of the Sierra rear beam.
     pub independent_rear: bool,
+    /// Only the No. 27 has the Tacoma skid plate and raised overhangs.
+    pub(crate) baja_skid_plate: bool,
     /// Optional high-speed compression circuit resolved from the factory fit.
     pub landing_damper: bool,
     /// Furthest supported drop below the factory hub, in body space.
@@ -185,7 +187,7 @@ pub struct Vehicle {
     // ==========================================
     pub powertrain: Powertrain,
     pub cockpit: crate::cockpit::Cockpit,
-    pub rotors: [crate::aven_tire::rotation::Rotor; 4],
+    pub rotors: [crate::aven_tire::rotation::Rotor; crate::vehicle_setup::physical_axles::MAX_WHEELS],
     pub water_lift: [f32; crate::vehicle_setup::physical_axles::MAX_WHEELS],
     pub(crate) small_craft: crate::naval::small_craft::Controls,
 }
@@ -354,8 +356,12 @@ impl crate::physics::PhysicsWorld {
         if car.delivery_pallet == loaded { return; }
         car.delivery_pallet = loaded;
         if car.config.pickup.is_none() { return; }
-        if let Some(body) = self.bodies.get_mut(car.body) {
-            body.set_additional_mass_properties(car.config.delivery_mass(loaded), true);
+        let (handle, config) = (car.body, car.config);
+        if self.set_semi_load(handle, config, if loaded { crate::harbor_delivery::PALLET_KG } else { 0. }) {
+            return;
+        }
+        if let Some(body) = self.bodies.get_mut(handle) {
+            body.set_additional_mass_properties(config.delivery_mass(loaded), true);
             body.recompute_mass_properties_from_colliders(&self.colliders);
         }
     }

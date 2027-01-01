@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { canDrive } from "../controls/inputRouting";
+import { usePreferencesStore } from "../store/preferences/preferencesStore";
+import { semiControls } from "./semiControls";
 import { useShallow } from "zustand/react/shallow";
 import { useHubStore } from "../game/hub/hubStore";
 import { hubTransitionLocked, useHubTransitionStore } from "../game/hub/hubTransitionStore";
@@ -23,6 +26,7 @@ import layout from "../../../avenlab-server/src/assets/staging-earthworks.json";
 import "./constructionControls.css";
 
 function HoldEquipment({ flag, label, keyHint, disabled }: { flag: number; label: string; keyHint: string; disabled?: boolean }) {
+  const hints = usePreferencesStore(p => p.drivingHints);
   const pointer = useRef<number | null>(null);
   const setHeld = (held: boolean) => useInputStore.getState().setHeldPlayerFlag("touch-actions", flag, held);
   useEffect(() => {
@@ -52,7 +56,7 @@ function HoldEquipment({ flag, label, keyHint, disabled }: { flag: number; label
   return <button type="button" disabled={disabled} onPointerDown={press} onPointerUp={release}
     onPointerCancel={release} onLostPointerCapture={release} onBlur={() => release()}
     onKeyDown={event => keyPress(event, true)} onKeyUp={event => keyPress(event, false)}>
-    {label} <kbd>{keyHint}</kbd>
+    {label} {hints && <kbd>{keyHint}</kbd>}
   </button>;
 }
 
@@ -91,18 +95,22 @@ function HaulHandoff({ target, children }: { target: ConstructionVehicle; childr
 function ParkedWorkControls() {
   const control = useMotionView(useShallow(s => {
     const me = s.connected && s.getMe();
-    if (!me || me.work_pose === undefined || s.room_id !== me.room_id || passengerBus(s)) return;
+    if (!me || me.id !== s.playerId || me.room_id !== s.room_id ||
+        (me.work_pose === undefined && !me.trailer && !me.parked_semi) || passengerBus(s)) return;
+    const semi = semiControls(me, stagingTestVehicle(me.vehicle_id)?.originY);
+    if (semi) return { ...semi, kind: "semi" as const, player: me.id, room: me.room_id };
+    if (me.parked_semi || me.trailer) return;
     const work = workControls(me);
-    if (work) return { ...work, player: me.id, room: me.room_id, brake: unpackCockpit(me.cockpit_mask).parking };
+    if (work) return { ...work, kind: "work" as const, player: me.id, room: me.room_id, brake: unpackCockpit(me.cockpit_mask).parking };
   }));
   const walking = useHubStore(s => !!control && s.world === control.room && !!s.actors[control.player]);
   const transferring = useHubTransitionStore(() => !!control && hubTransitionLocked(control.player));
   if (!control || walking || transferring) return null;
-  return <WorkPanel key={control.room + "/" + control.player + "/" + control.id} {...control}/>;
+  const key = control.room + "/" + control.player + "/" + control.id;
+  return control.kind === "semi" ? <SemiPanel key={key} {...control}/> : <WorkPanel key={key} {...control}/>;
 }
 
-function WorkPanel({id, pose, stable, parked, brake}: NonNullable<ReturnType<typeof workControls>> & {brake: boolean}) {
-  const tool = workTool(id, pose);
+function useReleaseEquipment(parked: boolean) {
   // Never carry a keyboard or touch hold into another vehicle or seat.
   useEffect(() => () => {
     for (const source of ["touch-actions", "keyboard"] as const) {
@@ -111,6 +119,68 @@ function WorkPanel({id, pose, stable, parked, brake}: NonNullable<ReturnType<typ
       input.setHeldPlayerFlag(source, PlayerFlags.EQUIPMENT_LOWER, false);
     }
   }, [parked]);
+}
+
+type SemiPanelState = NonNullable<ReturnType<typeof semiControls>> & { player: string; room: number };
+
+function SemiPanel(s: SemiPanelState) {
+  useReleaseEquipment(s.parked);
+  const hints = usePreferencesStore(p => p.drivingHints);
+  const bindings = usePreferencesStore(p => p.bindings);
+  const hint = (key: number) => hints && !Object.values(bindings).includes("Digit" + key) && <kbd>{key}</kbd>;
+  const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  function active() {
+    const state = useMotionView.getState();
+    const me = state.getMe();
+    const age = performance.now() - (state.snapshot?.received_at_ms ?? -Infinity);
+    return canDrive() && age >= 0 && age < 1000 && state.connected && state.room_id === s.room && state.playerId === s.player &&
+      me?.id === s.player && me.vehicle_id === s.id && !passengerBus(state) && !hubTransitionLocked(s.player);
+  }
+  async function send(command?: string) {
+    if (!command || pending.current || !active()) return;
+    pending.current = true;
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await requestSocial("semi_hitch", { world: s.room, vehicle: s.id, command });
+      if (typeof result.message === "string") setMessage(result.message);
+    } catch (error) {
+      setMessage((error as Error).message);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+  const load = s.load === "empty" ? "Empty" : "2,400 kg · " + s.load;
+  return <section className="construction-controls work-controls" data-driving-controls aria-label="Fifth wheel">
+    <h2>{s.detached ? "Parked trailer" : "Trailer"} <span>· {load}</span>
+      {s.distance && <span> · {s.distance}</span>}</h2>
+    <div className="construction-controls__buttons">
+      {s.stopped && (!s.parked || !s.pose) && <button type="button" data-semi-key="Digit5" disabled={busy}
+        onClick={() => { if (active()) { setMessage(""); requestParkingStrength(s.parked ? 0 : 3); } }}>
+        {s.parked ? "Release brake" : "Set parking brake"} {hint(5)}</button>}
+      {s.stopped && s.parked && <>
+        {s.pose !== undefined && <>
+          <HoldEquipment flag={PlayerFlags.EQUIPMENT_RAISE} label="Open doors" keyHint="I"
+            disabled={busy || !s.supported || s.pose === 255}/>
+          <HoldEquipment flag={PlayerFlags.EQUIPMENT_LOWER} label="Close doors" keyHint="K" disabled={busy || !s.pose}/>
+        </>}
+        <button type="button" data-semi-key="Digit6" disabled={busy || !s.hitch}
+          onClick={() => void send(s.hitch)}>{s.detached ? "Attach" : "Detach"} {hint(6)}</button>
+        {!s.detached && <button type="button" data-semi-key="Digit7" disabled={busy || !s.cargo}
+          onClick={() => void send(s.cargo)}>{s.cargo === "empty" ? "Unload" : s.cargo ? "Load " + s.cargo : "Load"} {hint(7)}</button>}
+      </>}
+    </div>
+    <p role="status">{busy ? "Waiting for the truck…" : s.hint || message ||
+      (s.parked ? s.pose !== undefined ? "Hold to move the doors." : "Release the accelerator." : "Set the brake to manage the trailer.")}</p>
+  </section>;
+}
+
+function WorkPanel({id, pose, stable, parked, brake}: NonNullable<ReturnType<typeof workControls>> & {brake: boolean}) {
+  const tool = workTool(id, pose);
+  useReleaseEquipment(parked);
   if (!parked && !stable && !pose) return null;
   return <section className="construction-controls work-controls" aria-label={tool.title}>
     <h2>{tool.title}{parked && <span> · {tool.position ?? Math.round(pose / 2.55) + "%"}</span>}</h2>
@@ -193,4 +263,3 @@ export function ConstructionControls() {
     </>}
   </section>;
 }
-

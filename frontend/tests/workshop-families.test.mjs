@@ -206,11 +206,16 @@ test("the workshop keeps one card per family and selects the exact build", async
         name: "Toyota GR Supra", search: "A91 CF", match: "review-gr-supra-a91-cf",
         headLabel: "Factory",
       },
+      {
+        ids: ["review-bmw-m3-e46-gtr-2005", "review-bmw-m3-e46-m2-motoring"],
+        name: "Palomar R", search: "M2 Motoring", match: "review-bmw-m3-e46-m2-motoring",
+        headLabel: "GTR",
+      },
     ];
-    await t.test("GR86 and both Supra generations keep ordered, independent full builds through filters and favorites", async () => {
+    await t.test("GR86, Palomar and both Supra generations keep independent builds through filters and favorites", async () => {
       const {groupFleet, fleetFamilyId, fleetFamilyLabel, buildLabel} = await load("vehicles/fleetFamilies.ts");
       const heads = sportFamilies.map(f => f.ids[0]);
-      assert.equal(new Set([...heads.map(fleetFamilyId),fleetFamilyId("brz"),fleetFamilyId("ae86")]).size,5);
+      assert.equal(new Set([...heads.map(fleetFamilyId),fleetFamilyId("brz"),fleetFamilyId("ae86")]).size,heads.length + 2);
       for (const {ids,name,search,match,headLabel} of sportFamilies) {
         const [head,alternate] = ids;
         const rows = workshopBuilds(head);
@@ -234,6 +239,29 @@ test("the workshop keeps one card per family and selects the exact build", async
       assert.deepEqual(new Set(groupFleet(all).map(row=>row.id)),new Set(heads));
       assert.deepEqual(new Set(workshopResults(all,"cars",{...initialCatalogPosition(),query:"Supra"}).results.map(row=>row.id)),
         new Set(["stage-supra-1998","supra"]));
+    });
+    await t.test("included builds retain their order as they move into a character's garage", async () => {
+      const { buildOffers } = await load("game/heroes/garageBuilds.ts");
+      const { garageTrialCatalog } = await load("game/heroes/garageAccess.ts");
+      const heads = sportFamilies.map(f => f.ids[0]);
+      const before = entries.map(row => row.id);
+      assert.deepEqual(buildOffers([]), []);
+      for (const {ids} of sportFamilies) {
+        const [head, ...siblings] = ids;
+        const offered = titles => buildOffers(titles).filter(o => o.base === head).map(o => o.item.id);
+        assert.deepEqual(offered(siblings), [], "a sibling cannot grant the base or other builds");
+        // Exercise every subset of collected builds, including nonconsecutive variants.
+        for (let mask = 0; mask < (1 << siblings.length); mask++) {
+          const owned = siblings.filter((_, i) => mask & (1 << i));
+          const titles = [...heads, ...owned].reverse();
+          const available = offered(titles);
+          const personal = garageTrialCatalog(entries, titles, false);
+          assert.deepEqual(available, siblings.filter(id => !owned.includes(id)));
+          assert.deepEqual(workshopBuilds(head, personal).map(item => item.id), [head, ...owned]);
+          assert.ok(!personal.some(item => available.includes(item.id)));
+        }
+      }
+      assert.deepEqual(entries.map(row => row.id), before, "browsing one family cannot reorder the catalog");
     });
     await t.test("sports family cards switch their exact registered builds without crossing generations", async () => {
       for (const {ids} of sportFamilies) {

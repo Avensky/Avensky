@@ -1,3 +1,5 @@
+import {shoulderGain} from "./freewayShoulder.ts";
+import {i5NorthGrade} from "./i5NorthGrade.ts";
 import {freewayMedian} from "./freewayMedian.ts";
 import {buildCoronadoOverpass,southLoopThroat} from "./coronadoOverpass.ts";
 import {buildCoronadoNorth} from "./coronadoNorth.ts";
@@ -28,14 +30,18 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
   const [lip,mid,grade,half]=streets.links.at(-1)!.rows.at(-1)!;
   const [cx]=trace.exitCoronadoSB.at(-1)!;
   const stop=round(mid-spec.stopSetback), corner=round(mid-half);
-  const [z0,x0,y0]=crossing.south.at(-1)!;
+  const [z0,x0]=crossing.south.at(-1)!;
   const split=trace.exitCoronadoSB[2][1], start=trace.exitCoronadoSB[0][1];
-  // The terrain raster includes the bank above the freeway cut. Fit the
-  // existing paired Palm decks and reserve clearance below Coronado.
-  const main=gradeStreet([section(z0,x0,y0),section(14950,7132.8,3.55),section(15010,7153.1,3.75),
-    section(start,7162.9,3.83),section(15090,7184,3.99),section(split,7225,4.15),
-    section(15206,7279.4,4.26),section(15275,7347.5,4.38),section(15338,7403,4.46),
-    section(15408,7462.3,4.54),section(15475,7520.19,4.58),section(15518.31,7556.01,4.59),section(15592,7616.95,4.62)],7);
+  // The paved median and both carriageways share one longitudinal fit.
+  // Use the county bend up to the installed skew beneath Coronado.
+  const main=gradeStreet([[z0,x0],[14950,7135.43],[15010,7163.2],[start,7176.65],
+    [15090,7209.4],[split,7252.55],[15206,7289.89],[15275,7347.5],[15338,7403],
+    [15408,7462.3],[15475,7520.19],[15518.31,7556.01],[15592,7616.95]]
+      .map(([z,x])=>section(z,x,i5NorthGrade(z))),7);
+  // D24 shows a lower outside lane on the southbound return. Carry
+  // part of that depression through the skew, preserving the paved
+  // median crossfall and the girder clearance over the return.
+  for (const r of main)r[2]=i5NorthGrade(r[0])-.32*ease(15380,15450,r[0]);
   function profile(rows:P[],z:number) {
     const [,x,y]=samplePalm(rows,z);
     const a=samplePalm(rows,z-5),b=samplePalm(rows,z+5);
@@ -46,8 +52,8 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
   // Preserve both shoulders when the roads separate. Return to the
   // county terminal after the local fit to Palm's installed deck.
   const ramp=gradeStreet([section(split,fork.x-12.40*fork.scale,fork.y),
-    section(15206.25,7241.5,4.49),section(15274.9,7291,6.20),
-    section(15332.8,7331.4,8.58),section(15370.5,7355.2,10.0),
+    section(15206.25,7272.43,fork.y+.14),section(15274.9,7316.77,8.98),
+    section(15332.8,7349.58,9.88),section(15370.5,7362.59,10.48),
     section(15405.43,7372.79,11.18),section(15423.72,7377.75,11.49),
     section(15442.12,cx,grade),section(stop,cx,grade),section(corner,cx,grade)],3);
   const finish=ramp.findIndex(r=>r[0]===stop);
@@ -57,7 +63,10 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
     const p=profile(main,z);
     p.scale=1+(p.scale-1)*ease(z0,14942,z);
     const extra=z<=split ? 3.65*ease(14940,start,z)+3.25*ease(start,split,z) : 0;
-    return {...p,left:p.x+8.95*p.scale,right:p.x-(8.95+extra)*p.scale};
+    // Keep the signed gore and the bridge loop intact. The intervening
+    // soil infill uses the same widened edge as the collision pavement.
+    const pad=shoulderGain(z,15220,15265,15353,15398);
+    return {...p,left:p.x+8.95*p.scale,right:p.x-(8.95+extra+pad)*p.scale};
   });
   // The last 54 cm of a short landing are available for an end fillet.
   const landing=.54;
@@ -293,7 +302,7 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
     const [[,y,z]]=bridge.walks.find(([a,,c])=>a[0]===x && Math.sign(c[2]-a[2])===d)!;
     lamps.push([x,round(y-.12),round(z+d*1.3),0,-d]);
   }
-  const north=buildCoronadoNorth(bridge.routes.coronadoOverWest,crossing.north);
+  const north=buildCoronadoNorth(bridge.routes.coronadoOverWest,bridge.routes.coronadoOverEast,crossing.north);
   lamps.push(...bridge.outerLamps,...north.lamps);
   road.push(...north.road);soil.push(...north.soil);paint.push(...north.paint);
   const southEdge=[...crossing.south.slice(0,-1).map(([z,x,y])=>point(x+8.95,y,z)),

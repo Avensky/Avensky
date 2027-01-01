@@ -29,9 +29,9 @@ function ModelLenses({id,cars}:{id:string;cars:RosterEntity[]}) {
       const left=hazard||Boolean(mask&VehicleFlags.BLINKER_LEFT);
       const right=hazard||Boolean(mask&VehicleFlags.BLINKER_RIGHT);
       // Keep closing even when this car has no illuminated faces to draw.
-      const angle=car.ae86Lights?.lift(clock.elapsedTime,dt,on,high) ?? 0;
+      car.ae86Lights?.lift(clock.elapsedTime,dt,on,high,pose.player_mask);
       const reversing=!!draw.reverse && isReverseGear(car.id,pose);
-      if(!on&&!brake&&!left&&!right&&!reversing){
+      if(!on&&!brake&&!left&&!right&&!reversing&&!draw.housings){
         car.ae86Lights?.updateFogs(false);
         continue;
       }
@@ -45,7 +45,8 @@ function ModelLenses({id,cars}:{id:string;cars:RosterEntity[]}) {
       const night=high?2:on?1:0;
       const l=left ? lampSignal('left',on,brake,mask,blink) ? 2 : 1 : 0;
       const r=right ? lampSignal('right',on,brake,mask,blink) ? 2 : 1 : 0;
-      if(draw.write(count,night,Number(brake),l,r,angle,missing,reversing))stateChanged=true;
+      const lids=car.ae86Lights?.lids;
+      if(draw.write(count,night,Number(brake),l,r,lids?.left ?? 0,missing,reversing,lids?.right))stateChanged=true;
       count++;
     }
     mesh.count=count;

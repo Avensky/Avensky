@@ -1,3 +1,4 @@
+import { timecarMoldingSource } from "../tools/timecarMolding.ts";
 import { mountBodyKit } from "./mountBodyKit.ts";
 import { mountHood } from "./hoodFit.ts";
 import { mountRoadFlaps } from "../tools/wrxRally.ts";
@@ -21,8 +22,9 @@ import type { FleetPanelFit, PanelMask } from "./fleetPanelTypes.ts";
 function binding(mesh: Mesh, fit: FleetPanelFit) {
   if (!(mesh.material instanceof MeshStandardMaterial)) return;
   const slot = mesh.material.name;
-  const vertices = mesh.geometry.attributes.position;
-  const indices = mesh.geometry.index?.count ?? 0;
+  const source = timecarMoldingSource(mesh.geometry);
+  const vertices = source.attributes.position;
+  const indices = source.index?.count ?? 0;
   return fit.surfaces.find(s => s.mesh === mesh.name && s.material === slot &&
     s.vertices === vertices?.count && (s.indices === indices || s.doorSplitIndices === indices) &&
     (s.material !== "Primary.002" || (Math.abs(vertices.getX(0) - .053304) < .0001 &&

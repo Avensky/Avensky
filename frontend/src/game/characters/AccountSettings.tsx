@@ -3,7 +3,7 @@ import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { useRef, type FormEvent, type ReactNode } from "react";
 import { GameButton } from "../../components/GameButton";
-import { alphaAction, type AlphaSession } from "../../net/stagingAccount";
+import { alphaAction, openStagingAccount, type AlphaSession } from "../../net/stagingAccount";
 import "./alphaAccountPanel.css";
 
 export function AccountEditForm({ onSubmit, busy, children }: {
@@ -36,7 +36,7 @@ export function AccountActionForm({ kind, settings }: { kind: FormKind; settings
     const form = event.currentTarget;
     const fields = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
     void settings.run(async () => {
-      const result = await alphaAction(forms[kind].endpoint, fields);
+      const result = await alphaAction(forms[kind].endpoint, fields, settings.owner);
       form.reset();
       return {
         message: result.message || (kind === "invite" && result.sent ? "Invitation sent." : forms[kind].fallback),
@@ -61,11 +61,12 @@ export function AccountActionForm({ kind, settings }: { kind: FormKind; settings
 }
 
 export function AccountSecurity({ session }: { session: AlphaSession }) {
+  const notify = useScreenNotice();
   return <div className="account-security">
     <p>Two-factor authentication is {session.hasMfa ? "enabled" : "off"}.</p>
     {!session.hasMfa && <div data-controller-row><GameButton variant="menu" className="account-submit" onPress={() =>
-      window.open("/__alpha/account#two-factor", "_blank", "noopener,noreferrer")
-    }>Set up authenticator<span className="sr-only"> in a new tab</span></GameButton></div>}
+      void openStagingAccount("#two-factor").catch(() => notify("Could not open this account's security settings."))
+    }>Set up authenticator</GameButton></div>}
   </div>;
 }
 

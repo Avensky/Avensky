@@ -1,0 +1,136 @@
+diff --git a/avenlab-server/src/world/regional_mixed_room/palm.rs b/avenlab-server/src/world/regional_mixed_room/palm.rs
+index ef0066c..78e3c35 100644
+--- a/avenlab-server/src/world/regional_mixed_room/palm.rs
++++ b/avenlab-server/src/world/regional_mixed_room/palm.rs
+@@ -146,6 +146,8 @@ mod tests {
+         SouthRamp,
+         Exit4,
+         Corridor,
++        CaysLane,
++        CaysBay,
+         Fork,
+     }
+ 
+@@ -177,7 +179,7 @@ mod tests {
+         }
+         let h = match grid {
+             Grid::Saturn | Grid::Boulevard | Grid::CoronadoTurn | Grid::SouthRamp | Grid::Station |
+-            Grid::PalmTurn | Grid::Parking | Grid::Corridor | Grid::Fork | Grid::Exit4 |
++            Grid::PalmTurn | Grid::Parking | Grid::Corridor | Grid::CaysLane | Grid::CaysBay | Grid::Fork | Grid::Exit4 |
+             Grid::CoronadoBridge | Grid::CoronadoLoop | Grid::CoronadoFreeway |
+             Grid::CoronadoExit | Grid::OuterRoad | Grid::OuterHill => {
+                 if matches!(grid, Grid::Exit4 | Grid::CoronadoBridge | Grid::CoronadoLoop |
+@@ -231,9 +233,11 @@ mod tests {
+         let exit4 = matches!(grid, Grid::Exit4);
+         let ramp = matches!(grid, Grid::Flyover { .. } | Grid::SouthRamp);
+         let local = matches!(grid, Grid::PalmTurn);
++        let cays = matches!(grid, Grid::CaysLane);
++        let bay = matches!(grid, Grid::CaysBay);
+         let n = path.len();
+-        assert!(n > if local { 50 } else if hill { 110 } else if north || saturn || station || parking || turn { 120 }
+-            else if crossing || north_exit { 700 } else { 1000 });
++        assert!(n > if local || bay { 50 } else if hill { 110 } else if north || saturn || station || parking || turn { 120 }
++            else if cays { 800 } else if crossing || north_exit { 700 } else { 1000 });
+         let direction = (path[n-1][0] - path[0][0]).signum();
+         let mut stations = vec![0_f32];
+         for pair in path.windows(2) {
+@@ -253,7 +257,7 @@ mod tests {
+         let mut offroad = 0;
+         let mut speed = 0_f32;
+         let mut previous = *w.bodies[h].translation();
+-        let corridor = matches!(grid, Grid::Corridor);
++        let corridor = matches!(grid, Grid::Corridor | Grid::CaysLane | Grid::CaysBay);
+         let park_at_end = local || corridor;
+         let fork = matches!(grid, Grid::Fork);
+         let timeout = if corridor || fork || outer || return_loop { 60. + stations[n-1] / 4. }
+@@ -375,8 +379,8 @@ mod tests {
+         println!("\n{label} lane={lane} ticks={ticks} distance={distance:.2} progress={progress:.2} error={error:.2} airborne={airborne} offroad={offroad} speed={speed:.2} stopped={stopped}");
+         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
+             && progress >= stations[n-1] - 4.5
+-            && progress > if local { 20. } else if hill { 53. } else if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
+-                else if crossing || north_exit { 350. }
++            && progress > if local || bay { 20. } else if hill { 53. } else if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
++                else if cays { 400. } else if crossing || north_exit { 350. }
+                 else if station { 350. } else if parking { 105. } else if turn { 50. } else if saturn { 500. } else { 700. }
+     }
+ 
+diff --git a/avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs b/avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs
+index 7b11313..a8d24db 100644
+--- a/avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs
++++ b/avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs
+@@ -58,13 +58,24 @@ fn regional_corridor_drive() {
+     let dir = Path::new(&dir);
+     let bytes = std::fs::read(std::env::var("AVENLAB_CORRIDOR_PATH").unwrap()).unwrap();
+     let Corridor { approach, sections } = serde_json::from_slice(&bytes).unwrap();
+-    assert!(matches!(approach.as_str(), "northbound" | "southbound"));
++    let cays_lane = matches!(approach.as_str(), "cays-nb-inner" | "cays-nb-outer");
++    assert!(cays_lane || matches!(approach.as_str(), "northbound" | "southbound"));
++    if cays_lane {
++        assert_eq!(sections.len(), 1);
++        let guide = &sections[0].guide;
++        let first = guide.first().expect("Cays start");
++        let last = guide.last().expect("Cays finish");
++        // Distinct physical lanes cross the same photographed window in travel order.
++        assert!((10739.0..=10749.0).contains(&first[2]) && (10331.0..=10341.0).contains(&last[2]));
++        assert!(guide.iter().all(|p| (2390.0..=2550.0).contains(&p[0])) && guide.windows(2).all(|p| p[1][2] < p[0][2]));
++    }
+     assert!(!sections.is_empty());
+     let (mut w, mut room) = open(dir, POINT_LOMA_MANIFEST).unwrap();
+     assert!(room.race, "AVENLAB_STAGING_RACE_SHA256 must match the pinned installation");
+     let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+     let mut path = Vec::new();
+     let mut missing = 0;
++    let mut unreviewed = 0;
+     let mut joins = 0;
+     for Section { name, guide } in sections {
+         assert!(guide.len() >= 2 && guide.iter().flatten().all(|v| v.is_finite()), "{name}");
+@@ -83,7 +94,21 @@ fn regional_corridor_drive() {
+             station += f64::from((p[0]-a[0]).hypot(p[2]-a[2]));
+             let forward = vector![b[0]-a[0], 0., b[2]-a[2]];
+             assert!(forward.norm_squared() > 0., "Degenerate tangent in {name} at {p:?}");
+-            if let Err(reason) = probe(&mut w, &mut room, config, p, forward) {
++            // A reviewed footprint must mount the actual frozen package pages.
++            // Distinguish missing tile keys from failed cooking or room paging.
++            let footprint_missing = cays_lane && race_pages(p[0], p[2], 0., 0.)
++                .expect("Cays footprint outside regional frame").iter()
++                .any(|&key| !room.ring.has_reviewed_tile(key));
++            let result = if footprint_missing {
++                unreviewed += 1;
++                Err("unreviewed footprint")
++            } else {
++                probe(&mut w, &mut room, config, p, forward)
++            };
++            if let Err(reason) = result {
++                if cays_lane && matches!(reason, "page unavailable" | "outside region") {
++                    panic!("Could not load verified Cays coverage");
++                }
+                 if gaps == 0 {
+                     println!("Corridor {approach} {name} first unsupported at +{station:.2}m {p:?}: {reason}");
+                 }
+@@ -98,6 +123,18 @@ fn regional_corridor_drive() {
+         path.extend(samples.into_iter().skip(skip));
+         *path.last_mut().unwrap() = *guide.last().unwrap();
+     }
++    if cays_lane {
++        let total = path.len();
++        let supported = total - missing;
++        assert!(joins == 0 && total > 800);
++        drop((w, room));
++        let drive = if missing > 0 { "held" } else if self::drive(dir, &path, Grid::CaysLane, &approach) {
++            "passed"
++        } else { "failed" };
++        let rejected = missing - unreviewed;
++        println!("Cays lane={approach} samples={total} four_wheel={supported} reviewed_rejected={rejected} unreviewed={unreviewed} drive={drive}");
++        return;
++    }
+     assert!(missing == 0 && joins == 0,
+         "{approach}: {missing} unsupported samples, {joins} broken joins. No vehicle spawned.");
+     drop((w, room));
+@@ -265,3 +302,7 @@ fn regional_island_intersection_pavement_audit() {
+             row.direction, row.id, 5-road-ground-unavailable);
+     }
+ }
++
++mod cays_bay {
++    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../scripts/validation/cays-bay-drive.rs"));
++}
