@@ -1,10 +1,43 @@
-import type { BufferGeometry } from "three";
+import { Vector3, type BufferGeometry } from "three";
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+// The long triangles run from the beltline into the folded door returns.
+// Area averaging alone gives each triangle a different highlight as the
+// camera moves. Use the slope of one shallow crown on both exterior skins.
+// Keep the original folds at the glass, sills and wheel openings.
+function dressSteelNormals(geometry: BufferGeometry) {
+  const { position, normal } = geometry.attributes;
+  const source = new Vector3(), crown = new Vector3();
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+    if (Math.abs(x) < .78 || z <= -.75 || z >= 1.66 || y <= -.36 || y >= .13) continue;
+    const side = Math.sign(x), height = y + .107;
+    const dy = y + .36, dz = z - 1.271, r = Math.hypot(dy, dz);
+    if (r <= .336) continue;
+    // The latch plates and hinge returns sit behind the outer sheet.
+    const depth = Math.abs(x) - (.893 - .021 * z * z - height * height);
+    const panel = smooth(-.025, -.012, depth) * smooth(-.36, -.31, y) *
+      (1 - smooth(.07, .13, y)) * smooth(-.75, -.61, z) * (1 - smooth(.89, 1.12, z));
+    // Continue the reflection over the upper front shoulder. Roll it around
+    // the arch in the same radial frame as the fitted ring, leaving the lip.
+    const arch = smooth(.336, .347, r) * (1 - smooth(.066, .124, y)) *
+      smooth(-.25, -.16, y) * smooth(.83, .93, z) * (1 - smooth(1.56, 1.66, z));
+    if (!panel && !arch) continue;
+    source.fromBufferAttribute(normal, i);
+    const roll = arch * .24 * (1 - smooth(.345, .47, r)) / r;
+    crown.set(side, 1.58 * height + roll * dy, .042 * z + roll * dz).normalize();
+    const weight = Math.max(panel, arch) * smooth(.45, .76, source.dot(crown));
+    if (!weight) continue;
+    source.lerp(crown, weight).normalize();
+    normal.setXYZ(i, source.x, source.y, source.z);
+  }
+  normal.needsUpdate = true;
+}
 
 /**
  * Dress the original steel skin, before either gullwing is extracted.
@@ -57,6 +90,8 @@ export function repairTimecarBodyPanels(geometry: BufferGeometry) {
     }
   }
   p.needsUpdate = true;
+  geometry.computeVertexNormals();
+  dressSteelNormals(geometry);
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   return true;

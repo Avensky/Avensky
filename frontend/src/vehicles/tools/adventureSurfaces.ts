@@ -79,8 +79,7 @@ function snorkel() {
 // and triangle order for the gullwing hinge, part masks and collision fits.
 function panelGeometry(source: BufferGeometry, steel: boolean) {
   const copy = source.clone();
-  if (steel) repairTimecarBodyPanels(copy);
-  copy.computeVertexNormals();
+  if (!steel || !repairTimecarBodyPanels(copy)) copy.computeVertexNormals();
   if (steel) {
     // This particular bare-metal draw has no UVs. Run the brushed grain
     // lengthwise on the hood, roof and doors with continuous local mapping.
