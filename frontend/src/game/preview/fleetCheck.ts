@@ -61,7 +61,7 @@ const pickupSurfaces = new Map([
     "LB85_Cab_Lightbody_Paint"], lamps: [[22, 24]] }],
   [coloradoId, { glass: 3, paint: ["Colorado_Body", "Tail_Paint", "Hood_Paint", "Left_Paint", "Right_Paint"], lamps: [[458, 614]] }],
   [centennialId, { glass: 1, paint: ["CEN_Body", "CEN_DoorLeft", "CEN_DoorRight"], lamps: [[232, 412]] }],
-  [raptorCrewId, { glass: 1, paint: ["F150_Body"], lamps: [[222, 140]] }],
+  [raptorCrewId, { glass: 1, paint: ["F150_Body"], lamps: [[222, 144]] }],
 ]);
 
 // Destructive rigging check. Call only on a freshly loaded diagnostic model.
@@ -103,7 +103,7 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
     }
     const cab = ford || row.id === "review-tacoma-single-cab";
     const optics = cab || surfaces ? auditReviewLamps(row.id,root) : null;
-    if (cab && (!optics?.ok || optics.headlights !== (ford ? 222 : 2488) || optics.brakes !== (ford ? 140 : 1608)))
+    if (cab && (!optics?.ok || optics.headlights !== (ford ? 222 : 2488) || optics.brakes !== (ford ? 144 : 1608)))
       throw Error("Single-cab headlight or brake lens mismatch");
     if (surfaces && (!optics?.ok || !surfaces.lamps.some(([head, brake]) =>
       optics.headlights === head && optics.brakes === brake)))

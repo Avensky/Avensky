@@ -1,30 +1,13 @@
 import { DoubleSide, Mesh, MeshStandardMaterial, type BufferGeometry, type Material, type Object3D } from "three";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
+import { finishAmbulanceDetails } from "./details.ts";
+import { fitFleetMarkings } from "./markings.ts";
 import { mirrorGlass } from "../tools/fleetReflections.ts";
 
 export const vitoAmbulance = "review-vito-ambulance";
 export const shvanAmbulance = "review-shvan-92";
 
-// The two painted atlases contain the EMS stripes, crosses, lettering and
-// separate dark hardware. Refinish just the neutral white enamel under them.
-export function protectAmbulanceInk(coat: MeshStandardMaterial) {
-  if (!coat.map) return;
-  coat.customProgramCacheKey = () => "ems-shell-1";
-  coat.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `
-      #include <map_fragment>
-      #ifdef USE_MAP
-        vec3 ink = sampledDiffuseColor.rgb;
-        float lo = min(min(ink.r, ink.g), ink.b);
-        float hi = max(max(ink.r, ink.g), ink.b);
-        float enamel = smoothstep(.26,.52,lo)*(1.-smoothstep(.07,.19,hi-lo));
-        diffuseColor.rgb = mix(ink,diffuseColor.rgb,enamel);
-      #endif
-    `);
-  };
-}
-
-function pane(m: MeshStandardMaterial, printed: boolean) {
+function pane(m: MeshStandardMaterial) {
   const tone = WINDOW_TONES[DEFAULT_WINDOW_TONE];
   m.transparent = true;
   m.opacity = tone.opacity;
@@ -35,21 +18,8 @@ function pane(m: MeshStandardMaterial, printed: boolean) {
   m.roughness = tone.roughness;
   m.userData.cabinWindow = true;
   m.color.set(tone.color);
-  if (!printed) m.map = null;
-  else {
-    // Vito rear glazing carries the service phone number. The clear region
-    // of this print is black with constant alpha, not a window multiplier.
-    m.customProgramCacheKey = () => "ems-rear-print-1";
-    m.onBeforeCompile = shader => {
-      shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `
-        #ifdef USE_MAP
-          vec4 lettering = texture2D(map,vMapUv);
-          float cover = smoothstep(.007,.12,max(max(lettering.r,lettering.g),lettering.b));
-          diffuseColor = mix(diffuseColor,vec4(lettering.rgb,.92),cover);
-        #endif
-      `);
-    };
-  }
+  // The separate Vito rear pane includes printed dispatch numbers.
+  m.map = null;
 }
 
 // This chrome mesh also carries the measured headlamp reflectors. Retain
@@ -141,8 +111,8 @@ function cabinUVs(g: BufferGeometry) {
 
 function finish(m: MeshStandardMaterial, role: string) {
   switch (role) {
-    case "window": case "print":
-      pane(m,role==="print" && !!m.map);
+    case "window":
+      pane(m);
       break;
     case "cover":
       m.map=null;
@@ -157,38 +127,12 @@ function finish(m: MeshStandardMaterial, role: string) {
     case "mirror":
       mirrorFaces(m);
       break;
-    case "steel":
-      m.metalness=.81;
-      m.roughness=.285;
-      m.envMapIntensity=1.12;
-      break;
-    case "trim":
-      m.metalness=.15;
-      m.roughness=.49;
-      break;
-    case "rubber":
-      m.metalness=0;
-      m.roughness=.83;
-      m.bumpMap=m.map;
-      m.bumpScale=.0022;
-      break;
-    case "cab":
-      m.metalness=.012;
-      m.roughness=.74;
-      m.emissiveMap=m.map;
-      m.emissive.setScalar(.19);
+    case "vito": case "shvan":
+      m.color.set(0xf3f5f7);
+      fitFleetMarkings(m, role === "vito");
       break;
     default:
-      // Packed, linear data. Standard glTF already reads roughness (G)
-      // and metallic (B). R carries the donor height samples.
-      if (m.roughnessMap && m.roughnessMap===m.metalnessMap) {
-        m.bumpMap=m.roughnessMap;
-        m.bumpScale=role==="tire" ? .0035 : .0016;
-      }
-      if (role==="interior") {
-        m.emissiveMap=m.map;
-        m.emissive.setScalar(.23);
-      }
+      finishAmbulanceDetails(m, role);
   }
 }
 
@@ -196,7 +140,9 @@ const shvanWindows = new Set(["Windshield","Body_glass","Glass_Driver","Glass_Pa
 function roleFor(node: Mesh, m: MeshStandardMaterial, vito: boolean) {
   const name=node.name;
   if (vito) {
-    if (name==="Body_glass_22" && m.name==="glass.22") return "print";
+    if (name==="Body_Body" && m.name==="Body") return "vito";
+    if (name==="Body_Plastic" && m.name==="Plastic") return "moulding";
+    if (name==="Body_glass_22" && m.name==="glass.22") return "window";
     if (name==="Body_Chrome" && m.name==="Chrome" && node.geometry.index?.count===47910) return "mirror";
     if (/^Wheel_[FB][LR]_/.test(name) && name.endsWith("_"+m.name)) {
       if (m.name==="Chrome_Matte") return "steel";
@@ -205,6 +151,7 @@ function roleFor(node: Mesh, m: MeshStandardMaterial, vito: boolean) {
     }
     if (name==="Body_v_interior" && m.name==="v_interior") return "cab";
   } else {
+    if (m.name==="body" && /^(Body|Hood|Ambulance_Stuff)$/.test(name)) return "shvan";
     if (m.name==="window" && shvanWindows.has(name)) return "window";
     if (m.name==="lens" && name==="Headlights_Glass") return "cover";
     if (/^(bottom|interior|rim|tire)$/.test(m.name)) return m.name;

@@ -1,3 +1,5 @@
+import { emsBeamX } from "./ems/beams";
+import { isEmsVan } from "./emergency/emergencyLenses";
 import { valleyId } from "./valley/optics";
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -42,7 +44,7 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
       root.add(lamp,lamp.target);
       return lamp;
     });
-    const lens = model === "review-lightbody-85" || model === valleyId || model === tacticalId ? bindFocus(lights) : undefined;
+    const lens = model === "review-lightbody-85" || model === valleyId || model === tacticalId || isEmsVan(model) ? bindFocus(lights) : undefined;
     return {root, lights, lens, offset:new Vector3(),
       setShadows(enabled: boolean) { for (const light of lights) light.castShadow = enabled; },
     };
@@ -71,6 +73,9 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
     for (const [i,lamp] of rig.lights.entries()) {
       if (model === "ae86") {
         setAe86BeamOrigin(lamp.position, mounts[i], lift).multiplyScalar(modelScale);
+      } else if (isEmsVan(model)) {
+        lamp.position.x = emsBeamX(model, mounts[i][0], high) * modelScale;
+        lamp.target.position.x = lamp.position.x + Math.sign(lamp.position.x) * .65;
       } else if (model === "stage-supra-1998") {
         setSupra98BeamOrigin(lamp, mounts[i], high);
       }
