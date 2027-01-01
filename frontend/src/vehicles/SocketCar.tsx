@@ -1,4 +1,5 @@
 import { prepareRegisteredAlloys } from "./tools/factoryAlloyFinish";
+import { fitTimecarMolding } from "./tools/timecarMolding";
 import { fitAdventureSurfaces } from "./tools/adventureSurfaces";
 import { fitCx30Surfaces } from "./tools/cx30Surfaces";
 import { fitCharger70Surfaces } from "./tools/charger70Surfaces";
@@ -42,7 +43,11 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
     return () => { releaseMarks?.(); releaseWells?.(); };
   }, [rig, model]);
   useLayoutEffect(()=>fitMarussiaSurfaces(model,rig.root,rig.carriers),[rig,model]);
-  useLayoutEffect(() => fitAdventureSurfaces(model, rig.root, rig.carriers), [rig, model]);
+  useLayoutEffect(() => {
+    const release = fitAdventureSurfaces(model, rig.root, rig.carriers);
+    const releaseMolding = model === "timecar" ? fitTimecarMolding(rig.root) : undefined;
+    return () => { releaseMolding?.(); release?.(); };
+  }, [rig, model]);
   useLayoutEffect(() => fitCx30Surfaces(model, rig.root, rig.carriers), [rig, model]);
   useLayoutEffect(() => fitCharger70Surfaces(model, rig.root, rig.carriers), [rig, model]);
   useLayoutEffect(() => prepareRegisteredAlloys(model, [rig.root, ...rig.carriers]), [rig, model]);

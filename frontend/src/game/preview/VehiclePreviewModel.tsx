@@ -25,6 +25,7 @@ import { FACTORY_APPEARANCE, useHeroLoadouts } from "../../vehicles/cosmetics/he
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { disposeVehicleAsset } from "./disposeVehicleAsset";
+import { fitTimecarMolding } from "../../vehicles/tools/timecarMolding";
 import { prepareVehicleVisual } from "../../vehicles/tools/vehicleMaterials";
 import {
   VEHICLE_MODEL_PATHS,
@@ -153,7 +154,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   const driverReady = usePreviewPaint(Boolean(driver && allowDriver));
   const prepared = useMemo(
     () => {
-      const visual = prepareVehicleVisual(scene, model);
+      const visual = prepareVehicleVisual(scene, model, { deferTimecarMolding: true });
       prepareGarageMirrors(visual.root, model, visual.materials);
       if (!showroomPath) prepareWorkshopHubs(visual.root, model);
       const brzHardware = BRZ_GARAGE_ENABLED && model === "brz" && !showroomPath ? prepareBrzHardware(visual.root) : undefined;
@@ -161,6 +162,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       const releaseDoor = model === "ae86" ? splitAe86DriverDoor(visual.root) : undefined;
       const releaseSteering = splitGarageSteering(visual.root, model);
       const gullwing = model === "timecar" ? splitTimecarDoors(visual.root) : undefined;
+      const releaseMolding = model === "timecar" ? fitTimecarMolding(visual.root, gullwing?.hinges) : undefined;
       prepareGarageVehiclePaint(visual.root, model);
       const dashboard = prepareGarageDashboard(visual.root, GARAGE_STATIONS[model]);
       const headlightGlass = prepareGarageHeadlightGlass(visual.root, garageMounts(model, "headlights"));
@@ -168,7 +170,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       prepareGaragePointLights(visual.root, garageCameraAnchors ? "vehicle" : "room");
       return { ...visual, gullwing, dashboard, headlightGlass, brzHardware, brzCabin, dispose: () => {
         brzCabin?.dispose(); brzHardware?.dispose();
-        headlightGlass.dispose(); dashboard?.dispose(); gullwing?.dispose(); releaseSteering?.(); releaseDoor?.(); visual.dispose();
+        headlightGlass.dispose(); dashboard?.dispose(); releaseMolding?.();
+        gullwing?.dispose(); releaseSteering?.(); releaseDoor?.(); visual.dispose();
       } };
     },
     [scene, model, showroomPath, garageCameraAnchors],
