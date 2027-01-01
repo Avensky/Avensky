@@ -111,6 +111,9 @@ function interpolateWheels(
   const start = new Vector3(), end = new Vector3();
   const startRotation = new Quaternion(), endRotation = new Quaternion();
   return b.map((wheel,index) => {
+    // Do not rotate a parked wheel around a moving tractor, including the
+    // frame that changes between the independent and coupled poses.
+    if ((current.parked_semi || previous.parked_semi) && /^r[lr][234]$/i.test(wheel.id)) return wheel;
     const prior = a[index];
     const prev = prior?.id === wheel.id ? prior : a.find(item=>item.id.toLowerCase()===wheel.id.toLowerCase());
     if (!prev) return wheel;

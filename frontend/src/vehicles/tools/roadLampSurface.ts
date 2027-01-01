@@ -57,6 +57,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       uniform vec3 hinge;
       #ifdef SEMI_HITCH
         uniform mat4 semiHitch;
+        uniform bool semiParked;
       #endif
       #ifdef REVERSE_LAMPS
         uniform float reversePower;
@@ -212,7 +213,11 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           p=hinge+vec3(d.x,cos(lift)*d.y-sin(lift)*d.z,sin(lift)*d.y+cos(lift)*d.z);
         }
         #ifdef SEMI_HITCH
-          if (position.z < 0.) p = (semiHitch * vec4(p, 1.)).xyz;
+          if (position.z < 0.) {
+            // A disconnected van has no brake, indicator or reverse feed.
+            if (semiParked) { gl_Position=vec4(2.,2.,2.,1.); return; }
+            p = (semiHitch * vec4(p, 1.)).xyz;
+          }
         #endif
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
       }`,

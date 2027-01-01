@@ -73,6 +73,8 @@ mod semi;
 
 pub struct PhysicsWorld {
     pub(crate) semis: HashMap<RigidBodyHandle, RigidBodyHandle>,
+    pub(crate) parked_semis: HashMap<RigidBodyHandle, semi::Parked>,
+    pub(crate) semi_loads: HashMap<RigidBodyHandle, semi::Load>,
     pub(crate) soil: crate::soft_ground::Soil,
     pub(crate) works: storm_works::Works,
     construction: Option<construction::Site>,
@@ -481,8 +483,10 @@ impl PhysicsWorld {
         let Some(wheels) = self.wheels.get(&body_handle) else {
             return Vec::new();
         };
+        let parked = self.parked_semis.get(&body_handle).into_iter().flat_map(|p| p.wheels.iter());
         wheels
             .iter()
+            .chain(parked)
             .enumerate()
             .map(|(index, w)| {
                 let id = match w.debug_id.as_str() {
@@ -810,6 +814,8 @@ impl PhysicsWorld {
             query_pipeline: QueryPipeline::new(),
             wheels:  HashMap::new(),
             semis: HashMap::new(),
+            parked_semis: HashMap::new(),
+            semi_loads: HashMap::new(),
             trailers: HashMap::new(),
             drafting: Default::default(),
             vehicles: HashMap::new(),

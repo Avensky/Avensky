@@ -380,6 +380,13 @@ export function Keyboard() {
         return;
       }
       const combatKeys=usePreferencesStore.getState().bindings;
+      // Use the same enabled control as touch. Saved bindings take priority.
+      if (/^Digit[567]$/.test(event.code) && ui.screen === "sandbox" && network.connected &&
+          !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey &&
+          !Object.values(combatKeys).includes(event.code)) {
+        const action = document.querySelector<HTMLButtonElement>(`[data-semi-key="${event.code}"]:enabled`);
+        if (action) { event.preventDefault(); if (!event.repeat) action.click(); return; }
+      }
       if(event.code===combatKeys.ultimate){if(!event.repeat)void requestTankBarrage();event.preventDefault();return;}
       if(event.code===combatKeys.headlights && !event.ctrlKey && !event.altKey && !event.metaKey){event.preventDefault();store.toggleVehicleFlag(VehicleFlags.HEADLIGHTS);return;}
       if(event.code===combatKeys.revive&&isMechanicPlayer()){event.preventDefault();void requestNearestRevive();return;}

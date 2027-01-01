@@ -581,7 +581,7 @@ impl MixedRoom {
         let vehicles = w
             .vehicles
             .values()
-            .flat_map(|v| std::iter::once(v.body).chain(w.semis.get(&v.body).copied()))
+            .flat_map(|v| std::iter::once(v.body).chain(w.semi_body(v.body)))
             .filter_map(|h| w.bodies.get(h))
             .map(|b| b.colliders().len())
             .sum::<usize>();
@@ -685,6 +685,17 @@ impl MixedRoom {
         // Retain the parked body's entire window and independently cover
         // each standing capsule plus its next supported step.
         let mut wanted = self.pins.clone();
+        // The detached van remains an occupied obstacle even when its owner
+        // drives out of the original streaming window.
+        for parked in w.parked_semis.values() {
+            let p = w.bodies[parked.body].translation();
+            let Some(keys) = body_pages(p.x, p.z, 0., 0., parked.radius) else {
+                self.halted = true;
+                return false;
+            };
+            occupied.extend(keys.iter().copied());
+            wanted.extend(keys);
+        }
         for [x, _, z] in walkers {
             if let Some(keys) = walker_pages(x, z) {
                 occupied.extend(keys);
@@ -815,7 +826,9 @@ impl MixedRoom {
             }
             let pose = *body.position();
             let trailer = w.semis.get(&v.body).map(|&h| *w.bodies[h].position());
-            let support = mounted_support(w, v.config, pose, trailer);
+            let mut moving = v.config;
+            if w.parked_semis.contains_key(&v.body) { moving.wheels = 4; }
+            let support = mounted_support(w, moving, pose, trailer);
             let upright = (pose.rotation * Vector::y()).y >= 0.85;
             // One unloaded corner on a driveway edge must not reset driver
             // input every tick. Leave that wheel in droop and the remaining hubs
@@ -823,7 +836,7 @@ impl MixedRoom {
             // Longer projections are only a streaming guard for the
             // installed jump ribbon. Never feed them into contact forces,
             // recovery positions, fuel stops or pavement admission.
-            let required = v.config.wheels;
+            let required = moving.wheels;
             if support.fixed < required && !(self.race && upright && (support.nearby + 1 >= required
                 || crossing::supported_jump(&self.ring, w, v.config, pose))) {
                 let back = self.supported_return(w, id, *old).unwrap_or(*old);
