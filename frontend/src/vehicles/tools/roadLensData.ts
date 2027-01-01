@@ -10,6 +10,7 @@ export type RoadLensProfile = {floor:number; mounts:number[][]; xyz:string; role
 // cached JSON alone (the original mounts sat between the two lamps per side).
 export const lensProfiles:Record<string,RoadLensProfile> = {
   ...profiles,
+  timecar: { ...profiles.timecar, mounts: [[.622,-.068,2.04],[-.621,-.067,2.04]] },
   charger70: { ...profiles.charger70, mounts: [[.692,-.080,2.422],[-.692,-.080,2.422]] },
 };
 export const SERVICE_BRAKE_LAMP = 1 << 12;
@@ -49,6 +50,27 @@ function repairBakedPairs(profile: RoadLensProfile, mm: Int16Array, role: Uint8A
     }
     mm = new Int16Array([...mm, ...xyz]);
     role = new Uint8Array([...role, ...new Uint8Array(mirror.size).fill(7)]);
+    index = new Uint16Array([...index, ...faces]);
+  }
+  if (profile === lensProfiles.timecar && !profile.uv && role.length === 305 && index.length === 1122) {
+    // The inboard sealed beams supplement the low beams only on high.
+    for (let i = 0; i < role.length; i++) {
+      if (role[i] === 1 && Math.abs(mm[i*3]) < 532) role[i] = 12;
+    }
+    // Three clear panes just inside each red bank, following the slope
+    // of the rear cover. Emit only the outward face of each separate pane.
+    const points: number[] = [], faces: number[] = [];
+    for (const side of [1, -1]) {
+      for (const [bottom, top, z] of [[34, 76, -2030], [83, 122, -2018], [131, 170, -2007]]) {
+        const v = role.length + points.length / 3;
+        points.push(291*side, bottom, z-1, 336*side, bottom-1, z+1,
+          291*side, top, z+9, 336*side, top, z+11);
+        const pair = [v,v+2,v+1, v+1,v+2,v+3];
+        faces.push(...(side > 0 ? pair : pair.reverse()));
+      }
+    }
+    mm = new Int16Array([...mm, ...points]);
+    role = new Uint8Array([...role, ...new Uint8Array(points.length/3).fill(11)]);
     index = new Uint16Array([...index, ...faces]);
   }
   return { mm, role, index };

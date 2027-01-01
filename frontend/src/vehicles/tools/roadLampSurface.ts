@@ -50,6 +50,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       ...(profile instanceof BufferGeometry && profile.userData.moldedLenses ? { MOLDED_LENSES:1 } : {}),
       ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
       ...(charger ? { CHARGER_OPTICS:1 } : {}),
+      ...(profile === lensProfiles.timecar ? { TIMECAR_OPTICS:1 } : {}),
       ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 || charger ? {} : { FITTED_LENSES:1 }),
       ...(profile === lensProfiles.skyline34 ? { SKYLINE_OPTICS:1 } : {}),
       ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}),
@@ -68,7 +69,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       #ifdef CHARGER_OPTICS
         varying vec4 chargerPane;
       #endif
-      #if defined(AE86_OPTICS) || defined(CHARGER_OPTICS)
+      #if defined(AE86_OPTICS) || defined(CHARGER_OPTICS) || defined(TIMECAR_OPTICS)
         attribute float reversing;
       #endif
       attribute float lensRole;
@@ -149,6 +150,12 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
         #ifdef FITTED_LENSES
           optic = vec4(lensLocal, code, night);
+          #ifdef TIMECAR_OPTICS
+            if (code==11.) {
+              lightColor=vec4(.9,.95,1.,.95*reversing);
+              optic.xy=vec2(abs(p.x)-.3135,p.y-.102);
+            }
+          #endif
           #ifdef MODEL3_LAMPS
             if (code==14. || code==6. || code==7.) optic.xy=vec2(abs(p.x),p.y);
           #endif
@@ -304,6 +311,31 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           // One role per triangle. Perspective interpolation can land a few
           // ulps off the integer even on an otherwise uniform face.
           float role=floor(optic.z+.5);
+          #ifdef TIMECAR_OPTICS
+            // Rectangular fluted glass and incandescent reflectors. Use
+            // each pane's own centre and let fine ribs fade at distance.
+            if (role==1. || role==4. || role==11.) {
+              vec2 ribs=optic.xy*vec2(790.,440.);
+              vec2 detail=1.-smoothstep(vec2(.9),vec2(3.),fwidth(ribs));
+              float facet=dot(cos(ribs)*detail,vec2(.085,.042));
+              if (role==1.) {
+                vec2 q=optic.xy/vec2(.091,.055);
+                float edge=1.-smoothstep(.79,.99,max(abs(q.x),abs(q.y)));
+                float hot=1.-smoothstep(.08,.88,length(q));
+                lit.rgb=mix(vec3(.91,.71,.43),vec3(1.,.98,.84),hot);
+                lit.a=edge*min(1.,.54+.49*hot+facet+.07*step(1.5,optic.w));
+              } else {
+                vec2 q=optic.xy;
+                if (role==11.) q.y-=.048*floor(q.y/.048+.5);
+                float bulb=1.-smoothstep(.003,.031,length(q));
+                lit.rgb*=.81+.19*bulb+facet;
+                lit.a*=.76+.24*bulb;
+              }
+              gl_FragColor=lit;
+              #include <colorspace_fragment>
+              return;
+            }
+          #endif
           #ifdef SKYLINE_OPTICS
             if (role==4.) {
               // Dim annular running lights, with a broader red area on the brake.
@@ -480,7 +512,7 @@ export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry
   // The Charger bezels stay visible even with all circuits off. Reverse
   // belongs to each car independently, including when instance slots move.
   const housings = profile === lensProfiles.charger70;
-  const reverse = profile === lensProfiles.ae86 || housings ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
+  const reverse = profile === lensProfiles.ae86 || profile === lensProfiles.timecar || housings ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
   if (reverse) geometry.setAttribute("reversing", reverse);
   if (covers) geometry.setAttribute("lostCovers", covers);
   geometry.setAttribute("lampState", state);
