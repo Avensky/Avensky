@@ -218,6 +218,9 @@ jobs:
           for (const model of ["brz","camaro"]) for (const level of ["near","medium"]) {
             paths.push(`frontend/public/models/vehicles/land/sports-cars/${model}/lod-${level}.glb`);
           }
+          for (const level of ["near","medium","far"]) {
+            paths.push(`frontend/public/models/vehicles/land/specialty/timecar/lod-${level}.glb`);
+          }
           execFileSync("git",["lfs","pull","--include=" + paths.join(","),"--exclude="],{stdio:"inherit"});
           NODE
       - name: Inventory catalog meshes
