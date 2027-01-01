@@ -176,6 +176,12 @@ fn regional_work_fleet_valley_32_gear_requires_an_owned_active_copy() {
 }
 
 #[test]
+fn regional_work_fleet_ambulance_gears_require_their_own_active_copy() {
+    check_owned_service_gear("review-vito-ambulance", 16_000);
+    check_owned_service_gear("review-shvan-92", 8_000);
+}
+
+#[test]
 fn regional_work_fleet_s730_gear_requires_an_owned_active_copy() {
     check_owned_service_gear(crate::vehicle_setup::S730, 28_000);
 }

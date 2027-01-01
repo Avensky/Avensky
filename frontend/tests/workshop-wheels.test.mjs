@@ -10,6 +10,8 @@ const point = node => node.getWorldPosition(new Vector3());
 const near = (a, b) => assert.ok(a.distanceTo(b) < 1e-6, `${a.toArray()} vs ${b.toArray()}`);
 
 for (const [id, materials] of [
+  ["review-vito-ambulance", ["tire","Plastic","Chrome_Matte"]],
+  ["review-shvan-92", ["rim","tire"]],
   ["review-s730-2016", ["rim","tire","black"]],
   ["review-valley-32", ["rim","tire","hub"]],
   ["review-tactical-44", ["alloy","rubber","Hub hardware"]],

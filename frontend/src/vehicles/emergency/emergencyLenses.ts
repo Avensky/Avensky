@@ -2,6 +2,14 @@ import type { Mesh, MeshStandardMaterial, Object3D, Material } from "three";
 import { emergencyLens, type EmergencyFrame } from "./emergencySignals.ts";
 
 export const AMBULANCE_ID = "stage-silverado-ambulance";
+export function isEmsVan(id: unknown) {
+  return id === "review-vito-ambulance" || id === "review-shvan-92";
+}
+
+export function isEmergencyVehicle(id: unknown) {
+  return id === AMBULANCE_ID || isEmsVan(id);
+}
+
 const tag = /^AvenskyEmergencyLens:(negative-x|positive-x|center):\d+$/;
 type Side = "negative-x" | "positive-x" | "center";
 

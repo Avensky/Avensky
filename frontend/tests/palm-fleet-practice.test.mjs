@@ -41,7 +41,9 @@ test("Palm has distinct signed bus and loading zones past each junction, clear o
 });
 
 test("Supported work vehicles start at the native westbound launch and can complete five stops both ways",()=>{
-  assert.equal(approved.length,20);
+  assert.equal(approved.length,22);
+  assert.equal(practiceRole("review-vito-ambulance"),"Rescue");
+  assert.equal(practiceRole("review-shvan-92"),"Rescue");
   assert.equal(practiceRole("review-s730-2016"),"Freight");
   assert.equal(practiceRole("review-valley-32"),"Courier");
   assert.equal(practiceRole("review-tactical-44"),"Rescue");

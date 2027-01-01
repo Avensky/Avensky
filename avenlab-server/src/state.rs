@@ -540,7 +540,7 @@ impl SharedGameState {
         if let Some(ent) = self.entities.get_mut(id) {
             let model = vehicle_id.trim().to_ascii_lowercase();
             ent.work = crate::world_sessions::work_equipment::Equipment::for_model(&model);
-            ent.emergency = (model == crate::emergency_vehicle::AMBULANCE_ID).then_some(
+            ent.emergency = crate::emergency_vehicle::has_signals(&model).then_some(
                 crate::emergency_vehicle::Signal { mode: Default::default(), changed_at_tick: self.tick });
             ent.vehicle_id = Some(model);
         } else {
@@ -882,7 +882,13 @@ mod tests {
 
     #[test]
     fn emergency_signals_are_authoritative_and_visible_row_scoped() {
-        use crate::emergency_vehicle::{Mode, AMBULANCE_ID};
+        for model in [crate::emergency_vehicle::AMBULANCE_ID, "review-vito-ambulance", "review-shvan-92"] {
+            check_ambulance_signals(model);
+        }
+    }
+
+    fn check_ambulance_signals(model: &str) {
+        use crate::emergency_vehicle::Mode;
         let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
         // The tall EMS chassis needs the clear supported red spawn. Reserve
         // it first; the ordinary BRZ can use the opposing team spawn.
@@ -893,15 +899,15 @@ mod tests {
             let (_, input) = watch::channel(None);
             room.join(id, tx, frames, input, None, 10);
             if id == "b" {
-                let config = crate::vehicle_setup::staging_fleet_config(AMBULANCE_ID).unwrap();
-                let body = room.physics.spawn_vehicle_with_config(id.into(), AMBULANCE_ID, "red", config).unwrap();
-                room.attach_spawned_vehicle(id, AMBULANCE_ID, body);
+                let config = crate::world::regional_mixed_room::palm_vehicle_config(model).unwrap();
+                let body = room.physics.spawn_vehicle_with_config(id.into(), model, "red", config).unwrap();
+                room.attach_spawned_vehicle(id, model, body);
             } else {
                 room.spawn(id, "brz").unwrap();
             }
         }
         assert!(room.emergency_mode("a", 9, Mode::Wail).is_err());
-        assert!(crate::vehicle_setup::config_for_vehicle(AMBULANCE_ID).is_none());
+        assert!(crate::vehicle_setup::config_for_vehicle(model).is_none());
         room.game.tick = 60;
         assert!(room.emergency_mode("b", 8, Mode::Wail).is_err());
         assert!(room.emergency_mode("missing", 9, Mode::Wail).is_err());

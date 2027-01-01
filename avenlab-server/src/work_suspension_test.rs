@@ -1,8 +1,8 @@
 use super::*;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
-use crate::vehicle_setup::{LIGHTBODY_85, S730, TACTICAL_44, VALLEY_32, staging_fleet_config, workshop_truck_config};
+use crate::vehicle_setup::{LIGHTBODY_85, S730, SHVAN, TACTICAL_44, VALLEY_32, VITO, staging_fleet_config, workshop_truck_config};
 
-const CASES: [(&str, f32); 11] = [
+const CASES: [(&str, f32); 13] = [
     ("stage-city-bus", 450.), // six online rider slots
     ("stage-garbage-truck", 2500.),
     ("stage-heavy-truck-01", 3500.),
@@ -13,6 +13,8 @@ const CASES: [(&str, f32); 11] = [
     (LIGHTBODY_85, crate::harbor_delivery::PALLET_KG),
     (VALLEY_32, 400.), // occupants and service gear
     (TACTICAL_44, 1000.), // crew and equipment
+    (VITO, 450.), // simulated occupants, patient and equipment
+    (SHVAN, 500.),
     (S730, 2400.), // vertical ballast at the fifth wheel, no trailer
 ];
 
@@ -60,11 +62,14 @@ fn settle(w: &mut PhysicsWorld, h: RigidBodyHandle, id: &str, kg: f32) -> f32 {
     let wheels = &w.wheels[&h];
     let trailer = w.semis.get(&h).map_or(0., |&d| w.bodies[d].mass());
     assert!((w.bodies[h].mass() + trailer - (c.mass + kg)).abs() < 0.02, "{id}");
+    // The Shvan has only 20 mm of compression at curb height. Require
+    // a third of that stroke to remain with the simulated kit on board.
+    let reserve = if id == SHVAN { 0.007 } else { 0.020 };
     assert!(
         wheels
             .iter()
-            .all(|x| x.grounded && x.compression < c.suspension_max_length - 0.02),
-        "{id} {kg}"
+            .all(|x| x.grounded && x.compression < c.suspension_max_length - reserve),
+        "{id} {kg} reserve {reserve} strokes {:?}", wheels.iter().map(|x| x.compression).collect::<Vec<_>>()
     );
     let front = wheels[..2].iter().map(|x| x.normal_force).sum::<f32>();
     let total = wheels.iter().map(|x| x.normal_force).sum::<f32>();
@@ -136,7 +141,7 @@ fn regional_work_fleet_axle_rates_and_ballast() {
             full > empty + 0.002 && (restored - empty).abs() < 0.002,
             "{id} rear sag {empty} {full} {restored}"
         );
-        let speed = if matches!(id, LIGHTBODY_85 | VALLEY_32 | TACTICAL_44 | S730) { 60. / 3.6 } else { 14. };
+        let speed = if matches!(id, LIGHTBODY_85 | VALLEY_32 | TACTICAL_44 | S730 | VITO | SHVAN) { 60. / 3.6 } else { 14. };
         let unloaded = stop(&mut w, h, speed);
         let (mut w, h) = platform(id, false);
         settle(&mut w, h, id, kg);
@@ -445,4 +450,64 @@ fn regional_work_fleet_s730_mirrors_full_lock_inside_swept_arch() {
         w.bodies[h].translation().x
     };
     assert!(turn(-1.) * turn(1.) < -0.01);
+}
+
+#[test]
+fn regional_work_fleet_ambulance_springs_keep_both_stops_for_every_detent() {
+    for (id, bump, lower_step) in [(VITO, 0.040, 0.010), (SHVAN, 0.020, 0.005)] {
+        let base = workshop_truck_config(id).unwrap();
+        for height in -2..=2 {
+            for spring in -2..=2 {
+                let r = serde_json::json!({"height":height,"spring":spring});
+                let c = crate::vehicle_tuning::regional_ride(base, Some(&r)).unwrap();
+                let lift = c.nominal_chassis_y(0.) - base.nominal_chassis_y(0.);
+                let available = c.suspension_max_length - c.suspension_sag;
+                let expected = height as f32 * if height < 0 { lower_step } else { 0.01 };
+                assert!((lift - expected).abs() < 1e-6, "{id} {r}");
+                assert!(available >= 0.00999 && (available - lift - bump).abs() < 1e-6, "{id} {r}");
+                assert!(c.suspension_sag + lift <= 0.09501, "{id} {r}");
+            }
+        }
+    }
+}
+
+#[test]
+fn regional_work_fleet_loaded_ambulances_steer_and_brake_within_their_arch_limits() {
+    for (id, kg, lock, bump) in [(VITO, 450., 30., 0.040), (SHVAN, 500., 25., 0.020)] {
+        let turn = |side: f32| {
+            let (mut w, h) = platform(id, false);
+            let c = w.vehicles["driver"].config;
+            assert_eq!(c.pickup.unwrap().independent_rear, id == VITO);
+            assert!(c.kingpin().is_none() && !c.all_terrain_tires);
+            let loaded = settle(&mut w, h, id, kg);
+            assert!(loaded < c.suspension_max_length);
+            w.simulation_time_s = 12.;
+            w.vehicles.get_mut("driver").unwrap().steer = side;
+            for _ in 0..90 { w.step(SIMULATION_DT); }
+            let mut peak = 0_f32;
+            let mut rise = [0_f32; 2];
+            let mut speed = 0_f32;
+            for tick in 0..300 {
+                let v = w.vehicles.get_mut("driver").unwrap();
+                v.brake = if tick < 165 { 0. } else { 1. };
+                v.throttle = 1. - v.brake;
+                if tick == 100 { v.steer = 0.; }
+                w.step(SIMULATION_DT);
+                speed = speed.max(w.bodies[h].linvel().norm());
+                for (i, wheel) in w.wheels[&h].iter().enumerate() {
+                    assert_eq!(wheel.drive, i >= 2);
+                    assert_eq!(wheel.steer, i < 2);
+                    peak = peak.max(wheel.steer_angle.abs().to_degrees());
+                    let dy = wheel.compression - c.suspension_sag;
+                    rise[i / 2] = rise[i / 2].max(dy);
+                    assert!(wheel.grounded && (-0.0951..=bump + 0.0001).contains(&dy), "{id} {i} {dy}");
+                }
+            }
+            println!("{id} load={kg} side={side} steer={peak:.3} speed={speed:.2} front/rear={rise:?}");
+            assert!((lock * 0.85..=lock).contains(&peak), "{id}: {peak}");
+            assert!(speed > 3. && w.bodies[h].linvel().norm() < 0.4, "{id}");
+            w.bodies[h].translation().x
+        };
+        assert!(turn(-1.) * turn(1.) < -0.01, "{id}");
+    }
 }

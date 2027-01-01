@@ -158,7 +158,9 @@ export function isSetting(value: unknown): value is SettingId {
 }
 export function roadStance(height: number, vehicle = ""): Stance {
   // Preserve the saved detent and handling rates, limit only the physical drop.
-  const mm = Math.max(height * 10, fitByVehicle.get(chassisId(vehicle))?.airOutMM ?? -20);
+  // A full 20 mm drop would use all of the Shvan's compression travel.
+  const step = chassisId(vehicle) === "review-shvan-92" && height < 0 ? 5 : 10;
+  const mm = Math.max(height * step, fitByVehicle.get(chassisId(vehicle))?.airOutMM ?? -20);
   return { front: mm, rear: mm, lean: 0 };
 }
 export function sameRide(a: Ride, b: Ride) {
