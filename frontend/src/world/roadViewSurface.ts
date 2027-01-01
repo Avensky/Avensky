@@ -1,7 +1,7 @@
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
-  caysBayInstallations, streetGroundInstallations, palmExit4Installations, palmStationInstallations, palmRainbowInstallations, bajaTrailInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
+  caysBayInstallations, palmExit4Installations, palmStationInstallations, palmRainbowInstallations, bajaTrailInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
 } from "./regionalSurface";
 import { coastalScene } from "./coastalScene.ts";
 import { palmStation } from "./palmStation.ts";
@@ -13,7 +13,7 @@ import { palmMain, nearPalmMain } from "./palmMain.ts";
 import { onPalmMain } from "./palmMainSurface.ts";
 import { streetBlockWindow, streetBlockSize, streetBlockReach, type StreetBlock } from "../worldBuilder/roads/streetBlockStream.ts";
 import { caysBaySurface, nearCaysBay, onCaysBay } from "./caysBaySurface.ts";
-import { streetGroundBlocks } from "./streetGround.ts";
+import { installedStreetGroundBlocks } from "./streetGround.ts";
 import { exit4Blocks } from "./palmExit4.ts";
 import { exit4KeyAt, nearExit4 } from "./palmExit4Surface.ts";
 import { palmStreetBlocks } from "./palmStreets.ts";
@@ -104,7 +104,8 @@ export function streamRoadSectors(
   }
   type Window=ReturnType<typeof streetStream>|undefined;
   let streets:Window,ramp:Window;
-  let ground = streetGroundInstallations.has(manifest) ? streetStream(streetGroundBlocks()) : undefined;
+  const groundBlocks = installedStreetGroundBlocks(manifest);
+  let ground = groundBlocks ? streetStream(groundBlocks) : undefined;
   let wanted = new Set<string>();
   async function compose(key: string) {
     const base = raw.get(key);

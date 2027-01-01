@@ -453,6 +453,7 @@ impl MixedRoom {
                 receipt["exit_5a"] = json!(true);
                 receipt["street_ground"] = json!(1);
                 receipt["cays_bay_repair"] = json!(1);
+                receipt["ib_ground"] = json!(1);
                 receipt["palm_crossing"] = json!(1);
                 receipt["palm_avenue"] = json!(2);
                 receipt["palm_north"] = json!(1);
