@@ -148,8 +148,10 @@ export function ProgressiveParking({
     const held = pull.current;
     if (!held) return;
     const releasedAt = performance.now();
-    // Compare to the inclusive deadline before rounding the elapsed duration.
-    const tap = releasedAt <= held.began + held.tapMs;
+    const deadline = held.began + held.tapMs;
+    // Independently sampled timestamps can round one representable step
+    // past the inclusive deadline. Keep the full elapsed time for pressure.
+    const tap = releasedAt - deadline <= Number.EPSILON * deadline;
     const elapsed = releasedAt - held.began;
     if (held.momentary && tap) {
       const remaining = E_BRAKE_MIN_TAP_MS - elapsed;
