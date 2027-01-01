@@ -38,6 +38,7 @@ import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { useKits } from "../../vehicles/nitrousInventory.ts";
 import { usePatrolBar, steadyPatrolLights } from "../../vehicles/tools/usePatrolBar";
 import { useFrame, useThree } from "@react-three/fiber";
+import { needsFamilyPhoto, portraitRevision } from "./familyPortrait";
 import { capturePatrolPortrait, fleetPortraitReady } from "./patrolPortrait";
 import { patrolId, usePatrolPortrait } from "./patrolPortraitStore";
 import { useWorkPrint } from "../../vehicles/cosmetics/useWorkPrint";
@@ -78,7 +79,7 @@ async function loadInspection(vehicle: StagingTestVehicle, signal: AbortSignal) 
 
 export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle }) {
   const illustrated = useVehicleBrowsePreview(state => state.fleetIllustration);
-  const [loaded, setLoaded] = useState<{vehicle:StagingTestVehicle;illustrated:boolean;scene:Group}>();
+  const [loaded, setLoaded] = useState<{vehicle:StagingTestVehicle;illustrated:boolean;scene:Group;signal:AbortSignal}>();
   useEffect(() => {
     const controller = new AbortController();
     let owned: Group | undefined;
@@ -101,7 +102,7 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
         }
       }
       owned = result;
-      setLoaded({vehicle,illustrated,scene:result});
+      setLoaded({vehicle,illustrated,scene:result,signal:controller.signal});
     }, () => {
       if (!controller.signal.aborted) settleFleetPreview(vehicle, "failed");
     });
@@ -111,10 +112,11 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
     };
   }, [vehicle, illustrated]);
   // Never publish a previous selection's geometry under the incoming vehicle ID.
-  return loaded?.vehicle===vehicle && loaded.illustrated===illustrated ? <TrialDisplay vehicle={vehicle} scene={loaded.scene} illustrated={illustrated} /> : null;
+  return loaded?.vehicle===vehicle && loaded.illustrated===illustrated ? <TrialDisplay vehicle={vehicle} scene={loaded.scene} lifetime={loaded.signal} illustrated={illustrated} /> : null;
 }
 
-function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVehicle; scene: Group; illustrated: boolean }) {
+function TrialDisplay({ vehicle, scene, illustrated, lifetime }: { vehicle: StagingTestVehicle; scene: Group; illustrated: boolean; lifetime: AbortSignal }) {
+  const preparedPhoto = useRef<Group | null>(null);
   const renderer = useThree(s=>s.gl), world = useThree(s=>s.scene);
   const painted = usePreviewPaint();
 
@@ -230,6 +232,15 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     const bar = recovery ? mountRecoveryBar(display.model) : undefined;
     amber.current = bar;
     const restoreLighting = prepareGaragePointLights(display.model, "vehicle");
+    // Queue the pixels now, before projection and the player's layout
+    // effects. Never promote an edited scene on a later effect replay.
+    if (!illustrated && preparedPhoto.current!==scene) {
+      preparedPhoto.current=scene;
+      if (needsFamilyPhoto(vehicle.id,vehicle.url)) {
+        void capturePatrolPortrait(renderer,display.model,world.environment,vehicle.id,
+          portraitRevision(vehicle.id),lifetime,true).catch(()=>{ /* Keep the fallback. */ });
+      }
+    }
     const restoreProjection = hologram ? projectShowroomModel(display.model) : undefined;
     return () => {
       restoreProjection?.();
@@ -246,7 +257,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       restoreBaja?.();
       restoreWheels?.();
     };
-  }, [display, hologram, illustrated, vehicle, road, cabin, invalidate]);
+  }, [display, hologram, illustrated, vehicle, road, cabin, invalidate, scene, lifetime, renderer, world]);
   const details=useMemo(()=>{
     if((!road && !pickup && !display.archiveSupra) || vehicle.motion!=="ground")return;
     const views=vehicleDetailViews(display.bounds,display.bounds,vehicle.id);

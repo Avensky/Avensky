@@ -17,16 +17,19 @@ export function fleetPortraitReady({id,inspecting,painted,illustrated,view,exist
 // textures, and dispose only the temporary materials.
 export function portraitModel(model:Object3D,id:string) {
   const clone=model.clone(true), owned=new Map<Material,Material>();
-  if(id===AMBULANCE_ID)clone.traverse(node=>{
+  clone.traverse(node=>{
     if(!(node instanceof Mesh))return;
     const copy=(source:Material)=>{
+      const plate=source.userData.playerRegistration || source.userData.ambulanceRegistration ||
+        source.name.startsWith("AvenskyPlayerPlate:") || /^custom-(front|rear)-plate$/.test(node.name);
+      if(!plate && id!==AMBULANCE_ID)return source;
       let material=owned.get(source);
       if(!material){
         material=source.clone();
         if(material instanceof MeshStandardMaterial){
           if(/^Avensky(?:RoadLamp|EmergencyLens):/.test(material.name))material.emissiveIntensity=0;
           // A shared fleet thumbnail must not retain another player's registration.
-          if(source.userData.ambulanceRegistration || material.name.startsWith("AvenskyPlayerPlate:")){
+          if(plate){
             material.map=null;material.emissiveMap=null;material.emissiveIntensity=0;
             material.alphaTest=0;material.color.setHex(0xe5e5e5);
           }
@@ -43,9 +46,10 @@ export function portraitModel(model:Object3D,id:string) {
 
 // Reuse the loaded, repaired inspection model. A roster tile never requests
 // a second private car or creates another WebGL context.
-export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object3D, environment:Scene['environment'], id:string=patrolId, keyId="", signal?:AbortSignal) {
+export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object3D, environment:Scene['environment'], id:string=patrolId, keyId="", signal?:AbortSignal, family=false) {
   const cached=usePatrolPortrait.getState();
-  if (signal?.aborted || (cached.fleet[id] && cached.keys[id]===keyId) || renderer.xr.isPresenting || renderer.getRenderTarget()) return;
+  const hit=family ? cached.family[id]?.revision===keyId : cached.fleet[id] && cached.keys[id]===keyId;
+  if (signal?.aborted || hit || renderer.xr.isPresenting || renderer.getRenderTarget()) return;
   const scene=new Scene(), {clone,dispose}=portraitModel(model,id);
   const light=new DirectionalLight(0xfff5eb,2.4);
   light.position.set(4,7,5);
@@ -100,5 +104,9 @@ export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object
   if(opaque<width*height*.05)return;
   ctx.putImageData(frame,0,0);
   const image=canvas.toDataURL('image/webp',.94);
+  if(family) {
+    usePatrolPortrait.setState(s=>({family:{...s.family,[id]:{revision:keyId,src:image}}}));
+    return;
+  }
   usePatrolPortrait.setState(s=>({keys:{...s.keys,[id]:keyId},fleet:{...s.fleet,[id]:image},image:id===patrolId?image:s.image}));
 }

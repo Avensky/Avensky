@@ -141,6 +141,7 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
   const material = new MeshStandardMaterial({
     map, roughness: .43, metalness: .06, alphaTest: .5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: fill,
   });
+  material.userData.playerRegistration=true;
   if(tagged)material.userData.ambulanceRegistration=true;
   const bindings=tagged?.map(mesh=>{
     const original=mesh.material;

@@ -32,7 +32,7 @@ export function GarageBuildOptions({offers,owner,slot,disabled}:{
         {offers.map(({item})=><button key={item.id} type="button" className={kitCardClass} data-add-build={item.id}
           aria-label={"Add "+buildLabel(item.id)+" to garage for free"} disabled={disabled||!!pending}
           onClick={()=>void add(item.id)}>
-          <KitFace label={buildLabel(item.id) ?? item.name} picture={<VehiclePortrait item={item}/>}
+          <KitFace label={buildLabel(item.id) ?? item.name} picture={<VehiclePortrait item={item} family/>}
             badge={pending===item.id?"Adding…":"+ Add to garage"}/>
         </button>)}
       </KitGrid>

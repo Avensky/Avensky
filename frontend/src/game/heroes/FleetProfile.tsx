@@ -1,4 +1,5 @@
 import { isElectraGlide } from "../../vehicles/electraFleet";
+import { markSheetFailure, portraitRevision, sheetMatches } from "../preview/familyPortrait";
 import {useTrialPortraitKey} from "../../vehicles/cosmetics/useTrialPaint";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { centennialId, coloradoId, lightbodyId, raptorCrewId, roadMetadata, tacticalId, usesPickupProfile, workshopPortraits } from "../../vehicles/stagingTestVehicles";
@@ -92,14 +93,25 @@ export function FleetProfile({ craft }: { craft: StagingTestVehicle }) {
 
 // Decode only mounted cards. A failed image gets a local vector fallback.
 export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
-  const [failed, setFailed] = useState<string>();
   const key=useTrialPortraitKey(craft.id);
   const portrait=usePatrolPortrait(s=>s.keys[craft.id]===key?s.fleet[craft.id]:undefined);
-  if (!portrait && (failed === craft.id || isElectraGlide(craft.id) || craft.id === "stage-silverado-ambulance")) return <FleetProfile craft={craft} />;
-  // The private atlas predates later editions. Use the neutral profile
-  // until this player's finish has been rendered by the garage.
+  return <FleetArtwork craft={craft} portrait={portrait}/>;
+}
+
+// Build choices never subscribe to a saved copy, a draft or a player's finish.
+export function FamilyPortrait({ craft }: { craft: StagingTestVehicle }) {
+  const revision=portraitRevision(craft.id);
+  const source=usePatrolPortrait(s=>s.family[craft.id]);
+  return <FleetArtwork craft={craft} portrait={source?.revision===revision ? source.src : undefined}/>;
+}
+
+function FleetArtwork({ craft, portrait }: { craft: StagingTestVehicle; portrait?: string }) {
+  const [failed,setFailed]=useState<string>();
+  const revision=portraitRevision(craft.id);
+  if (!portrait && (failed === revision || isElectraGlide(craft.id) || craft.id === "stage-silverado-ambulance")) return <FleetProfile craft={craft} />;
+  // Never revive an earlier edition's branding or model after a repair.
   const row = roadMetadata.get(craft.id);
-  if (!portrait && (row?.make === "Avensky" || usesPickupProfile(craft.id))) return <FleetProfile craft={craft}/>;
+  if (!portrait && (row?.make === "Avensky" || usesPickupProfile(craft.id) || !sheetMatches(craft.id))) return <FleetProfile craft={craft}/>;
   const truck = workshopPortraits.indexOf(craft.id);
   const slot = truck >= 0 ? truck : row?.index;
   if (!portrait && slot !== undefined) {
@@ -107,12 +119,13 @@ export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
     const atlas = truck >= 0 ? "/textures/vehicles/workshop-trucks.webp" : "/textures/vehicles/normalized-portraits.webp";
     if (slot < 0 || !stagingAssetsEnabled || !assetAvailable(atlas)) return <FleetProfile craft={craft}/>;
     return <span className="fleet-portrait" aria-hidden="true" style={{display:"block",position:"relative",overflow:"hidden",aspectRatio:"256 / 150"}}>
-      <img alt="" src={assetUrl(atlas)} decoding="async" draggable={false} onError={()=>setFailed(craft.id)}
+      <img key={revision} alt="" src={assetUrl(atlas)} decoding="async" draggable={false}
+        onError={()=>{markSheetFailure(craft.id);setFailed(revision);}}
         style={{position:"absolute",maxWidth:"none",width:columns*100+"%",height:rows*100+"%",left:-100*(slot%columns)+"%",top:-100*Math.floor(slot/columns)+"%"}}/>
     </span>;
   }
   return <span className="fleet-portrait" aria-hidden="true">
-    <img key={craft.id} alt="" src={portrait ?? `/images/fleet/${craft.id}.webp`} width="256" height="150"
-      decoding="async" draggable={false} onError={() => setFailed(craft.id)}/>
+    <img key={revision} alt="" src={portrait ?? `/images/fleet/${craft.id}.webp`} width="256" height="150"
+      decoding="async" draggable={false} onError={() => setFailed(revision)}/>
   </span>;
 }
