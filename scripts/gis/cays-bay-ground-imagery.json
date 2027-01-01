@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "file": "area9050.png",
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?f=image&bbox=486708.36512%2C3610465.38660%2C486904.36512%2C3610765.38660&bboxSR=6340&imageSR=6340&size=392%2C600&format=png&interpolation=RSP_BilinearInterpolation&adjustAspectRatio=false",
+      "sha256": "9cbf2be61809c148a1912d6a256e8ee08f10186f73055cfc9939914fc1283de4",
+      "x0": 1984.0,
+      "z0": 9050,
+      "width": 392,
+      "height": 600
+    },
+    {
+      "file": "area9350.png",
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?f=image&bbox=486823.36512%2C3610165.38660%2C487002.36512%2C3610465.38660&bboxSR=6340&imageSR=6340&size=358%2C600&format=png&interpolation=RSP_BilinearInterpolation&adjustAspectRatio=false",
+      "sha256": "d2918301f8dd1bb0f547ceba5d0e75817b31ec7351005cc87253629cce2c047a",
+      "x0": 2099.0,
+      "z0": 9350,
+      "width": 358,
+      "height": 600
+    }
+  ],
+  "footprints": [
+    {
+      "key": [
+        486900,
+        3610380
+      ],
+      "sourceFiles": [
+        "area9350.png"
+      ],
+      "observed": "Pavement-side verge, the path, and dry roadside soil."
+    },
+    {
+      "key": [
+        486880,
+        3610440
+      ],
+      "sourceFiles": [
+        "area9350.png"
+      ],
+      "observed": "Path, roadside gravel, and vegetated verge."
+    },
+    {
+      "key": [
+        486880,
+        3610450
+      ],
+      "sourceFiles": [
+        "area9350.png"
+      ],
+      "observed": "Path edge and vegetated ground."
+    },
+    {
+      "key": [
+        486870,
+        3610460
+      ],
+      "sourceFiles": [
+        "area9350.png"
+      ],
+      "observed": "Pavement-side gravel and the path."
+    },
+    {
+      "key": [
+        486860,
+        3610480
+      ],
+      "sourceFiles": [
+        "area9050.png"
+      ],
+      "observed": "Gravel verge with shrubs beside the path."
+    },
+    {
+      "key": [
+        486830,
+        3610470
+      ],
+      "sourceFiles": [
+        "area9050.png",
+        "area9350.png"
+      ],
+      "observed": "Vegetated median margin between the paved alignments."
+    },
+    {
+      "key": [
+        486890,
+        3610420
+      ],
+      "sourceFiles": [
+        "area9350.png"
+      ],
+      "observed": "Path and dirt/vegetation along the drainage slope."
+    },
+    {
+      "key": [
+        486850,
+        3610510
+      ],
+      "sourceFiles": [
+        "area9050.png"
+      ],
+      "observed": "Gravel verge, shrubs, and the side of the path."
+    }
+  ],
+  "review": "USDA 2022 California NAIP aerial imagery at native 0.6 m, resampled on a 0.5 m grid. Entire 10 m cells reviewed in EPSG:6340; key is northwest corner."
+}

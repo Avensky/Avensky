@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { buildCoronadoStreetNetwork, streetGrid } from "../../worldBuilder/roads/coronadoStreetNetwork.ts";
+import CaysBayRepairReview from "./CaysBayRepairReview.tsx";
 import CaysPassageMap from "./CaysPassageMap.tsx";
 import installedCays from "../../worldBuilder/roads/caysNativeSurfaceAudit.json" with {type:"json"};
 import "./coronadoStreets.css";
@@ -68,6 +69,7 @@ function GradeProfile({road}: {road:Road}) {
 
 export default function CoronadoStreetsCheck() {
   const [id,select] = useState(()=>new URLSearchParams(location.search).get("checkpoint")==="cays"?423354204:first.id), [street,setStreet] = useState(""), [wide,setWide] = useState(false);
+  const [repair,setRepair]=useState(()=>new URLSearchParams(location.search).get("checkpoint")==="cays-bay");
   const node=nodes.get(id)!, local=nodeRoads(node);
   const cays=id===423354204 || id===5349401;
   const photo=cays && !wide && network.caysPassage;
@@ -107,6 +109,7 @@ export default function CoronadoStreetsCheck() {
     }
     setWide(true);
   }
+  if(repair)return <CaysBayRepairReview back={()=>{pick(423354204);setRepair(false);}}/>;
   return <main className="cs-review" aria-label="Coronado street review">
     <header><div><p>World Editor / Road survey</p><h1>Coronado streets</h1></div>
       {location.protocol !== "file:" && <a href="#coronado-island">Orange Avenue review</a>}</header>
@@ -139,7 +142,7 @@ export default function CoronadoStreetsCheck() {
         {label:"7th",id:network.approaches.find(a=>a.junction==="7th" && a.road==="75" && a.direction==="NB")?.node},
         {label:"Rainbow",id:network.approaches.find(a=>a.junction==="Rainbow" && a.road==="75" && a.direction==="NB")?.node},
         {label:"Cays",id:423354204},{label:"Orange & 4th",id:first.id}
-      ].map(stop=>stop.id && <button key={stop.label} aria-pressed={id===stop.id} onClick={()=>{setStreet("");pick(stop.id!);}}>{stop.label}</button>)}</nav>
+      ].map(stop=>stop.id && <button key={stop.label} aria-pressed={id===stop.id} onClick={()=>{setStreet("");pick(stop.id!);}}>{stop.label}</button>)}<button onClick={()=>setRepair(true)}>Bay Road repair</button></nav>
       <label>Find a street<select value={street} onChange={e=>focusStreet(e.target.value)}><option value="">All streets</option>
         {streetNames.map(name=><option key={name}>{name}</option>)}</select></label>
       {options.length>0 && <label>Junction on {street}<select value={options.some(n=>n.id===id)?id:""} onChange={e=>pick(Number(e.target.value))}>
