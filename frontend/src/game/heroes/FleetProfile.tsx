@@ -1,4 +1,4 @@
-import { miataBaseId, miataModifiedId } from "../../vehicles/miataBase";
+import { miataFamilyTile } from "../preview/miataPortrait";
 import { isElectraGlide } from "../../vehicles/electraFleet";
 import {useTrialPortraitKey} from "../../vehicles/cosmetics/useTrialPaint";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
@@ -104,15 +104,16 @@ export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   const truck = workshopPortraits.indexOf(craft.id);
   // The two MX-5s share the factory shell. Use its rendered family tile
   // until this copy has its own paint, roof and spoiler capture.
-  const slot = truck >= 0 ? truck : craft.id === miataBaseId && row?.index === -1
-    ? roadMetadata.get(miataModifiedId)?.index : row?.index;
+  const reference = miataFamilyTile(craft.id);
+  const slot = truck >= 0 ? truck : reference ?? row?.index;
   if (!portrait && slot !== undefined) {
     const [columns, rows] = truck >= 0 ? [5, 1] : [6, 7];
     const atlas = truck >= 0 ? "/textures/vehicles/workshop-trucks.webp" : "/textures/vehicles/normalized-portraits.webp";
     if (slot < 0 || !stagingAssetsEnabled || !assetAvailable(atlas)) return <FleetProfile craft={craft}/>;
     return <span className="fleet-portrait" aria-hidden="true" style={{display:"block",position:"relative",overflow:"hidden",aspectRatio:"256 / 150"}}>
       <img alt="" src={assetUrl(atlas)} decoding="async" draggable={false} onError={()=>setFailed(craft.id)}
-        style={{position:"absolute",maxWidth:"none",width:columns*100+"%",height:rows*100+"%",left:-100*(slot%columns)+"%",top:-100*Math.floor(slot/columns)+"%"}}/>
+        style={{position:"absolute",maxWidth:"none",filter:reference === undefined ? undefined : "grayscale(1) brightness(1.08)",
+          width:columns*100+"%",height:rows*100+"%",left:-100*(slot%columns)+"%",top:-100*Math.floor(slot/columns)+"%"}}/>
     </span>;
   }
   return <span className="fleet-portrait" aria-hidden="true">

@@ -83,3 +83,31 @@ test("an unfamiliar shell, window or seal cancels the whole swap",()=>{
     model.root.children.forEach((m,i)=>assert.ok(m.visible && m.geometry===original[i]));
   }
 });
+
+test("the Miata family tile validates its owner and both cars retain their own measured models", async () => {
+  const {reserveFleetPortrait} = await import("../src/game/preview/fleetCheck.ts");
+  const {miataFamilyTile} = await import("../src/game/preview/miataPortrait.ts");
+  const {roadMetadata} = await import("../src/vehicles/stagingTestVehicles.ts");
+  const {miataBaseId:base,miataModifiedId:modified} = await import("../src/vehicles/miataBase.ts");
+  const {default:centers} = await import("../src/game/preview/roadCenters.json", {with:{type:"json"}});
+  const source=roadMetadata.get(modified);
+  const slot=source.index;
+  assert.equal(miataFamilyTile(base),slot);
+  assert.equal(miataFamilyTile(modified),undefined);
+  for(const order of [[base,modified],[modified,base]]) {
+    const slots=new Set();
+    for(const id of order) {
+      const row=reserveFleetPortrait(id,slots);
+      assert.equal(row.id,id);
+      assert.ok(centers[row.sha256].every(Number.isFinite));
+      assert.throws(()=>reserveFleetPortrait(id,slots),/Duplicate portrait slot/);
+    }
+  }
+  assert.notEqual(roadMetadata.get(base).sha256,source.sha256);
+  try {
+    for(const invalid of [-1,0,42,NaN]) {
+      source.index=invalid;
+      assert.throws(()=>reserveFleetPortrait(base,new Set()),/Missing portrait slot/);
+    }
+  } finally { source.index=slot; }
+});
