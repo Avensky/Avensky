@@ -5,6 +5,8 @@ import profile from "../src/worldBuilder/roads/ibEighthGround.json" with {type:"
 
 test("8th connects through Encina to Elm with continuous ground coverage",()=>{
   const list=shoreSegments(), get=id=>list.find(s=>s.id==="shore-"+id).points;
+  assert.ok(list.filter(s=>s.id.startsWith("shore-")).every(s=>!s.shore));
+  assert.equal(list.filter(s=>s.shore)[0].id,"ib-9th");
   const approach=get("eighth-elm"), line=[approach[0],...get("eighth")];
   assert.deepEqual(approach[1],line[1]);
   assert.ok(get("elmEast").includes(line[0]));

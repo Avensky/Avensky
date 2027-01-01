@@ -90,9 +90,7 @@ const connectors=[
 ] as const;
 
 export function shoreSegments():GridSegment[] {
-  const list:GridSegment[]=[{street:"8th St",from:"Elm",to:"Encina",points:[center,first(links.eighth)],
-    id:"shore-eighth-elm",group:"shore-eighth-elm",kind:"connector",installed:false,
-    lanes:{...one},source:"estimate"}];
+  const list:GridSegment[]=[];
   for(const block of blocks("Imperial Beach Blvd",routes.boulevard,"9th","Seacoast Dr")) {
     // The city project covers several cross sections. Keep the civic,
     // estuary and beachfront estimates independent, including bike space.
@@ -117,6 +115,9 @@ export function shoreSegments():GridSegment[] {
       fieldCheck:narrow?"City plan shows a center turn lane west of 3rd. Check breaks at the beach.":"Check the widening east of 3rd and the approach to 7th."});
   }
   for(const segment of list)segment.shore=true;
+  list.push({street:"8th St",from:"Elm",to:"Encina",points:[center,first(links.eighth)],
+    id:"shore-eighth-elm",group:"shore-eighth-elm",kind:"connector",installed:false,
+    lanes:{...one},source:"estimate"});
   for(const [key,street,from,to] of connectors) {
     const name="shore-"+key;
     list.push({street,from,to,id:name,points:links[key],kind:"connector",installed:false,
