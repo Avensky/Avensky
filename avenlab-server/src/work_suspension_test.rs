@@ -363,8 +363,23 @@ fn regional_work_fleet_commercial_empty_and_loaded_braking() {
     // Native replay uses the current articulated rig and actual payload mass
     // distribution rather than the old single rigid-body pallet approximation.
     // The packed white semi has no cargo contract; test it empty only.
-    for (id, kg) in CASES.into_iter().filter(|(id, _)| !matches!(*id, LIGHTBODY_85 | VALLEY_32))
-        .chain([("stage-semi-truck-white-trailer", 0.)]) {
+    // Select the reviewed commercial profiles positively. New shared CASES
+    // (e.g. Tactical Transport) own independent replays, not this calibration.
+    let loaded = [
+        "stage-city-bus",
+        "stage-garbage-truck",
+        "stage-heavy-truck-01",
+        "stage-heavy-truck-02",
+        "stage-heavy-truck-03",
+        "stage-medium-truck",
+        "stage-van",
+    ].into_iter().map(|id| {
+        let mut rows = CASES.into_iter().filter(|(case_id, _)| *case_id == id);
+        let row = rows.next().expect("reviewed commercial payload missing");
+        assert!(rows.next().is_none(), "duplicate commercial payload {id}");
+        row
+    });
+    for (id, kg) in loaded.chain([("stage-semi-truck-white-trailer", 0.)]) {
         for load in [0., kg] {
             let (mut w, h) = platform(id, false);
             let c = w.vehicles["driver"].config;
