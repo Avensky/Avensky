@@ -174,6 +174,7 @@ export function CorridorReview() {
 
   return <details className="ww-corridor">
     <summary>Silver Strand and Coronado routes</summary>
+    <a href="/?ib-loop-check#coronado-streets" target="_blank" rel="noreferrer">Inspect street grades, junctions and lane evidence</a>
     <a href="/?ib-loop-check#coronado-island" target="_blank" rel="noreferrer">Inspect Orange Avenue intersections and the Coronado Bridge approach</a>
     <div className="ww-corridor-tools">
       <p>{approach==="toBridge" || approach==="fromBridge" ?
