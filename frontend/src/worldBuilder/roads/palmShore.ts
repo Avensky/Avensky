@@ -2,6 +2,8 @@ import trace from "./palmGridTrace.json" with {type:"json"};
 import data from "./palmShoreTrace.json" with {type:"json"};
 import type { GridSegment } from "./palmGrid.ts";
 
+import profile from "./ibEighthGround.json" with {type:"json"};
+
 const {routes,links,junctions}=data;
 const first=(p:number[][])=>p[0];
 const last=(p:number[][])=>p.at(-1)!;
@@ -30,6 +32,53 @@ function blocks(street:string, line:number[][], start:string, end:string) {
   });
 }
 
+// County trace stops at Encina. Keep the short, inferred approach separate
+// so an edit there never changes the surveyed line or its saved lane choices.
+const elm=links.elmEast.filter(p=>Math.abs(p[0]-first(links.eighth)[0])<1);
+if(elm.length!==1)throw Error("Check Elm at 8th");
+const center=elm[0];
+
+// Three mapped arms. Use a single counterclockwise lane as a review
+// estimate. Keep the island and approach tangents independent of ground.
+export function elmCircle() {
+  const radius=5.6, lane=3.6;
+  const ring=Array.from({length:65},(_,i)=>{
+    const a=-2*Math.PI*(i%64)/64;
+    return [center[0]+radius*Math.cos(a),center[1]+radius*Math.sin(a)];
+  });
+  const index=links.elmEast.indexOf(center);
+  const arms=[links.elmEast[index-1],links.elmEast[index+1],first(links.eighth)].map(end=>{
+    const dx=end[0]-center[0],dz=end[1]-center[1],len=Math.hypot(dx,dz);
+    const at=(along:number,right:number)=>[center[0]+(along*dx-right*dz)/len,center[1]+(along*dz+right*dx)/len];
+    // Right-hand traffic enters on the left of the outward axis.
+    const approach=(side:number)=>[at(18,side*lane/2),at(10,side*lane/2),
+      at(radius,side*radius),at(0,side*radius)];
+    return {entry:approach(-1),exit:approach(1).reverse()};
+  });
+  return {center,ring,arms,lane,island:radius-lane/2};
+}
+
+// MTS 933 eastbound and 934 westbound. The stop names fix intersections,
+// not surveyed sign positions. Keep furniture on the sidewalk side of the
+// boarding area and away from the junction. Offsets are design estimates.
+export function curbPlans(segments:GridSegment[]) {
+  return ["8th St","Connecticut St","California St","4th St","3rd St","Seacoast Dr"].flatMap(street=>
+    (street==="California St"?[934]:[933,934]).map(route=>{
+      const side=route===933?1:-1;
+      const node=junctions.find(j=>j.arms.some(a=>a[0]==="Imperial Beach Blvd") &&
+        j.arms.some(([name,arm])=>name===street && (street!=="4th St" || arm===(side===1?"S":"N"))))!;
+      const [x,z]=node.point;
+      // Use the east block to avoid the closely spaced Delaware legs.
+      const block=segments.find(s=>s.street==="Imperial Beach Blvd" && same(last(s.points),node.point))!;
+      const lanes=block.lanes!;
+      const active=side===1?lanes.backward>0:lanes.forward>0;
+      const curb=(lanes.forward+lanes.backward+Number(lanes.center))*1.65+2.4;
+      const at=(along:number,back:number)=>[x+along,z+side*(curb+back)];
+      return {street,route,block:block.id,active,point:node.point,
+        berth:[at(13,0),at(31,0)],pole:at(22+side*8,.6),bench:at(22,3),lamp:at(35,.8)};
+    }));
+}
+
 const connectors=[
   ["second","2nd St","Palm","IB Blvd"],["third","3rd St","Palm","IB Blvd"],
   ["fourthNorth","4th St","Palm","Elm (west)"],["fourthSouth","4th St","Elm (east)","IB Blvd"],
@@ -41,7 +90,9 @@ const connectors=[
 ] as const;
 
 export function shoreSegments():GridSegment[] {
-  const list:GridSegment[]=[];
+  const list:GridSegment[]=[{street:"8th St",from:"Elm",to:"Encina",points:[center,first(links.eighth)],
+    id:"shore-eighth-elm",group:"shore-eighth-elm",kind:"connector",installed:false,
+    lanes:{...one},source:"estimate"}];
   for(const block of blocks("Imperial Beach Blvd",routes.boulevard,"9th","Seacoast Dr")) {
     // The city project covers several cross sections. Keep the civic,
     // estuary and beachfront estimates independent, including bike space.
@@ -62,8 +113,8 @@ export function shoreSegments():GridSegment[] {
     // The installed road starts short of the Seacoast intersection.
     list.push({...block,id:"old-palm-"+id(block.from),kind:"arterial",installed:block.from!=="Seacoast Dr",
       group:narrow?"old-palm-beach":"old-palm-east",source:"estimate",
-      lanes:narrow?{...one}:{forward:2,backward:2,center:false},
-      fieldCheck:narrow?"Check the beach approach, center markings and parking.":"Check the widening east of 3rd and the approach to 7th."});
+      lanes:narrow?{...one,center:true}:{forward:2,backward:2,center:false},
+      fieldCheck:narrow?"City plan shows a center turn lane west of 3rd. Check breaks at the beach.":"Check the widening east of 3rd and the approach to 7th."});
   }
   for(const segment of list)segment.shore=true;
   for(const [key,street,from,to] of connectors) {
@@ -110,5 +161,5 @@ export function shorePlan(segments:GridSegment[]) {
   if(stops.size)throw Error("Missing shore junction");
   const blocked=route.filter(s=>!s.lanes?.forward).map(s=>s.id);
   if(!segments.find(s=>s.id==="palm-ninth")?.lanes?.backward)blocked.push("palm-ninth");
-  return {blocks,stations,returnM,returnGuide:tie,lengthM:+length.toFixed(2),blocked};
+  return {eighth:{...elmCircle(),profile},busStops:curbPlans(segments),blocks,stations,returnM,returnGuide:tie,lengthM:+length.toFixed(2),blocked};
 }
