@@ -214,6 +214,7 @@ const SILVERADO_CENTENNIAL: &str = "review-silverado-centennial";
 const RAPTOR_CREW: &str = "review-f150-raptor-crew";
 pub(crate) const LIGHTBODY_85: &str = "review-lightbody-85";
 pub(crate) const VALLEY_32: &str = "review-valley-32";
+pub(crate) const S730: &str = "review-s730-2016";
 pub(crate) const TACTICAL_44: &str = "review-tactical-44";
 
 // Workshop utility vehicles use regional garage departure and the Palm route. Keep
@@ -440,6 +441,28 @@ fn fit_tactical_44(c: &mut VehicleConfig) {
     engine.bsfc_grams_per_kwh = 240.;
 }
 
+// Bobtail game tune. One driven hub per rear dual, a short road suspension
+// and a six-ratio approximation of the low-speed diesel. Trailer controls
+// stay unavailable until a separate articulated rig is ready.
+fn fit_s730(c: &mut VehicleConfig) {
+    c.engine_force = c.mass * 3.2;
+    c.brake_force = c.mass * 8.;
+    c.differential = Differential::LimitedSlip { preload_nm: 180., power_lock: 0.40 };
+    c.max_steer_angle = 0.46;
+    c.suspension_rest_length = 0.16;
+    // Let the tire follow a receding road while the upper stop stays fixed.
+    c.pickup.as_mut().expect("road tractor suspension").droop_limit = Some(0.095);
+    c.resources.shift_seconds = 0.42;
+    let engine = &mut c.resources.model;
+    engine.idle_rpm = 550.;
+    engine.redline_rpm = 2100.;
+    engine.max_rpm = 2350.;
+    engine.gear_ratios = [5.20, 3.24, 2.17, 1.54, 1.11, 0.82];
+    engine.fuel_capacity_liters = 600.;
+    engine.fuel_density_grams_per_liter = 835.;
+    engine.bsfc_grams_per_kwh = 215.;
+}
+
 fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     // Dormant until a licensed release adds the exact Utility profile.
     // Never substitute the generic truck tune for this tall chassis.
@@ -559,6 +582,7 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
         LIGHTBODY_85 => fit_lightbody(&mut config),
         VALLEY_32 => fit_valley_32(&mut config),
         TACTICAL_44 => fit_tactical_44(&mut config),
+        S730 => fit_s730(&mut config),
         _ => {}
     }
     physical_axles::fit(id, &mut config);
@@ -1163,12 +1187,14 @@ fn regional_work_fleet_workshop_trucks_only_use_the_palm_pickup_chassis() {
         assert!(staging_test_config(id).is_none(), "{id}");
         assert!(staging_fleet_config(id).is_none(), "{id}");
         let c = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
-        assert!(c.pickup.is_some() && c.all_terrain_tires && c.suspension_fit.is_none(), "{id}");
+        assert!(c.pickup.is_some() && c.suspension_fit.is_none(), "{id}");
+        assert_eq!(c.all_terrain_tires, id != S730, "{id}");
         assert!(c.center_of_mass_height < 0.5 * c.front_track_width.min(c.rear_track_width), "{id}");
         let (sag, bump) = match id {
             LIGHTBODY_85 => (0.105, 0.118),
             VALLEY_32 => (0.096, 0.100),
             TACTICAL_44 => (0.105, 0.120),
+            S730 => (0.095, 0.050),
             RAM_TRX | COLORADO_Z71 | SILVERADO_CENTENNIAL => (0.125, 0.125),
             _ => (0.125, 0.155),
         };
@@ -1185,6 +1211,7 @@ fn regional_work_fleet_workshop_trucks_only_use_the_palm_pickup_chassis() {
 #[test]
 fn regional_work_fleet_pickups_keep_their_own_hubs() {
     for (id, front, rear, front_track, rear_track, radius, shell_center) in [
+        (S730, 1.495016, -2.195506, 2.07656, 1.817598, 0.526908, 0.),
         (TACTICAL_44, 2.237, -2.04775, 2.42, 2.4148, 0.48629, 0.),
         (VALLEY_32, 1.485131, -1.374941, 1.554979, 1.554979, 0.379230, 0.0722965),
         (LIGHTBODY_85, 1.583289, -1.31446, 1.572, 1.572, 0.34845, 0.),
@@ -1211,7 +1238,7 @@ fn regional_work_fleet_lift_and_mud_tires_preserve_the_fitted_arch_limits() {
         "height": 2, "spring": -2, "compression": -1, "rebound": 1,
         "tire_setup": {"compound": "mud", "pressure": -1}
     });
-    for (id, limit) in [(TACTICAL_44, 0.120), (VALLEY_32, 0.100), (LIGHTBODY_85, 0.118), (COLORADO_Z71, 0.125), (SILVERADO_CENTENNIAL, 0.125), (RAPTOR_CREW, 0.155)] {
+    for (id, limit) in [(S730, 0.050), (TACTICAL_44, 0.120), (VALLEY_32, 0.100), (LIGHTBODY_85, 0.118), (COLORADO_Z71, 0.125), (SILVERADO_CENTENNIAL, 0.125), (RAPTOR_CREW, 0.155)] {
         let base = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
         let fitted = crate::vehicle_tuning::regional_ride(base, Some(&ride)).unwrap();
         assert_eq!(fitted.tire_setup.fitted_compound(fitted.all_terrain_tires), "mud", "{id}");

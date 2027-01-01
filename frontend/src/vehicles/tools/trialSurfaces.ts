@@ -1,5 +1,6 @@
 import { prepareTacticalWheels } from "../tactical/wheels.ts";
 import { prepareUtilityAlloys } from "./utilityAlloyFinish.ts";
+import { prepareS730Surfaces } from "../s730/surfaces.ts";
 import { prepareValleySurfaces } from "./valleyAppearance.ts";
 import { prepareLightbody } from "../lightbody/runtime.mjs";
 import { pickupOptics } from "./pickupRoadOptics.ts";
@@ -243,6 +244,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     const wheels = prepareTacticalWheels(...roots);
     return () => { wheels?.(); restore(); };
   }
+  if (id === "review-s730-2016") return prepareS730Surfaces(...roots);
   if (id === "review-valley-32") return prepareValleySurfaces(roots[0]);
   if (id === "review-lightbody-85") return prepareLightbody(roots[0], roots.slice(1), WINDOW_TONES[DEFAULT_WINDOW_TONE]);
   id = model3VisualId(id, roots[0]);

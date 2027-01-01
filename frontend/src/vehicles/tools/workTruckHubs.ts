@@ -34,6 +34,8 @@ export function workHubHeight(parked: number, localY: number, originY: number, r
   // The SUV and armored transport retain their physical suspension. Limit only the visual liner travel.
   if (id === tacticalId) return parked + Math.max(-.06, Math.min(.06, travel));
   if (id === "review-valley-32") return parked + Math.max(-.03, Math.min(.03, travel));
+  // The tractor uses the same extension strap and liner stop on both axles.
+  if (id === "review-s730-2016") return parked + Math.max(-.095, Math.min(.05, travel));
   // Match the F-450 and crew Raptor's longer measured bump travel on the server.
   if (id === platinumId || id === raptorCrewId) return parked + Math.max(-.125, Math.min(.155, travel));
   // The Lightbody has its own compression stop and a 125 mm droop strap.

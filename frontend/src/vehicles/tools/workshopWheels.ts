@@ -10,16 +10,16 @@ function piece(parent: Object3D, material: string) {
   return part;
 }
 
-// The SUV and transport each have three wheel surfaces around a neutral socket.
+// These service vehicles have separate wheel surfaces around a neutral socket.
 // Match by physical side, since the source labels +X as its left wheel.
 function serviceWheels(root: Object3D, vehicle: Extract<StagingTestVehicle, { motion: "ground" }>, steering: Group,
-    surfaces: string[]) {
+    surfaces: string[], rearRadius = vehicle.wheelRadius) {
   const corners = ["FL", "FR", "BL", "BR"].map(tag => {
     const hub = root.getObjectByName("Wheel_" + tag);
     if (hub?.parent !== root || !surfaces.every(name => piece(hub, name))) return;
     const steers = tag.startsWith("F");
     const track = steers ? vehicle.frontTrack : vehicle.rearTrack;
-    const nominal = new Vector3((tag.endsWith("L") ? 1 : -1) * track / 2, vehicle.wheelRadius,
+    const nominal = new Vector3((tag.endsWith("L") ? 1 : -1) * track / 2, steers ? vehicle.wheelRadius : rearRadius,
       steers ? vehicle.frontAxle : vehicle.rearAxle);
     if (hub.position.distanceTo(nominal) > .001) return;
     return {hub, steers};
@@ -41,6 +41,8 @@ function serviceWheels(root: Object3D, vehicle: Extract<StagingTestVehicle, { mo
 // The remaining workshop exports share an uncentered chassis and four neutral
 // sockets. Match the whole rig before detaching anything from the driving copy.
 export function workshopWheels(root: Object3D, vehicle: Extract<StagingTestVehicle, { motion: "ground" }>, steering: Group) {
+  // Both rear tires share one driven hub. Preserve the smaller rear casing.
+  if (vehicle.id === "review-s730-2016") return serviceWheels(root, vehicle, steering, ["tire","rim","black"], .521049);
   if (vehicle.id === "review-valley-32") return serviceWheels(root, vehicle, steering, ["tire", "rim", "hub"]);
   if (vehicle.id === "review-tactical-44") return serviceWheels(root, vehicle, steering, ["rubber", "alloy", "Hub hardware"]);
   const lightbody = vehicle.id === "review-lightbody-85";

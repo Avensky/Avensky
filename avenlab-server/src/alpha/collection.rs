@@ -161,6 +161,7 @@ mod tests {
             ("review-lightbody-85", 8_000),
             ("review-valley-32", 16_000),
             ("review-tactical-44", 28_000),
+            ("review-s730-2016", 28_000),
         ];
         p.cash = trucks.iter().map(|(_, price)| *price).sum();
         for (id, price) in trucks {

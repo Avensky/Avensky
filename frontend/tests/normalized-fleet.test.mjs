@@ -140,7 +140,7 @@ test('only measured workshop vehicles join the released garage fleet and stay ou
   const fitted = availableGarageFleet();
   const ids = new Set(fitted.map(row=>row.id));
   assert.equal(availableFleet().length, 0);
-  assert.equal(fitted.length,12);
+  assert.equal(fitted.length,13);
   assert.deepEqual(previews.map(row=>row.id),['review-w09-wrecker','review-w09-trx-recovery']);
   for (const row of previews) {
     assert.equal(stagingTestVehicle(row.id),undefined);
@@ -154,7 +154,7 @@ test('only measured workshop vehicles join the released garage fleet and stay ou
     assert.ok(row.mass>0 && row.frontAxle>row.rearAxle);
   }
   const entries = [...vehicleDirectory([],fitted,ids),...previews];
-  assert.equal(new Set(entries.map(row=>row.id)).size,14);
+  assert.equal(new Set(entries.map(row=>row.id)).size,15);
   const filter={mode:'Class',group:'Work pickups',query:'work truck',access:'trial',anchor:0};
   const utility=workshopResults(entries,'trucks',filter);
   const ford = "review-cars3-ford-f-150-raptor";
@@ -177,8 +177,11 @@ test('only measured workshop vehicles join the released garage fleet and stay ou
     const search=workshopResults(entries,section,{...filter,group,query:"Sentinel 44"});
     assert.deepEqual(search.results.map(item=>item.id),[transport]);
   }
+  const tractor = "review-s730-2016";
+  const freight = workshopResults(entries,"trucks",{...filter,group:"Freight",query:"S730"});
+  assert.deepEqual(freight.results.map(row=>row.id),[tractor]);
   for(const id of ids) {
-    if (id===valley || id===transport) continue;
+    if (id===valley || id===transport || id===tractor) continue;
     const group = workshopResults(entries,'trucks',filter,id).results.map(row=>row.id);
     assert.ok(group.includes(id) && group.includes(ford));
   }
@@ -196,6 +199,7 @@ test("work pickup paint follows the measured shell through restoration and leave
   for (const { id } of workshopTrucks) {
     const root = new Group();
     const material = new MeshStandardMaterial({name: id === "review-cars3-2021-ram-1500-trx" ? "TRX_Paint" :
+      id === "review-s730-2016" ? "carpaint" :
       id === "review-tactical-44" ? "Tactical Paint" :
       id === "review-valley-32" ? "Paint" :
       id === "review-lightbody-85" ? "Lightbody Paint" :
