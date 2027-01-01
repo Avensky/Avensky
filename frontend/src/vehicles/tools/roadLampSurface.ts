@@ -1,3 +1,4 @@
+import { timecarEmission, timecarTurnClearance } from "./timecarLamps.ts";
 import { valleyLensMaterial } from "../valley/optics.ts";
 import { charger70Optics } from "./charger70Lamps.ts";
 import { fitLensCoordinates } from "./fitLensCoordinates.ts";
@@ -59,7 +60,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}),
       ...(typeof gr === "number" ? { GR_LENS_HEIGHT:gr.toFixed(3) } : {}) },
     transparent:true,depthWrite:false,side:DoubleSide,forceSinglePass:true,
-    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,toneMapped:false,
+    // Slope bias on edge-on cell walls shines through the Time Machine's
+    // exhausts. The fitted panes already sit in front of their reflectors.
+    polygonOffset:true,polygonOffsetFactor:profile === lensProfiles.timecar ? 0 : -2,polygonOffsetUnits:-3,toneMapped:false,
     vertexShader:`
       uniform vec3 hinge;
       #ifdef SEMI_HITCH
@@ -154,10 +157,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         #ifdef FITTED_LENSES
           optic = vec4(lensLocal, code, night);
           #ifdef TIMECAR_OPTICS
-            if (code==11.) {
-              lightColor=vec4(.9,.95,1.,.95*reversing);
-              optic.xy=vec2(abs(p.x)-.3135,p.y-.102);
-            }
+            optic.xy=vec2(abs(p.x),p.y);
+            if ((code==6. || code==7.) && p.z< -1.97) p.z-=${timecarTurnClearance};
+            if (code==11.) lightColor=vec4(.9,.95,1.,.95*reversing);
           #endif
           #ifdef MODEL3_LAMPS
             if (code==14. || code==6. || code==7.) optic.xy=vec2(abs(p.x),p.y);
@@ -263,6 +265,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         ${charger ? charger70Optics : ""}
       #endif
       ${ae86 ? ae86Optics : ""}
+      ${profile === lensProfiles.timecar ? timecarEmission : ""}
       #ifdef GR_LENS_HEIGHT
         float segment(vec2 p, vec2 a, vec2 b) {
           vec2 axis=b-a;
@@ -315,29 +318,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           // ulps off the integer even on an otherwise uniform face.
           float role=floor(optic.z+.5);
           #ifdef TIMECAR_OPTICS
-            // Rectangular fluted glass and incandescent reflectors. Use
-            // each pane's own centre and let fine ribs fade at distance.
-            if (role==1. || role==4. || role==11.) {
-              vec2 ribs=optic.xy*vec2(790.,440.);
-              vec2 detail=1.-smoothstep(vec2(.9),vec2(3.),fwidth(ribs));
-              float facet=dot(cos(ribs)*detail,vec2(.085,.042));
-              if (role==1.) {
-                vec2 q=optic.xy/vec2(.091,.055);
-                float edge=1.-smoothstep(.79,.99,max(abs(q.x),abs(q.y)));
-                float hot=1.-smoothstep(.08,.88,length(q));
-                lit.rgb=mix(vec3(.91,.71,.43),vec3(1.,.98,.84),hot);
-                lit.a=edge*min(1.,.54+.49*hot+facet+.07*step(1.5,optic.w));
-              } else {
-                vec2 q=optic.xy;
-                if (role==11.) q.y-=.048*floor(q.y/.048+.5);
-                float bulb=1.-smoothstep(.003,.031,length(q));
-                lit.rgb*=.81+.19*bulb+facet;
-                lit.a*=.76+.24*bulb;
-              }
-              gl_FragColor=lit;
-              #include <colorspace_fragment>
-              return;
-            }
+            gl_FragColor=tcLight(optic.xy,role,lit);
+            #include <colorspace_fragment>
+            return;
           #endif
           #ifdef SKYLINE_OPTICS
             if (role==4.) {
