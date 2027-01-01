@@ -140,27 +140,29 @@ test("Timecar renders one exhaust shell with three folded baffles on either side
 
 // The garage strip lights respond to the vertical component of the reflected
 // view ray. Hold incidence fixed along each row to isolate changes in the
-// panel normals from perspective. Repeat across both halves of the orbit.
-function checkSteelReflections(skin, side) {
+// panel normals from perspective. Row numbers are centimetres above the
+// model origin. Repeat across both halves of the orbit.
+function checkSteelReflections(skin, side, columns, first, last, tolerance) {
   skin.updateWorldMatrix(true, false);
   let previous;
-  for (let row = 0; row <= 20; row++) {
-    const y = -.18 + .01 * row;
-    const normals = Array.from({ length: 18 }, (_, i) => {
-      const origin = new Vector3(2 * side, y, -.18 + .04 * i);
+  for (let row = first; row <= last; row++) {
+    const y = row * .01;
+    const normals = columns.map((z, i) => {
+      const origin = new Vector3(2 * side, y, z);
       const [hit] = new Raycaster(origin, new Vector3(-side, 0, 0)).intersectObject(skin);
-      assert.ok(hit?.normal, "missing gullwing skin");
+      assert.ok(hit?.normal, `missing steel at ${side}, ${y}, ${z}`);
       const normal = hit.normal.transformDirection(skin.matrixWorld);
-      if (previous) assert.ok(normal.angleTo(previous[i]) < .06, "abrupt change across beltline");
+      if (previous) assert.ok(normal.angleTo(previous[i]) < .06, `abrupt change at ${side}, ${y}, ${z}`);
       return normal;
     });
     for (const yaw of [-1, -.55, 0, .55, 1]) {
       const ray = new Vector3(-side * Math.cos(yaw), -.21, Math.sin(yaw)).normalize();
       const band = normals.map(n => ray.clone().reflect(n).y);
-      assert.ok(Math.max(...band) - Math.min(...band) < .04, "wavy highlight on door " + side);
+      assert.ok(Math.max(...band) - Math.min(...band) < tolerance,
+        `wavy highlight at side ${side}, y ${y}, yaw ${yaw}, z ${columns.join(", ")}`);
     }
-    if (row === 0) assert.ok(normals.every(n => n.y < -.05), "lower skin slopes in");
-    if (row === 20) assert.ok(normals.every(n => n.y > .1), "upper skin slopes in");
+    if (row === first && first < 0) assert.ok(normals.every(n => n.y < -.05), "lower skin slopes in");
+    if (row === last) assert.ok(normals.every(n => n.y > .1), "upper skin slopes in");
     previous = normals;
   }
 }
@@ -213,7 +215,7 @@ test("Timecar keeps its intake, conduits and console visible through steering an
     const side = i === 0 ? 1 : -1;
     assert.ok(pivot.position.y > .47 && Math.abs(pivot.position.x - side * .145) < .003);
     const skin = visible(pivot).find(m => m.material.name === slot(18).material.name);
-    checkSteelReflections(skin, side);
+    checkSteelReflections(skin, side, Array.from({ length: 18 }, (_, i) => -.18 + .04 * i), -18, 2, .04);
     const window = visible(pivot).find(m => m.material.name.includes("1985Window_"));
     assert.ok(window.geometry.index.count > 0);
     // Track the actual roof seam, not just the origin of the rotating group.
@@ -252,7 +254,7 @@ test("Timecar keeps its intake, conduits and console visible through steering an
   for (const [mesh, geometry] of originals) assert.ok(mesh.geometry === geometry, mesh.name);
 });
 
-test("Timecar smooths both steel door creases and rounds only the upper front fender shoulders", async t => {
+test("Timecar carries both gullwing reflections across the fenders and quarter panels", async t => {
   const scene = await loadTimecar(t);
   if (!scene) return;
   const donor = scene.getObjectByName("Mesh046_18");
@@ -283,8 +285,11 @@ test("Timecar smooths both steel door creases and rounds only the upper front fe
     const opening = Math.abs(a.x) > .75 && a.z > .91 && a.z < 1.65 && radius <= .336;
     // Outside the exterior sheet preserve the normal from the actual folds,
     // even where a neighbouring vertex moved. This includes latch hardware.
-    if (a.z <= -.75 || a.z >= 1.66 || a.y >= .13 || opening || i >= 1702) {
-      const readNormal = g => new Vector3().fromBufferAttribute(g.attributes.normal, i);
+    const readNormal = g => new Vector3().fromBufferAttribute(g.attributes.normal, i);
+    const rearOpening = Math.hypot(a.y + .336, a.z + 1.161) <= .392;
+    const endReturn = (a.z <= -.75 || a.z >= 1.66) &&
+      (Math.abs(a.x) < .737 || Math.abs(readNormal(averaged).z) >= .6 || a.y <= -.31);
+    if (a.y >= .13 || opening || rearOpening || endReturn || i >= 1702) {
       assert.ok(readNormal(fitted).distanceTo(readNormal(averaged)) < 1e-5, "protected normal " + i);
     }
     // No changes to the rear arches/quarters, sill, roof, hood, or opening.
@@ -334,6 +339,20 @@ test("Timecar smooths both steel door creases and rounds only the upper front fe
     return Math.max(...xs.slice(2).map((x, i) => Math.abs(x - 2 * xs[i + 1] + xs[i])));
   };
   for (const side of [-1, 1]) {
+    // Reference each fixed section to the door at the same height. Test
+    // both sides of each opening, including the folds near the bumpers.
+    for (const columns of [
+      [-.2, -.62, -.66, -.70, -.74, -.78],
+      [-.2, -1.66, -1.70, -1.74, -1.78, -1.82],
+      [.44, .76, .80, .84, .88, .92],
+      [.44, 1.64, 1.68, 1.72, 1.76],
+    ]) {
+      checkSteelReflections(body, side, columns, -16, 0, .07);
+    }
+    // Allow a wider, continuous band where the front shoulder rolls
+    // over the wheel. The opening itself keeps the original lip normals.
+    const shoulder = Array.from({ length: 21 }, (_, i) => .79 + .04 * i);
+    checkSteelReflections(body, side, shoulder, 0, 3, .11);
     for (const z of [-.25, 0, .25, .5]) {
       assert.ok(crossSection(body, side, z) < .65 * crossSection(donorProbe, side, z),
         "door remains sharply creased at " + side + ", " + z);
