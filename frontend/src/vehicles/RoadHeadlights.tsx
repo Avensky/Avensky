@@ -15,6 +15,7 @@ import { stagingModelScale } from './stagingModelScale';
 import { fittedBeamHeight, fittedBeamMounts, subscribeLampFit } from './tools/completeRoadLamps';
 import { reviewBeamMounts } from './tools/reviewLamps';
 import { stagingTestVehicle, tacticalId } from './stagingTestVehicles';
+import { popupBeamPower } from "./tools/popupWink";
 import { ae86BeamPower, setAe86BeamOrigin } from './tools/ae86Beam';
 import { lensProfiles, placeModel } from './tools/roadLamps';
 import { useRenderSettingsStore } from '../store/presentation/renderSettingsStore';
@@ -68,9 +69,11 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
     const high = Boolean((pose.cluster_mask ?? 0) & 8);
     const on = high || Boolean((pose.vehicle_mask ?? 0) & VehicleFlags.HEADLIGHTS);
     rig.lens?.apply(true, high);
-    const lift = car.ae86Lights?.lift(clock.elapsedTime,dt,on,high) ?? 0;
-    const power = model === "ae86" ? ae86BeamPower(lift) : 1;
+    car.ae86Lights?.lift(clock.elapsedTime,dt,on,high,pose.player_mask);
     for (const [i,lamp] of rig.lights.entries()) {
+      const lids = car.ae86Lights?.lids;
+      const lift = (mounts[i][0] > 0 ? lids?.left : lids?.right) ?? 0;
+      const power = model === "ae86" ? ae86BeamPower(lift) : popupBeamPower(car.id, model, mounts[i][0]);
       if (model === "ae86") {
         setAe86BeamOrigin(lamp.position, mounts[i], lift).multiplyScalar(modelScale);
       } else if (isEmsVan(model)) {

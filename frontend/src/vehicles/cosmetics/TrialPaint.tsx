@@ -1,5 +1,6 @@
 import { isEmsVan } from "../emergency/emergencyLenses";
 import { useSocialStore } from "../../store/social/socialStore";
+import { hasFleetPopups } from "../tools/popupWink";
 import { GarageLampSwitches } from "../../game/preview/GarageVehicleDiagnostics";
 import { EMPTY_GARAGE_TEST, useGarageDiagnostics } from "../../game/preview/garageDiagnosticsStore";
 import { VEHICLE_PAINT_PRESETS } from "../../game/heroes/vehiclePaintPresets";
@@ -63,7 +64,7 @@ function TrialLights({id, color}:{id:string; color:string}) {
       <KitThumb><TrialPart part="lamps" color={color}/></KitThumb>Lights
     </summary>
     <div className="garage-diagnostics" data-controller-row data-controller-columns="auto">
-      <GarageLampSwitches test={test ?? EMPTY_GARAGE_TEST} change={patch => update(id, patch)} reverse />
+      <GarageLampSwitches vehicle={id} test={test ?? EMPTY_GARAGE_TEST} change={patch => update(id, patch)} reverse />
       {isEmsVan(id) && <div className="garage-test-row">
         <button type="button" className="menu-control" aria-pressed={test?.beacons !== false}
           onClick={() => update(id, {beacons: test?.beacons === false})}>Roof lights</button>
@@ -138,7 +139,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
       <button type="button" className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
     </div>
   </details>
-  {(isEmsVan(id) || id === transportId || id === valleyId || id === lightbodyId || id === WRX_STI || id === "review-wrx-sti-spec-c" ||
+  {(hasFleetPopups(id) || isEmsVan(id) || id === transportId || id === valleyId || id === lightbodyId || id === WRX_STI || id === "review-wrx-sti-spec-c" ||
     id === "review-camry-xv70-hybrid" || id === "review-model-3-standard-source" || id === "review-model-3-realistic-graphics") &&
     <TrialLights key={JSON.stringify([id, owner, key])} id={id} color={tint}/>}
   {editor && <StreetActions editor={editor}/>}

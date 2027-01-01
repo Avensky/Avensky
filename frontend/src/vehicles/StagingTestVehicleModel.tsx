@@ -16,6 +16,7 @@ import { bajaHubHeight, fitBajaCoilovers, updateBajaSuspension } from "./tools/b
 import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
 import { stagingModelScale, sourceHubHeight } from "./stagingModelScale";
 import { fitWheelWells } from "./tools/wheelWell";
+import { fitFleetPopups } from "./tools/fleetPopups";
 import { prepareReviewLampDraw } from "./tools/reviewLampDraw";
 import { normalizedWheels } from "./tools/normalizedWheels";
 import { bindElectraGlide, isElectraGlide } from "./tools/electraGlide";
@@ -197,6 +198,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useLayoutEffect(() => {
     if (archiveSupra) return fitWheelWells(root, "supra-1998");
   }, [archiveSupra, root]);
+  const popups = useRef<ReturnType<typeof fitFleetPopups>>(undefined);
   const suspension = useRef<ReturnType<typeof bindLightbodySuspension>>(undefined);
   useLayoutEffect(() => {
     if (vehicle.motion !== "ground") return;
@@ -206,13 +208,16 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       : vehicle.id === "review-shvan-92" ? bindShvanSuspension(root, rolling)
       : vehicle.id === "review-s730-2016" ? bindS730Suspension(root, rolling) : undefined;
     const restoreSurfaces = prepareTrialSurfaces(vehicle.id, root, steering);
+    popups.current = fitFleetPopups(vehicle.id, root, entityId);
     suspension.current = rig;
     return () => {
       suspension.current = undefined;
+      popups.current?.dispose();
+      popups.current = undefined;
       restoreSurfaces();
       rig?.dispose();
     };
-  }, [root, steering, rolling, vehicle.id, vehicle.motion]);
+  }, [root, steering, rolling, vehicle.id, vehicle.motion, entityId]);
   const work = useMemo(() => worldWorkEquipment(root, vehicle.id, entityId), [root, vehicle.id, entityId]);
   useLayoutEffect(() => work?.reset, [work]);
   const lamps = useMemo(() => {
@@ -277,6 +282,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     roadLamps.current?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime);
     // Follow the shell even on the first pose, before wheel samples arrive.
     if (lamps && pickupPosition) lamps.mesh.position.copy(pickupPosition);
+    popups.current?.step(delta, pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, pose.player_mask, lamps?.popupPower);
     lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime,
       isReverseGear(entityId, pose), Math.abs(pose.speed));
     kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));

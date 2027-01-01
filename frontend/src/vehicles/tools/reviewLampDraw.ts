@@ -1,6 +1,7 @@
 import { driveLights } from "../lightbody/runtime.mjs";
 import { bindSupra98Lights } from "./supra98Surfaces.ts";
-import { InstancedMesh, type Matrix4, type Object3D } from "three";
+import { hasFleetPopups } from "./popupWink.ts";
+import { InstancedMesh, Vector2, type Matrix4, type Object3D } from "three";
 import { VehicleFlags } from "../../store/input/protocol/inputMasks.ts";
 import { prepareRoadLampSurface } from "./roadLampSurface.ts";
 import { SERVICE_BRAKE_LAMP } from "./roadLensData.ts";
@@ -17,6 +18,11 @@ export function prepareReviewLampDraw(id: string, root: Object3D, semiHitch?: Ma
     draw.dispose();
     return;
   }
+  const popupPower = hasFleetPopups(id) ? new Vector2(1, 1) : undefined;
+  if (popupPower) {
+    draw.material.defines.POPUP_LAMPS = 1;
+    draw.material.uniforms.popupPower = { value: popupPower };
+  }
   const a80 = id === "stage-supra-1998" ? bindSupra98Lights(root, draw.geometry) : undefined;
   const backup = a80?.reversePower ?? draw.material.uniforms.reversePower;
   const mesh = new InstancedMesh(draw.geometry, draw.material, 1);
@@ -28,7 +34,7 @@ export function prepareReviewLampDraw(id: string, root: Object3D, semiHitch?: Ma
   mesh.renderOrder = 2;
   mesh.visible = false;
   return {
-    mesh,
+    mesh, popupPower,
     update(mask: number, cluster: number, elapsed = 0, reversing = false, speed = 0) {
       const night = cluster & 8 ? 2 : mask & VehicleFlags.HEADLIGHTS ? 1 : 0;
       const brake = Number(measured.brakes > 0 && Boolean(cluster & SERVICE_BRAKE_LAMP));

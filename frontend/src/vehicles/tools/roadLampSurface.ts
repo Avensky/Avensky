@@ -84,6 +84,12 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       attribute float lensRole;
       attribute vec4 lampState;
       attribute float lift;
+      #ifdef AE86_OPTICS
+        attribute float rightLift;
+      #endif
+      #ifdef POPUP_LAMPS
+        uniform vec2 popupPower;
+      #endif
       #if defined(AE86_OPTICS) || defined(PROJECTOR_OPTICS) || defined(SUPRA_PLATE)
         attribute float lostCovers;
       #endif
@@ -112,11 +118,23 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           masked=(lensRole==4. || lensRole==8. || lensRole==9.) ? 1. : 0.;
         #endif
         vec3 p=position;
+        float lidAngle=lift;
+        #ifdef AE86_OPTICS
+          if(p.x<0.) lidAngle=rightLift;
+        #endif
         float night=lampState.x, brake=lampState.y, l=lampState.z, r=lampState.w;
         // A separate inner high beam uses the same projector optics.
         float code=lensRole==12. ? (night>1.5 ? 1. : 0.) : lensRole;
         #ifdef MEASURED_COVER
           turnFlash = (p.x > 0. ? l : r) > 1.5 ? turnEdge : 0.;
+        #endif
+        #ifdef POPUP_LAMPS
+          // Measured faces are baked at full extension. Never leave an
+          // illuminated disc suspended over a retracting pod.
+          if(code==1. && (p.x>0. ? popupPower.x : popupPower.y)<1.) {
+            gl_Position=vec4(2.,2.,2.,1.);
+            return;
+          }
         #endif
         // The low signal pair in the AE86 front cover lives ahead of
         // the fixed side lamps. Keep upper stops, tail and trunk lights.
@@ -228,7 +246,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           // Keep both signals independent when the brakes or tails are on.
           intensity = vec3(tail.a, (p.x > -.029 ? l : r) > 1.5 ? .95 : 0., reversing);
           if (code == 2. && night > .5) {
-            float clearance = smoothstep(${ae86BeamClear}, ${ae86BeamOpen}, -lift);
+            float clearance = smoothstep(${ae86BeamClear}, ${ae86BeamOpen}, -lidAngle);
             lightColor = night > 1.5 ? vec4(1.,.98,.90,.99) : vec4(warm,.83);
             lightColor.a *= clearance;
           }
@@ -237,9 +255,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           chargerPane=vec4(p,code);
           lightColor=vec4(night,brake,p.x>0. ? l : r,reversing);
         #endif
-        if(hinged && lift!=0.) {
+        if(hinged && lidAngle!=0.) {
           vec3 d=p-hinge;
-          p=hinge+vec3(d.x,cos(lift)*d.y-sin(lift)*d.z,sin(lift)*d.y+cos(lift)*d.z);
+          p=hinge+vec3(d.x,cos(lidAngle)*d.y-sin(lidAngle)*d.z,sin(lidAngle)*d.y+cos(lidAngle)*d.z);
         }
         #ifdef SEMI_HITCH
           if (position.z < 0.) {
@@ -540,6 +558,8 @@ export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry
   const geometry = profile instanceof BufferGeometry ? profile : lensGeometry(profile);
   const state = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
   const lift = new InstancedBufferAttribute(new Float32Array(capacity), 1);
+  const rightLift = profile === lensProfiles.ae86 ? new InstancedBufferAttribute(new Float32Array(capacity), 1) : undefined;
+  if (rightLift) geometry.setAttribute("rightLift", rightLift);
   const covers = profile === lensProfiles.ae86 || profile === lensProfiles.brz || profile === lensProfiles.camaro || profile === lensProfiles.supra
     ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
   // The Charger bezels stay visible even with all circuits off. Reverse
@@ -564,18 +584,21 @@ export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry
     material.uniforms.hinge.value.copy(trunkPivot);
   }
   function write(slot: number, night: number, stop: number, left: number, right: number,
-      angle: number, lost: number, reversing: boolean) {
+      angle: number, lost: number, reversing: boolean, rightAngle = angle) {
     const gear = Number(reversing);
     if (state.getX(slot) === night && state.getY(slot) === stop && state.getZ(slot) === left &&
         state.getW(slot) === right && lift.getX(slot) === Math.fround(angle) &&
+        (!rightLift || rightLift.getX(slot) === Math.fround(rightAngle)) &&
         (!covers || covers.getX(slot) === lost) && (!reverse || reverse.getX(slot) === gear)) return false;
     state.setXYZW(slot, night, stop, left, right);
     lift.setX(slot, angle);
+    rightLift?.setX(slot, rightAngle);
     covers?.setX(slot, lost);
     reverse?.setX(slot, gear);
     return true;
   }
   return { geometry, state, lift, covers, reverse, housings, material, write, upload() {
+    if (rightLift) rightLift.needsUpdate = true;
     if (reverse) reverse.needsUpdate = true;
     if (covers) covers.needsUpdate = true;
     state.needsUpdate = lift.needsUpdate = true;
