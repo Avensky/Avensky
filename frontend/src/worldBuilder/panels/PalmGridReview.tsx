@@ -47,8 +47,8 @@ function GridPlan({grid,current,choose}:{grid:Grid; current:Segment; choose:(id:
           <title>MTS {b.route} · {b.street}</title>
         </rect>)}
       {[current.points[0],current.points.at(-1)!].map(([x,z],i)=>
-        <circle key={i} cx={X(x)} cy={Z(z)} r="3.5" fill="#fff" stroke="#091623"/>)}
-      <circle cx={X(center[0])} cy={Z(center[1])} r="3.6" fill="#152b32" stroke="#f9dd88" strokeWidth="2"
+        <circle key={i} data-endpoint={i} cx={X(x)} cy={Z(z)} r="3.5" fill="#fff" stroke="#091623"/>)}
+      <circle data-traffic-circle="Elm" cx={X(center[0])} cy={Z(center[1])} r="3.6" fill="#152b32" stroke="#f9dd88" strokeWidth="2"
         onClick={()=>choose("shore-eighth-elm")}><title>Elm at 8th · Traffic circle</title></circle>
       <g fill="#edf4fb" stroke="#091623" strokeWidth="3" paintOrder="stroke" fontSize="12" fontWeight="600" pointerEvents="none">
         <text x="22" y="20">Strand</text><text x="107" y="54">9th</text>
