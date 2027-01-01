@@ -216,7 +216,11 @@ pub struct VehicleConfigWithHud {
 }
 impl VehicleConfigPayload {
     pub fn new(player_id: &str, config: VehicleConfig) -> Self {
-        Self { player_id: player_id.to_string(), config: VehicleConfigWithHud { physics: config, hud: config.resources.hud() } }
+        let mut hud = config.resources.hud();
+        if crate::road_damage::suspension::supported(&config) {
+            hud.cluster_fields |= crate::road_damage::suspension::FRONT | crate::road_damage::suspension::REAR;
+        }
+        Self { player_id: player_id.to_string(), config: VehicleConfigWithHud { physics: config, hud } }
     }
 }
 
@@ -794,7 +798,11 @@ impl SharedGameState {
                 parking_brake: vehicle.cockpit.parking_fraction,
                 cabin_mask: vehicle.cockpit.cabin_snapshot(vehicle.powertrain.running,vehicle.powertrain.engine_requested),
                 cruise_target_kph: vehicle.cockpit.cruise_target_kph(),
-                cluster_mask: vehicle.cockpit.cluster_mask(vehicle.handbrake.max(vehicle.cockpit.drift.pressure)) | if vehicle.brake.max(vehicle.cockpit.drift.pitch) > 0.05 { 1 << 12 } else { 0 },
+                cluster_mask: vehicle.cockpit.cluster_mask(vehicle.handbrake.max(vehicle.cockpit.drift.pressure))
+                    | if vehicle.brake.max(vehicle.cockpit.drift.pitch) > 0.05 { 1 << 12 } else { 0 }
+                    | physics.vehicle_health.get(&ent.id).map_or(0, |h| {
+                        h.road_wear.suspension_flags(physics.wheels.get(&ent.body_handle).map_or(0, Vec::len))
+                    }),
                 collider: VehicleColliderShape {
                     nominal_wheel_center_y: vehicle.config.nominal_wheel_center_y(),
                     chassis_half_extents: vehicle.config.chassis_half_extents,
@@ -1414,6 +1422,9 @@ mod tests {
         assert!(config["config"].get("resources").is_none(), "server tuning is not a repeated HUD payload");
         let tank = serde_json::to_value(VehicleConfigPayload::new("driver", TANK)).unwrap();
         assert_eq!(tank["config"]["hud"]["telemetry_mask"], 127);
+        let suspension = u64::from(crate::road_damage::suspension::FRONT | crate::road_damage::suspension::REAR);
+        assert_eq!(config["config"]["hud"]["cluster_fields"].as_u64().unwrap() & suspension, suspension);
+        assert_eq!(tank["config"]["hud"]["cluster_fields"].as_u64().unwrap() & suspension, 0);
     }
 
     #[test]

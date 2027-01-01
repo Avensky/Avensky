@@ -237,7 +237,9 @@ impl PhysicsWorld {
                 vehicle.hydraulics.recenter();
                 continue;
             }
-            let disabled = self.vehicle_health.get(player_id).is_some_and(|h|h.defeated);
+            let health = self.vehicle_health.get(player_id);
+            let disabled = health.is_some_and(|h|h.defeated);
+            let wear = health.map(|h| &h.road_wear);
             vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
             let road_vehicle = vehicle.config.wheeled_ground();
             if road_vehicle {
@@ -375,7 +377,8 @@ impl PhysicsWorld {
             // The legacy torque rack is not called. Ackermann below is geometry,
             // not another smoothing pass; positive input turns toward local -X.
             vehicle.steer_angle = approach_steer_angle(vehicle.steer_angle, target, dt);
-            let (fl, fr) = solve_steering(&cfg, body_ro.rotation(), vehicle.steer_angle);
+            let (mut fl, mut fr) = solve_steering(&cfg, body_ro.rotation(), vehicle.steer_angle);
+            if let Some(wear) = wear { wear.align_front(&mut fl, &mut fr); }
             vehicle.steering.fl = fl;
             vehicle.steering.fr = fr;
 
@@ -475,6 +478,7 @@ impl PhysicsWorld {
                     1.0
                 };
                 let scale = vehicle.config.damper_scale[usize::from(rebound)] * factory_rebound
+                    * wear.map_or(1., |w| w.suspension[index].damping(rebound))
                     * load.map_or(load_damping[usize::from(!id.is_front())],
                         |cargo| cargo.damping(&vehicle.config, index));
                 let terrain = &mut vehicle.landing[index].terrain;
@@ -1073,7 +1077,10 @@ impl PhysicsWorld {
             let Some(player_id) = self.body_to_player.get(&handle) else { continue };
             let Some(vehicle) = self.vehicles.get(player_id) else { continue };
             let pos = body.position();
-            let (fl, fr) = solve_steering(&steering_config(vehicle), &pos.rotation, vehicle.steer_angle);
+            let (mut fl, mut fr) = solve_steering(&steering_config(vehicle), &pos.rotation, vehicle.steer_angle);
+            if let Some(health) = self.vehicle_health.get(player_id) {
+                health.road_wear.align_front(&mut fl, &mut fr);
+            }
             if chassis_debug {
                 self.debug_overlay.chassis.push(DebugChassis {
                     // Debug box center must match the translated collider, not
