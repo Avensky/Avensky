@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import copy
+import ctypes
 import fcntl
 import hashlib
 import json
@@ -77,15 +78,163 @@ def environment(values):
     return dict(kv.split("=", 1) for kv in values if "=" in kv)
 
 
+def edit_json_document(raw):
+    def unique(pairs):
+        mapping = dict(pairs)
+        require(len(mapping) == len(pairs), "Duplicate key in JSON Compose configuration")
+        return mapping
+
+    try:
+        document = json.loads(raw, object_pairs_hook=unique)
+    except json.JSONDecodeError:
+        return edit_flow_document(raw)
+    services = document.get("services") if isinstance(document, dict) else None
+    game = services.get("game") if isinstance(services, dict) else None
+    require(isinstance(game, dict), "Missing game service in JSON Compose configuration")
+    env = game.get("environment")
+    if env is None or isinstance(env, dict):
+        env = dict(env or {})
+        env.pop(LEGACY, None)
+        env.update(WANTED)
+    else:
+        require(isinstance(env, list) and all(isinstance(item, str) for item in env),
+                "Expected an environment mapping or string list in JSON Compose configuration")
+        env = [item for item in env if item.partition("=")[0] not in KEYS]
+        env.extend(k + "=" + v for k, v in WANTED.items())
+    if game.get("environment") == env:
+        return raw
+    # Locate the raw value with the JSON decoder. Keep every byte outside it, including
+    # neighboring secrets, interpolation spellings and the operator's formatting.
+    decoder = json.JSONDecoder()
+    whitespace = re.compile(r"\s*")
+    def member(start, name):
+        at = whitespace.match(raw, start+1).end()
+        while raw[at] != "}":
+            key, after_key = decoder.raw_decode(raw, at)
+            colon = whitespace.match(raw, after_key).end()
+            value = whitespace.match(raw, colon+1).end()
+            _, after_value = decoder.raw_decode(raw, value)
+            if key == name:
+                return value, after_value
+            at = whitespace.match(raw, after_value).end()
+            if raw[at] == ",":
+                at = whitespace.match(raw, at+1).end()
+        return None
+
+    services_start, _ = member(whitespace.match(raw).end(), "services")
+    game_start, _ = member(services_start, "game")
+    existing = member(game_start, "environment")
+    text = json.dumps(env, ensure_ascii=False)
+    if existing is None:
+        pos = game_start+1
+        return raw[:pos] + '"environment": ' + text + (", " if game else "") + raw[pos:]
+    first, last = existing
+    return raw[:first] + text + raw[last:]
+
+
 def edited(original):
-    """Change only literal game.environment entries; Docker also verifies fully resolved parity."""
-    raw = original.decode("utf-8")
+    """Edit the operator's raw document, preserving interpolation inputs and file encoding."""
+    encoding = "utf-8-sig" if original.startswith(b"\xef\xbb\xbf") else "utf-8"
+    raw = original.decode(encoding)
+    crlf = "\r\n" in raw
+    require(not crlf or "\n" not in raw.replace("\r\n", ""), "Mixed Compose line endings")
+    raw = raw.replace("\r\n", "\n")
+    if raw.lstrip().startswith("{"):
+        result = edit_json_document(raw)
+    else:
+        try:
+            result = edit_yaml_document(raw)
+        except SwitchError as exc:
+            result = edit_flow_document(raw, exc)
+    return (result.replace("\n", "\r\n") if crlf else result).encode(encoding)
+
+
+def edit_flow_document(raw, previous=None):
+    """Use YAML syntax marks to change only selector text in inline mappings/lists."""
+    try:
+        import yaml
+    except ImportError:
+        raise SwitchError("Compose layout needs the host Python YAML parser for syntax-aware editing") from None
+    try:
+        root = yaml.compose(raw, Loader=yaml.BaseLoader)
+    except yaml.YAMLError:
+        raise SwitchError("Could not parse the operator Compose YAML document") from None
+
+    # A shared anchor or alias must not accidentally change another service.
+    seen, shared, pending = set(), set(), [root]
+    while pending:
+        node = pending.pop()
+        if node in seen:
+            shared.add(node)
+            continue
+        seen.add(node)
+        if isinstance(node, yaml.MappingNode):
+            for key, value in node.value:
+                pending.extend((key, value))
+        elif isinstance(node, yaml.SequenceNode):
+            pending.extend(node.value)
+
+    def field(mapping, name):
+        require(isinstance(mapping, yaml.MappingNode) and mapping not in shared,
+                "Expected an unshared Compose mapping containing " + name)
+        matches = [v for k, v in mapping.value if isinstance(k, yaml.ScalarNode) and k.value == name]
+        require(len(matches) <= 1, "Duplicate Compose field " + name)
+        return matches[0] if matches else None
+
+    game = field(field(root, "services"), "game")
+    env = field(game, "environment")
+    if env is None:
+        require(game.flow_style and raw[game.start_mark.index:game.start_mark.index+1] == "{",
+                "Compose game has no literal environment and is not an inline mapping")
+        pos = game.start_mark.index + 1
+        return raw[:pos] + '"environment": ' + json.dumps(WANTED) + ", " + raw[pos:]
+    sequence = isinstance(env, yaml.SequenceNode)
+    if not (isinstance(env, yaml.MappingNode) or sequence) or not env.flow_style:
+        if previous is not None:
+            raise SwitchError(str(previous) + " (YAML block or scalar environment)") from None
+        raise SwitchError("Unsupported Compose environment structure")
+    opener, tag = ("[", "seq") if sequence else ("{", "map")
+    start, end = env.start_mark.index, env.end_mark.index
+    require(env not in shared and raw[start:start+1] == opener and env.tag == "tag:yaml.org,2002:" + tag,
+            "Shared, anchored or tagged inline Compose environment requires review")
+    edits = []
+    selected = {}
+    trivia = re.compile(r"\s+|\#[^\n]*")
+    for item in env.value:
+        key, value = (item, item) if sequence else item
+        require(isinstance(key, yaml.ScalarNode), "Non-scalar Compose environment key")
+        name, _, inline = key.value.partition("=") if sequence else (key.value, "", "")
+        if name not in KEYS:
+            continue
+        require(name not in selected and isinstance(value, yaml.ScalarNode), "Duplicate or complex room selector")
+        selected[name] = inline if sequence else value.value
+        first, last = key.start_mark.index, value.end_mark.index
+        require(key not in shared and value not in shared and start < first <= last < end,
+                "Aliased room selector requires review")
+        edits.append((first, last, ""))
+        after = last
+        while match := trivia.match(raw, after, end):
+            after = match.end()
+        if raw[after:after+1] == ",":
+            edits.append((after, after+1, ""))
+    if selected == WANTED:
+        return raw
+    new = ([json.dumps(k+"="+v) for k, v in WANTED.items()] if sequence else
+           [json.dumps(k) + ": " + json.dumps(v) for k, v in WANTED.items()])
+    edits.append((start+1, start+1, ", ".join(new) + ", "))
+    for first, last, replacement in sorted(edits, reverse=True):
+        raw = raw[:first] + replacement + raw[last:]
+    return raw
+
+
+def edit_yaml_document(raw):
     require("\r" not in raw and "\t" not in raw and "\0" not in raw, "Unsupported Compose indentation")
     lines = raw.splitlines(keepends=True)
     def indent(i):
         return len(lines[i]) - len(lines[i].lstrip(" "))
     def meaningful(i):
-        return bool(lines[i].strip()) and not lines[i].lstrip().startswith("#")
+        body = lines[i].strip()
+        return bool(body) and not body.startswith("#") and body not in ("---", "...")
     def children(start, end, parent_indent):
         indices = [i for i in range(start, end) if meaningful(i)]
         level = min((indent(i) for i in indices), default=parent_indent + 2)
@@ -93,7 +242,8 @@ def edited(original):
     def block(index, end):
         return next((i for i in range(index+1, end) if meaningful(i) and indent(i) <= indent(index)), end)
     def named(indices, name):
-        candidates = [i for i in indices if re.fullmatch(name + r": *(?:#.*)?", lines[i].strip())]
+        key = rf"""(?:{name}|'{name}'|"{name}")"""
+        candidates = [i for i in indices if re.fullmatch(key + r"\s*: *(?:#.*)?", lines[i].strip())]
         require(len(candidates) == 1, "Use a single literal Compose " + name + " block")
         return candidates[0]
     top, _ = children(0, len(lines), -1)
@@ -107,7 +257,7 @@ def edited(original):
         require(fields, "Empty Compose game definition")
         add = " " * indent(fields[0]) + "environment:\n"
         prefix = "".join(lines[:game+1]).rstrip("\n") + "\n"
-        return edited((prefix + add + "".join(lines[game+1:])).encode())
+        return edit_yaml_document(prefix + add + "".join(lines[game+1:]))
     env = named(fields, "environment")
     end = block(env, end)
     entries, level = children(env+1, end, indent(env))
@@ -117,10 +267,10 @@ def edited(original):
     for i in entries:
         value = lines[i].strip()
         pattern = (r"- ([A-Za-z_][A-Za-z_0-9]*)(?:=.*|\s*(?:#.*)?)" if sequence
-                   else r"([A-Za-z_][A-Za-z_0-9]*):(?:\s.*)?")
+                   else r"""(?:([A-Za-z_][A-Za-z_0-9]*)|'([A-Za-z_][A-Za-z_0-9]*)'|"([A-Za-z_][A-Za-z_0-9]*)")\s*:(?:\s.*)?""")
         match = re.fullmatch(pattern, value)
         require(match is not None, "Use literal environment names in the staging game Compose block")
-        key = match[1]
+        key = next(part for part in match.groups() if part is not None)
         require(key not in keys, "Duplicate staging game environment key")
         keys.add(key)
         if key in KEYS:
@@ -132,7 +282,7 @@ def edited(original):
         beginning += "\n"
     selected = [" " * level + ("- "+k+"="+v if sequence else k+": "+json.dumps(v)) + "\n"
                 for k,v in WANTED.items()]
-    return (beginning + "".join(selected) + "".join(lines[i] for i in range(env+1,len(lines)) if i not in remove)).encode()
+    return beginning + "".join(selected) + "".join(lines[i] for i in range(env+1,len(lines)) if i not in remove)
 
 
 def check_plan(before, after):
@@ -185,15 +335,89 @@ def current():
     return cid, tag, item["Image"], env, labels.get(LABEL), environment(image["Config"].get("Env",[])), labels.get("com.docker.compose.config-hash")
 
 
-def check_release(cid, label):
+def game_can_search(cid, path):
+    probe = subprocess.run(DOCKER + ["exec", cid, "sh", "-c", 'test -x "$1"', "sh", path],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+    require(probe.returncode in (0, 1), "Docker could not check game-user access to " + path)
+    return probe.returncode == 0
+
+
+def host_game_uid(cid):
+    uid = command(DOCKER + ["exec", cid, "id", "-u"]).strip()
+    require(uid == "10001", "Unexpected staging game UID; review the image before granting access")
+    pid = inspect_one(["inspect", cid])["State"]["Pid"]
+    require(type(pid) is int and pid > 0, "Staging game process is unavailable")
+    for line in Path(f"/proc/{pid}/uid_map").read_text().splitlines():
+        first, mapped, count = map(int, line.split())
+        if first <= int(uid) < first + count:
+            host_uid = mapped + int(uid) - first
+            require(host_uid > 0, "Unexpected root mapping for the staging game")
+            return host_uid
+    raise SwitchError("Could not map the staging game UID on this host")
+
+
+def grant_game_search(fd, child, uid, label):
+    info = os.fstat(fd)
+    require(info.st_uid == 0 and info.st_gid == 0 and stat.S_IMODE(info.st_mode) == 0o700
+            and not any(a.startswith("system.posix_acl_") for a in os.listxattr(fd)),
+            "Unexpected owner, mode or ACL on " + label + "; operator review needed")
+    require(os.listdir(fd) == [child] and stat.S_ISDIR(os.stat(child, dir_fd=fd, follow_symlinks=False).st_mode),
+            "Unexpected contents in " + label + "; operator review needed")
+    # A named access ACL preserves owner/group/other rights. Nothing is inherited by new files.
+    try:
+        acl = ctypes.CDLL("libacl.so.1", use_errno=True)
+    except OSError:
+        raise SwitchError("The staging host needs libacl.so.1 to grant game-user traversal") from None
+    acl.acl_from_text.argtypes = [ctypes.c_char_p]
+    acl.acl_from_text.restype = ctypes.c_void_p
+    acl.acl_set_fd.argtypes = [ctypes.c_int, ctypes.c_void_p]
+    acl.acl_free.argtypes = [ctypes.c_void_p]
+    entries = acl.acl_from_text(f"u::rwx,u:{uid}:--x,g::---,m::--x,o::---".encode())
+    require(entries, "Could not construct game-user access ACL")
+    try:
+        if acl.acl_set_fd(fd, entries) != 0:
+            raise SwitchError("Could not grant game-user traversal on " + label + ": " + os.strerror(ctypes.get_errno()))
+    finally:
+        acl.acl_free(entries)
+    os.fsync(fd)
+
+
+def check_room_access(cid, repair):
+    path = "/data"
+    require(game_can_search(cid, path), "Staging game cannot traverse its existing /data mount")
+    mount = Path(inspect_one(["volume", "inspect", VOLUME])["Mountpoint"])
+    require(mount.is_absolute() and mount.resolve(strict=True) == mount, "Unexpected staging volume path")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    with contextlib.ExitStack() as stack:
+        fd = os.open(mount, flags)
+        stack.callback(os.close, fd)
+        device = os.fstat(fd).st_dev
+        directory = mount
+        for name, child in (("staging", "regional-releases"), ("regional-releases", PIN)):
+            path += "/" + name
+            directory = directory / name
+            fd = os.open(name, flags, dir_fd=fd)
+            stack.callback(os.close, fd)
+            require(os.fstat(fd).st_dev == device and not directory.is_mount(), "Unexpected mount on " + path)
+            if not game_can_search(cid, path):
+                require(repair, "Staging game cannot traverse " + path + "; run --apply to repair installer-created access")
+                grant_game_search(fd, child, host_game_uid(cid), path)
+                require(game_can_search(cid, path), "Staging game still cannot traverse " + path)
+
+
+def check_release(cid, label, repair=False):
     git = ["/usr/bin/git","--git-dir",str(STATE/"source.git")]
     tree = subprocess.run(git+["ls-tree","-z","FETCH_HEAD","--",".dockerignore","avenlab-server","packages/wardrobe-catalog"],
                           stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True).stdout
     require(tree and sha(tree)==label, "Running game differs from its last fetched deployment source")
     source = command(git+["show","FETCH_HEAD:avenlab-server/src/world/regional_mixed_room.rs"])
     require(('const RACE_MANIFEST: &str = "'+PIN+'";') in source, "Running game is not built for this frozen room")
+    check_room_access(cid, repair)
     paths = [ROOM + "/manifest.json", ROOM + "/collision.bin"]
-    hashes = command(DOCKER+["exec",cid,"sha256sum",*paths]).splitlines()
+    try:
+        hashes = command(DOCKER+["exec",cid,"sha256sum",*paths]).splitlines()
+    except SwitchError:
+        raise SwitchError("In-container sha256sum could not read the installed room manifest and collision as the staging game user") from None
     require(hashes == [h+"  "+p for h,p in zip([PIN,COLLISION],paths)], "Installed room or collision differs inside game")
 
 
@@ -299,7 +523,7 @@ def switch(mode, health):
             declared_hash in (["game",active_config_hash],[active_config_hash]),
             "Running game differs from the resolved operator Compose configuration")
     health()
-    check_release(cid,label)
+    check_release(cid,label,mode == "apply")
     updated = edited(original)
     plan = resolved(CONFIG,tag)
     with staged(CONFIG,updated,0o600,info.st_uid,info.st_gid) as temp:
