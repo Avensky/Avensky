@@ -559,7 +559,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   <KitGrid label="Complete builds">
    {completeBuilds.map(item=><button type="button" key={item.id} className={kitCardClass} data-family-build={item.id}
     disabled={busy||(!owner&&!reviewHero)} aria-pressed={selectedEntry.id===item.id} onClick={()=>selectBuild(item.id)}>
-    <KitFace picture={<VehiclePortrait item={item}/>} label={buildLabel(item.id)??item.name}
+    <KitFace picture={<VehiclePortrait item={item} family/>} label={buildLabel(item.id)??item.name}
      fitted={selectedEntry.id===item.id} badge={personal?undefined:ACCESS_LABELS[item.access]}/>
    </button>)}
   </KitGrid>
@@ -578,7 +578,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    {tacoma.choices.map(({id,label,claimed})=>{
     const item=vehicleEntry(id);
     const fitted=!tacoma.unavailable&&trial.id===id;
-    return item && <KitCard key={id} label={label} picture={<VehiclePortrait item={item}/>}
+    return item && <KitCard key={id} label={label} picture={<VehiclePortrait item={item} family/>}
      data-tacoma-fit={id} aria-pressed={fitted} fitted={fitted} badge={claimed?undefined:"Fit free"}
      disabled={busy||streetPending||(!owner&&!reviewHero)}
      onPress={()=>{setLaunchError("");tacoma.fit(id);}}/>;

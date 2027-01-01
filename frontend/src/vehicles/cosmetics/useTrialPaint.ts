@@ -8,6 +8,7 @@ import { usePlayerPlate } from "./usePlayerPlate";
 import { hidePickupProps } from "./pickupEquipment";
 import { crewEquipment, needsCrewEquipment } from "./crewEquipment";
 import { loadTrialPreview } from "../../game/preview/loadTrialPreview";
+import { portraitRevision } from "../../game/preview/familyPortrait";
 import { assetAvailable } from "../../assets/runtimeAssets";
 import { transportId, valleyId } from "./pickupPatrol";
 import { mountValleyAppearance } from "../tools/valleyAppearance";
@@ -64,7 +65,7 @@ export function useChoice(id:string, preview=false) {
 function usePortraitKey(id:string, key:string, choice:TrialStyle, tone:string, patrol:boolean, body:MiataBody, street?:StreetLook) {
   const rally = useWrxRallyChoice(id);
   const parts = rallyParts.filter(part => rally.choice[part]);
-  return JSON.stringify([key,choice.color,choice.finish,tone,...parts,...(patrol ? ["patrol"] : []),...(street ? [street.parts] : []),
+  return JSON.stringify([portraitRevision(id),key,choice.color,choice.finish,tone,...parts,...(patrol ? ["patrol"] : []),...(street ? [street.parts] : []),
     ...(isMiata(id) ? ["mx5",body.roadster,body.cleanDeck] : [])]);
 }
 

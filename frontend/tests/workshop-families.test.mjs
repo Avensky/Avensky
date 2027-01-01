@@ -33,6 +33,8 @@ test("the workshop keeps one card per family and selects the exact build", async
     const paths = Object.fromEntries([...catalog,...trucks,...baja,...miata].map(row => [row.url, true]));
     const supra = staging.find(row => row.id === "stage-supra-1998");
     paths[supra.url] = true;
+    paths["/textures/vehicles/normalized-portraits.webp"] = true;
+    paths["/textures/vehicles/workshop-trucks.webp"] = true;
     server = await createServer({
       appType: "custom", logLevel: "error", cacheDir: "node_modules/.vite-workshop-families",
       define: { __STAGING_ASSET_RELEASE__: JSON.stringify({ id: "workshop", paths }) },
@@ -191,6 +193,155 @@ test("the workshop keeps one card per family and selects the exact build", async
       assert.deepEqual(search("", "Emergency response", previews), []);
     });
 
+    const sportFamilies = [
+      {
+        ids: ["review-gr86-zn8-xeno-rz", "review-gr86-zn8-xeno-wide", "review-gr86-zn8-pandem-v1"],
+        name: "Toyota GR86", search: "Xeno widebody", match: "review-gr86-zn8-xeno-wide",
+        headLabel: "Xeno RZ",
+      },
+      {
+        ids: ["stage-supra-1998", "review-supra-jza80-bomex", "review-supra-jza80-versus", "review-supra-jza80-varis"],
+        name: "Toyota Supra · JZA80", search: "Varis", match: "review-supra-jza80-varis",
+        headLabel: "1998",
+      },
+      {
+        ids: ["supra", "review-gr-supra-a91-cf", "review-gr-supra-lb-silhouette"],
+        name: "Toyota GR Supra", search: "A91 CF", match: "review-gr-supra-a91-cf",
+        headLabel: "Factory",
+      },
+      {
+        ids: ["review-bmw-m3-e46-gtr-2005", "review-bmw-m3-e46-m2-motoring"],
+        name: "Palomar R", search: "M2 Motoring", match: "review-bmw-m3-e46-m2-motoring",
+        headLabel: "GTR",
+      },
+    ];
+    await t.test("GR86, Palomar and both Supra generations keep independent builds through filters and favorites", async () => {
+      const {groupFleet, fleetFamilyId, fleetFamilyLabel, buildLabel} = await load("vehicles/fleetFamilies.ts");
+      const heads = sportFamilies.map(f => f.ids[0]);
+      assert.equal(new Set([...heads.map(fleetFamilyId),fleetFamilyId("brz"),fleetFamilyId("ae86")]).size,heads.length + 2);
+      for (const {ids,name,search,match,headLabel} of sportFamilies) {
+        const [head,alternate] = ids;
+        const rows = workshopBuilds(head);
+        assert.deepEqual(rows.map(row=>row.id),ids);
+        assert.equal(buildLabel(head),headLabel);
+        assert.ok(rows.every(row=>fleetFamilyId(row.id)===head&&fleetFamilyLabel(row.id)===name));
+        assert.deepEqual(workshopBuilds(alternate,[...rows].reverse()).map(row=>row.id),ids);
+        assert.deepEqual(groupFleet([...rows].reverse()).map(row=>row.id),[head]);
+        assert.deepEqual(groupFleet(rows.slice(1).reverse(),head).map(row=>row.id),[alternate]);
+        assert.deepEqual(workshopBuilds(head,rows.slice(1).reverse()).map(row=>row.id),ids.slice(1));
+        for (const id of ids) {
+          assert.equal(groupFleet(rows,id)[0].id,id);
+          assert.equal(groupFleet(rows.filter(row=>row.id===id))[0].access,rows.find(row=>row.id===id).access);
+          assert.equal(workshopResults(rows,"cars",{...initialCatalogPosition(),favoritesOnly:true},head,[id]).results[0].id,id);
+        }
+        assert.deepEqual(workshopResults(rows,"cars",{...initialCatalogPosition(),query:search},head).results.map(row=>row.id),[match]);
+        assert.deepEqual(workshopResults([...rows].reverse(),"cars",
+          {...initialCatalogPosition(),favoritesOnly:true},head,ids.slice(1)).results.map(row=>row.id),[alternate]);
+      }
+      const all = entries.filter(row=>sportFamilies.some(f=>f.ids.includes(row.id)));
+      assert.deepEqual(new Set(groupFleet(all).map(row=>row.id)),new Set(heads));
+      assert.deepEqual(new Set(workshopResults(all,"cars",{...initialCatalogPosition(),query:"Supra"}).results.map(row=>row.id)),
+        new Set(["stage-supra-1998","supra"]));
+    });
+    await t.test("included builds retain their order as they move into a character's garage", async () => {
+      const { buildOffers } = await load("game/heroes/garageBuilds.ts");
+      const { garageTrialCatalog } = await load("game/heroes/garageAccess.ts");
+      const heads = sportFamilies.map(f => f.ids[0]);
+      const before = entries.map(row => row.id);
+      assert.deepEqual(buildOffers([]), []);
+      for (const {ids} of sportFamilies) {
+        const [head, ...siblings] = ids;
+        const offered = titles => buildOffers(titles).filter(o => o.base === head).map(o => o.item.id);
+        assert.deepEqual(offered(siblings), [], "a sibling cannot grant the base or other builds");
+        // Exercise every subset of collected builds, including nonconsecutive variants.
+        for (let mask = 0; mask < (1 << siblings.length); mask++) {
+          const owned = siblings.filter((_, i) => mask & (1 << i));
+          const titles = [...heads, ...owned].reverse();
+          const available = offered(titles);
+          const personal = garageTrialCatalog(entries, titles, false);
+          assert.deepEqual(available, siblings.filter(id => !owned.includes(id)));
+          assert.deepEqual(workshopBuilds(head, personal).map(item => item.id), [head, ...owned]);
+          assert.ok(!personal.some(item => available.includes(item.id)));
+        }
+      }
+      assert.deepEqual(entries.map(row => row.id), before, "browsing one family cannot reorder the catalog");
+    });
+    await t.test("neutral cards isolate copy edits and refresh on a model revision", async () => {
+      const { portraitRevision, needsFamilyPhoto, sheetMatches } = await load("game/preview/familyPortrait.ts");
+      const { usePatrolPortrait: store } = await load("game/preview/patrolPortraitStore.ts");
+      const { roadMetadata } = await load("vehicles/stagingTestVehicles.ts");
+      const { useTrialPortraitKey } = await load("vehicles/cosmetics/useTrialPaint.ts");
+      const { VehiclePortrait } = await load("game/heroes/VehicleLayers.tsx");
+      const id="review-gr86-zn8-xeno-rz", row=roadMetadata.get(id);
+      const item=entries.find(e=>e.id===id);
+      const revision=portraitRevision(id);
+      const state=store.getState();
+      let key;
+      function Pictures() {
+        key=useTrialPortraitKey(id);
+        return h("div",null,h("div",{id:"personal"},h(VehiclePortrait,{item})),
+          h("div",{id:"neutral"},h(VehiclePortrait,{item,family:true})));
+      }
+      const show=()=>act(async()=>root.render(h(Pictures)));
+      try {
+        await show();
+        const first=key;
+        assert.equal(sheetMatches(id),true);
+        assert.equal(needsFamilyPhoto(id,row.url),false);
+        assert.match(get("#neutral img").src,/normalized-portraits\.webp$/);
+        await act(async()=>store.setState({keys:{[id]:first},fleet:{[id]:"/personal.webp"}}));
+        assert.match(get("#personal img").src,/personal\.webp$/);
+        assert.doesNotMatch(get("#neutral img").src,/personal/);
+        await act(async()=>get("#neutral img").dispatchEvent(new window.Event("error")));
+        assert.ok(get("#neutral svg"));
+        assert.ok(needsFamilyPhoto(id,row.url));
+        assert.equal(needsFamilyPhoto(id,"/unrelated.glb"),false);
+        await act(async()=>store.setState({family:{[id]:{revision,src:"/clean.webp"}}}));
+        assert.match(get("#neutral img").src,/clean\.webp$/);
+        assert.match(get("#personal img").src,/personal\.webp$/);
+        roadMetadata.set(id,{...row,sha256:"a".repeat(64)});
+        await show();
+        assert.notEqual(key,first);
+        assert.notEqual(portraitRevision(id),revision);
+        assert.equal(sheetMatches(id),false);
+        assert.equal(get("#neutral img"),null);
+        assert.equal(get("#personal img"),null);
+        const renamed=roadMetadata.get("review-supra-jza80-bomex");
+        assert.ok(needsFamilyPhoto(renamed.id,renamed.url));
+        const w09=["review-w09-wrecker","review-w09-trx-recovery"];
+        assert.notEqual(portraitRevision(w09[0]),portraitRevision(w09[1]));
+        for(const name of w09){
+          const truck=trucks.find(e=>e.id===name);
+          assert.ok(sheetMatches(name));
+          assert.ok(portraitRevision(name).includes(truck.sha256));
+          assert.equal(needsFamilyPhoto(name,truck.url),false);
+        }
+      } finally {
+        roadMetadata.set(id,row);
+        await act(async()=>{root.render(null);store.setState(state,true);});
+      }
+    });
+    await t.test("sports family cards switch their exact registered builds without crossing generations", async () => {
+      for (const {ids} of sportFamilies) {
+        const head=ids[0], hero=head==="supra";
+        await act(async()=>root.render(null));
+        window.history.replaceState({}, "", hero?"/":"/?vehicle-review="+head);
+        await act(async()=>root.render(h(HeroWorkshop,{key:head,reviewHero:hero?head:HEROES[0].id,reviewTrial:hero?undefined:head})));
+        for (const id of [...ids.slice(1),head]) {
+          await openBuilds();
+          assert.deepEqual(options(),ids);
+          await choose(id);
+          if(id==="supra"){
+            assert.ok(get('[data-hero="supra"][aria-pressed="true"]'));
+            assert.equal(preview.getState().fleetVehicle,null);
+            assert.equal(get(".hero-workshop-actions [data-vehicle-favorite]").dataset.vehicleFavorite,id);
+          } else await check(id);
+        }
+      }
+      await act(async()=>root.render(null));
+      window.history.replaceState({}, "", "/?vehicle-review="+pandem);
+    });
+
     await t.test("a direct Pandem review can inspect, change builds by controller and return to the hero", async () => {
       const reviewTrial = new URLSearchParams(window.location.search).get("vehicle-review");
       const position = initialCatalogPosition(reviewTrial);
@@ -335,6 +486,15 @@ test("the workshop keeps one card per family and selects the exact build", async
 
     await t.test("one MX-5 card keeps independent roof and spoiler fits on both editions", async () => {
       const base = "review-miata-mx5-base", modified = "review-miata-mx5-mx5";
+      const { useTrialPortraitKey } = await load("vehicles/cosmetics/useTrialPaint.ts");
+      const { portraitRevision } = await load("game/preview/familyPortrait.ts");
+      const neutral=portraitRevision(base);
+      let baseKey, modifiedKey;
+      function MiataPortraitKeys() {
+        baseKey=useTrialPortraitKey(base);
+        modifiedKey=useTrialPortraitKey(modified);
+        return null;
+      }
       const { useSocialStore } = await load("store/social/socialStore.ts");
       const { useHeroLoadouts } = await load("vehicles/cosmetics/heroLoadouts.ts");
       const { garageCopyKey } = await load("net/garageCopyContext.ts");
@@ -378,15 +538,23 @@ test("the workshop keeps one card per family and selects the exact build", async
             worlds:[world], main_world_id:world.id, regional_world_id:world.id, alpha:{skins:[]},
           }});
           useHeroLoadouts.getState().adopt("driver","brz",{});
-          root.render(h(HeroWorkshop,{key:"miata"}));
+          root.render([h(HeroWorkshop,{key:"miata"}),h(MiataPortraitKeys,{key:"portrait-keys"})]);
         });
         await openParts(base);
         selected("hardtop","lip");
+        const hardtop=baseKey, other=modifiedKey;
+        assert.equal(JSON.parse(hardtop)[0],neutral);
         await click(part("roadster"));
         selected("roadster","lip");
+        const openTop=baseKey;
+        assert.notEqual(openTop,hardtop);
         await click(part("clean"));
         selected("roadster","clean");
+        assert.notEqual(baseKey,openTop);
+        assert.equal(modifiedKey,other);
+        assert.equal(portraitRevision(base),neutral);
         await click(part("lip"));
+        assert.equal(baseKey,openTop);
         selected("roadster","lip");
         await switchTo(modified);
         selected("hardtop","lip");

@@ -3,16 +3,16 @@ import { GameButton } from "../../components/GameButton";
 import type { HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
 import { HeroPortrait } from "../alpha/HeroPortrait";
 import type { VehicleEntry } from "../alpha/vehicleDirectory";
-import { FleetPortrait } from "./FleetProfile";
+import { FamilyPortrait, FleetPortrait } from "./FleetProfile";
 import { allowFleetFiles, openFleetFiles } from "./normalizedFleet";
 import { vehicleFacets, type VehicleFacet } from "./vehicleMenuFlow";
 import { initialCatalogPosition } from "./workshopCatalog";
 import { activeFilters, focusGroup, workshopResults, type CatalogPosition, type WorkshopCategory } from "./workshopGroups";
 
-type Picture = { item: VehicleEntry; appearance?: HeroAppearance };
-export function VehiclePortrait({item, appearance}: Picture) {
-  return item.craft ? <FleetPortrait craft={item.craft}/> :
-    <HeroPortrait hero={item.id} appearance={appearance} cacheOnly showStyleStatus={false}/>;
+type Picture = { item: VehicleEntry; appearance?: HeroAppearance; family?: boolean };
+export function VehiclePortrait({item, appearance, family}: Picture) {
+  if (item.craft) return family ? <FamilyPortrait craft={item.craft}/> : <FleetPortrait craft={item.craft}/>;
+  return <HeroPortrait hero={item.id} appearance={family ? null : appearance} cacheOnly showStyleStatus={false}/>;
 }
 
 export function VehiclePicture(props: Picture) {
@@ -119,13 +119,13 @@ export function VehicleLayers({ entries, category, position, favorites, catalogF
         {layer ? layer.choices.map(({ value, label, count, example }) =>
           <GameButton variant="custom" key={value} pressFeedback data-layer-option={value}
             aria-pressed={layer.value === value} onPress={() => choose(value)}>
-            <VehiclePicture item={example}/>
+            <VehiclePicture item={example} family/>
             <span>{label} <b>{count}</b></span>
           </GameButton>
         ) : modes.map(({ mode, item, active, value }) => {
           return <GameButton variant="custom" key={mode} data-filter-mode={mode} pressFeedback
             onPress={() => setFacet(mode)}>
-            {item && <VehiclePicture item={item}/>}
+            {item && <VehiclePicture item={item} family/>}
             <span>{mode}</span>
             {value && <small>{active?.label ?? value}</small>}
           </GameButton>;
