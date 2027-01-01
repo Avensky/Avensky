@@ -103,6 +103,24 @@ The [executable criteria](../scripts/assets/vehicle_standards.py) are copied int
 | Passengers | Use the real playable characters, reachable seating and handholds. Test boarding, seated travel, gripping where standing is supported, full occupancy, simultaneous clients, braking, turns, disconnects and exits. Ambulances also require a usable secured cot with loading clearance, patient position, attendant seat, grab rails, storage and real medical props. Catalog hits and preview props remain leads until fitted and tested. |
 | Operation | Verify actual workload, moving props, collision and repair, matched performance budgets, acquisition, separate owned copies, staging departure and return, and remote behavior on desktop and a physical phone. Retain class-specific checks for aircraft, watercraft, motorcycles, tracked machines and equipment. |
 
+### Vehicle cards and preview loading
+
+Review each selectable build and the installed finish. Record the following four results separately. Keep screenshots, traces and measurements private. Incomplete art and visual failures stay testable on staging.
+
+1. **Vehicle cards** (`portrait`). Compare the collection, build picker, saved copies, kit cards and initial reference on the smallest phone, landscape and desktop. Check the same side, lens, horizon, scale, padding, shadows and lighting within each class. Keep wheels and attachments in frame. Check each atlas cell for stretch, bleed and blur. Match the actual trim and saved finish. Test cold, cached, changed and failed image loads. Require a coherent rendered vehicle in ordinary use. A temporary loading or error treatment must recover. Reserve illustrations for individual parts where they clearly show the difference.
+2. **Preview continuity** (`handoff`). Record selection through the first visible exterior and ready detail. Reuse the card as a temporary reference only when necessary. Start at the best usable cached level. A parked or detailed vehicle must never drop back to a picture. Keep a valid view of the selected build until the next level is drawable. Preserve camera, controls, pose, livery, stance, wheel positions and light state. Look for model pops, doubled surfaces, flashes or an old selection after a slow load. Enable only interactions that are ready.
+3. **Asset reuse** (`reuse`). Inventory each request, decode, GPU upload and live owner by resource and revision. No per-card viewer or card-triggered model load. Reuse the current view or its thumbnail when the build and style match. Share immutable geometry and maps where compatible, isolate editable state and avoid constructing discarded traffic meshes. Release owned resources without disposing shared ones. List distinct replacement files separately. A cached image cannot supply geometry. A separate detailed GLB generally needs its own decode. Count only proven reuse.
+4. **Loading and recovery** (`preview_cost`). Compare cold, warm, fast A → B → A, settle, Inspect, Customize, Back, reopen, disconnect and retry. Test a slow exterior, late detail and a failed thumbnail separately. Check that abandoned queued work is dropped, old completions cannot replace the selection and a warm inspection reuses resident detail. Repeat until memory stabilizes. Record transferred bytes, decode counts, draw calls, peak GPU and heap estimates, frame-time spikes, time to usable exterior and time to interactive detail. Compare like-for-like with the previous release on the same network, hardware and settings. Explain regressions before sign-off.
+
+For new progressive assets, design a stable exterior with named mounts. Add compatible wheel, light, glass, cabin and interaction modules as needed. Swap incompatible panels only when their replacements are ready. A complete model may be the first usable tier. Avoid forcing extra stages just to demonstrate progress.
+
+Run the card sweep separately from the studio audit. Its `strip.vectorIds` identifies visible outline fallbacks on grouped cards. Inspect each family member separately, including variants hidden by grouping. The DOM fixture does not measure 3D performance. Pair it with the real viewer trace, the model loading fixture and owner review. An empty list of fallbacks alone cannot certify image quality.
+
+```sh
+node frontend/scripts/audit-vehicle-browse-ui.mjs --cards-only --images ../private/card-audit
+(cd frontend && node --test --test-concurrency=1 tests/vehicle-browser-loading.test.mjs tests/fleet-vehicle-preview.test.mjs)
+```
+
 ### Running the decision
 
 Use the checkout for the published revision. Install the frontend dependencies and use Node 24 and Python 3.12. Unpack the matching `staging-published` receipt in a private directory with `published.json`, `bundle.json` and `asset-release.json`. Use fresh bridge inventories. Keep outputs outside the repository and choose a new filename for each run.

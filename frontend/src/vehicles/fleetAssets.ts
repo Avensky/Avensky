@@ -68,6 +68,12 @@ export function retainFleetArt(model:string,tier:FleetDetail){
   return ()=>{e.users--;};
 }
 
+/** The garage keeps its reference image until a coherent exterior is ready.
+ * Looking up a snapshot during render must never construct traffic geometry. */
+export function cachedGarageExterior(model:string):Art|undefined{
+  return entries.get(key(model,'near'))?.art ?? entries.get(key(model,'medium'))?.art;
+}
+
 /** Small authored exteriors travel with the game. Decode only the models in
  * this room. All attributes use fixed-point little-endian storage. */
 function baseArt(model:Model):Art{
