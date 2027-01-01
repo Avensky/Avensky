@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { vehicleAudioProfile } from "../src/audio/audioProfiles.ts";
 import { vehicleDirectory } from "../src/game/alpha/vehicleDirectory.ts";
 import { garageCatalog } from "../src/game/heroes/garageAccess.ts";
 import { workshopResults } from "../src/game/heroes/workshopGroups.ts";
@@ -27,14 +28,40 @@ test("Lightbody is one civilian chassis across Road and Utility, with no Law ent
   assert.deepEqual(ids("law",{query:"Lightbody"}),[]);
 });
 
+test("the S730 road tractor stays in Freight and uses a heavy diesel",()=>{
+  const id="review-s730-2016";
+  assert.deepEqual(ids("trucks",{group:"Freight",query:"Scania S730"}),[id]);
+  assert.deepEqual(ids("trucks",{mode:"Make",group:"Scania"}),[id]);
+  assert.deepEqual(ids("trucks",{mode:"Collection",group:"Heavy haulers",query:"S730"}),[id]);
+  assert.ok(!ids("law",{query:"S730"}).includes(id));
+  assert.equal(vehicleAudioProfile(id).family,"diesel");
+});
+
+test("Sentinel 44 and SWAT lead to one owned utility chassis with road diesel audio",()=>{
+  const id="review-tactical-44";
+  for(const [section,group] of [["trucks","Service"], ["law","Patrol"], ["all",""]]){
+    for(const query of ["SWAT","Sentinel 44","Tactical Transport"]){
+      assert.deepEqual(ids(section,{group,query}),[id]);
+      assert.deepEqual(ids(section,{group,query},null,garageCatalog(directory,[id])),[id]);
+      assert.deepEqual(ids(section,{group,query},null,garageCatalog(directory,["review-valley-32"])),[]);
+    }
+  }
+  assert.ok(!ids("law",{group:"Military"}).includes(id));
+  const profile=vehicleAudioProfile(id);
+  assert.equal(profile.family,"diesel");
+  assert.equal(profile.tracks,false);
+  assert.equal(profile.marine,false);
+});
+
 test("Law shows eligible patrol builds and military vehicles and keeps civilian donors on Road",()=>{
   const patrol = ids("law",{group:"Patrol"});
-  const donors=["review-tacoma-single-cab","review-cars3-ford-f-150-raptor","review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew","review-valley-32"];
+  const donors=["review-tacoma-single-cab","review-cars3-ford-f-150-raptor","review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew","review-valley-32","review-tactical-44"];
   assert.deepEqual(new Set(patrol),new Set(["enforcer","interceptor","stage-nissan-gt-r-black-edition",camry,suv,...donors]));
   for (const section of ["law","cars","trucks"]) {
-    assert.deepEqual(new Set(ids(section,{query:"Border Patrol"})),new Set(donors));
+    const eligible = section==="cars" ? donors.filter(id=>id!=="review-tactical-44") : donors;
+    assert.deepEqual(new Set(ids(section,{query:"Border Patrol"})),new Set(eligible));
   }
-  for (const [index,query] of ["Pacific 14","Dune 26","Sierra 45","Mesa 38","Canyon 71","Summit 18","Ridge 62","Valley 32"].entries()) {
+  for (const [index,query] of ["Pacific 14","Dune 26","Sierra 45","Mesa 38","Canyon 71","Summit 18","Ridge 62","Valley 32","Sentinel 44"].entries()) {
     assert.deepEqual(ids("law",{query}),[donors[index]]);
     assert.deepEqual(ids("law",{},null,garageCatalog(directory,[donors[index]])),[donors[index]]);
   }

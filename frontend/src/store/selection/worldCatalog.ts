@@ -1,6 +1,7 @@
 // Initial snapshot for offline previews only. The live list comes from the
 // validated, generated /world-builder/catalog.json manifest at runtime.
 import { create } from "zustand";
+import { stagingPortalRequest } from "../../net/stagingTab";
 import { useSocialStore } from "../social/socialStore";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { timesSquareModel } from "../../worldBuilder/props/timesSquareSource";
@@ -37,7 +38,8 @@ export function refreshInstalledWorlds(): Promise<void> {
   if(refreshPending) return refreshPending;
   refreshPending=(async()=>{
     try {
-      const response=await fetch(`/world-builder/catalog.json?t=${Date.now()}`,{cache:"no-store"});
+      const request=stagingPortalRequest(`/world-builder/catalog.json?t=${Date.now()}`);
+      const response=await fetch(request.path,{cache:"no-store",headers:request.headers,redirect:"error"});
       if(!response.ok)throw Error(`World catalog unavailable (${response.status})`);
       const installed=installedMapDefinitions(await response.json());
       useWorldCatalog.setState(current=>{

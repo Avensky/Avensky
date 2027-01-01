@@ -115,5 +115,31 @@
     "loadFront": 0.31,
     "loadHeight": 0.82,
     "loadLength": 1.20
+  },
+  "review-tactical-44": {
+    "front": 0.515,
+    "sagMm": 105,
+    "bumpMm": 120,
+    "damping": 1.02,
+    "cgHeight": 1.03,
+    "frontBar": 59000,
+    "rearBar": 48500,
+    "helper": 1.18,
+    "loadFront": 0.28,
+    "loadHeight": 1.32,
+    "loadLength": 2.8
+  },
+  "review-s730-2016": {
+    "front": 0.57,
+    "sagMm": 95,
+    "bumpMm": 50,
+    "damping": 0.88,
+    "cgHeight": 0.9,
+    "frontBar": 69000,
+    "rearBar": 52000,
+    "helper": 2.0,
+    "loadFront": 0.124298,
+    "loadHeight": 1.2,
+    "loadLength": 0.7
   }
 }

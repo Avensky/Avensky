@@ -12,19 +12,25 @@ pub const AUX_DIVISOR: u64 = 6; // 10 Hz inspection / private slow readings.
 pub struct DriverLane {
     pub world:usize, seq:Option<u32>, cockpit:u32, cabin:u32, brake:f32,
     cruise:Option<f32>, fuel:f32, temp:f32, torque:f32,
+    tires:Option<crate::tire_thermals::Readings>,
 }
 impl DriverLane {
     pub fn sample(world:usize,e:&PhysicsEntitySnapshot<'_>)->Self {
         Self{world,seq:e.last_input_seq,cockpit:e.cockpit_mask,cabin:e.cabin_mask,brake:e.parking_brake,
-            cruise:e.cruise_target_kph,fuel:e.fuel,temp:e.temp,torque:e.engine_torque}
+            cruise:e.cruise_target_kph,fuel:e.fuel,temp:e.temp,torque:e.engine_torque,tires:e.tire_condition}
     }
     pub fn edge(self,old:Self)->bool {self.world!=old.world || self.cockpit!=old.cockpit ||
-        self.cabin!=old.cabin || self.brake!=old.brake || self.cruise!=old.cruise}
+        self.cabin!=old.cabin || self.brake!=old.brake || self.cruise!=old.cruise ||
+        self.tires.map(|r|r.mounted)!=old.tires.map(|r|r.mounted)}
     pub fn encode(self)->String {
         #[derive(Serialize)]
-        struct Packet<T>{#[serde(rename="type")]kind:&'static str,world_id:usize,data:T}
+        struct Packet<T>{
+            #[serde(rename="type")] kind:&'static str, world_id:usize, data:T,
+            #[serde(skip_serializing_if="Option::is_none")]
+            tire_condition: Option<crate::tire_thermals::Readings>,
+        }
         serde_json::to_string(&Packet{kind:"driver",world_id:self.world,data:(self.seq,self.cockpit,self.cabin,
-            self.brake,self.cruise,self.fuel,self.temp,self.torque)}).expect("driver telemetry")
+            self.brake,self.cruise,self.fuel,self.temp,self.torque),tire_condition:self.tires}).expect("driver telemetry")
     }
 }
 pub const SNAPSHOT_DIVISOR: u64 = 2; // Physics stays 60 Hz; compact publication is 30 Hz.

@@ -11,6 +11,7 @@ export const bayLaneProfiles = {
   localStreet: { forward: 1, backward: 1, laneWidth: 3.35, width: 7.92, shoulder: .45, median: .32, curbMargin: 0 },
   // Planning sections only. A public ramp trace alone does not establish its lane count.
   singleExit: { ...divided, forward: 1, width: 6.65, shoulder: 1.5 },
+  urbanCarriageway: { ...divided, forward: 2, laneWidth: 3.35, width: 7.6, shoulder: .45 },
   oneWayArterial: { ...divided, forward: 3, laneWidth: 3.35, width: 11.49, shoulder: .72 },
   i5Through:   { ...divided, forward: 4, width: 17.9, shoulder: 1.65 },
   // The link tapers from 17.9 to 14.3 m. Its edge margins vary by station.

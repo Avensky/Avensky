@@ -1,3 +1,6 @@
+import { tacticalId } from "../stagingTestVehicles.ts";
+import { measureTacticalLamps } from "../tactical/optics.ts";
+import { measureS730Lamps, s730BeamMounts } from "../s730/optics.ts";
 import { measureValleyLamps, valleyId } from "../valley/optics.ts";
 import { camryFront, camryRear } from "./camryLamps.ts";
 import { model3LampGroup } from "./model3Lamps.ts";
@@ -29,6 +32,7 @@ export const reviewBeamMounts = new Map<string, number[][]>([
   // The centre projector, 10 mm ahead of the exterior lens at its axis.
   ["review-supra-jza80-bomex", [[-.532, .603, 2.036], [.532, .603, 2.036]]],
   ["review-supra-jza80-versus", [[-.534, .608, 2.049], [.534, .608, 2.049]]],
+  ["review-s730-2016", s730BeamMounts],
   ["stage-supra-1998", [[-.430, .463, 1.711], [.444, .463, 1.711]]],
   // The Model 3 projectors sit behind the outer cover at z=1.985 m.
   ["review-model-3-standard-source", [[-.586, .649, 1.995], [.587, .649, 1.995]]],
@@ -328,6 +332,8 @@ function fordStopCells(mesh: Mesh, matrix: Matrix4) {
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
   if (id === "review-bmw-m3-e46-gtr-2005") return measurePalomarLamps(root);
+  if (id === "review-s730-2016") return measureS730Lamps(root);
+  if (id === tacticalId) return measureTacticalLamps(root);
   if (id === valleyId) return measureValleyLamps(root);
   if (hasPickupOptics(id)) return measurePickupOptics(id, root);
   if (isGrKit(id)) return measureGrKit(id, root);
@@ -499,7 +505,7 @@ export function hasLampPlan(id: string, root: Object3D) {
     });
     return recognized;
   }
-  return id === valleyId || id === "review-bmw-m3-e46-gtr-2005" || hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
+  return id === "review-s730-2016" || id === tacticalId || id === valleyId || id === "review-bmw-m3-e46-gtr-2005" || hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
 }
 
 // Return only aggregate counts to the signed-in staging comparison.
@@ -508,6 +514,9 @@ export function auditReviewLamps(id: string, root: Object3D) {
   const measured = measureReviewLamps(id, root);
   if (!measured) return { ok: false, headlights: 0, brakes: 0 };
   const { geometry, headlights, brakes } = measured;
+  // Preserve the ordinary road lamps on a partially damaged rig, while
+  // making an incomplete transport roof visible in the fleet audit.
+  const ok = id !== tacticalId || geometry.userData.tacticalRoof === true;
   geometry.dispose();
-  return { ok: true, headlights, brakes };
+  return { ok, headlights, brakes };
 }

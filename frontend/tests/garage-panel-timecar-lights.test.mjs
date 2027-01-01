@@ -46,6 +46,8 @@ test("Timecar reverse is independent of brake, signal and beam state for each vi
   const lamp = prepareRoadLampSurface(lensProfiles.timecar, 2);
   t.after(() => lamp.dispose());
   assert.equal(lamp.material.defines.TIMECAR_OPTICS, 1);
+  assert.ok(lamp.material.depthTest && !lamp.material.depthWrite);
+  assert.equal(lamp.material.polygonOffsetFactor, 0, "edge-on cell walls must stay behind the exhaust");
   assert.equal(lamp.geometry.attributes.reversing, lamp.reverse);
   assert.equal(lamp.write(0, 0,0,0,0, 0,0, true), true);
   assert.equal(lamp.write(0, 0,0,0,0, 0,0, true), false);

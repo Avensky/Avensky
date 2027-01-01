@@ -155,7 +155,8 @@ export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, 
     let y = coastHeight(east, south);
     // The highway uses its installed survey grade. Fit only the visible
     // bank and bed to the mapped Pacific, bay, lagoons and pond boundaries.
-    const rim = Math.min(east - bounds.west, bounds.east - east, south - 3300, bounds.south - south);
+    // The survey includes North Island and the water beneath the bridge.
+    const rim = Math.min(east - bounds.west, bounds.east - east, south - bounds.north, bounds.south - south);
     if (rim > 0) {
       const d = strandShoreDistance(east, south);
       if (d !== null) {

@@ -93,6 +93,7 @@ test("Strand and Palm previews coexist with a busy player session and survive a 
   await vite.ssrLoadModule("/src/game/qa/PalmBenchCheck.tsx");
   await vite.ssrLoadModule("/src/game/qa/PalmSignalCheck.tsx");
   await vite.ssrLoadModule("/src/game/qa/StrandNorthCheck.tsx");
+  await vite.ssrLoadModule("/src/game/qa/CoronadoIslandCheck.tsx");
   root = createRoot(document.getElementById("root"));
   await act(async () => root.render(createElement(StagingLapCheck)));
   await act(async () => new Promise(resolve => window.setTimeout(resolve, 0)));
@@ -136,6 +137,45 @@ test("Strand and Palm previews coexist with a busy player session and survive a 
   assert.equal(strand().querySelector("h2").textContent,"Orange Avenue");
   assert.deepEqual(connections, [], "a direct Strand link must leave the active player alone");
   assert.equal(sessionStorage.length, 0);
+  await act(async () => {
+    strand().querySelector('a[href="#coronado-island"]').click();
+    await new Promise(resolve => window.setTimeout(resolve, 10));
+  });
+  const island = () => document.querySelector('[data-coronado="local"]');
+  const stopName = () => island().querySelector("h2").textContent;
+  const press = async label => {
+    const button = [...island().querySelectorAll("button")].find(b =>
+      b.getAttribute("aria-label") === label || b.textContent === label);
+    assert.ok(button && !button.disabled, label);
+    await act(async () => button.click());
+  };
+  assert.equal(stopName(),"Orange & Avenida del Sol");
+  await press("Next stop");
+  assert.equal(stopName(),"Orange & Pomona Avenue");
+  assert.ok(island().querySelector(".ci-heading"));
+  assert.equal(island().querySelector(".ci-zoom").getAttribute("aria-pressed"),"true");
+  for (let i=0; i<11; i++) await press("Next stop");
+  assert.equal(stopName(),"Orange & 4th Street");
+  assert.match(island().querySelector(".ci-stop").textContent,/eastbound 4th/);
+  assert.ok(island().querySelector(".ci-control"));
+  await press("From the bridge");
+  assert.equal(stopName(),"Coronado Bridge landing");
+  for (let i=0; i<10; i++) await press("Next stop");
+  assert.equal(stopName(),"Orange & 3rd Street");
+  assert.match(island().querySelector(".ci-stop").textContent,/westbound 3rd/);
+  await press("Coastline");
+  assert.equal(stopName(),"Beach at the Del");
+  assert.ok(island().querySelector(".ci-shore-outline"));
+  await press("Next stop");
+  assert.equal(stopName(),"Central Beach");
+  await press("Hotel del");
+  const feature = stopName();
+  assert.ok(island().querySelector(".ci-elevation svg"));
+  await press("Next stop");
+  assert.notEqual(stopName(),feature);
+  await press("Intersections");
+  assert.equal(stopName(),"Orange & 3rd Street");
+  assert.deepEqual(connections, [], "island review and hotel must leave the game socket alone");
   window.history.replaceState(null,"","#palm-benches");
   await act(async () => root.render(createElement(StagingLapCheck,{key:"bench"})));
   await act(async () => new Promise(resolve => window.setTimeout(resolve, 0)));

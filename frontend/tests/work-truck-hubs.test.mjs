@@ -9,7 +9,7 @@ import previews from "../scripts/staging-truck-previews.json" with {type:"json"}
 
 test("work rigs retain every authored hub offset from full droop to the compression stop", () => {
   assert.equal(new Set(workFleet).size, 7 + workshopTrucks.length);
-  assert.deepEqual(Object.keys(profiles).sort(), [...workFleet.filter(id => !workshopMetadata.has(id)), "review-lightbody-85","review-valley-32"].sort());
+  assert.deepEqual(Object.keys(profiles).sort(), [...workFleet.filter(id => !workshopMetadata.has(id)), "review-lightbody-85","review-valley-32","review-tactical-44","review-s730-2016"].sort());
   for (const id of [...workFleet.filter(id => !workshopMetadata.has(id)), "stage-tatra-815"]) {
     assert.ok(hasWorkHubs(id));
     const {wheels, wheelRadius, originY, mass} = trucks.find(t => t.id === id);
@@ -65,13 +65,14 @@ test("legacy four-contact snapshots support the dry van tractor and all three tr
   }
 });
 
-test("only measured workshop pickups get travel, limited to clear their wheel arches", () => {
-  assert.equal(workshopTrucks.length, 11);
+test("only measured workshop vehicles get travel, limited to clear their wheel arches", () => {
+  assert.equal(workshopTrucks.length, 13);
   for (const { id } of previews) assert.equal(hasWorkHubs(id), workshopMetadata.has(id));
   for (const { id, wheelRadius, originY } of workshopTrucks) {
     assert.ok(hasWorkHubs(id));
-    const bump = id === "review-valley-32" ? .03 : id === "review-lightbody-85" ? .118 : ["review-f450-platinum","review-f150-raptor-crew"].includes(id) ? .155 : .125;
-    const drop = id === "review-valley-32" ? .03 : .125;
+    const visual = id === "review-s730-2016" ? .05 : id === "review-tactical-44" ? .06 : id === "review-valley-32" ? .03 : undefined;
+    const bump = visual ?? (id === "review-lightbody-85" ? .118 : ["review-f450-platinum","review-f150-raptor-crew"].includes(id) ? .155 : .125);
+    const drop = id === "review-s730-2016" ? .095 : visual ?? .125;
     for (const [delta, expected] of [[0,0],[-.1,-Math.min(.1,drop)],[.12,Math.min(.12,bump)],[.35,bump],[-.5,-drop],[NaN,0]]) {
       const y = workHubHeight(wheelRadius, wheelRadius-originY+delta, originY, wheelRadius, id);
       assert.ok(Math.abs(y - wheelRadius - expected) < 1e-6, id);

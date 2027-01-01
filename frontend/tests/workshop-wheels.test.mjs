@@ -9,21 +9,29 @@ const part = (name, material) => Object.assign(new Mesh(undefined, new MeshStand
 const point = node => node.getWorldPosition(new Vector3());
 const near = (a, b) => assert.ok(a.distanceTo(b) < 1e-6, `${a.toArray()} vs ${b.toArray()}`);
 
-test("the Service SUV maps its wheel sockets to physical contacts and rejects an incomplete assembly", () => {
-  const vehicle = stagingTestVehicle("review-valley-32");
+for (const [id, materials] of [
+  ["review-s730-2016", ["rim","tire","black"]],
+  ["review-valley-32", ["rim","tire","hub"]],
+  ["review-tactical-44", ["alloy","rubber","Hub hardware"]],
+]) test(id + " maps its wheel sockets to physical contacts and rejects an incomplete assembly", () => {
+  const vehicle = stagingTestVehicle(id);
   const root = new Group(), steering = new Group();
   for (const tag of ["FL","FR","BL","BR"]) {
     const hub = group("Wheel_" + tag);
     const front = tag.startsWith("F");
     hub.position.set((tag.endsWith("L") ? 1 : -1) * (front ? vehicle.frontTrack : vehicle.rearTrack) / 2,
-      vehicle.wheelRadius, front ? vehicle.frontAxle : vehicle.rearAxle);
-    for (const name of ["rim","tire","hub"]) hub.add(part(tag + name, name));
+      id === "review-s730-2016" && !front ? .521049 : vehicle.wheelRadius, front ? vehicle.frontAxle : vehicle.rearAxle);
+    for (const name of materials) hub.add(part(tag + name, name));
     root.add(hub);
   }
   const broken = root.clone(true);
-  broken.getObjectByName("BRrim").removeFromParent();
+  broken.getObjectByName("BR" + materials[0]).removeFromParent();
   assert.deepEqual(normalizedWheels(broken,vehicle,steering),[]);
   assert.equal(broken.children.length,4);
+  const shifted=root.clone(true);
+  shifted.getObjectByName("Wheel_BR").position.z += .01;
+  assert.deepEqual(normalizedWheels(shifted,vehicle,steering),[]);
+  assert.equal(shifted.children.length,4);
   assert.equal(steering.children.length,0);
   const wheels = normalizedWheels(root,vehicle,steering);
   assert.equal(wheels.length,4);

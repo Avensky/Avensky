@@ -52,7 +52,8 @@ import { driverCabinProfile } from "./cockpit/brzWheelPosition";
 import { prepareCabinTrim } from "./cockpit/cabinTrim";
 import { DrivingModel } from "./DrivingModel";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
-import { lightbodyId, valleyServiceId, type StagingTestVehicle } from "./stagingTestVehicles";
+import { lightbodyId, tacticalId, valleyServiceId, type StagingTestVehicle } from "./stagingTestVehicles";
+import { bindS730Suspension } from "./s730/suspension.ts";
 import { bindLightbodySuspension } from "./lightbody/suspension.mjs";
 import { prepareHarborRib } from "./harborRibModel";
 import { HAUL_TRUCK } from "./construction";
@@ -199,7 +200,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (vehicle.motion !== "ground") return;
     // Prepare the per-copy linkage and frame before finishing the metal.
     // Restore the finish before releasing the geometry it borrowed.
-    const rig = vehicle.id === lightbodyId ? bindLightbodySuspension(root, rolling) : undefined;
+    const rig = vehicle.id === lightbodyId ? bindLightbodySuspension(root, rolling)
+      : vehicle.id === "review-s730-2016" ? bindS730Suspension(root, rolling) : undefined;
     const restoreSurfaces = prepareTrialSurfaces(vehicle.id, root, steering);
     suspension.current = rig;
     return () => {
@@ -216,7 +218,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (draw && trailer) draw.mesh.material.uniforms.semiParked = trailer.parked;
     return draw;
   }, [fit, root, vehicle.id, trailer]);
-  const pickupPosition = streetPickup(vehicle.id) || hasPickupOptics(vehicle.id) || vehicle.id === valleyServiceId ? root.position : undefined;
+  const pickupPosition = streetPickup(vehicle.id) || hasPickupOptics(vehicle.id) || vehicle.id === valleyServiceId || vehicle.id === tacticalId || vehicle.id === "review-s730-2016" ? root.position : undefined;
   useLayoutEffect(() => bindLampFit(entityId, vehicle.id, lamps?.mesh.geometry,
     trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0, pickupPosition), [entityId, vehicle.id, lamps, trophy, pickupPosition]);
   useLayoutEffect(() => () => lamps?.dispose(), [lamps]);
@@ -366,7 +368,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
         pivot.quaternion.fromArray(wheel.rotation).premultiply(inverseRotation).normalize();
       } else {
         const yaw = definition.steers ? (wheel.steer_angle ?? 0) : 0;
-        pivot.rotation.set(0, vehicle.id === valleyServiceId ? MathUtils.clamp(yaw, -Math.PI/6, Math.PI/6) : yaw, 0);
+        pivot.rotation.set(0, vehicle.id === valleyServiceId || vehicle.id === tacticalId || vehicle.id === "review-s730-2016" ? MathUtils.clamp(yaw, -Math.PI/6, Math.PI/6) : yaw, 0);
       }
       const angle = MathUtils.euclideanModulo(spin.rotation.x + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       spin.rotation.set(angle, 0, 0);

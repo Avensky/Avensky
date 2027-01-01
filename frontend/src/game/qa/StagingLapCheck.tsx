@@ -8,6 +8,7 @@ import { palmViews, palmVistas, type CameraMode } from "./palmVistas";
 import type { PalmFrame } from "./PalmDriveView";
 const PalmSignalCheck = lazy(() => import("./PalmSignalCheck"));
 const PalmBenchCheck = lazy(() => import("./PalmBenchCheck"));
+const CoronadoIslandCheck = lazy(() => import("./CoronadoIslandCheck"));
 const StrandNorthCheck = lazy(() => import("./StrandNorthCheck"));
 const Camera = lazy(async () => ({default:(await import("./PalmDriveView")).PalmDriveView}));
 
@@ -128,7 +129,7 @@ function RoomDetails({ room }: { room: StagingRoomStatus }) {
 }
 
 function localPreview() {
-  return ["#palm-signals","#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts", "#strand-north"].includes(location.hash) ? location.hash : "";
+  return ["#palm-signals","#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts", "#strand-north", "#coronado-island"].includes(location.hash) ? location.hash : "";
 }
 
 export default function StagingLapCheck() {
@@ -266,6 +267,9 @@ export default function StagingLapCheck() {
     }
   }
 
+  if (preview === "#coronado-island") return <Suspense fallback={<p role="status">Loading Coronado…</p>}>
+    <CoronadoIslandCheck/>
+  </Suspense>;
   if (preview === "#strand-north") return <Suspense fallback={<p role="status">Loading Silver Strand…</p>}>
     <StrandNorthCheck/>
   </Suspense>;
@@ -282,6 +286,7 @@ export default function StagingLapCheck() {
       {location.origin === "https://staging.avensky.com" && <section aria-label="Palm Avenue cameras" className="palm-cameras">
         {!running && !roomTask && <a href="#palm-signals">Preview Palm intersections without joining Free Drive</a>}
         {!running && !roomTask && <a href="#strand-north">Preview 9th Street to Orange Avenue via Silver Strand without joining Free Drive</a>}
+        {!running && !roomTask && <a href="#coronado-island">Explore Orange Avenue, Hotel del Coronado and the bridge</a>}
         {mode === "benches" && <>
           <AssetBoundary fallback={<div role="alert">
             <p>The bench preview couldn’t start. Check staging access and WebGL, then reload this tab.</p>

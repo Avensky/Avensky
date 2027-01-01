@@ -41,9 +41,12 @@ impl TireSetup {
 
     // The roadside air-down override is temporary. Report the tire fitted
     // to this body even while the driver has the recovery preset engaged.
+    pub(crate) fn rubber(self, factory_at: bool) -> Compound {
+        if self.compound == Compound::Road && factory_at { Compound::AllTerrain } else { self.compound }
+    }
+
     pub(crate) fn fitted_compound(self, factory_at: bool) -> &'static str {
-        match self.compound {
-            Compound::Road if factory_at => "all-terrain",
+        match self.rubber(factory_at) {
             Compound::Road => "road",
             Compound::AllTerrain => "all-terrain",
             Compound::Mud => "mud",

@@ -71,6 +71,9 @@ pub struct Authored {
     pub documents: BTreeMap<usize, Value>,
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub classic_fleet_rooms: BTreeSet<usize>,
+    // An explicit handling choice survives restarts and changes of main world.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub regional_tire_defaults: BTreeSet<usize>,
     pub approved: BTreeMap<usize, String>,
     pub match_sources: BTreeMap<usize, (usize, String)>,
 }
