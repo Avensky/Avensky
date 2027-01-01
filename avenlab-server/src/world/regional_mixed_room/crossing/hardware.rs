@@ -31,6 +31,12 @@ pub(super) fn rails(p: &Crossing, north: &North) -> Faces {
         let edge = |[z,x,y]: Vertex| [x-8.95,y,z];
         rail(&mut out,edge(pair[0]),edge(pair[1]),0.92);
     }
+    // The paired median starts after the single northbound guard bends away.
+    let lead: Vec<Vertex> = serde_json::from_str(include_str!("../../palmDividerLead.json"))
+        .expect("Palm divider transition");
+    for pair in lead.windows(2) {
+        rail(&mut out,pair[0],pair[1],0.98);
+    }
     for pair in p.stations.windows(2) {
         let a = pair[0][0].max(7015.635);
         let b = pair[1][0].min(7128.);
@@ -79,7 +85,7 @@ pub(super) fn poles(p: &Crossing) -> Vec<(Vertex,f32,f32)> {
         let x = x as f32;
         let [_,_,_,n,s,..] = at(&p.stations,x).unwrap();
         for d in [-1.,1.] {
-            if (d>0. && (x==6534. || (x>6730. && x<7181.))) || (d<0. && (6570. ..=6615.).contains(&x)) { continue; }
+            if (d>0. && (x==6534. || (x>6730. && x<7181.))) || (d<0. && (6570.0..=6615.0).contains(&x)) { continue; }
             let z = if d>0. {s+0.68} else {n-0.68};
             result.push(([x,ground(x,z)-0.42,z],0.13,8.));
         }
