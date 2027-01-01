@@ -137,7 +137,8 @@ fn island_surface(w: &PhysicsWorld, [x, y, z, nx, nz]: [f32; 5]) -> IslandSurfac
         if native_pavement(collider) {
             return IslandSurface::Pavement;
         }
-        if collider.parent().is_none() && collider.user_data == crate::loose_surface::Surface::Dirt as u128 {
+        if collider.parent().is_none() && collider.shape().as_trimesh().is_some()
+            && collider.user_data == crate::loose_surface::Surface::Dirt as u128 {
             surface = IslandSurface::Ground;
         }
     }
@@ -149,18 +150,28 @@ fn regional_island_probe_respects_grade_offset_and_covered_pavement() {
     let mut world = PhysicsWorld::new();
     let dirt = crate::loose_surface::Surface::Dirt as u128;
     let road = crate::weather::pavement::PAVEMENT_TAG;
-    let block = |x, y, half, tag| ColliderBuilder::cuboid(half, 0.1, 4.)
-        .translation(vector![x, y, 100.]).user_data(tag).build();
-    world.colliders.insert(block(100., -0.2, 4., dirt));
-    world.colliders.insert(block(103., 0.4, 0.25, road));
-    world.colliders.insert(block(110., -1., 4., road));
-    world.colliders.insert(block(110., 0.4, 4., dirt));
-    world.colliders.insert(block(120., 8., 4., road));
+    let patch = |x: f32, y: f32, half: f32, tag| {
+        // The native page catalog installs tagged, upward-facing triangle meshes.
+        let corners = vec![point![-half, 0., -4.], point![-half, 0., 4.],
+            point![half, 0., -4.], point![half, 0., 4.]];
+        ColliderBuilder::trimesh(corners, vec![[0, 1, 2], [2, 1, 3]])
+            .translation(vector![x, y, 100.]).user_data(tag).build()
+    };
+    world.colliders.insert(patch(100., -0.2, 4., dirt));
+    world.colliders.insert(patch(103., 0.4, 0.25, road));
+    world.colliders.insert(patch(110., -1., 4., road));
+    world.colliders.insert(patch(110., 0.4, 4., dirt));
+    world.colliders.insert(patch(120., 8., 4., road));
+    world.colliders.insert(patch(130., 0., 4., 0));
+    world.colliders.insert(ColliderBuilder::cuboid(4., 0.1, 4.)
+        .translation(vector![140., 0., 100.]).user_data(road).build());
     world.query_pipeline.update(&world.colliders);
     let at = |x| island_surface(&world, [x, 0., 100., 1., 0.]);
     assert_eq!(at(100.), IslandSurface::Pavement);
     assert_eq!(at(110.), IslandSurface::Ground);
     assert_eq!(at(120.), IslandSurface::Unmatched);
+    assert_eq!(at(130.), IslandSurface::Unmatched);
+    assert_eq!(at(140.), IslandSurface::Unmatched);
 }
 
 #[test]
