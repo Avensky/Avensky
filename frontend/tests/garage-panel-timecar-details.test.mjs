@@ -141,14 +141,14 @@ test("Timecar renders one exhaust shell with three folded baffles on either side
 // The garage strip lights respond to the vertical component of the reflected
 // view ray. Hold incidence fixed along each row to isolate changes in the
 // panel normals from perspective. Row numbers are centimetres above the
-// model origin. Repeat across both halves of the orbit.
-function checkSteelReflections(skin, side, columns, first, last, tolerance) {
+// model origin or the specified edge. Repeat across both halves of the orbit.
+function checkSteelReflections(skin, side, columns, first, last, tolerance, edge) {
   skin.updateWorldMatrix(true, false);
   let previous;
   for (let row = first; row <= last; row++) {
     const y = row * .01;
     const normals = columns.map((z, i) => {
-      const origin = new Vector3(2 * side, y, z);
+      const origin = new Vector3(2 * side, y + (edge ? edge(z) : 0), z);
       const [hit] = new Raycaster(origin, new Vector3(-side, 0, 0)).intersectObject(skin);
       assert.ok(hit?.normal, `missing steel at ${side}, ${y}, ${z}`);
       const normal = hit.normal.transformDirection(skin.matrixWorld);
@@ -159,9 +159,9 @@ function checkSteelReflections(skin, side, columns, first, last, tolerance) {
       const ray = new Vector3(-side * Math.cos(yaw), -.21, Math.sin(yaw)).normalize();
       const band = normals.map(n => ray.clone().reflect(n).y);
       assert.ok(Math.max(...band) - Math.min(...band) < tolerance,
-        `wavy highlight at side ${side}, y ${y}, yaw ${yaw}, z ${columns.join(", ")}`);
+        `wavy highlight at side ${side}, y ${y}, yaw ${yaw}, z ${columns[0]} to ${columns.at(-1)}`);
     }
-    if (row === first && first < 0) assert.ok(normals.every(n => n.y < -.05), "lower skin slopes in");
+    if (!edge && row === first && first < 0) assert.ok(normals.every(n => n.y < -.05), "lower skin slopes in");
     if (row === last) assert.ok(normals.every(n => n.y > .1), "upper skin slopes in");
     previous = normals;
   }
@@ -289,7 +289,14 @@ test("Timecar carries both gullwing reflections across the fenders and quarter p
     const rearOpening = Math.hypot(a.y + .336, a.z + 1.161) <= .392;
     const endReturn = (a.z <= -.75 || a.z >= 1.66) &&
       (Math.abs(a.x) < .737 || Math.abs(readNormal(averaged).z) >= .6 || a.y <= -.31);
-    if (a.y >= .13 || opening || rearOpening || endReturn || i >= 1702) {
+    // The outer row across each rear wheel shares the underside's fold.
+    // Pin the exception to those 15 vertices and protect every inner return.
+    const crest = (i >= 145 && i <= 152) || (i >= 337 && i <= 343);
+    if (crest) {
+      const outward = readNormal(fitted);
+      assert.ok(rearOpening && distance === 0 && Math.abs(a.x) > .883);
+      assert.ok(Math.sign(a.x) * outward.x > .9 && outward.y > .1, "folded rear crest " + i);
+    } else if (a.y >= .13 || opening || rearOpening || endReturn || i >= 1702) {
       assert.ok(readNormal(fitted).distanceTo(readNormal(averaged)) < 1e-5, "protected normal " + i);
     }
     // No changes to the rear arches/quarters, sill, roof, hood, or opening.
@@ -353,6 +360,13 @@ test("Timecar carries both gullwing reflections across the fenders and quarter p
     // over the wheel. The opening itself keeps the original lip normals.
     const shoulder = Array.from({ length: 21 }, (_, i) => .79 + .04 * i);
     checkSteelReflections(body, side, shoulder, 0, 3, .11);
+    // Follow the falling hood line, sampling 1–3 cm below the fold.
+    const nose = Array.from({ length: 43 }, (_, i) => 1.48 + .01 * i);
+    checkSteelReflections(body, side, nose, -3, -1, .12, z => .253 - .124 * z);
+    // Sample the steel beneath the conduits all the way to the door.
+    // The first continuous row clears the top of both openings by <2 mm.
+    const quarter = Array.from({ length: 120 }, (_, i) => -1.87 + .01 * i);
+    checkSteelReflections(body, side, quarter, 4, 13, .08);
     for (const z of [-.25, 0, .25, .5]) {
       assert.ok(crossSection(body, side, z) < .65 * crossSection(donorProbe, side, z),
         "door remains sharply creased at " + side + ", " + z);
@@ -364,4 +378,45 @@ test("Timecar carries both gullwing reflections across the fenders and quarter p
   release();
   assert.equal(body.geometry, source);
   assert.equal(body.material, donor.material);
+});
+
+test("Timecar keeps the lamp corners smooth without softening the bezel or rear bumper", async t => {
+  const scene = await loadTimecar(t);
+  if (!scene) return;
+  const bumper = scene.getObjectByName("Mesh046_17").clone(false);
+  const source = bumper.geometry, averaged = source.clone();
+  averaged.computeVertexNormals();
+  t.after(() => averaged.dispose());
+  const release = fitAdventureSurfaces("timecar", bumper);
+  assert.ok(release && bumper.geometry !== source);
+  const fitted = bumper.geometry;
+  assert.deepEqual(fitted.index.array, source.index.array);
+  const read = (g, key, i) => new Vector3().fromBufferAttribute(g.attributes[key], i);
+  let changed = 0;
+  for (let i = 0; i < source.attributes.position.count; i++) {
+    const p = read(source, "position", i);
+    assert.ok(p.equals(read(fitted, "position", i)));
+    if (read(fitted, "normal", i).distanceTo(read(averaged, "normal", i)) < 1e-5) continue;
+    assert.ok(Math.abs(p.x) > .72 && p.y > -.122 && p.y < .012 && p.z > 1.90 && p.z < 2.05);
+    changed++;
+  }
+  assert.equal(changed, 18);
+  for (const side of [-1, 1]) {
+    let previous;
+    for (let row = 0; row <= 18; row++) {
+      const normals = [];
+      for (let col = 0; col <= 21; col++) {
+        const origin = new Vector3(2 * side, -.10 + .005 * row, 1.92 + .005 * col);
+        const [hit] = new Raycaster(origin, new Vector3(-side, 0, 0)).intersectObject(bumper);
+        assert.ok(hit?.normal, "missing side of headlamp surround");
+        const n = hit.normal.normalize();
+        if (previous) assert.ok(n.angleTo(previous[col]) < .02, "vertical jump at lamp");
+        if (col) assert.ok(n.angleTo(normals[col - 1]) < .02, "horizontal jump at lamp");
+        normals.push(n);
+      }
+      previous = normals;
+    }
+  }
+  release();
+  assert.equal(bumper.geometry, source);
 });

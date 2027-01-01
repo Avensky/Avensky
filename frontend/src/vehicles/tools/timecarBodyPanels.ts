@@ -28,17 +28,30 @@ function dressSteelNormals(geometry: BufferGeometry) {
         (1 - smooth(.07, .13, y)) * smooth(-.75, -.61, z) *
         smooth(.45, .76, source.dot(crown));
     } else {
-      // The end returns, upper deck and wheel lips have their own folds.
-      if (side * source.x < .55 || Math.abs(source.z) >= .60) continue;
       const rear = z < 0;
       const dy = y + (rear ? .336 : .360), dz = z - (rear ? -1.161 : 1.271);
       const r = Math.hypot(dy, dz), lip = rear ? .392 : .336;
-      if (r <= lip) continue;
-      const roll = .060 * (1 - smooth(lip, lip + .14, r)) / r;
+      // At the top of the rear arch the visible edge shares normals with
+      // the underside. Only the outer row projects past the inner return.
+      const outerCrest = rear && r <= lip && y > -.04 && Math.abs(x) > .883;
+      if (!outerCrest && (r <= lip || side * source.x < .55 || Math.abs(source.z) >= .60)) continue;
+
+      // Ease the flare into the broad sheet under the rear conduits.
+      // Follow the turn towards the window without blending the folded
+      // normals back into the middle of the highlight.
+      const strength = rear ? .060 - .032 * smooth(-.04, .02, y) : .060;
+      const roll = strength * (1 - smooth(lip, lip + .14, r)) / r;
       crown.y += roll * dy;
+      if (rear) {
+        crown.y += .076 * smooth(.055, .18, y);
+      } else if (z > 1.45) {
+        // The hood falls towards the lamps. Follow that slope only at
+        // the upper edge, so the reflection stays parallel to the fold.
+        crown.y += .16 * (z - 1.45) * smooth(-.03, .006, y);
+      }
       crown.z += roll * dz;
       crown.normalize();
-      weight = smooth(-.31, -.24, y) * (1 - smooth(.07, .13, y));
+      weight = smooth(-.31, -.24, y) * (rear ? 1 : 1 - smooth(.07, .13, y));
     }
     if (!weight) continue;
     source.lerp(crown, weight).normalize();
@@ -50,7 +63,7 @@ function dressSteelNormals(geometry: BufferGeometry) {
 /**
  * Dress the original steel skin, before either gullwing is extracted.
  * Coordinates are in the pinned full-detail export's local metres (+Z front).
- * Keep the actual index partition, sill, hardware, roof and both wheel lips.
+ * Keep the index partition, sill, hardware, roof and wheel opening geometry.
  */
 export function repairTimecarBodyPanels(geometry: BufferGeometry) {
   const p = geometry.attributes.position;
@@ -102,4 +115,21 @@ export function repairTimecarBodyPanels(geometry: BufferGeometry) {
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   return true;
+}
+
+// Only the two cheeks beside the headlamps. The ledge under the lamps
+// shares vertices with these long faces and leaves a diagonal reflection.
+// Keep the distinct turns at the bezel, hood edge, bumper and side seam.
+export function dressTimecarHeadlampCorners(geometry: BufferGeometry) {
+  const { position, normal } = geometry.attributes;
+  const cheek = new Vector3();
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+    if (Math.abs(x) <= .72 || y <= -.122 || y >= .012 || z <= 1.90 || z >= 2.05) continue;
+    const side = Math.sign(x);
+    if (side * normal.getX(i) <= .65 || normal.getZ(i) <= 0) continue;
+    cheek.set(side, .30 + 1.40 * (y + .11), .16 + 1.85 * (z - 1.91)).normalize();
+    normal.setXYZ(i, cheek.x, cheek.y, cheek.z);
+  }
+  normal.needsUpdate = true;
 }
