@@ -81,7 +81,6 @@ pub struct PhysicsWorld {
     // Admission policy, never supplied by an editable layout or input packet.
     combat_allowed: bool,
     pub tire_thermals: bool,
-    pub(crate) tire_sample_elapsed: f32,
     pub barrages: HashMap<String,crate::tank_barrage::Barrage>,
     pub trusted_heroes: HashMap<String,String>,
     pub guard_boosts: HashMap<String,crate::guard_boost::GuardBoostState>,
@@ -782,7 +781,7 @@ impl PhysicsWorld {
             combat_poses: HashMap::new(),tank_colliders: HashMap::new(),
             barrier_impacts:HashMap::new(),asset_health: HashMap::new(), combat_sequences: HashMap::new(), combat_cooldowns: HashMap::new(),
             gravity,
-            tire_thermals: false, tire_sample_elapsed: 0.0,
+            tire_thermals: false,
             pipeline: PhysicsPipeline::new(),
             island_manager: IslandManager::new(),
             broad_phase: DefaultBroadPhase::new(),
@@ -3517,17 +3516,22 @@ mod tests {
 
     #[test]
     fn powered_corner_exit_keeps_rear_grip_with_traction_control() {
+        for thermals in [false, true] { check_powered_corner(thermals); }
+    }
+
+    fn check_powered_corner(thermals: bool) {
         for id in ["frs", "camaro", "supra"] {
             use crate::aven_tire::differential::Differential;
             let run = |enabled, differential: Option<Differential>| {
                 let mut world = flat_world();
+                world.set_tire_thermals(thermals);
                 let handle = world.spawn_vehicle_for_player("driver".into(), [0.0; 3], id, "red").unwrap();
                 world.vehicles.get_mut("driver").unwrap().powertrain.engine_requested = true;
                 for _ in 0..120 { world.step(SIMULATION_DT); }
                 let car = world.vehicles.get_mut("driver").unwrap();
                 car.vehicle_flags.set(VehicleStateFlags::TCS, enabled);
                 // Optional per-tick receipts for scripts/physics/replay-skid-receipts.mjs.
-                let trace = differential.is_none() && std::env::var_os("AVENSKY_SKID_TRACE").is_some();
+                let trace = !thermals && differential.is_none() && std::env::var_os("AVENSKY_SKID_TRACE").is_some();
                 let mut frames = Vec::new();
                 if let Some(diff) = differential { car.config.differential = diff; }
                 car.steer = 0.23;
@@ -3564,7 +3568,7 @@ mod tests {
             for enabled in [false,true] {
                 let open = run(enabled,Some(Differential::Open));
                 let sport = run(enabled,None);
-                println!("{id} corner TCS={enabled} (peak slip, intervention, speed, heading) open={open:?} sport={sport:?}");
+                println!("{id} corner TCS={enabled} (peak slip, intervention, speed, heading) open={open:?} sport={sport:?} thermal={thermals}");
                 assert_eq!(sport.1,enabled);
                 assert!(sport.2 > 18. && sport.3 > 10., "{id} must accelerate and turn");
                 assert!(sport.0 < 2., "{id} peak slip {}",sport.0);
@@ -4134,12 +4138,15 @@ mod tests {
 
     #[test]
     fn frs_steers_up_the_installed_curved_viaduct() {
-        check_viaduct(0.);
-        check_viaduct(140.);
+        for thermals in [false, true] {
+            check_viaduct(0., thermals);
+            check_viaduct(140., thermals);
+        }
     }
 
-    fn check_viaduct(seconds: f64) {
+    fn check_viaduct(seconds: f64, thermals: bool) {
         let mut world = flat_world();
+        world.set_tire_thermals(thermals);
         world.simulation_time_s = seconds;
         let handle = world.spawn_vehicle_for_player("driver".into(), [0.0; 3], "frs", "red").unwrap();
         // Place the installed Harbor 45-degree, 10-m rise clear of the fixture floor.

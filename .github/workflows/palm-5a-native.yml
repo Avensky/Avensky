@@ -41,6 +41,15 @@ on:
       - 'frontend/src/worldBuilder/roads/streetSection.ts'
       - 'frontend/src/worldBuilder/roads/curbParking.ts'
       - 'frontend/src/worldBuilder/roads/strand*'
+      - 'frontend/src/worldBuilder/roads/coronadoIsland*'
+      - 'frontend/build-coronado-island-audit.mjs'
+      - 'frontend/src/worldBuilder/roads/caysNorth*'
+      - 'frontend/src/worldBuilder/roads/coronadoStreetGrid.json'
+      - 'frontend/build-cays-drive-audit.mjs'
+      - 'scripts/validation/cays-native-drive.patch'
+      - 'scripts/validation/cays-bay-drive.rs'
+      - 'avenlab-server/src/world/caysBay*.json'
+      - 'avenlab-server/src/world/regional_mixed_room/cays_bay*.rs'
       - 'avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs'
 permissions: {}
 jobs:
@@ -93,11 +102,17 @@ jobs:
         run: |
           node --input-type=module -e "import {palmLane} from './frontend/src/world/palmFreeDrive.ts'; console.log(JSON.stringify([palmLane('inside'),palmLane('outside')]))" > "$RUNNER_TEMP/exit5a-lanes.json"
           node --input-type=module -e "import {buildStrandCorridor} from './frontend/src/worldBuilder/roads/strandCorridor.ts'; console.log(JSON.stringify(buildStrandCorridor()))" > "$RUNNER_TEMP/strand-north.json"
+          node frontend/build-coronado-island-audit.mjs > "$RUNNER_TEMP/island-approaches.json"
+          for lane in inner outer; do
+            node frontend/build-cays-drive-audit.mjs "$lane" > "$RUNNER_TEMP/cays-$lane.json"
+          done
       - name: Build the locked server tests before reading private data
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: |
+          git apply --check scripts/validation/cays-native-drive.patch
+          git apply scripts/validation/cays-native-drive.patch
           rustup default stable
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_exit_drive --no-run
       - id: reader
@@ -221,6 +236,42 @@ jobs:
             LC_ALL=C grep -aoE 'src/world/regional_mixed_room/palm(/tests/corridor)?\.rs:[0-9]+:[0-9]+' "$log" || true
             failed=1
           fi
+          for lane in inner outer; do
+            if ! AVENLAB_CORRIDOR_PATH="$RUNNER_TEMP/cays-$lane.json" cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_corridor_drive -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 ||
+                ! node frontend/build-cays-drive-audit.mjs "$lane" "$log"; then
+              echo "::error::Coronado Cays $lane lane audit failed."
+              failed=1
+            fi
+          done
+          status=0
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_cays_bay_repair -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 2 passed; 0 failed;' "$log"; then
+            echo '::error::Both normal-room Cays Bay drives must execute and pass.'
+            failed=1
+          fi
+          for lane in inner outer; do
+            if ! LC_ALL=C grep -aEx "CaysBay candidate lane=$lane samples=[1-9][0-9]* before=[1-9][0-9]* inside=[1-9][0-9]* after=[1-9][0-9]* rejected=0 unreviewed=0" "$log" ||
+                ! LC_ALL=C grep -aEx "CaysBay braking state=candidate lane=$lane mph=55 before=[0-9]+/[1-9][0-9]* inside=[0-9]+/[1-9][0-9]* after=[0-9]+/[1-9][0-9]* budget_holds=[0-9]+" "$log" ||
+                ! LC_ALL=C grep -aEx "Corridor lane=cays-bay-$lane ticks=[1-9][0-9]* distance=[0-9]+[.][0-9]+ progress=[0-9]+[.][0-9]+ error=[0-9]+[.][0-9]+ airborne=0 offroad=0 speed=[0-9]+[.][0-9]+ stopped=true" "$log" ||
+                ! LC_ALL=C grep -aEx "CaysBay passed lane=$lane length_m=[0-9]+[.][0-9]+" "$log"; then
+              echo "::error::Incomplete native Cays Bay drive for $lane."
+              failed=1
+            fi
+          done
+          # Only report verified public stop IDs and counts from five stations.
+          status=0
+          AVENLAB_ISLAND_AUDIT="$RUNNER_TEMP/island-approaches.json" cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_island_intersection_pavement_audit -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]]; then
+            echo '::error::Coronado native pavement audit failed.'
+            LC_ALL=C grep -aoE 'src/world/regional_mixed_room/palm/tests/corridor\.rs:[0-9]+:[0-9]+' "$log" || true
+            failed=1
+          elif ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
+            echo '::error::The installed Coronado audit did not run exactly once.'
+            failed=1
+          elif ! node frontend/build-coronado-island-audit.mjs "$log"; then
+            echo '::error::Coronado intersection pavement audit did not return all 47 approach results.'
+            failed=1
+          fi
           status=0
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_exit_drive -- --ignored --nocapture >"$log" 2>&1 || status=$?
           # On failure keep the same strict output filter. Never upload or dump the raw log.
@@ -254,4 +305,4 @@ jobs:
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
-        run: rm -rf -- "$RUNNER_TEMP/strand-north.json" "$RUNNER_TEMP/palm-5a-native" "$RUNNER_TEMP/exit5a-lanes.json"
+        run: rm -rf -- "$RUNNER_TEMP/cays-inner.json" "$RUNNER_TEMP/cays-outer.json" "$RUNNER_TEMP/island-approaches.json" "$RUNNER_TEMP/strand-north.json" "$RUNNER_TEMP/palm-5a-native" "$RUNNER_TEMP/exit5a-lanes.json"

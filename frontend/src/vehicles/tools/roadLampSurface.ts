@@ -1,3 +1,6 @@
+import { timecarEmission, timecarTurnClearance } from "./timecarLamps.ts";
+import { emsLensMaterial } from "../ems/optics.ts";
+import { s730LensMaterial } from "../s730/optics.ts";
 import { valleyLensMaterial } from "../valley/optics.ts";
 import { charger70Optics } from "./charger70Lamps.ts";
 import { fitLensCoordinates } from "./fitLensCoordinates.ts";
@@ -35,7 +38,7 @@ export function fitTurnEdges(geometry: BufferGeometry) {
 }
 
 function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTexture) {
-  const mapped = profile instanceof BufferGeometry && valleyLensMaterial(profile);
+  const mapped = profile instanceof BufferGeometry && (valleyLensMaterial(profile) ?? s730LensMaterial(profile) ?? emsLensMaterial(profile));
   if (mapped) return mapped;
   const ae86 = profile === lensProfiles.ae86;
   const charger = profile === lensProfiles.charger70;
@@ -48,6 +51,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
     uniforms:{...(backup ? {reversePower:{value:0}} : {}),hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
     defines: { ...(backup ? { REVERSE_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry ? { MEASURED_COVER:1 } : {}),
+      ...(profile instanceof BufferGeometry && profile.userData.tacticalLamps ? { TACTICAL_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.camryLamps ? { CAMRY_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.model3Lamps ? { MODEL3_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.moldedLenses ? { MOLDED_LENSES:1 } : {}),
@@ -59,7 +63,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}),
       ...(typeof gr === "number" ? { GR_LENS_HEIGHT:gr.toFixed(3) } : {}) },
     transparent:true,depthWrite:false,side:DoubleSide,forceSinglePass:true,
-    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,toneMapped:false,
+    // Slope bias on edge-on cell walls shines through the Time Machine's
+    // exhausts. The fitted panes already sit in front of their reflectors.
+    polygonOffset:true,polygonOffsetFactor:profile === lensProfiles.timecar ? 0 : -2,polygonOffsetUnits:-3,toneMapped:false,
     vertexShader:`
       uniform vec3 hinge;
       #ifdef SEMI_HITCH
@@ -153,11 +159,14 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
         #ifdef FITTED_LENSES
           optic = vec4(lensLocal, code, night);
+          #ifdef TACTICAL_LAMPS
+            optic.z = lensRole;
+            if (lensRole==13.) lightColor=vec4(amber,night>.5 ? .92 : 0.);
+          #endif
           #ifdef TIMECAR_OPTICS
-            if (code==11.) {
-              lightColor=vec4(.9,.95,1.,.95*reversing);
-              optic.xy=vec2(abs(p.x)-.3135,p.y-.102);
-            }
+            optic.xy=vec2(abs(p.x),p.y);
+            if ((code==6. || code==7.) && p.z< -1.97) p.z-=${timecarTurnClearance};
+            if (code==11.) lightColor=vec4(.9,.95,1.,.95*reversing);
           #endif
           #ifdef MODEL3_LAMPS
             if (code==14. || code==6. || code==7.) optic.xy=vec2(abs(p.x),p.y);
@@ -263,6 +272,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         ${charger ? charger70Optics : ""}
       #endif
       ${ae86 ? ae86Optics : ""}
+      ${profile === lensProfiles.timecar ? timecarEmission : ""}
       #ifdef GR_LENS_HEIGHT
         float segment(vec2 p, vec2 a, vec2 b) {
           vec2 axis=b-a;
@@ -314,30 +324,50 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           // One role per triangle. Perspective interpolation can land a few
           // ulps off the integer even on an otherwise uniform face.
           float role=floor(optic.z+.5);
-          #ifdef TIMECAR_OPTICS
-            // Rectangular fluted glass and incandescent reflectors. Use
-            // each pane's own centre and let fine ribs fade at distance.
-            if (role==1. || role==4. || role==11.) {
-              vec2 ribs=optic.xy*vec2(790.,440.);
-              vec2 detail=1.-smoothstep(vec2(.9),vec2(3.),fwidth(ribs));
-              float facet=dot(cos(ribs)*detail,vec2(.085,.042));
-              if (role==1.) {
-                vec2 q=optic.xy/vec2(.091,.055);
-                float edge=1.-smoothstep(.79,.99,max(abs(q.x),abs(q.y)));
-                float hot=1.-smoothstep(.08,.88,length(q));
-                lit.rgb=mix(vec3(.91,.71,.43),vec3(1.,.98,.84),hot);
-                lit.a=edge*min(1.,.54+.49*hot+facet+.07*step(1.5,optic.w));
-              } else {
-                vec2 q=optic.xy;
-                if (role==11.) q.y-=.048*floor(q.y/.048+.5);
-                float bulb=1.-smoothstep(.003,.031,length(q));
-                lit.rgb*=.81+.19*bulb+facet;
-                lit.a*=.76+.24*bulb;
-              }
-              gl_FragColor=lit;
-              #include <colorspace_fragment>
-              return;
+          #ifdef TACTICAL_LAMPS
+            // The projected coordinates follow each cutout, positive outboard.
+            // A second reflector comes on inboard of the low beam on high.
+            vec2 cell=optic.xy;
+            if (role==13.) {
+              lit.a*=1.-.52*smoothstep(.48,1.,abs(cell.y));
+            } else if (role==12.) {
+              // High-beam flood pair. Keep the black bezel and fade the
+              // six individual reflectors into a single patch at distance.
+              vec2 face=abs(cell);
+              vec2 led=cell*vec2(1.5,1.);
+              vec2 delta=fract(led+vec2(.5,0.))-.5;
+              float detail=1.-smoothstep(.20,.55,max(fwidth(led.x),fwidth(led.y)));
+              float hot=mix(.78,1.-smoothstep(.14,.46,length(delta)),detail);
+              lit.rgb=mix(vec3(.60,.77,1.),vec3(1.,.99,.94),hot);
+              lit.a=(.54+.46*hot)*(1.-smoothstep(.78,.92,max(face.x,face.y)));
+            } else if (role==1.) {
+              vec2 q=cell*vec2(2.12,1.);
+              float low=length(q-vec2(.96,0.));
+              float high=length(q+vec2(.96,0.));
+              float radius=optic.w>1.5 ? min(low,high) : low;
+              float core=1.-smoothstep(.18,.78,radius);
+              float ring=1.-smoothstep(.04,.15,abs(radius-.76));
+              lit.rgb=mix(vec3(.65,.81,1.),vec3(1.,.98,.90),core);
+              lit.a=min(1.,.94*core+.72*ring+.18*(1.-smoothstep(.7,1.,radius)));
+            } else if (role==4. || role==11.) {
+              float radius=length(cell);
+              float core=1.-smoothstep(.24,.91,radius);
+              lit.rgb+=vec3(.13,.06,.02)*core*step(.8,lit.a);
+              lit.a*=(.8+.2*core)*(1.-smoothstep(.84,1.,radius));
+            } else {
+              float pitch=cell.x*3.;
+              float detail=1.-smoothstep(.17,.55,fwidth(pitch));
+              lit.a*=.9-.1*detail*cos(6.2831853*pitch);
             }
+            gl_FragColor=lit;
+            #include <colorspace_fragment>
+            return;
+          #endif
+          #ifdef TIMECAR_OPTICS
+            tcLight(optic.xy,role,lit);
+            gl_FragColor=lit;
+            #include <colorspace_fragment>
+            return;
           #endif
           #ifdef SKYLINE_OPTICS
             if (role==4.) {
@@ -527,7 +557,9 @@ export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry
   }
   const material = surfaceMaterial(profile, mask);
   if (material.defines.MEASURED_COVER) geometry.setAttribute("turnEdge", fitTurnEdges(geometry));
-  if (material.defines.FITTED_LENSES) geometry.setAttribute("lensLocal", fitLensCoordinates(geometry));
+  if (material.defines.FITTED_LENSES && !material.defines.TACTICAL_LAMPS) {
+    geometry.setAttribute("lensLocal", fitLensCoordinates(geometry));
+  }
   if (trunkPivot && (profile === lensProfiles.brz || profile === lensProfiles.camaro)) {
     material.uniforms.hinge.value.copy(trunkPivot);
   }

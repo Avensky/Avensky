@@ -11,6 +11,22 @@ import "../worldCockpit.css";
 
 const percent = (value: number | null) => value === null || !Number.isFinite(value) ? "—" : `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`;
 
+function TireReading({ end, temp, tread }: {
+  end: "Front" | "Rear"; temp?: number | null; tread?: number | null;
+}) {
+  if (temp == null || tread == null) return null;
+  const hot = temp >= 100;
+  const worn = tread <= 20;
+  return <div data-warning={hot || worn}>
+    <dt>{end} tires</dt>
+    <dd>{temp}°C <small>max</small></dd>
+    <small>Min. tread {tread}%
+      {hot && <><br />Ease off to cool.</>}
+      {worn && <><br />Get full service.</>}
+    </small>
+  </div>;
+}
+
 /** Deliberately opened detail for the three physical pods. The HP source is
  * explicit: mechanical condition on unarmed roads, server combat HP in matches. */
 export function VehicleStatusPage() {
@@ -38,6 +54,10 @@ export function VehicleStatusPage() {
       <div><dt>HP</dt><dd>{percent(readings.hp)}</dd><small>{armedRoom ? "Combat health" : "Mechanical car condition"}</small></div>
       <div><dt>ULT</dt><dd>{percent(readings.ult)}</dd><small>{armedRoom ? "Ultimate buildup" : "Unavailable in this room"}</small></div>
       <div data-warning={readings.temperature !== null && readings.temperature >= data.config.overheatC}><dt>Engine temperature</dt><dd>{temperature}</dd><small>Coolant temperature</small></div>
+      {data.signal === "live" && <>
+        <TireReading end="Front" temp={data.frontTireTempC} tread={data.frontTreadPct} />
+        <TireReading end="Rear" temp={data.rearTireTempC} tread={data.rearTreadPct} />
+      </>}
       {brakesHot && <div data-warning="true"><dt>Service brakes</dt><dd>Hot</dd><small>Allow extra stopping distance. Pull over to cool.</small></div>}
       {(frontDamage || rearDamage) && <div data-warning="true">
         <dt>Suspension damage</dt>

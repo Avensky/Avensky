@@ -104,13 +104,24 @@ test("Timecar preserves gullwing indices, axle geometry, tread relief and stock 
     // The headless decoder may interleave positions and normals.
     const a = current.geometry.attributes, b = original.geometry.attributes;
     assert.equal(a.position.count, b.position.count);
-    let changed = 0;
+    let changed = 0, fitted = 0;
     for (let i = 0; i < a.position.count; i++) {
+      const x = Math.abs(b.position.getX(i)), y = b.position.getY(i), z = b.position.getZ(i);
+      const displacement = Math.hypot(...[0, 1, 2].map(j =>
+        a.position.getComponent(i, j) - b.position.getComponent(i, j)));
+      if (displacement > 0) {
+        // Only the fitted steel door skin and front shoulder may depart
+        // from the source on the driving rig. Protect the bumper and lip.
+        assert.equal(name, "Mesh046_18");
+        assert.ok(x > .755 && y > -.254 && y < .18 && z > -.75 && z < 1.65);
+        assert.ok(Math.hypot(y + .36, z - 1.271) > .336 && displacement < .014);
+        fitted++;
+      }
       for (let j = 0; j < 3; j++) {
-        assert.equal(a.position.getComponent(i, j), b.position.getComponent(i, j));
         if (Math.abs(a.normal.getComponent(i, j) - b.normal.getComponent(i, j)) > .01) changed++;
       }
     }
+    if (name === "Mesh046_18") assert.ok(fitted > 90 && fitted < 160);
     assert.ok(changed > a.position.count);
     assert.equal(current.material.name, original.material.name);
     assert.ok(current.material.roughness >= .4);

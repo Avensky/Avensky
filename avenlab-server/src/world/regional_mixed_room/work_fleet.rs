@@ -593,7 +593,14 @@ mod tests {
             assert!(!palm_vehicle(rejected));
             assert!(palm_vehicle_config(rejected).is_none());
         }
-        assert_eq!(MODELS.len(), 18);
+        assert_eq!(MODELS.len(), 22);
+        for van in ["review-vito-ambulance", "review-shvan-92"] {
+            assert!(work_vehicle(van) && !road_pilot(van));
+            assert!(crate::emergency_vehicle::has_signals(van));
+            assert_eq!(palm_vehicle_config(van).unwrap().resources.nos_seconds, 0.);
+        }
+        assert!(work_vehicle("review-s730-2016"));
+        assert!(!road_pilot("review-s730-2016"));
         assert!(work_vehicle("review-cars3-ford-f-150-raptor"));
         assert!(work_vehicle("review-f450-platinum"));
         assert!(work_vehicle("review-cars3-2021-ram-1500-trx"));
@@ -603,6 +610,8 @@ mod tests {
         assert!(work_vehicle("review-lightbody-85"));
         assert!(work_vehicle("review-valley-32"));
         assert!(!road_pilot("review-valley-32"));
+        assert!(work_vehicle("review-tactical-44"));
+        assert!(!road_pilot("review-tactical-44"));
         assert!(!work_vehicle(BAJA));
         let ems = crate::emergency_vehicle::AMBULANCE_ID;
         assert!(!work_vehicle(ems) && !road_pilot(ems));

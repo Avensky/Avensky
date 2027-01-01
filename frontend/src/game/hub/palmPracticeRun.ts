@@ -20,6 +20,9 @@ type Role = keyof typeof drills;
 const roles: Record<string, Role> = {
   "review-tacoma-single-cab": "Delivery", "review-tacoma-baja-sprint": "Courier",
   "review-strand-rescue-08": "Rescue", "review-cars3-ford-f-150-raptor": "Courier",
+  "review-vito-ambulance": "Rescue", "review-shvan-92": "Rescue",
+  "review-s730-2016": "Freight",
+  "review-tactical-44": "Rescue",
   "review-valley-32": "Courier",
   "review-lightbody-85": "Courier",
   "review-colorado-z71": "Courier", "review-silverado-centennial": "Utility", "review-f150-raptor-crew": "Courier",

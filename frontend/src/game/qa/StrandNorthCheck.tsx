@@ -120,7 +120,8 @@ export default function StrandNorthCheck() {
       <div className="strand-meter"><small>Estimated road height</small><b>{point.y.toFixed(1)} m</b></div>
       <nav aria-label="Route stops">
         <button disabled={!back} aria-label="Previous stop" onClick={()=>move(back?.m??0)}>‹</button>
-        <button onClick={()=>move(next?.m??0)}>{next?"Next · "+next.name:"Back to 9th"}</button>
+        {next ? <button onClick={()=>move(next.m)}>Next · {next.name}</button> :
+          <a className="strand-continue" href="#coronado-island">Continue on Orange →</a>}
         <button disabled={!next} aria-label="Next stop" onClick={()=>move(next?.m??lengthM)}>›</button>
       </nav>
       <small>Route plan · No player session</small>

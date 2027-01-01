@@ -65,6 +65,8 @@ pub struct PhysicsEntitySnapshot<'a> {
     #[serde(skip)]
     pub owner_fields_separate: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tire_condition: Option<crate::tire_thermals::Readings>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub drafting: Option<crate::drafting::Telemetry>,
     /// Relative ball joint rotation, YXZ degrees. Only a coupled rig sends it.
     #[serde(skip_serializing_if="Option::is_none")]
@@ -538,7 +540,7 @@ impl SharedGameState {
         if let Some(ent) = self.entities.get_mut(id) {
             let model = vehicle_id.trim().to_ascii_lowercase();
             ent.work = crate::world_sessions::work_equipment::Equipment::for_model(&model);
-            ent.emergency = (model == crate::emergency_vehicle::AMBULANCE_ID).then_some(
+            ent.emergency = crate::emergency_vehicle::has_signals(&model).then_some(
                 crate::emergency_vehicle::Signal { mode: Default::default(), changed_at_tick: self.tick });
             ent.vehicle_id = Some(model);
         } else {
@@ -747,6 +749,13 @@ impl SharedGameState {
 
             entities_out.push(PhysicsEntitySnapshot {
                 owner_fields_separate:false,
+                tire_condition: if physics.tire_thermals && vehicle.config.wheeled_ground() {
+                    physics.vehicle_health.get(&ent.id).and_then(|h| {
+                        crate::tire_thermals::Readings::sample(
+                            &h.road_wear.tires, physics.wheels.get(&ent.body_handle)?.len(),
+                        )
+                    })
+                } else { None },
                 drafting: physics.drafting.telemetry(ent.body_handle),
                 sail_trim: (vehicle.config.propulsion == crate::vehicle_state::BoatPropulsion::Sail)
                     .then(|| vehicle.small_craft.sail_trim()),
@@ -873,7 +882,13 @@ mod tests {
 
     #[test]
     fn emergency_signals_are_authoritative_and_visible_row_scoped() {
-        use crate::emergency_vehicle::{Mode, AMBULANCE_ID};
+        for model in [crate::emergency_vehicle::AMBULANCE_ID, "review-vito-ambulance", "review-shvan-92"] {
+            check_ambulance_signals(model);
+        }
+    }
+
+    fn check_ambulance_signals(model: &str) {
+        use crate::emergency_vehicle::Mode;
         let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
         // The tall EMS chassis needs the clear supported red spawn. Reserve
         // it first; the ordinary BRZ can use the opposing team spawn.
@@ -884,15 +899,15 @@ mod tests {
             let (_, input) = watch::channel(None);
             room.join(id, tx, frames, input, None, 10);
             if id == "b" {
-                let config = crate::vehicle_setup::staging_fleet_config(AMBULANCE_ID).unwrap();
-                let body = room.physics.spawn_vehicle_with_config(id.into(), AMBULANCE_ID, "red", config).unwrap();
-                room.attach_spawned_vehicle(id, AMBULANCE_ID, body);
+                let config = crate::world::regional_mixed_room::palm_vehicle_config(model).unwrap();
+                let body = room.physics.spawn_vehicle_with_config(id.into(), model, "red", config).unwrap();
+                room.attach_spawned_vehicle(id, model, body);
             } else {
                 room.spawn(id, "brz").unwrap();
             }
         }
         assert!(room.emergency_mode("a", 9, Mode::Wail).is_err());
-        assert!(crate::vehicle_setup::config_for_vehicle(AMBULANCE_ID).is_none());
+        assert!(crate::vehicle_setup::config_for_vehicle(model).is_none());
         room.game.tick = 60;
         assert!(room.emergency_mode("b", 8, Mode::Wail).is_err());
         assert!(room.emergency_mode("missing", 9, Mode::Wail).is_err());
@@ -1044,6 +1059,37 @@ mod tests {
         room.physics.despawn_vehicle_for_player("driver");
         assert!(!room.physics.bodies.contains(deck));
         assert!(room.physics.trailers.is_empty());
+    }
+
+    #[test]
+    fn tire_condition_uses_the_private_driver_lane_without_changing_the_wheel_tuple() {
+        use crate::snapshot_wire::DriverLane;
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        let (tx, _rx) = crate::outbox::channel();
+        let (frames, _fr) = watch::channel(None);
+        let (_, input) = watch::channel(None);
+        room.join("driver", tx, frames, input, None, 10);
+        room.spawn("driver", "brz").unwrap();
+        let before = DriverLane::sample(9, &room.game.build_snapshot(&room.physics).entities[0]);
+        assert!(!before.encode().contains("tire_condition"));
+        room.physics.set_tire_thermals(true);
+        let health = room.physics.vehicle_health.get_mut("driver").unwrap();
+        health.road_wear.tires[2].set_for_test(108., 0.83);
+        let snapshot = room.game.build_snapshot(&room.physics);
+        let lane = DriverLane::sample(9, &snapshot.entities[0]);
+        assert!(lane.edge(before));
+        let packet: serde_json::Value = serde_json::from_str(&lane.encode()).unwrap();
+        assert_eq!(packet["data"].as_array().unwrap().len(), 8);
+        let expected = json!([[25,100],[25,100],[108,17],[25,100]]);
+        assert_eq!(packet["tire_condition"], expected);
+        assert_eq!(serde_json::to_value(&snapshot).unwrap()["entities"][0]["tire_condition"], expected);
+        assert!(!crate::snapshot_wire::encode(9, &snapshot).contains("tire_condition"));
+        drop(snapshot);
+        room.physics.vehicle_health.get_mut("driver").unwrap().restore_road_parts();
+        let restored = DriverLane::sample(9, &room.game.build_snapshot(&room.physics).entities[0]);
+        assert!(!restored.edge(lane));
+        assert_ne!(restored, lane);
+        assert!(before.edge(restored));
     }
 
     #[test]

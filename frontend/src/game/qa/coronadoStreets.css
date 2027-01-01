@@ -1,0 +1,45 @@
+.cs-review {background:#f4f2ec;color:#172824;font:15px/1.4 system-ui,sans-serif;min-height:100dvh;position:fixed;inset:0;overflow:auto;z-index:12;color-scheme:light}
+.cs-review * {box-sizing:border-box}
+.cs-review header,.cs-review .cs-mapbar,.cs-review footer {display:flex;align-items:center;justify-content:space-between;gap:16px}
+.cs-review header {padding:20px clamp(16px,3vw,48px);background:#173831;color:#fff}
+.cs-review header p,.cs-review .cs-kicker {font-size:11px;letter-spacing:.11em;text-transform:uppercase;font-weight:700;margin:0 0 4px}
+.cs-review header p {color:#b7d4c7}.cs-review h1,.cs-review h2,.cs-review h3 {margin:0;line-height:1.12}
+.cs-review h1 {font:500 clamp(26px,3vw,42px)/1.1 Georgia,serif}.cs-review header a {color:#eff7e8}
+.cs-layout {padding:clamp(12px,2vw,28px);display:grid;align-items:start;grid-template-columns:minmax(0,1fr) minmax(285px,365px);gap:20px;max-width:1800px;margin:auto}
+.cs-map-pane,.cs-detail {min-width:0;border:1px solid #cad2c6;background:#fbfaf6;border-radius:12px;overflow:hidden}
+.cs-map-pane {position:sticky;top:12px}
+.cs-mapbar,.cs-review footer {padding:12px 16px}.cs-mapbar span {font-weight:650}
+.cs-review button,.cs-review select {padding:7px 10px;font:inherit;min-height:36px;border:1px solid #a6b9ab;background:#fff;color:#18382c;border-radius:6px;cursor:pointer}
+.cs-review button:focus-visible,.cs-review select:focus-visible {outline:3px solid #116e9d;outline-offset:2px}
+.cs-review button:hover {background:#e3ede2}.cs-review button:disabled {opacity:.6;cursor:default}
+.cs-map-pane svg {background:#e8eee6;width:100%;height:clamp(320px,62vh,800px);display:block;cursor:crosshair;border-block:1px solid #c3cec1}
+.cs-map-pane svg path {fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+.cs-base {stroke:#91a39a;stroke-width:1.65}.cs-strand {stroke:#677f70;stroke-width:2.1}.cs-selected {stroke:#076b53;stroke-width:4}
+.cs-turn {stroke:#ae4e24;stroke-width:3}.cs-marker {fill:#fff;stroke:#0d5745;stroke-width:2.8;vector-effect:non-scaling-stroke}
+.cs-review footer {justify-content:flex-start;flex-wrap:wrap;color:#47594f;font-size:12px;gap:12px}
+.cs-review footer span {display:flex;gap:5px;align-items:center}.cs-review footer i {width:14px;height:3px;background:#859b8c}.cs-review footer span:nth-child(2) i {background:#076b53}.cs-review footer span:nth-child(3) i {background:#ae4e24}.cs-review footer b {margin-left:auto}
+.cs-detail {padding:18px}.cs-detail label {display:grid;gap:5px;margin-bottom:12px;font-weight:600;font-size:13px}.cs-detail select {max-width:100%}
+.cs-detail h2 {font:500 26px/1.12 Georgia,serif;overflow-wrap:anywhere}.cs-detail .cs-kicker {color:#547463;margin-top:20px}
+.cs-detail h3 {font-size:14px;margin:22px 0 8px}.cs-detail dl {display:grid;grid-template-columns:1fr auto;gap:6px;font-size:13px;margin:14px 0}.cs-detail dd {margin:0;font-weight:650;text-align:right}
+.cs-neighbors {display:grid;gap:6px}.cs-neighbors button {display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px}.cs-neighbors small {display:block;color:#53665a;font-size:11px}.cs-neighbors b {white-space:nowrap;font-size:12px}
+.cs-evidence,.cs-note,.cs-coverage {font-size:13px;margin:4px 0}.cs-coverage {display:flex;justify-content:space-between;gap:10px}.cs-coverage strong {white-space:nowrap}.cs-note {color:#506154;border-top:1px solid #c5d0c2;margin-top:16px;padding-top:12px}
+@media(max-width:760px){.cs-layout{display:flex;flex-direction:column;gap:12px}.cs-map-pane,.cs-detail{width:100%}.cs-map-pane{position:static}.cs-map-pane svg{height:36vh;min-height:230px}.cs-review header{padding:14px}.cs-review header a{font-size:12px}.cs-review footer{gap:8px}}
+.cs-roadlabel {font:600 8px system-ui;fill:#254b3d;stroke:#e8eee6;stroke-width:2.8px;paint-order:stroke;pointer-events:none}.cs-detail select {width:100%;min-width:0}.cs-detail label {min-width:0;grid-template-columns:minmax(0,1fr)}
+.cs-profile {width:100%;display:block;background:#edf3ed;border-radius:6px}.cs-detail .cs-profile-select {margin:14px 0 6px}
+.cs-checkpoints{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.cs-checkpoints button{min-height:31px;font-size:12px}.cs-checkpoints button[aria-pressed="true"]{background:#215943;color:white}.cs-hold{padding:10px;border-left:3px solid #ac642d;background:#f5e9da;font-size:13px}.cs-hold button{display:block;margin-top:8px;font-size:12px}
+
+.cs-cays-photo{background:#fbfaf6}.cs-cays-photo svg{background:#24352c;cursor:default}
+.cs-cays-photo .cs-source-trace{stroke:#ffbc75;stroke-width:2.6;stroke-dasharray:6 5}
+.cs-cays-photo .cs-lane-track{stroke:#38f5cb;stroke-width:2.2}.cs-cays-photo .cs-photo-marker{fill:#fff;stroke:#164e44;stroke-width:2.1;vector-effect:non-scaling-stroke}
+.cs-cays-tools,.cs-cays-layers,.cs-cays-lanes{display:flex;align-items:center;gap:10px;padding:8px 15px;flex-wrap:wrap}
+.cs-cays-tools label{flex:1 1 160px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:13px;font-weight:600}
+.cs-cays-tools input{width:100%;accent-color:#145f4b}.cs-cays-tools output,.cs-cays-tools span{font-variant-numeric:tabular-nums}
+.cs-cays-tools span,.cs-cays-layers label,.cs-cays-tools button,.cs-cays-lanes button{font-size:12px}
+.cs-cays-lanes button[aria-pressed="true"]{background:#215943;color:white}
+.cs-cays-layers label{display:flex;align-items:center;gap:4px}.cs-cays-layers input{accent-color:#145f4b}
+.cs-photo-credit{display:block;padding:2px 15px 12px;color:#46574c;font-size:11px}.cs-photo-credit a{color:#154e42}
+.cs-hold p{margin:4px 0}
+.cs-installed{margin-top:12px;padding:8px 10px;border:1px solid #cbd6ca;border-radius:6px;font-size:13px}.cs-installed summary{cursor:pointer;font-weight:650}.cs-detail .cs-installed dl{display:block;margin:8px 0}.cs-installed dl div{display:flex;justify-content:space-between;gap:8px}.cs-installed p{margin:6px 0}.cs-installed small{color:#52685b}
+.cs-cays-export{font-size:12px;padding:3px 15px 8px}.cs-cays-export summary{cursor:pointer;font-weight:650}.cs-cays-export label{display:inline-flex;align-items:center;gap:6px;margin:7px 7px 4px 0}.cs-cays-export input{width:6em;font:inherit;padding:5px}.cs-cays-export button{font-size:12px}
+
+.cs-inspector input[type=range]{display:block;width:100%;margin:.65rem 0 1rem;accent-color:#08694e}.cs-inspector output{font-variant-numeric:tabular-nums}

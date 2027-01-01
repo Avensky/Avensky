@@ -24,6 +24,34 @@ class Intake(unittest.TestCase):
         self.assertEqual([r["source"] for r in db["rows"]], ["onedrive", "pc-props"])
         self.assertEqual(refresh(self.data, db), (db, {}))
 
+    def test_scheduled_fits_keep_order_across_catalogs_and_refreshes(self):
+        self.data["pc-props"].append({"Path": "cars4/bus.zip", "Size": 8})
+        self.data["onedrive"].append({"Path": "trucks/van.glb", "Size": 7})
+        db, _ = refresh(self.data, self.blank)
+        for row in db["rows"]:
+            rank = {"cars4/coupe.zip": 1, "trucks/van.glb": 2, "cars4/bus.zip": 3}.get(row["path"])
+            row.update(state="fitting", workshop={"queueOrder": rank} if rank else {})
+        ordered, changes = refresh(self.data, db)
+        self.assertFalse(changes)
+        self.assertEqual([r["path"] for r in ordered["rows"]], [
+            "cars4/coupe.zip", "trucks/van.glb", "cars4/bus.zip", "Open Source/ford-f-450.zip"])
+        self.assertEqual(refresh(self.data, ordered), (ordered, {}))
+        ordered["rows"][0]["state"] = "installed"
+        self.data["onedrive"][-1]["Size"] += 1
+        updated, changes = refresh(self.data, ordered)
+        self.assertEqual(changes, {"revised": 1})
+        self.assertEqual(updated["rows"][0]["path"], "cars4/bus.zip")
+        self.assertEqual(updated["rows"][-1]["state"], "installed")
+        self.assertNotIn("workshop", updated["rows"][2])
+
+    def test_bad_or_tied_ranks_keep_the_stable_fallback(self):
+        db, _ = refresh(self.data, self.blank)
+        for row in db["rows"]:
+            row.update(state="normalizing", workshop={"queueOrder": 2})
+        for rank in [None, 0, -1, True, "1", 1.5, 2]:
+            db["rows"][1]["workshop"]["queueOrder"] = rank
+            self.assertEqual(refresh(self.data, db), (db, {}))
+
     def test_replacement_invalidates_fit_but_keeps_other_decisions(self):
         db, _ = refresh(self.data, self.blank)
         db["rows"][0].update(state="fitting", evidence="old")

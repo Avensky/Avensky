@@ -172,8 +172,28 @@ fn coast_garage_gear_round_trip_is_private_bounded_and_copy_specific() {
 
 #[test]
 fn regional_work_fleet_valley_32_gear_requires_an_owned_active_copy() {
+    check_owned_service_gear(crate::vehicle_setup::VALLEY_32, 16_000);
+}
+
+#[test]
+fn regional_work_fleet_ambulance_gears_require_their_own_active_copy() {
+    check_owned_service_gear("review-vito-ambulance", 16_000);
+    check_owned_service_gear("review-shvan-92", 8_000);
+}
+
+#[test]
+fn regional_work_fleet_s730_gear_requires_an_owned_active_copy() {
+    check_owned_service_gear(crate::vehicle_setup::S730, 28_000);
+}
+
+#[test]
+fn regional_work_fleet_tactical_44_gear_requires_an_owned_active_copy() {
+    check_owned_service_gear(crate::vehicle_setup::TACTICAL_44, 28_000);
+}
+
+#[cfg(test)]
+fn check_owned_service_gear(id: &str, price: u64) {
     use crate::alpha::collection::{Kind, Order};
-    let id = crate::vehicle_setup::VALLEY_32;
     let mut p = Progression::default();
     let mut request = json!({"garage_copy":1, "revision":0, "setup":{
         "setting":null, "ride":{"height":1,"spring":0,"compression":1,"rebound":0,"front":0,"rear":0},
@@ -181,16 +201,16 @@ fn regional_work_fleet_valley_32_gear_requires_an_owned_active_copy() {
         "stages":{"tires":0,"suspension":0}
     }});
     assert!(next_save(&p, id, &request, false).is_err());
-    p.cash = 32_000;
+    p.cash = price * 2;
     for number in 1..=2 {
         let order = Order {
-            kind: Kind::Buy, vehicle: id.into(), number, avb: 16_000, veyrite: 0,
+            kind: Kind::Buy, vehicle: id.into(), number, avb: price, veyrite: 0,
             revision: p.garage_revision, cosmetics: p.cosmetics_revision,
         };
         assert!(p.garage_order(&order).unwrap());
     }
     let (key, saved) = next_save(&p, id, &request, false).unwrap();
-    assert_eq!(key, "review-valley-32#1");
+    assert_eq!(key, format!("{id}#1"));
     p.garage_gear.insert(key, saved.clone());
     let p: Progression = serde_json::from_value(json!(p)).unwrap();
     assert_eq!(next_save(&p, id, &request, false).unwrap().1, saved);

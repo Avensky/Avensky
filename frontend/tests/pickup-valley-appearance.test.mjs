@@ -7,7 +7,7 @@ import { JSDOM } from "jsdom";
 import { createServer } from "vite";
 import { Group, Mesh, MeshStandardMaterial, Texture } from "three";
 import { crewPatrolId, fullPatrol, patrolSelected, pickupPatrol, togglePatrolPart, valleyId,
-  valleyKit, valleyPolice } from "../src/vehicles/cosmetics/pickupPatrol.ts";
+  valleyKit, valleyPolice, transportId, transportKit } from "../src/vehicles/cosmetics/pickupPatrol.ts";
 import { factoryStreet, parseStreetLook, streetPackage } from "../src/vehicles/cosmetics/streetParts.ts";
 import { applyTrialPaint } from "../src/vehicles/cosmetics/trialFinish.ts";
 import { prepareValleySurfaces, mountValleyAppearance } from "../src/vehicles/tools/valleyAppearance.ts";
@@ -133,7 +133,74 @@ test("the private SUV restores the donor after each independent paint and equipm
   release();
 });
 
-test("the Valley garage previews, applies and discards equipment per owned SUV copy",async()=>{
+test("Sentinel 44 validates the same slots and keeps the stock guard independent",()=>{
+  assert.equal(transportId,"review-tactical-44");
+  assert.equal(pickupPatrol(transportId).unit,"44");
+  assert.equal(streetPackage(transportId),undefined);
+  for(const {patrol} of combinations()){
+    assert.deepEqual(parse({patrol},transportId).parts.patrol,patrol);
+    assert.equal(needsCrewEquipment(transportId,patrol),false);
+    assert.equal(parse({patrol:{...patrol,policeGuard:true}},transportId),undefined);
+  }
+  for(const bad of [{policeGraphics:true,graphics:false},{policeLightbar:true,lightbar:false},{role:"swat"}])
+    assert.equal(parse({patrol:{...fullPatrol,...bad}},transportId),undefined);
+});
+
+test("the transport keeps all four markings on their hinges and isolates the two units",{
+  skip:!process.env.AVENSKY_TACTICAL_GLB,
+},async()=>{
+  const {scene}=await loadVehicleGeometry(await readFile(process.env.AVENSKY_TACTICAL_GLB));
+  const first=scene.clone(true),second=scene.clone(true);
+  const reset=prepareValleySurfaces(first,true),restore=prepareValleySurfaces(second,true);
+  const other=mountValleyAppearance(second,valleyPolice,true);
+  const doors=["Door_FL","Door_FR","Door_RL","Door_RR"];
+  const prints=["Body",...doors].map(name=>{
+    const panel=first.getObjectByName("Marking_"+name);
+    assert.equal(panel.parent,first.getObjectByName(name));
+    assert.equal(panel.parent,first.getObjectByName("Armor_"+name).parent);
+    assert.equal(panel.visible,false);
+    return panel;
+  });
+  const glass=[];
+  first.traverse(n=>{if(n.material?.userData.cabinWindow)glass.push(n);});
+  assert.equal(glass.length,5);
+  const stock=prints[0].material;
+  for(const {graphics,lightbar,guard,patrol} of combinations()){
+    const paint=applyTrialPaint(first,transportId,transportKit.paint);
+    const fit=mountValleyAppearance(first,patrol,true);
+    const art=prints[0].material;
+    for(const panel of prints){
+      assert.equal(panel.visible,!!graphics);
+      assert.equal(panel.material,art);
+      assert.equal(second.getObjectByName(panel.name).material.map.offset.y,.5);
+      assert.notEqual(second.getObjectByName(panel.name).material,art);
+    }
+    assert.equal(art.map.offset.y,graphics===2 ? .5 : 0);
+    assert.equal(stock.map.offset.y,0);
+    assert.equal(first.getObjectByName("Bumper2").visible,guard);
+    assert.ok(first.getObjectByName("Bumper1").visible);
+    assert.equal(first.getObjectByName("Lightbar").visible,!!lightbar);
+    assert.equal(fit.update(.6,true,false),!!lightbar);
+    assert.equal(fit.update(.6,true,true),false);
+    for(const name of ["Body",...doors]){
+      const key="Armor_"+name;
+      assert.equal(first.getObjectByName(key).material.color.getHexString(),"f4f6f2");
+      assert.equal(second.getObjectByName(key).material.color.getHexString(),"586269");
+    }
+    fit.dispose();
+    paint();
+    for(const panel of prints){
+      assert.equal(panel.visible,false);
+      assert.equal(panel.material,stock);
+    }
+  }
+  other.dispose();
+  restore();
+  reset();
+});
+
+for(const [id,kit] of [[valleyId,valleyKit],[transportId,transportKit]])
+test(kit.label+" previews, applies and discards equipment per owned copy",async()=>{
   const {window}=new JSDOM("<main></main>",{url:"http://localhost/",pretendToBeVisual:true});
   const previous=new Map();
   let server,root;
@@ -153,7 +220,7 @@ test("the Valley garage previews, applies and discards equipment per owned SUV c
     const {useSocialStore}=await load("store/social/socialStore.ts");
     const {setGarageCopyContext}=await load("net/garageCopyContext.ts");
     const {lawClass}=await load("game/heroes/workshopGroups.ts");
-    assert.equal(lawClass({id:valleyId,group:"SUVs",access:"trial"}),"Patrol");
+    assert.equal(lawClass({id:id,group:id===transportId?"Trucks":"SUVs",access:"trial"}),"Patrol");
     const {TrialPaint}=await load("vehicles/cosmetics/TrialPaint.tsx");
     const {useStreetLook}=await load("vehicles/cosmetics/useStreetParts.ts");
     const {useTrialPortraitKey}=await load("vehicles/cosmetics/useTrialPaint.ts");
@@ -162,32 +229,36 @@ test("the Valley garage previews, applies and discards equipment per owned SUV c
     const writes=()=>Object.keys(localStorage).filter(k=>k.includes("avensky.street.1."));
     let shown,saved,portrait;
     function Inspector(){
-      shown=useStreetLook(valleyId,true)??factoryStreet;
-      saved=useStreetLook(valleyId,false)??factoryStreet;
-      portrait=useTrialPortraitKey(valleyId);
-      return h(TrialPaint,{id:valleyId});
+      shown=useStreetLook(id,true)??factoryStreet;
+      saved=useStreetLook(id,false)??factoryStreet;
+      portrait=useTrialPortraitKey(id);
+      return h(TrialPaint,{id:id});
     }
     root=createRoot(get("main"));
     const show=owned=>act(async()=>{
       useSocialStore.setState({registeredProfile:true,profileOwner:"owner",view:{profile:{id:"owner",
-        active_character_id:"first",progression:{garage_vehicles:owned?[valleyId]:[],garage_collection:{active:{}}}}}});
+        active_character_id:"first",progression:{garage_vehicles:owned?[id]:[],garage_collection:{active:{}}}}}});
       root.render(h(Inspector));
     });
-    const copy=n=>act(async()=>setGarageCopyContext("owner","first",{[valleyId]:n}));
+    const copy=n=>act(async()=>setGarageCopyContext("owner","first",{[id]:n}));
     await show(false);
     assert.equal(get("[data-border-set]"),null);
     await show(true);
     await copy(1);
-    assert.equal(get("[aria-label='Body tint']").value,"#2a3d49");
-    assert.match(get(".street-kit summary").textContent,/Border Patrol · Valley 32/);
+    assert.equal(get("[aria-label='Body tint']").value,kit.stock);
+    assert.match(get(".street-kit summary").textContent,new RegExp('Border Patrol · '+kit.label));
     await click(".street-kit summary");
     const cards=[...document.querySelectorAll(".street-kit .kit-card")];
     assert.equal(cards.length,9);
+    if(id===transportId){
+      assert.match(get("[data-police-set]").textContent,/SWAT kit/);
+      assert.match(get("[data-border-part=guard]").textContent,/Grille guard/);
+    }
     for(const card of cards)assert.ok(card.hasAttribute("aria-pressed") && card.querySelector(".vehicle-choice-art svg"));
     const originalPortrait=portrait;
     await click("[data-border-set]");
     assert.deepEqual(shown.parts.patrol,fullPatrol);
-    assert.equal(shown.paint.color,"#eff3ee");
+    assert.equal(shown.paint.color,kit.paint.color);
     assert.deepEqual(saved,factoryStreet);
     assert.equal(portrait,originalPortrait);
     assert.deepEqual(writes(),[]);
@@ -200,15 +271,15 @@ test("the Valley garage previews, applies and discards equipment per owned SUV c
     await click("[data-border-part=guard]");
     const mixed={graphics:true,lightbar:true,guard:false,policeGraphics:true};
     assert.deepEqual(shown.parts.patrol,mixed);
-    assert.equal(shown.paint.color,"#122538");
+    assert.equal(shown.paint.color,kit.policePaint.color);
     await click("[data-street-apply]");
     assert.notEqual(portrait,originalPortrait);
     assert.deepEqual(saved.parts.patrol,mixed);
     assert.equal(writes().length,1);
-    assert.deepEqual(parseStreetLook(localStorage.getItem(writes()[0]),valleyId),saved);
+    assert.deepEqual(parseStreetLook(localStorage.getItem(writes()[0]),id),saved);
     await click("[data-border-clear]");
     assert.equal(shown.parts.patrol,undefined);
-    assert.equal(shown.paint.color,"#122538");
+    assert.equal(shown.paint.color,kit.policePaint.color);
 
     await copy(2);
     assert.deepEqual(shown,factoryStreet);
@@ -224,7 +295,7 @@ test("the Valley garage previews, applies and discards equipment per owned SUV c
     assert.deepEqual(saved,factoryStreet);
     await copy(2);
     assert.deepEqual(saved.parts.patrol,fullPatrol);
-    assert.equal(saved.paint.color,"#eff3ee");
+    assert.equal(saved.paint.color,kit.paint.color);
   }finally{
     if(root)await act(async()=>root.unmount());
     await server?.close();

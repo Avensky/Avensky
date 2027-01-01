@@ -1,3 +1,4 @@
+import { fitTimecarAmber, fitTimecarLamps } from "./timecarLamps.ts";
 import {
   BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
   MeshStandardMaterial, type Texture,
@@ -219,9 +220,13 @@ export function fitTimecarDetail(mesh: Mesh, source: MeshStandardMaterial) {
     if (id === 1) copy.color.set(0x171a1c);
     if (id === 4) exhaustSteel(copy);
     if (id === 16) conduitFinish(copy);
+    if (id === 2 || id === 16) fitTimecarLamps(copy, id === 2);
     if (lens) {
+      copy.userData.opticalCover = true;
+      copy.flatShading = true;
+      if (id === 24) fitTimecarAmber(copy);
       copy.color.set(id === 22 ? 0xdce8ef : id === 23 ? 0xa80d09 : 0xf68310);
-      copy.opacity = id === 22 ? .16 : .63;
+      copy.opacity = id === 22 ? .085 : .26;
       copy.transparent = true;
       copy.depthWrite = false;
     }

@@ -1,7 +1,7 @@
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
-  palmExit4Installations, palmStationInstallations, palmRainbowInstallations, bajaTrailInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
+  caysBayInstallations, palmExit4Installations, palmStationInstallations, palmRainbowInstallations, bajaTrailInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
 } from "./regionalSurface";
 import { coastalScene } from "./coastalScene.ts";
 import { palmStation } from "./palmStation.ts";
@@ -12,6 +12,7 @@ import { onPalmWest, palmWest } from "./palmWest.ts";
 import { palmMain, nearPalmMain } from "./palmMain.ts";
 import { onPalmMain } from "./palmMainSurface.ts";
 import { streetBlockWindow, streetBlockSize, streetBlockReach, type StreetBlock } from "../worldBuilder/roads/streetBlockStream.ts";
+import { caysBaySurface, nearCaysBay, onCaysBay } from "./caysBaySurface.ts";
 import { installedStreetGroundBlocks } from "./streetGround.ts";
 import { exit4Blocks } from "./palmExit4.ts";
 import { exit4KeyAt, nearExit4 } from "./palmExit4Surface.ts";
@@ -65,6 +66,7 @@ export function streamRoadSectors(
   manifest: SurfaceManifest, signal: AbortSignal,
   display?: (key: string, layers: Layer[]) => void,
 ) {
+  const caysBay = caysBayInstallations.has(manifest);
   const exit4 = palmExit4Installations.has(manifest);
   const station = palmStationInstallations.has(manifest);
   const west = palmWestInstallations.has(manifest);
@@ -110,7 +112,7 @@ export function streamRoadSectors(
     if (!base) return;
     const paintKey = paintBySector.get(key);
     const paint = paintKey ? raw.get(paintKey) : undefined;
-    const layers = await prepare(base, paint, usesCoastalFrame(manifest), palmInstallations.has(manifest), crossing, west, rainbow, station, exit4);
+    const layers = await prepare(base, paint, usesCoastalFrame(manifest), palmInstallations.has(manifest), crossing, west, rainbow, station, exit4, caysBay);
     // A later, complete overlay can win the race against the base. An evicted
     // sector can also be requested again with a fresh copy of its base bytes.
     if (signal.aborted || !wanted.has(key) || raw.get(key) !== base
@@ -166,6 +168,7 @@ export function streamRoadSectors(
       }
       // Dirt follows its own block owners and never marks a road ready.
       ground?.update(x,z);
+      if (caysBay) stream("cays-bay-repair",nearCaysBay(x,z,450),caysBaySurface);
       if (crossing) {
         stream("palm-crossing",x>=6230 && x<=7640 && z>=13860 && z<=15290,()=>palmCrossing(exit4));
         stream("palm-main",nearPalmMain(x,z),palmMain);
@@ -222,6 +225,7 @@ export function streamRoadSectors(
     },
     ready(x: number, z: number) {
       if (signal.aborted || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+      if (caysBay && loaded.has("cays-bay-repair") && onCaysBay(x,z)) return true;
       if (crossing && loaded.has("palm-crossing") && onPalmDeck(x,z)) return true;
       if (station && loaded.has("palm-station") && onPalmStation(x,z)) return true;
       if (west && loaded.has("palm-west") && onPalmWest(x,z)) return true;

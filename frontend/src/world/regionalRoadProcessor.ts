@@ -55,9 +55,9 @@ export function roadProcessor(signal: AbortSignal, start: () => Worker = startWo
     clearTimeout(timeout);
     timeout = setTimeout(close, 8000);
   }
-  return (surface: ArrayBuffer, paint?: ArrayBuffer, coastal = false, exit5a = false, crossing = false, west = false, rainbow = false, station = false, exit4 = false) => new Promise<PreparedRoad[]>((resolve, reject) => {
+  return (surface: ArrayBuffer, paint?: ArrayBuffer, coastal = false, exit5a = false, crossing = false, west = false, rainbow = false, station = false, exit4 = false, caysBay = false) => new Promise<PreparedRoad[]>((resolve, reject) => {
     if (signal.aborted) return reject(signal.reason);
-    const job = { id: ++next, surface, paint, coastal, exit5a, crossing, west, rainbow, station, exit4 };
+    const job = { id: ++next, surface, paint, coastal, exit5a, crossing, west, rainbow, station, exit4, caysBay };
     const task = { job, resolve, reject };
     if (!worker) return local(task);
     jobs.set(job.id, task);

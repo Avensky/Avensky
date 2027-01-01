@@ -13,6 +13,7 @@
   cursor:pointer;text-decoration:none;background:#192c37;border-radius:12px;font:600 14px/1.2 system-ui;
 }
 .strand-plan a,.strand-plan nav button {font-size:26px}
+.strand-plan nav .strand-continue {background:#83e2ce;color:#10212a;font-size:14px}
 .strand-plan button:disabled {opacity:.32}
 .strand-plan button:hover:not(:disabled),.strand-plan a:hover {border-color:#88e4d5}
 .strand-plot {

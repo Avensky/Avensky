@@ -95,7 +95,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
     const { watchRecoveryCamera, useRecoveryCameraStore: recoveryCamera } = await load('components/camera/recoveryCamera.ts');
     const { usePreferencesStore: prefs, DEFAULT_PREFERENCES, DEFAULT_HUD_GROUPS } = await load('store/preferences/index.ts');
     const { useVehicleConfigStore: config } = await load('store/session/vehicleConfigStore.ts');
-    const { updateVehicleTelemetry, useVehicleTelemetryStore: telemetry } = await load('store/telemetry/vehicleTelemetryStore.ts');
+    const { updateVehicleTelemetry, projectVehicleTelemetry, useVehicleTelemetryStore: telemetry } = await load('store/telemetry/vehicleTelemetryStore.ts');
     const { useWorldStore: world } = await load('store/world/worldStore.ts');
     const { PlayerFlags, VehicleFlags } = await load('store/input/protocol/inputMasks.ts');
     const entity = {
@@ -807,6 +807,37 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       await pointer(control,'pointerup',7); await pointerClick(control,7);
       assert.equal(ui.getState().overlay,null,'opening another page cancels the old contact even after closing it');
       assert.equal(cameraEvents,0);
+    });
+
+    await t.test('tire limits use every mounted wheel, cool while parked and clear on service', async () => {
+      const original = telemetry.getState().data;
+      const front = [[60,75],[64,99]], rear = [[70,97],[74,96]];
+      const rig = [...front,...rear,[90,70],[88,86],[84,68],[97,21],[100,54],[92,20]];
+      const wheels = rig.map(() => ({}));
+      const report = async (tire_condition, props = {}, now = 1010) => {
+        const data = projectVehicleTelemetry({...entity,vehicle_mask:0,wheels,tire_condition,...props},true,1000,now);
+        await act(async () => {
+          telemetry.setState({data});
+          root.render(h(VehicleStatusPage));
+        });
+        return [...document.querySelectorAll('dt')].filter(node => node.textContent.endsWith(' tires'))
+          .map(node => [node.parentElement.textContent,node.parentElement.dataset.warning]);
+      };
+      try {
+        const healthy = ['Front tires64°C maxMin. tread 75%', 'false'];
+        const rearHealthy = ['Rear tires74°C maxMin. tread 96%', 'false'];
+        assert.deepEqual(await report(rig),[healthy,['Rear tires100°C maxMin. tread 20%Ease off to cool.Get full service.', 'true']]);
+        const cooled = rig.map(([,tread]) => [45,tread]);
+        assert.deepEqual((await report(cooled))[1], ['Rear tires45°C maxMin. tread 20%Get full service.', 'true']);
+        assert.deepEqual((await report(rig.map(() => [25,100])))[1], ['Rear tires25°C maxMin. tread 100%', 'false']);
+        assert.deepEqual(await report([...front,...rear],{parked_semi:[0,0,0,0,0,0,1]}),[healthy,rearHealthy]);
+        assert.deepEqual(await report([...front,...rear]),[]);
+        assert.deepEqual(await report([[25,101],...rig.slice(1)]),[]);
+        assert.deepEqual(await report(rig,{},1501),[]);
+        assert.deepEqual(await report(undefined),[]);
+      } finally {
+        await act(async () => telemetry.setState({data:original}));
+      }
     });
 
     await t.test('one suspension warning identifies the damaged end and clears on repair or stale readings', async () => {

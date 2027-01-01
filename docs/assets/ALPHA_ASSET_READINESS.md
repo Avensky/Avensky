@@ -30,7 +30,7 @@ Updated 2026-12-03. This is an approval/integration tracker, **not** a statement
 | CC-character detailed hairstyle | Textured fit proof, not final alpha pass | Fitted to Vesper; 13 controls and six material groups; 64,984 triangles | Mobile LODs, hairline, clothing contact and animation |
 | Loose Curl Mane, Curly High Ponytail, Side-Swept Curls | Retired from alpha | Existing saves restore starter hair and retain the dye. | Archived |
 | Pose collection | Preview-capable draft, not merged alpha-ready | Draft PR #37 reports 117 community poses + four native poses | In-app render, fingers, props, skirt levels, clothing |
-| Vehicles | Existing game vehicles; ungraded as complete set | BRZ/AE86 material/LOD performance instrumentation in draft PR #36 | Interaction, damage/respawn, controls, multiplayer/device QA |
+| Vehicles | Staging tests permitted. Alpha assessed per visible build | [Private intake and evidence gate](../VEHICLE_CUSTOMIZATION_INTAKE.md#vehicle-alpha-checklist) | Each applicable check needs current evidence, including interchangeable materials, cabin parts, working lights, vehicle identity, passenger interaction and real device tests. |
 | World/maps | In development | City renderer audit draft PR #38 | At least one fully playable map + device performance and multiplayer QA |
 
 ## Known boundaries

@@ -98,7 +98,7 @@ export function buildStreetCorridor(legs:CorridorLeg[]) {
 
 // Stream bounded pieces through the normal editor pavement, paint and
 // directed-lane generator. Do not attach speculative collision to a room.
-export function* corridorPavement({sections}:ReturnType<typeof buildStreetCorridor>, fromM=0, toM=Infinity) {
+export function* corridorPavement({sections,centered}:ReturnType<typeof buildStreetCorridor> & {centered?:boolean}, fromM=0, toM=Infinity) {
   for (const [i,s] of sections.entries()) {
     const {profile,guide,reverse,lane}=s;
     const backward=bayLaneProfiles[profile].backward;
@@ -118,7 +118,7 @@ export function* corridorPavement({sections}:ReturnType<typeof buildStreetCorrid
       const input:BayRoadInput={
         id:"corridor-"+i+"-"+start, profile, startStation,
         guide:reverse?chunk.reverse():chunk,
-        follow:reverse?{index,before:after,after:before}:{index,before,after},
+        follow:{index,before:reverse?after:before,after:reverse?before:after,centered},
       };
       const built=generateBayRoad(input);
       yield {input,built,travel:built.lanes[index].points,section:i};

@@ -15,6 +15,52 @@ Open [staging reviews](https://staging.avensky.com/reviews.html) in a signed-in 
 
 For an installed-world review record the client SHA, map revision, room manifest when available, observed location and camera. Compare the actual render and drive against the intended lanes, terrain supports and underpass space. Record observed failures separately from compiler and browser smoke tests. Integration, physical device testing and release approval require their own evidence.
 
+## Orange Avenue, the island shore and Hotel del Coronado
+
+Open the [Coronado island review](https://staging.avensky.com/?ib-loop-check#coronado-island)
+or choose **Continue on Orange** at the final Silver Strand stop. The
+review leaves the active Free Drive connection available to its player.
+Use **Next** to inspect each crossing on the selected carriageway. The
+outbound route runs from Avenida del Sol past the hotel to a right turn
+at 4th Street and on to the island bridge landing. Returning from the
+bridge uses Pomona, westbound 3rd and a left onto Orange. Each direction
+has its own mapped centerline, junction sequence and distance. Confirm
+the one-way couplet in the [City circulation plan, p. 108](https://www.coronado.ca.us/DocumentCenter/View/1580/General-Plan-PDF#page=108).
+
+Green signal markers identify documented controls. A plain marker locates
+a crossing whose detailed layout still needs verification. The route
+can be inspected in both directions with **World Editor → Silver Strand
+and Coronado routes**. Its pavement preview uses estimated widths and grades.
+The previous private-room measurement found about 1.7 km of missing Orange
+pavement. The native Silver Strand drive ends at the first Orange approach.
+See the [state signal inventory, p. 65](https://catc.ca.gov/-/media/ctc-media/documents/programs/local-streets-and-roads/2023/cities-draft-list-dor.pdf#page=65).
+
+The existing post-merge Palm native job audits each island approach in the
+pinned normal room. It samples five stations within 24 m of each stop, and
+checks for road or deck across a narrow band around the mapped carriageway.
+Each result row counts stations classified as road, ground, or unmatched. Partial and ground-only rows
+locate future pavement work. These probes do not establish a drivable lane
+or turn. Reproduce the public guide with `node frontend/build-coronado-island-audit.mjs`.
+
+**Coastline** follows the mapped water's edge from the Del around North Island
+to Ferry Landing and Glorietta Bay Park. Its nine stops select places on the
+waterline, including parts of the naval shoreline. Driving directions are
+available in **Intersections**. **Hotel del** lets you inspect the Ballroom
+tower, Crown Room wing, entrance veranda and garden court. The exterior uses
+the same geometry as the coastal Free Drive scenery. Its proportions are
+fitted to public historic plans and imagery. See the [Library of Congress
+architectural survey](https://www.loc.gov/item/ca0567/).
+
+Regenerate the street and shore data from the pinned 2025 county
+TIGER/Line edges and area-water archives. The shoreline command appears
+under **Palm at 9th to Orange Avenue** below.
+
+```sh
+python3 scripts/gis/coronado-island.py tl_2025_06073_edges.zip > coronadoIsland.json
+cmp coronadoIsland.json frontend/src/worldBuilder/roads/coronadoIsland.json
+node --test frontend/tests/regional-strand-island-route.test.mjs frontend/tests/regional-strand-shore.test.mjs
+```
+
 ## Palm at 9th to Orange Avenue
 
 Open the [northbound route plan](https://staging.avensky.com/?ib-loop-check#strand-north).

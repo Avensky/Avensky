@@ -45,7 +45,7 @@ const lines = [
   '  Kits -->|'+collectionLabel+'| Collection["Select or buy a copy, spend Veyrite"]',
   '  Visual -->|'+collectionLabel+' · fleet| Collection',
   '  Kits -->|'+kitLayers.presets+'| Learned["Learn a build · preview parts or the set · apply"]',
-  '  Visual -->|Compatible pickup or Service SUV| Patrol["'+borderPatrolLabel+'"]',
+  '  Visual -->|Compatible pickup, Service SUV or Tactical Transport| Patrol["'+borderPatrolLabel+'"]',
   '  Visual -->|Tacoma or F-150 Single Cab| Street["'+streetKitLabel+'"]',
   '  Visual -->|Chevrolet crew cab or Lightbody| Trail["'+kitLayers.trail+'"]',
   '  Visual -->|Raptor Crew Cab| Police["'+policeEquipmentLabel+'"]',

@@ -543,11 +543,13 @@ function openRustConnection(takeOver: boolean): WebSocket {
     const issue = useSocialStore.getState().entryIssue;
     if (issue?.kind === "server") { pauseEntry(issue); return; }
     if (usesStagingPortal) {
-      const generation = sessionGeneration;
+      // A late response from an earlier loss must not interrupt a newer retry.
+      const generation = ++sessionGeneration;
       const request = stagingPortalRequest("/__alpha/verify");
-      void fetch(request.path, { cache: "no-store", headers: request.headers }).then(response => {
-        if ((response.status === 401 || (request.path !== "/__alpha/verify" && response.status !== 204)) &&
-            generation === sessionGeneration && reconnectEnabled)
+      void fetch(request.path, { cache: "no-store", headers: request.headers, redirect: "error" }).then(response => {
+        // The portal can be down during deploys. Only a confirmed rejection
+        // ends this session. Every retry still requires a verified handshake.
+        if (response.status === 401 && generation === sessionGeneration && reconnectEnabled)
           pauseEntry({ kind: "session-expired" });
       }).catch(() => { /* The normal reconnect flow handles network loss. */ });
     }

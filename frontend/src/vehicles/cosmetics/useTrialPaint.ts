@@ -6,7 +6,7 @@ import { hidePickupProps } from "./pickupEquipment";
 import { crewEquipment, needsCrewEquipment } from "./crewEquipment";
 import { loadTrialPreview } from "../../game/preview/loadTrialPreview";
 import { assetAvailable } from "../../assets/runtimeAssets";
-import { valleyId } from "./pickupPatrol";
+import { transportId, valleyId } from "./pickupPatrol";
 import { mountValleyAppearance } from "../tools/valleyAppearance";
 import { mountPickupPatrol } from "../tools/borderPatrol";
 import { mountPatrolKit } from "../tools/patrolKit";
@@ -134,8 +134,8 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
     if (!paintable(id)) return;
     const restore=choice.color ? applyTrialPaint(root,id,choice) : undefined;
     const restoreProps=removed && hidePickupProps(root,id,removed);
-    // Fit the SUV's decals over the selected finish, including the stock shell.
-    const active=id===valleyId ? mountValleyAppearance(root,patrol) :
+    // Fit each service vehicle’s decals over the selected finish, including the stock shell.
+    const active=id===valleyId || id===transportId ? mountValleyAppearance(root,patrol,id===transportId) :
       fitted ? mountPatrolKit(root,id,!!choice.color) :
       patrol ? mountPickupPatrol(root,id,patrol,equipment) : undefined;
     kit.current=active;

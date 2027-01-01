@@ -1,13 +1,13 @@
 import { useNetworkStore } from "../../../store/session/networkStore";
 import { socket } from "../../../net/rustSocket";
-import { AMBULANCE_ID } from "../../../vehicles/emergency/emergencyLenses";
+import { isEmergencyVehicle } from "../../../vehicles/emergency/emergencyLenses";
 import { useHubStore } from "../../../game/hub/hubStore";
 import { validEmergencyReading } from "../../../vehicles/emergency/emergencySnapshot";
 import type { EmergencyMode } from "../../../vehicles/emergency/emergencySignals";
 
 function sendEmergencyMode(next:EmergencyMode) {
   const net=useNetworkStore.getState(), me=net.getMe(), snapshot=net.snapshot;
-  if(!net.connected || net.room_id===null || !snapshot || !me || me.vehicle_id!==AMBULANCE_ID ||
+  if(!net.connected || net.room_id===null || !snapshot || !me || !isEmergencyVehicle(me.vehicle_id) ||
      !me.emergency || me.health?.defeated || !validEmergencyReading(me,snapshot.tick) ||
      typeof snapshot.received_at_ms!=="number" || performance.now()-snapshot.received_at_ms>1500 ||
      (net.playerId && useHubStore.getState().actors[net.playerId]) || socket?.readyState!==WebSocket.OPEN)return;
@@ -17,7 +17,7 @@ function sendEmergencyMode(next:EmergencyMode) {
 function EmergencyControls() {
   const mode=useNetworkStore(s=>{
     const me=s.getMe();
-    return s.connected && me?.vehicle_id===AMBULANCE_ID && !me.health?.defeated &&
+    return s.connected && me && isEmergencyVehicle(me.vehicle_id) && !me.health?.defeated &&
       me.emergency && validEmergencyReading(me,s.snapshot?.tick) ? me.emergency.mode : null;
   });
   const player=useNetworkStore(s=>s.playerId);
