@@ -223,12 +223,17 @@ jobs:
             LC_ALL=C grep -aoE 'src/world/regional_mixed_room/palm(/tests/corridor)?\.rs:[0-9]+:[0-9]+' "$log" || true
             failed=1
           fi
-          # Record gaps as review findings. The report whitelists each public
-          # stop ID and exactly five counts; keep all unsanitized output local.
+          # Only report verified public stop IDs and counts from five stations.
           status=0
           AVENLAB_ISLAND_AUDIT="$RUNNER_TEMP/island-approaches.json" cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_island_intersection_pavement_audit -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 || status=$?
-          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log" ||
-              ! node frontend/build-coronado-island-audit.mjs "$log"; then
+          if [[ "$status" -ne 0 ]]; then
+            echo '::error::Coronado native pavement audit failed.'
+            LC_ALL=C grep -aoE 'src/world/regional_mixed_room/palm/tests/corridor\.rs:[0-9]+:[0-9]+' "$log" || true
+            failed=1
+          elif ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
+            echo '::error::The installed Coronado audit did not run exactly once.'
+            failed=1
+          elif ! node frontend/build-coronado-island-audit.mjs "$log"; then
             echo '::error::Coronado intersection pavement audit did not return all 47 approach results.'
             failed=1
           fi

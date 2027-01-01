@@ -1,7 +1,7 @@
 //! Offline check of an editor route against the installed staging revision.
 //! The input supplies steering and elevation hints only. It adds no collision.
 use super::*;
-use super::super::super::native_pavement;
+use super::super::super::{native_pavement, sweep, Keys, FRAME};
 use crate::vehicle_state::VehicleConfig;
 
 #[derive(serde::Deserialize)]
@@ -117,14 +117,50 @@ enum IslandSurface {
     Pavement,
     Ground,
     Unmatched,
+    Unavailable,
+}
+
+const ISLAND_OFFSETS: [f32; 5] = [0., -1.675, 1.675, -3., 3.];
+
+// A finite public route can extend beyond the pinned catalog. Survey each
+// lateral ray in the same quarter-metre frame used by native room paging.
+// Include owners on both sides of a seam. Missing primary cells are coverage
+// findings; failure to load verified cells/pins/seam dependencies is an error.
+fn island_station(
+    w: &mut PhysicsWorld,
+    room: &mut MixedRoom,
+    p @ [x, _, z, nx, nz]: [f32; 5],
+) -> Result<IslandSurface, String> {
+    if !p.iter().all(|n| n.is_finite()) || (nx.hypot(nz) - 1.).abs() >= 0.001 {
+        return Err("Invalid island approach station".into());
+    }
+    let mut surveyed = [false; 5];
+    let mut keys = Keys::new();
+    for (i, offset) in ISLAND_OFFSETS.iter().enumerate() {
+        let center = [FRAME[0] + f64::from(x + offset * nx) + 0.25,
+            -FRAME[1] - f64::from(z + offset * nz) - 0.25];
+        let ray_keys = sweep(center, center, 0.001).filter(|ks| !ks.is_empty())
+            .ok_or("Invalid island ray footprint")?;
+        if ray_keys.iter().all(|&key| room.ring.has_reviewed_tile(key)) {
+            surveyed[i] = true;
+            keys.extend(ray_keys);
+        }
+    }
+    if keys.is_empty() {
+        return Ok(IslandSurface::Unavailable);
+    }
+    keys.extend(&room.pins);
+    room.swap(w, &keys)?;
+    Ok(island_surface(w, p, surveyed))
 }
 
 // Five nearby rays allow for a median, a lane offset and small survey error.
 // Use only the first walkable fixed surface in the ±3 m public grade range.
 // Ground over a buried road does not pass as pavement.
-fn island_surface(w: &PhysicsWorld, [x, y, z, nx, nz]: [f32; 5]) -> IslandSurface {
+fn island_surface(w: &PhysicsWorld, [x, y, z, nx, nz]: [f32; 5], surveyed: [bool; 5]) -> IslandSurface {
     let mut surface = IslandSurface::Unmatched;
-    for offset in [0., -1.675, 1.675, -3., 3.] {
+    for (offset, available) in ISLAND_OFFSETS.into_iter().zip(surveyed) {
+        if !available { continue; }
         let origin = point![x + offset * nx, y + 3., z + offset * nz];
         let ray = Ray::new(origin, -Vector::y());
         let Some((handle, hit)) = w.query_pipeline.cast_ray_and_get_normal(
@@ -142,7 +178,9 @@ fn island_surface(w: &PhysicsWorld, [x, y, z, nx, nz]: [f32; 5]) -> IslandSurfac
             surface = IslandSurface::Ground;
         }
     }
-    surface
+    // An observed road is conclusive even at the survey edge. Dirt and
+    // unmatched must not imply we inspected the missing lateral rays.
+    if surveyed.contains(&false) { IslandSurface::Unavailable } else { surface }
 }
 
 #[test]
@@ -166,12 +204,33 @@ fn regional_island_probe_respects_grade_offset_and_covered_pavement() {
     world.colliders.insert(ColliderBuilder::cuboid(4., 0.1, 4.)
         .translation(vector![140., 0., 100.]).user_data(road).build());
     world.query_pipeline.update(&world.colliders);
-    let at = |x| island_surface(&world, [x, 0., 100., 1., 0.]);
+    let at = |x| island_surface(&world, [x, 0., 100., 1., 0.], [true; 5]);
     assert_eq!(at(100.), IslandSurface::Pavement);
     assert_eq!(at(110.), IslandSurface::Ground);
     assert_eq!(at(120.), IslandSurface::Unmatched);
     assert_eq!(at(130.), IslandSurface::Unmatched);
     assert_eq!(at(140.), IslandSurface::Unmatched);
+    let partial = [true, false, false, false, true];
+    assert_eq!(island_surface(&world, [100., 0., 100., 1., 0.], partial), IslandSurface::Pavement);
+    assert_eq!(island_surface(&world, [110., 0., 100., 1., 0.], partial), IslandSurface::Unavailable);
+}
+
+#[test]
+fn regional_island_audit_reports_sparse_coverage_and_propagates_invalid_pages() {
+    use super::super::super::tests::fixture;
+    let (dir, pin, _) = fixture(false);
+    let (mut w, mut room) = open(&dir, &pin).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
+    let dirt = [4., 1., 4., 1., 0.];
+    let unknown = [900., 1., 900., 1., 0.];
+    assert_eq!(island_station(&mut w, &mut room, unknown).unwrap(), IslandSurface::Unavailable);
+    assert_eq!(island_station(&mut w, &mut room, dirt).unwrap(), IslandSurface::Ground);
+    assert_eq!(island_station(&mut w, &mut room, [4., 50., 4., 1., 0.]).unwrap(), IslandSurface::Unmatched);
+    assert!(island_station(&mut w, &mut room, [2e7, 1., 4., 1., 0.]).is_err());
+    // Missing pinned owners must fail the native page transaction even
+    // when the station's primary cells are all in the reviewed catalog.
+    room.pins.insert((0, 0));
+    assert!(island_station(&mut w, &mut room, dirt).is_err());
 }
 
 #[test]
@@ -193,20 +252,16 @@ fn regional_island_intersection_pavement_audit() {
             b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'));
         let mut road = 0;
         let mut ground = 0;
-        for p @ [x, _, z, nx, nz] in row.probes {
-            assert!(p.iter().all(|n| n.is_finite()) && (nx.hypot(nz)-1.).abs() < 0.001);
-            let mut keys = race_pages(x, z, 0., 0.).expect("Approach outside the modeled region");
-            if !keys.is_subset(&room.active) {
-                keys.extend(&room.pins);
-                room.swap(&mut w, &keys).expect("Approach pages unavailable");
-            }
-            match island_surface(&w, p) {
+        let mut unavailable = 0;
+        for p in row.probes {
+            match island_station(&mut w, &mut room, p).expect("Invalid native approach audit") {
                 IslandSurface::Pavement => road += 1,
                 IslandSurface::Ground => ground += 1,
-                IslandSurface::Unmatched => {}
+                IslandSurface::Unmatched => {},
+                IslandSurface::Unavailable => unavailable += 1,
             }
         }
-        println!("Island approach {} {} road={road} ground={ground} unmatched={}",
-            row.direction, row.id, 5-road-ground);
+        println!("Island approach {} {} road={road} ground={ground} unmatched={} unavailable={unavailable}",
+            row.direction, row.id, 5-road-ground-unavailable);
     }
 }
