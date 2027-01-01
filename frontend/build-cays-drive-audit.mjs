@@ -28,11 +28,13 @@ export function verifyCaysDrive(lane, log) {
     throw Error("Cays native audit did not finish");
   }
   const lines = log.split(/\r?\n/).filter(s => s.startsWith("Cays lane="));
-  const match = lines.length === 1 && /^Cays lane=(cays-nb-inner|cays-nb-outer) samples=(\d+) four_wheel=(\d+) drive=(passed|held|failed)$/.exec(lines[0]);
+  const match = lines.length === 1 && /^Cays lane=(cays-nb-inner|cays-nb-outer) samples=(\d+) four_wheel=(\d+) reviewed_rejected=(\d+) unreviewed=(\d+) drive=(passed|held|failed)$/.exec(lines[0]);
   if (!match || match[1] !== expected.approach) throw Error("Unexpected Cays lane receipt");
   const samples = Number(match[2]);
   const supported = Number(match[3]);
-  const outcome = match[4];
+  const rejected = Number(match[4]);
+  const unavailable = Number(match[5]);
+  const outcome = match[6];
   const guide = expected.sections[0].guide;
   // Match the native f32 half-metre subdivision used by the four-wheel probes.
   let count = 1;
@@ -41,7 +43,7 @@ export function verifyCaysDrive(lane, log) {
     const dz = Math.fround(guide[i][2]) - Math.fround(guide[i-1][2]);
     count += Math.ceil(2 * Math.fround(Math.hypot(dx, dz)));
   }
-  if (samples !== count || supported > samples || (outcome === "held") !== (samples > supported)) {
+  if (samples !== count || supported + rejected + unavailable !== samples || (outcome === "held") !== (samples > supported)) {
     throw Error("Inconsistent Cays contact counts");
   }
   if (outcome === "failed") throw Error("All stations support four wheels but the driven Cays lane failed");

@@ -24,9 +24,11 @@ const courses = patch.lanes.map(lane => pilotCourse({
   }),
 }));
 const objects = patch.objects.map(object => ({ ...object, position: local(object.position) }));
+// The ordinary spawn resolver requires 6 m separation from occupied bays.
+const startStations = [3, 10];
 const pads = courses.map((course, i) => {
-  const start = course.sample(5);
-  const next = course.sample(7);
+  const start = course.sample(startStations[i]);
+  const next = course.sample(startStations[i] + 2);
   return {
     id: i ? "spawn-east-pad" : "spawn-west-pad",
     team: i ? "blue" : "red",
@@ -73,7 +75,7 @@ test("two native BRZs drive and stop on the isolated Cays correction", {
     });
     assert.notEqual(assignment[0], assignment[1]);
     const stats = assignment.map(i => ({
-      lane: patch.lanes[i].id, progress: 5, peakSpeed: 0, maxDeviation: 0, maxWheelError: 0, frames: 0,
+      lane: patch.lanes[i].id, startStation: startStations[i], progress: startStations[i], peakSpeed: 0, maxDeviation: 0, maxWheelError: 0, frames: 0,
     }));
     const lastTick = [-1, -1];
     const deadline = Date.now() + 125000;
@@ -118,7 +120,7 @@ test("two native BRZs drive and stop on the isolated Cays correction", {
       if (finished) {
         if (!stoppedAt) stoppedAt = Date.now();
         if (Date.now() - stoppedAt >= 1000) {
-          assert.ok(stats.every(s => s.frames > 80 && s.progress > 408 && s.peakSpeed > 5));
+          assert.ok(stats.every(s => s.frames > 80 && s.progress - s.startStation > 400 && s.peakSpeed > 5));
           t.diagnostic(JSON.stringify(stats));
           return;
         }

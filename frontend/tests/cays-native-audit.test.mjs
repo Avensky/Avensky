@@ -4,7 +4,7 @@ import { caysDriveGuide, verifyCaysDrive } from "../build-cays-drive-audit.mjs";
 
 const success = "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured;";
 const sampleCount = 1021;
-const summary = (lane, supported, state) => `Cays lane=cays-nb-${lane} samples=${sampleCount} four_wheel=${supported} drive=${state}`;
+const summary = (lane, supported, state) => `Cays lane=cays-nb-${lane} samples=${sampleCount} four_wheel=${supported} reviewed_rejected=${sampleCount-supported} unreviewed=0 drive=${state}`;
 const log = (...rows) => [ ...rows, success ].join("\n");
 
 test("native search guides cover both distinct surveyed lanes in northbound order", () => {
@@ -30,7 +30,7 @@ test("both physical holds and a completed drive require matching whole-lane coun
     for (const invalid of [
       log(summary(lane, sampleCount, "held")), log(summary(lane, 2, "passed")),
       log(summary(lane, sampleCount, "failed")), log(held.replace("samples=1021", "samples=1020")),
-      log(held, held), log(held + " extra"), log(held, success), log(), held,
+      log(held.replace("unreviewed=0", "unreviewed=3")), log(held, held), log(held + " extra"), log(held, success), log(), held,
       log(summary(lane === "inner" ? "outer" : "inner", 0, "held")),
     ]) assert.throws(() => verifyCaysDrive(lane, invalid));
   }

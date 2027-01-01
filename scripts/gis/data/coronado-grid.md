@@ -63,6 +63,17 @@ window. Those are single-point ground queries. The native check separately
 probes all four wheel positions before driving the BRZ. The export keeps the
 two adjoining pavement transitions open until their geometry can be matched.
 
+A follow-up northbound attachment search covered roughly 2 km around Silver
+Strand State Beach. Outside the three mapped structure zones, none of 1,587
+photographed cross-sections matched the full width of the installed road. The
+best two-lane wheel-support run was three consecutive one-metre stations.
+The first repair checkpoint is at 32.631045, -117.139798, about 148 m north of
+Coronado Bay Road and beyond the pedestrian underpass. Across 41 consecutive
+stations the installed surface fell 0.98–2.31 m short of the photographed
+bay-side pavement edge (median 1.45 m). Farther north the median-side lane had over 550 m of
+continuous support while the bay-side lane still lacked support. Carry the
+bay-side edge and shoulder through the next repair before attaching the road.
+
 The review photo is a cropped, WebP-compressed copy of the **USDA National
 Agriculture Imagery Program 2022**, served by the California Department of Fish
 and Wildlife, CC Attribution. Its request used the CDFW NAIP_2022 ImageServer,

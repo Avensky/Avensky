@@ -50,10 +50,10 @@ index ef0066c..ab00d15 100644
      }
  
 diff --git a/avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs b/avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs
-index 7b11313..5e2713a 100644
+index 7b11313..4c0f04a 100644
 --- a/avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs
 +++ b/avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs
-@@ -58,7 +58,17 @@ fn regional_corridor_drive() {
+@@ -58,13 +58,24 @@ fn regional_corridor_drive() {
      let dir = Path::new(&dir);
      let bytes = std::fs::read(std::env::var("AVENLAB_CORRIDOR_PATH").unwrap()).unwrap();
      let Corridor { approach, sections } = serde_json::from_slice(&bytes).unwrap();
@@ -72,17 +72,37 @@ index 7b11313..5e2713a 100644
      assert!(!sections.is_empty());
      let (mut w, mut room) = open(dir, POINT_LOMA_MANIFEST).unwrap();
      assert!(room.race, "AVENLAB_STAGING_RACE_SHA256 must match the pinned installation");
-@@ -84,6 +94,9 @@ fn regional_corridor_drive() {
+     let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+     let mut path = Vec::new();
+     let mut missing = 0;
++    let mut unreviewed = 0;
+     let mut joins = 0;
+     for Section { name, guide } in sections {
+         assert!(guide.len() >= 2 && guide.iter().flatten().all(|v| v.is_finite()), "{name}");
+@@ -83,7 +94,21 @@ fn regional_corridor_drive() {
+             station += f64::from((p[0]-a[0]).hypot(p[2]-a[2]));
              let forward = vector![b[0]-a[0], 0., b[2]-a[2]];
              assert!(forward.norm_squared() > 0., "Degenerate tangent in {name} at {p:?}");
-             if let Err(reason) = probe(&mut w, &mut room, config, p, forward) {
+-            if let Err(reason) = probe(&mut w, &mut room, config, p, forward) {
++            // A reviewed footprint must mount the actual frozen package pages.
++            // Distinguish missing tile keys from failed cooking or room paging.
++            let footprint_missing = cays_lane && race_pages(p[0], p[2], 0., 0.)
++                .expect("Cays footprint outside regional frame").iter()
++                .any(|&key| !room.ring.has_reviewed_tile(key));
++            let result = if footprint_missing {
++                unreviewed += 1;
++                Err("unreviewed footprint")
++            } else {
++                probe(&mut w, &mut room, config, p, forward)
++            };
++            if let Err(reason) = result {
 +                if cays_lane && matches!(reason, "page unavailable" | "outside region") {
 +                    panic!("Could not load verified Cays coverage");
 +                }
                  if gaps == 0 {
                      println!("Corridor {approach} {name} first unsupported at +{station:.2}m {p:?}: {reason}");
                  }
-@@ -98,6 +111,17 @@ fn regional_corridor_drive() {
+@@ -98,6 +123,18 @@ fn regional_corridor_drive() {
          path.extend(samples.into_iter().skip(skip));
          *path.last_mut().unwrap() = *guide.last().unwrap();
      }
@@ -94,7 +114,8 @@ index 7b11313..5e2713a 100644
 +        let drive = if missing > 0 { "held" } else if self::drive(dir, &path, Grid::CaysLane, &approach) {
 +            "passed"
 +        } else { "failed" };
-+        println!("Cays lane={approach} samples={total} four_wheel={supported} drive={drive}");
++        let rejected = missing - unreviewed;
++        println!("Cays lane={approach} samples={total} four_wheel={supported} reviewed_rejected={rejected} unreviewed={unreviewed} drive={drive}");
 +        return;
 +    }
      assert!(missing == 0 && joins == 0,
