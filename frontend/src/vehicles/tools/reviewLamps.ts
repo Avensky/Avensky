@@ -379,6 +379,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
   const skipRallyStops = id === "review-wrx-sti-spec-c" && rallyStops.some(missing);
 
   const xyz: number[] = [], roles: number[] = [], indices: number[] = [];
+  const miataReverse: number[] = [];
   const sedanTail = camryRear(id, root, local);
   let headlights = 0, brakes = sedanTail?.brakes ?? 0;
   for (const part of plan) {
@@ -417,9 +418,23 @@ export function measureReviewLamps(id: string, root: Object3D) {
       }
       remap.push(welded.get(key)!);
     }
-    // The Miata rear atlas also contains the neutral center and amber
-    // turn chamber. Keep the amber island independent of the annulus.
     const annulus = part === miataLeft || part === miataRight;
+    // Only the clear center fan is a reversing lamp. The next 52 faces
+    // bevel into the red ring and the outer amber chamber starts at 324.
+    if (annulus && index) {
+      box.makeEmpty();
+      const fan: number[] = [];
+      for (let n = 0; n < 26; n++) {
+        const i = 90 + 3 * n, next = 43 + (n + 1) % 26;
+        if (index.getX(i) !== 42 || index.getX(i + 1) !== 43 + n || index.getX(i + 2) !== next) break;
+        const rim = remap[43 + n];
+        box.expandByPoint(point.fromArray(xyz, rim * 3));
+        fan.push(remap[42], rim, remap[next]);
+      }
+      if (fan.length === 78 && box.containsPoint(point.fromArray(xyz, remap[42] * 3)) && matches(box, part === miataLeft
+        ? [.369, .435, .573, .640, -1.876, -1.857]
+        : [-.442, -.376, .573, .640, -1.876, -1.857])) miataReverse.push(...fan);
+    }
     // The Trueno atlas holds trim, turn, red and reverse sections in order.
     const trueno = part === truenoBrakes;
     const count = index?.count ?? remap.length;
@@ -477,6 +492,15 @@ export function measureReviewLamps(id: string, root: Object3D) {
     else brakes += used;
   }
   const geometry = new BufferGeometry();
+  // Require both fans and reject any weld into the primary circuits.
+  if (miataReverse.length === 2 * 78) {
+    const clear = new Set(miataReverse);
+    if (clear.size === 2 * 27 && !indices.some(v => clear.has(v))) {
+      for (const v of clear) roles[v] = 11;
+      indices.push(...miataReverse);
+      geometry.userData.reverseLamps = true;
+    }
+  }
   if (plan.includes(fordTail)) {
     const extra = addFordRearLamps(root, local, found.get(fordTail)![0], false, xyz, roles, indices);
     brakes += extra.brakes;
