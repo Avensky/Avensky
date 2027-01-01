@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { SourceTextModule } from "node:vm";
 
-const { modules, entries, roots, extra } = JSON.parse(readFileSync(0, "utf8"));
+const { modules, entries, roots, groups } = JSON.parse(readFileSync(0, "utf8"));
 const edges = new Map();
 function closure(start, loaded = new Set()) {
   const needed = new Set();
@@ -30,5 +30,17 @@ function closure(start, loaded = new Set()) {
 }
 const loaded = closure(entries);
 const menus = [...new Set([...roots, ...closure(roots, loaded)])];
-const garage = [...new Set([...extra, ...closure(extra, loaded)])];
-process.stdout.write(JSON.stringify({ menus, garage }));
+const result = { menus };
+const mounted = new Set(loaded);
+// GameUI is lazy. Once the player can see the garage, its static imports
+// are resident too. Keep its own graph separately for tabs still starting.
+for (const key of ["startup", "actions", "workshop", "driving"]) {
+  try {
+    const group = [...new Set([...groups[key], ...closure(groups[key], mounted)])];
+    result[key] = group;
+    if (key === "startup") for (const name of group) mounted.add(name);
+  } catch {
+    // An incomplete optional route must not defeat the other menus.
+  }
+}
+process.stdout.write(JSON.stringify(result));

@@ -31,8 +31,14 @@ MANIFEST = "frontend-assets.json"
 MAX_RELEASES = 3
 MAX_MENU_RELEASES = 8
 MENU = re.compile(r"assets/(?:SocialPanel|FleetVehiclePreview)-[\w-]{8,}\.js", re.ASCII)
-GARAGE = re.compile(r"assets/(?:GameUI|FleetProfile|VehiclePreview|CharacterPage|HeroSelection|HeroWorkshop|"
-                    r"GarageEditor|LiveGarage|LobbyChat|driveIntoOpenWorld)-[\w-]{8,}\.js", re.ASCII)
+# Priority within each group is publication order. An already mounted
+# GameUI can use its own static imports, even if another copy won't fit.
+GROUPS = {
+    "actions": ("FleetProfile", "HeroSelection", "LobbyChat", "GarageEditor", "driveIntoOpenWorld"),
+    "workshop": ("VehiclePreview", "CharacterPage", "HeroWorkshop", "LiveGarage"),
+    "startup": ("GameUI",),
+    "driving": ("preloadWorldApproach", "WorldContents", "DrivingHUD", "RegionalRoadCamera"),
+}
 MAX_RUNS = 20
 HISTORY_WORKERS = 4
 # Limit speculative traffic on a cold runner. Normal newest-first selection
@@ -99,21 +105,31 @@ class PageModules(HTMLParser):
 
 def menu_assets(files, entries, roots):
     """Select a whole menu graph, never a selection of individual JS files by size."""
-    extra = sorted(name for name in files if GARAGE.fullmatch(name))
     modules = {name: data.decode("utf-8") for name, data in files.items() if name.endswith(".js")}
-    query = {"roots": roots, "extra": extra, "entries": sorted(entries), "modules": modules}
+    groups = {}
+    for key, stems in GROUPS.items():
+        prefixes = tuple(f"assets/{stem}-" for stem in stems)
+        groups[key] = sorted(n for n in modules if n.startswith(prefixes))
+    query = {"roots": roots, "groups": groups, "entries": sorted(entries), "modules": modules}
     result = subprocess.run(
         ["node", "--experimental-vm-modules", str(Path(__file__).with_name("menu_modules.mjs"))],
         input=json.dumps(query, ensure_ascii=False).encode(), capture_output=True, timeout=15, check=True,
         env={k: v for k, v in os.environ.items() if k not in {"GH_TOKEN", "GITHUB_TOKEN"}})
     graphs = json.loads(result.stdout)
-    names, garage = set(graphs["menus"]), set(graphs["garage"])
-    if not set(roots) <= names <= modules.keys() or not set(extra) <= garage <= modules.keys():
+    names = set(graphs["menus"])
+    if not set(roots) <= names <= modules.keys():
         raise ValueError("Incomplete menu graph")
     # Vite can put the stylesheet preload list in a different chunk from
     # the lazy module. Preserve the original styles, fonts and images together.
     names.update(name for name in files if not name.endswith((".js", ".mp3", ".ogg", ".wav", ".m4a")))
-    return names, garage - names
+    extras = {}
+    for key, starts in groups.items():
+        group = set(graphs.get(key, []))
+        if set(starts) <= group <= modules.keys():
+            extras[key] = group - names
+        elif starts:
+            warning(f"skipping incomplete {key} graph")
+    return names, extras
 
 
 def read_release(archive, commit, *, page=None):
@@ -282,7 +298,7 @@ def retain(web, manifest, releases, *, include_files=()):
     available = dict(manifest["assets"])
     menus = []
     deferred = []
-    garage_sets = []
+    garage_sets = {key: [] for key in GROUPS}
     hits = downloads = menu_candidates = 0
 
     def fits(records, names, candidate):
@@ -378,8 +394,10 @@ def retain(web, manifest, releases, *, include_files=()):
                     candidate = inventory_bytes(manifest, [*retained, commit], menus[:-1])
                     if fits(records, records.keys(), candidate):
                         deferred.append((commit, records, {n: files[n] for n in records.keys() - available.keys()}))
-                    if extras and fits(records, extras, inventory):
-                        garage_sets.append((commit, records, {n: files[n] for n in extras - available.keys()}, extras))
+                    for key, group in extras.items():
+                        if group and fits(records, group, inventory):
+                            missing = {n: files[n] for n in group - available.keys()}
+                            garage_sets[key].append((commit, records, missing, group))
                     continue
                 warning(f"menu graph for {commit[:12]} needs "
                         f"{sum(records[n]['bytes'] for n in names - available.keys())} additional bytes")
@@ -391,9 +409,10 @@ def retain(web, manifest, releases, *, include_files=()):
         if len(retained) == MAX_RELEASES:
             break
     finish_full_releases()
-    for commit, records, files, extras in garage_sets:
-        if commit in menus and keep(commit, records, files, extras, menu_only=True):
-            print(f"Also verified garage and world entry for {commit[:12]} ({len(extras)} additional modules)")
+    for key, candidates in garage_sets.items():
+        for commit, records, files, group in candidates:
+            if commit in menus and keep(commit, records, files, group, menu_only=True):
+                print(f"Also verified {key} for {commit[:12]} ({len(group)} modules)")
     for name, data in plan.items():
         output = web / name
         output.parent.mkdir(parents=True, exist_ok=True)
