@@ -7,6 +7,7 @@ use serde::Deserialize;
 mod baja;
 pub(super) use baja::{in_area as in_baja_area, supported_jump};
 mod exit4;
+mod hardware;
 mod main_street;
 mod rainbow;
 mod station;
@@ -472,6 +473,8 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
     west::install(catalog, groups, dirt, pavement)?;
     streets::install(catalog, groups, dirt, pavement)?;
     exit.install(catalog, groups, dirt, pavement)?;
+    catalog.add_walls(&hardware::rails(&layout,&north), groups, crate::loose_surface::Surface::Firm as u128)
+        .map_err(str::to_owned)?;
     main_street::install(catalog, groups, dirt, pavement)?;
     station::install(catalog, groups, dirt, pavement)?;
     access.install(catalog, groups, pavement)?;
@@ -487,6 +490,13 @@ pub(super) fn structures(w: &mut super::PhysicsWorld, groups: InteractionGroups)
             .rotation(vector![0.,0.,angle]).build());
         w.colliders.insert_with_parent(shape.collision_groups(groups).build(), body, &mut w.bodies);
     };
+    for ([x,y,z],radius,height) in hardware::poles(&p) {
+        fixed(vector![x,y+height*0.5,z],0.,ColliderBuilder::cylinder(height*0.5,radius));
+    }
+    for ([x,y,z],yaw,[width,height,depth]) in hardware::benches() {
+        let bench = ColliderBuilder::cuboid(width*0.5,height*0.5,depth*0.5).rotation(vector![0.,yaw,0.]);
+        fixed(vector![x,y+height*0.5,z],0.,bench);
+    }
     for [x,z,radius,top] in p.piers.into_iter().chain(north_plan().piers) {
         let bottom = if (z-14659.5).abs() < 2.2 { 11.4 } else { 1.8 };
         fixed(vector![x,(top+bottom)*0.5,z], 0., ColliderBuilder::cylinder((top-bottom)*0.5, radius));
