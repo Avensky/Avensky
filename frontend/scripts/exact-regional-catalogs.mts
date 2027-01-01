@@ -24,6 +24,13 @@ const reliefSurveys = new Set([
   "../src/worldBuilder/roads/southBayRoadSections.json",
 ].map(path => fileURLToPath(new URL(path, import.meta.url)).replaceAll("\\", "/")));
 
+// The model browser imports the complete pier and streetscape fit tables.
+// Use the same lossless staging decoder, leaving authoring imports alone.
+const modelFits = new Set([
+  "../../avenlab-server/src/assets/models/times-square.json",
+  "../../avenlab-server/src/assets/models/landing-stage-pier.json",
+].map(path => fileURLToPath(new URL(path, import.meta.url)).replaceAll("\\", "/")));
+
 /** Native JSON transforms can round decimal collider measurements before
  * emitting JavaScript. An exact f32 halfway value then hashes to the adjacent
  * float. Preserve the source text for the same JSON.parse used by Node and
@@ -38,7 +45,7 @@ export function exactRegionalCatalogs(): Plugin {
     enforce: "post",
     transform(_code, id) {
       const path = id.replaceAll("\\", "/");
-      if (!catalogs.has(path) && !(staging && (palmSurfaces.has(path) || reliefSurveys.has(path)))) return;
+      if (!catalogs.has(path) && !(staging && (palmSurfaces.has(path) || reliefSurveys.has(path) || modelFits.has(path)))) return;
       const source = readFileSync(id, "utf8");
       JSON.parse(source);
       // Preserve every numeric token. The receiver counts uncompressed JS
