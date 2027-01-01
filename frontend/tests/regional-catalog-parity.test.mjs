@@ -48,9 +48,10 @@ async function verifySurfaces(t, names, minimumSaved, directory = "../../avenlab
   const expected = await Promise.all(names.map(async name =>
     (await import(directory + "/" + name + ".json", { with: { type: "json" } })).default));
   const entry = "virtual:palm-surface-parity";
-  const source = names.map(name =>
-    `import ${name} from "${directory}/${name}.json";`).join("\n")
-    + "\nglobalThis.palmSurfaces = [" + names.join(",") + "];";
+  // File names can contain dashes. Use valid, unique import identifiers.
+  const source = names.map((name, i) =>
+    `import asset${i} from "${directory}/${name}.json";`).join("\n")
+    + "\nglobalThis.palmSurfaces = [" + names.map((_, i) => "asset" + i).join(",") + "];";
   async function bundle(mode) {
     const result = await build({ mode, configFile: false, logLevel: "error",
       plugins: [exactRegionalCatalogs(), {
@@ -70,6 +71,10 @@ async function verifySurfaces(t, names, minimumSaved, directory = "../../avenlab
   t.diagnostic("Staging surface bundle saved " + saved + " bytes before transport compression");
   assert.ok(saved > minimumSaved);
 }
+
+test("Staging preserves both model fit catalogs while saving at least 5 MB", async t => {
+  await verifySurfaces(t, ["times-square", "landing-stage-pier"], 5_000_000, "../../avenlab-server/src/assets/models");
+});
 
 test("Palm staging surfaces reproduce every native coordinate in a smaller client bundle", async t => {
   await verifySurfaces(t, ["palmRainbow", "palmMain", "palmWalks", "palmLoop", "palmWest", "palmNorth", "palmMedians",
