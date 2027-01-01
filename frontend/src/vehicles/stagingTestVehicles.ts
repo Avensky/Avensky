@@ -51,7 +51,8 @@ export const coloradoId = "review-colorado-z71";
 export const centennialId = "review-silverado-centennial";
 export const raptorCrewId = "review-f150-raptor-crew";
 export const lightbodyId = "review-lightbody-85";
-const pickupProfiles = new Set([singleCabFordId, platinumId, stockTrxId, coloradoId, centennialId, raptorCrewId, lightbodyId]);
+export const valleyServiceId = "review-valley-32";
+const pickupProfiles = new Set([singleCabFordId, platinumId, stockTrxId, coloradoId, centennialId, raptorCrewId, lightbodyId, valleyServiceId]);
 export const usesPickupProfile = (id: string) => pickupProfiles.has(id);
 
 // Fixed slots are independent of the garage sort and manifest order. The

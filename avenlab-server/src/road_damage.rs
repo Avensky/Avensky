@@ -1,6 +1,9 @@
 //! Server-owned breakaway state. This never adds mass or a physical obstacle.
 //! In wire order each two-bit slot is intact / flexing / loose / detached.
 mod hood;
+pub(crate) mod suspension;
+#[cfg(test)]
+mod strut_tests;
 pub(crate) use hood::Hood;
 use crate::{
     physics::{PhysicsWorld, vehicle_collision_groups},
@@ -13,6 +16,8 @@ use rapier3d::{parry::query::ShapeCastOptions, prelude::*};
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Wear {
     pub(crate) hood: Hood,
+    pub(crate) suspension: [suspension::Strut; crate::vehicle_setup::physical_axles::MAX_WHEELS],
+    pub(crate) pre_step_deck_velocity: Vector<Real>,
     pub(crate) scrape_pending: Real,
     separation: [Real; 7],
     flex: [Real; 7],

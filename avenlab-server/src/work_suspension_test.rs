@@ -1,8 +1,8 @@
 use super::*;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
-use crate::vehicle_setup::{LIGHTBODY_85, staging_fleet_config, workshop_truck_config};
+use crate::vehicle_setup::{LIGHTBODY_85, VALLEY_32, staging_fleet_config, workshop_truck_config};
 
-const CASES: [(&str, f32); 8] = [
+const CASES: [(&str, f32); 9] = [
     ("stage-city-bus", 450.), // six online rider slots
     ("stage-garbage-truck", 2500.),
     ("stage-heavy-truck-01", 3500.),
@@ -11,6 +11,7 @@ const CASES: [(&str, f32); 8] = [
     ("stage-medium-truck", 1600.),
     ("stage-van", 600.),
     (LIGHTBODY_85, crate::harbor_delivery::PALLET_KG),
+    (VALLEY_32, 400.), // occupants and service gear
 ];
 
 fn platform(id: &str, bump: bool) -> (PhysicsWorld, RigidBodyHandle) {
@@ -133,7 +134,7 @@ fn regional_work_fleet_axle_rates_and_ballast() {
             full > empty + 0.002 && (restored - empty).abs() < 0.002,
             "{id} rear sag {empty} {full} {restored}"
         );
-        let speed = if id == LIGHTBODY_85 { 60. / 3.6 } else { 14. };
+        let speed = if matches!(id, LIGHTBODY_85 | VALLEY_32) { 60. / 3.6 } else { 14. };
         let unloaded = stop(&mut w, h, speed);
         let (mut w, h) = platform(id, false);
         settle(&mut w, h, id, kg);
@@ -306,11 +307,63 @@ fn regional_work_fleet_articulated_semi_corners_backs_and_recovers() {
 }
 
 #[test]
+fn regional_work_fleet_valley_32_drives_both_axles_and_brakes_under_load() {
+    let (mut w, h) = platform(VALLEY_32, false);
+    let c = w.vehicles["driver"].config;
+    assert_eq!((c.mass, c.max_speed, c.engine_force), (2180., 48., 9265.));
+    assert_eq!(c.wheels, 4);
+    assert!(c.pickup.unwrap().independent_rear);
+    // Independent wheel motion must not install the Tacoma's larger collider.
+    let hull = crate::road_hulls::shape(&c);
+    assert_eq!(hull.as_cuboid().unwrap().half_extents, Vector::from(c.chassis_half_extents));
+    assert!((c.nominal_chassis_y(0.) + hull.compute_local_aabb().mins.y - 0.220).abs() < 1e-5);
+    assert!((c.wheelbase() - 2.860072).abs() < 1e-5);
+    assert!((c.nominal_chassis_y(0.) - 0.983433).abs() < 1e-5);
+    assert!(c.kingpin().is_none());
+    let empty = settle(&mut w, h, VALLEY_32, 0.);
+    let loaded = settle(&mut w, h, VALLEY_32, 400.);
+    let front = (w.wheels[&h][0].compression + w.wheels[&h][1].compression) * 0.5;
+    assert!(loaded > front && front > empty);
+    let (damping, bias) = c.work_response(c.mass + 400.);
+    assert!(damping[1] > damping[0] && bias < c.work_response(c.mass).1);
+
+    // Exercise the transfer case through a real throttle launch. Unlike the
+    // fixed-speed comparison above, no initial velocity is injected.
+    w.simulation_time_s = 12.;
+    let start = w.bodies[h].translation().z;
+    let mut awd = false;
+    for _ in 0..180 {
+        let driver = w.vehicles.get_mut("driver").unwrap();
+        driver.brake = 0.;
+        driver.throttle = 1.;
+        w.step(SIMULATION_DT);
+        awd |= w.wheels[&h].iter().all(|wheel| wheel.drive && wheel.grounded);
+        if w.bodies[h].linvel().z > 10. { break; }
+    }
+    assert!(awd);
+    let at_brake = w.bodies[h].translation().z;
+    let speed = w.bodies[h].linvel().z;
+    assert!(at_brake > start + 1. && speed > 4.);
+    let driver = w.vehicles.get_mut("driver").unwrap();
+    driver.throttle = 0.;
+    driver.brake = 1.;
+    for _ in 0..240 {
+        w.step(SIMULATION_DT);
+        if w.bodies[h].linvel().z.abs() < 0.3 { break; }
+    }
+    let distance = w.bodies[h].translation().z - at_brake;
+    println!("Valley 32 loaded launch {speed:.2} m/s, braking {distance:.2} m");
+    assert!(w.bodies[h].linvel().z.abs() < 0.4);
+    assert!(distance > 0. && distance < speed * speed / 8. + 1.);
+    assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+}
+
+#[test]
 fn regional_work_fleet_commercial_empty_and_loaded_braking() {
     // Native replay uses the current articulated rig and actual payload mass
     // distribution rather than the old single rigid-body pallet approximation.
     // The packed white semi has no cargo contract; test it empty only.
-    for (id, kg) in CASES.into_iter().filter(|(id, _)| *id != LIGHTBODY_85)
+    for (id, kg) in CASES.into_iter().filter(|(id, _)| !matches!(*id, LIGHTBODY_85 | VALLEY_32))
         .chain([("stage-semi-truck-white-trailer", 0.)]) {
         for load in [0., kg] {
             let (mut w, h) = platform(id, false);

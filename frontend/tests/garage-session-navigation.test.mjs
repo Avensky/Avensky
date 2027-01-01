@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { JSDOM } from "jsdom";
-import { returnToStagingSignIn } from "../src/net/stagingAccount.ts";
+import { alphaAction, alphaSession, openStagingAccount, returnToStagingSignIn } from "../src/net/stagingAccount.ts";
+import { STAGING_TAB_SLOT_KEY, STAGING_TAB_PROFILE_KEY, confirmStagingTabProfile, stagingPortalRequest, stagingSocketProtocol } from "../src/net/stagingTab.ts";
 import { garageBrandHeader, garageBackdrop, garageCredentials } from "../src/theme/garageEntry.ts";
 
 test("repeated portal and game handoffs carry one canvas and reuse the loaded game", async () => {
@@ -69,6 +70,19 @@ const credentials = '<main class="garage-entry-body"><section class="garage-entr
   '</form><div class="garage-recovery"><a href="/__alpha/forgot-password">Forgot password?</a></div></section></main>';
 const protectedPage = '<div id="root"></div><script type="module" src="/assets/game.js"></script>';
 const portalScript = await readFile(new URL("../public/images/sign-in-navigation.js", import.meta.url), "utf8");
+function fixtureLocks(window, held = new Set()) {
+  Object.defineProperty(window.navigator, "locks", { configurable: true, value: {
+    async request(name, options, callback) {
+      assert.equal(options.mode, "exclusive");
+      assert.equal(options.ifAvailable, true);
+      if (held.has(name)) return callback(null);
+      held.add(name);
+      try { return await callback({ name }); }
+      finally { held.delete(name); }
+    },
+  } });
+}
+
 
 test("a blocked tab can open the public sign-in form without logging out the active tab", async () => {
   const { window } = new JSDOM('<div id="root">' + garageBackdrop() + '</div>', { url: base, runScripts: "outside-only" });
@@ -84,7 +98,7 @@ test("a blocked tab can open the public sign-in form without logging out the act
       requests.push([options.method ?? "GET", new URL(url, base).href, options.credentials]);
       // An authenticated request would redirect back to the blocked game.
       return options.credentials === "omit"
-        ? { ok: true, url: base + "/sign-in", text: async () => garageBrandHeader("/__alpha/entry") + credentials }
+        ? { ok: true, url: base + "/sign-in", text: async () => garageBrandHeader("/__alpha/entry") + credentials.replace("garage-entry-body", 'garage-entry-body" data-tab-grants="1') }
         : { ok: true, url: base + "/", text: async () => protectedPage };
     };
     await Promise.all([returnToStagingSignIn(false, "other-tab"), returnToStagingSignIn(false, "other-tab")]);
@@ -92,9 +106,36 @@ test("a blocked tab can open the public sign-in form without logging out the act
     assert.equal(window.location.pathname, "/sign-in");
     assert.equal(document.querySelector("#root"), null);
     assert.equal(document.querySelectorAll('form.garage-credentials[action="/sign-in"]').length, 1);
-    assert.match(document.querySelector(".garage-notices [role=status]").textContent, /private window/i);
+    assert.match(document.querySelector(".garage-notices [role=status]").textContent, /without changing the other tabs/i);
     assert.equal(document.querySelectorAll("canvas").length, 1);
     assert.equal(document.querySelector("[data-live-garage] canvas"), canvas);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else delete globalThis.window;
+    window.close();
+  }
+});
+
+test("independent sign-in rejects a legacy portal without changing any account", async () => {
+  const { window } = new JSDOM('<div id="root"></div>', { url: base, runScripts: "outside-only" });
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const requests = [];
+  try {
+    Object.defineProperty(globalThis, "window", { value: window, configurable: true });
+    window.avenskyPortalNavigation = { showSignIn() { throw Error("legacy navigation was invoked"); } };
+    await assert.rejects(returnToStagingSignIn(false, "other-tab"), /portal needs an update/);
+    delete window.avenskyPortalNavigation;
+    window.eval(portalScript);
+    window.fetch = async (url, options) => {
+      requests.push([url, options.method ?? "GET", options.credentials]);
+      return { ok: true, url: base + "/sign-in", text: async () => credentials };
+    };
+    await assert.rejects(returnToStagingSignIn(false, "other-tab"), /portal needs an update/);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0][1], "GET");
+    assert.equal(requests[0][2], "omit");
+    assert.equal(window.document.querySelector('form.garage-credentials'), null);
+    assert.ok(window.document.querySelector("#root"));
   } finally {
     if (previous) Object.defineProperty(globalThis, "window", previous);
     else delete globalThis.window;
@@ -196,11 +237,156 @@ function entryFixture(hash = "") {
     document.querySelector("#root").append(room, screen);
     document.querySelector("#startup-screen").remove();
   }
+  fixtureLocks(window);
   window.eval(portalScript);
   return { window, document, canvas, requests, answers, mount,
     submit: () => document.querySelector("form").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })),
     tick: () => new Promise(resolve => setImmediate(resolve)) };
 }
+
+test("three duplicate-like tabs assign independent sign-in slots and retain each through MFA", async () => {
+  const fixtures = [entryFixture(), entryFixture(), entryFixture()];
+  const selected = [];
+  const oldSlot = "1".repeat(32);
+  const factor = '<main class="garage-entry-body" data-tab-grants="1"><section class="garage-entry-card">' +
+    '<form method="post" action="/sign-in"><input type="hidden" name="challenge" value="fixture"><input name="code"></form></section></main>';
+  try {
+    for (const { window, document, submit, tick, mount } of fixtures) {
+      window.sessionStorage.setItem(STAGING_TAB_SLOT_KEY, oldSlot);
+      window.sessionStorage.setItem(STAGING_TAB_PROFILE_KEY, "previous");
+      document.querySelector("main").dataset.tabGrants = "1";
+      const requests = [];
+      window.fetch = async (url, options) => {
+        requests.push({ path: new URL(url).pathname, selector: options.headers.get("X-Avensky-Tab-Slot") });
+        const first = requests.length === 1;
+        return { ok: true, url: base + (first ? "/__alpha/tab-session/sign-in" : "/"),
+          headers: new Headers({ "content-type": "text/html" }), text: async () => first ? factor : protectedPage };
+      };
+      submit();
+      await tick();
+      const slot = window.sessionStorage.getItem(STAGING_TAB_SLOT_KEY);
+      assert.match(slot, /^[0-9a-f]{32}$/);
+      assert.notEqual(slot, oldSlot);
+      assert.equal(window.sessionStorage.getItem(STAGING_TAB_PROFILE_KEY), null);
+      assert.equal(window.localStorage.getItem(STAGING_TAB_SLOT_KEY), null);
+      assert.equal(window.location.pathname, "/sign-in");
+      window.addEventListener("avensky:resume-game", mount);
+      submit();
+      await tick();
+      assert.deepEqual(requests, [1, 2].map(() => ({ path: "/__alpha/tab-session/sign-in", selector: slot })));
+      assert.equal(window.location.pathname, "/");
+      assert.equal(window.sessionStorage.getItem(STAGING_TAB_SLOT_KEY), slot);
+      selected.push(slot);
+    }
+    assert.equal(new Set(selected).size, 3);
+    for (const [i, fixture] of fixtures.entries())
+      assert.equal(fixture.window.sessionStorage.getItem(STAGING_TAB_SLOT_KEY), selected[i]);
+  } finally { for (const { window } of fixtures) window.close(); }
+});
+
+test("tab-local selector and player identity fail closed without legacy fallback", async () => {
+  const { window } = new JSDOM("", { url: base, runScripts: "outside-only" });
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  try {
+    Object.defineProperty(globalThis, "window", { value: window, configurable: true });
+    assert.equal(stagingSocketProtocol(), undefined);
+    assert.equal(stagingSocketProtocol(true), "avensky-reconnect-v1");
+    const slot = "c".repeat(32);
+    window.sessionStorage.setItem(STAGING_TAB_SLOT_KEY, slot);
+    assert.equal(stagingSocketProtocol(), "avensky-tab-v1.invalid", "no socket before lease");
+    fixtureLocks(window);
+    window.eval(portalScript);
+    assert.equal(await window.avenskyPortalNavigation.ensureTabLease(), true);
+    assert.equal(stagingSocketProtocol(), "avensky-tab-v1." + slot);
+    assert.equal(stagingSocketProtocol(true), "avensky-tab-reconnect-v1." + slot);
+    const request = stagingPortalRequest("/__alpha/account/email-request");
+    assert.equal(request.path, "/__alpha/tab-session/account/email-request");
+    assert.equal(request.headers.get("X-Avensky-Tab-Slot"), slot);
+    assert.equal(confirmStagingTabProfile("profile-a"), true);
+    assert.equal(confirmStagingTabProfile("profile-a"), true);
+    assert.equal(confirmStagingTabProfile("profile-b"), false);
+    assert.equal(window.sessionStorage.getItem(STAGING_TAB_PROFILE_KEY), "profile-a");
+    assert.equal(window.localStorage.getItem(STAGING_TAB_PROFILE_KEY), null);
+    window.sessionStorage.setItem(STAGING_TAB_SLOT_KEY, "corrupt");
+    assert.equal(stagingSocketProtocol(), "avensky-tab-v1.invalid");
+    assert.equal(stagingPortalRequest("/__alpha/session").headers.get("X-Avensky-Tab-Slot"), "invalid");
+    window.sessionStorage.removeItem(STAGING_TAB_SLOT_KEY);
+    assert.equal(stagingSocketProtocol(), "avensky-tab-v1.invalid", "lost storage cannot fall back to legacy");
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else delete globalThis.window;
+    window.close();
+  }
+});
+
+test("selected account actions and native account reload never use the legacy route", async () => {
+  const slot = "a".repeat(32), accountPath = "/__alpha/tab-session/account";
+  const account = garageBrandHeader("/__alpha/entry") +
+    '<main class="garage-entry-body" data-tab-grants="1"><section class="garage-entry-card"><h2 id="two-factor">Selected account</h2></section></main>';
+  const fixture = entryFixture();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const previousFetch = Object.getOwnPropertyDescriptor(globalThis, "fetch");
+  const { window } = fixture;
+  const requests = [];
+  let profileId = "profile-a";
+  try {
+    window.sessionStorage.setItem(STAGING_TAB_SLOT_KEY, slot);
+    assert.equal(await window.avenskyPortalNavigation.ensureTabLease(), true);
+    Object.defineProperty(globalThis, "window", { value: window, configurable: true });
+    Object.defineProperty(globalThis, "fetch", { configurable: true, value: async (url, options) => {
+      requests.push([url, options.headers.get("X-Avensky-Tab-Slot"), options.headers.get("X-Avensky-Expected-Profile")]);
+      return { ok: true, headers: new Headers({ "content-type": "application/json" }), json: async () => ({
+        email: "fixture@example.test", admin: false, profileId, message: "Synthetic result",
+      }) };
+    } });
+    assert.equal((await alphaSession("profile-a")).email, "fixture@example.test");
+    profileId = "profile-b";
+    await assert.rejects(alphaSession("profile-a"), /does not match/);
+    await alphaAction("account/email-request", { newEmail: "fixture@example.test" }, "profile-a");
+    assert.deepEqual(requests, [
+      ["/__alpha/tab-session/session", slot, null],
+      ["/__alpha/tab-session/session", slot, null],
+      ["/__alpha/tab-session/account/email-request", slot, "profile-a"],
+    ]);
+    const portal = [];
+    window.fetch = async (url, options) => {
+      const path = new URL(url).pathname;
+      portal.push([path, options.headers.get("X-Avensky-Tab-Slot")]);
+      return { ok: true, url: base + (path.endsWith("sign-out") ? "/sign-in" : accountPath),
+        headers: new Headers({ "content-type": "text/html" }),
+        text: async () => path.endsWith("sign-out") ? garageBrandHeader("/__alpha/entry") + credentials : account };
+    };
+    await openStagingAccount("#two-factor");
+    assert.equal(window.location.pathname, accountPath);
+    assert.match(window.document.querySelector("main").textContent, /Selected account/);
+    await window.avenskyPortalNavigation.showSignIn(true);
+    assert.deepEqual(portal, [[accountPath, slot], ["/__alpha/tab-session/sign-out", slot]]);
+    assert.equal(window.location.pathname, "/sign-in");
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else delete globalThis.window;
+    if (previousFetch) Object.defineProperty(globalThis, "fetch", previousFetch);
+    else delete globalThis.fetch;
+    window.close();
+  }
+  const { window: reload } = new JSDOM('<body class="garage-entry">' + garageBackdrop() +
+    garageBrandHeader("/__alpha/entry") + '<main class="garage-entry-body"><section class="garage-entry-card">' +
+    '<div data-tab-bootstrap="' + accountPath + '">Loading</div></section></main></body>',
+    { url: base + accountPath, runScripts: "outside-only" });
+  try {
+    reload.sessionStorage.setItem(STAGING_TAB_SLOT_KEY, slot);
+    reload.fetch = async (url, options) => {
+      assert.equal(new URL(url).pathname, accountPath);
+      assert.equal(options.headers.get("X-Avensky-Tab-Slot"), slot);
+      return { ok: true, url: base + accountPath, headers: new Headers({ "content-type": "text/html" }), text: async () => account };
+    };
+    fixtureLocks(reload);
+    reload.eval(portalScript);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.match(reload.document.querySelector("main").textContent, /Selected account/);
+    assert.equal(reload.location.pathname, accountPath);
+  } finally { reload.close(); }
+});
 
 for (const preview of ["#palm-benches", "#palm-signals", "#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts", "#strand-north"]) test(preview + " survives a failed sign-in and MFA before the game mounts", async () => {
   const { window, document, answers, requests, mount, submit, tick } = entryFixture(preview);
@@ -521,4 +707,25 @@ test("the fatal recovery surface has intrinsic brand and control sizing without 
     assert.equal(document.querySelector("button").textContent, "Retry game");
     assert.equal(document.querySelector("link[rel=stylesheet]"), null);
   } finally { window.close(); }
+});
+
+
+test("copied portal storage cannot use the original tab lease or POST a logout", async () => {
+  const held = new Set(), slot = "b".repeat(32);
+  const tabs = [new JSDOM("", { url: base, runScripts: "outside-only" }), new JSDOM("", { url: base, runScripts: "outside-only" })];
+  try {
+    for (const { window } of tabs) {
+      fixtureLocks(window, held);
+      window.sessionStorage.setItem(STAGING_TAB_SLOT_KEY, slot);
+      window.eval(portalScript);
+    }
+    assert.equal(await tabs[0].window.avenskyPortalNavigation.ensureTabLease(), true);
+    assert.equal(await tabs[1].window.avenskyPortalNavigation.ensureTabLease(), false);
+    assert.equal(tabs[0].window.avenskyPortalNavigation.hasTabLease(slot), true);
+    let requests = 0;
+    tabs[1].window.fetch = async () => { requests++; throw Error("Unexpected request"); };
+    await assert.rejects(tabs[1].window.avenskyPortalNavigation.showSignIn(true), /cannot use another tab/);
+    assert.equal(requests, 0);
+    assert.equal(tabs[0].window.avenskyPortalNavigation.hasTabLease(slot), true);
+  } finally { for (const { window } of tabs) window.close(); }
 });

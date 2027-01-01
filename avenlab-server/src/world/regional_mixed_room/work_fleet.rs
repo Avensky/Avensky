@@ -351,6 +351,49 @@ mod tests {
     }
 
     #[test]
+    fn regional_work_fleet_tractor_drives_away_from_a_stationary_box() {
+        let (mut w, mut room) = recovery_fixture();
+        let id = "stage-heavy-truck-01";
+        let h = room.spawn_fleet_at(&mut w, "driver", id, "red",
+            [4., 1., 250., 0.], true).unwrap();
+        let deck = w.semis[&h];
+        let v = w.vehicles.get_mut("driver").unwrap();
+        v.powertrain.engine_requested = true;
+        v.brake = 1.;
+        for _ in 0..120 {
+            assert!(room.before_step(&mut w));
+            w.step(SIMULATION_DT);
+            room.after_step(&mut w);
+        }
+        let v = w.vehicles.get_mut("driver").unwrap();
+        v.cockpit.enabled = true;
+        v.cockpit.parking_fraction = 1.;
+        w.semi_command("driver", "detach").unwrap();
+        let parked = *w.bodies[deck].position();
+        let start = *w.bodies[h].translation();
+        let v = w.vehicles.get_mut("driver").unwrap();
+        v.cockpit.enabled = false;
+        v.cockpit.parking_fraction = 0.;
+        v.brake = 0.;
+        v.handbrake = 0.;
+        v.throttle = 0.60;
+        for _ in 0..300 {
+            assert!(room.before_step(&mut w));
+            w.step(SIMULATION_DT);
+            room.after_step(&mut w);
+            assert_eq!(*w.bodies[deck].position(), parked);
+            if w.bodies[h].translation().z - start.z > 12. { break; }
+        }
+        let moved = w.bodies[h].translation().z - start.z;
+        assert!(moved > 10. && !room.halted, "tractor moved {moved} m");
+        assert_eq!(w.wheels[&h].len(), 4);
+        assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+        println!("Semi parked {id} tractor_m={moved:.2} box_m=0");
+        w.despawn_vehicle_for_player("driver");
+        assert!(room.before_step(&mut w));
+    }
+
+    #[test]
     fn regional_work_fleet_and_heroes_spawn_with_fitted_tires_and_custom_damping() {
         // Exercise placement on a public test road. Only the signed installation
         // can admit cars through the live player route.
@@ -550,7 +593,7 @@ mod tests {
             assert!(!palm_vehicle(rejected));
             assert!(palm_vehicle_config(rejected).is_none());
         }
-        assert_eq!(MODELS.len(), 17);
+        assert_eq!(MODELS.len(), 18);
         assert!(work_vehicle("review-cars3-ford-f-150-raptor"));
         assert!(work_vehicle("review-f450-platinum"));
         assert!(work_vehicle("review-cars3-2021-ram-1500-trx"));
@@ -558,6 +601,8 @@ mod tests {
         assert!(work_vehicle("review-silverado-centennial"));
         assert!(work_vehicle("review-f150-raptor-crew"));
         assert!(work_vehicle("review-lightbody-85"));
+        assert!(work_vehicle("review-valley-32"));
+        assert!(!road_pilot("review-valley-32"));
         assert!(!work_vehicle(BAJA));
         let ems = crate::emergency_vehicle::AMBULANCE_ID;
         assert!(!work_vehicle(ems) && !road_pilot(ems));

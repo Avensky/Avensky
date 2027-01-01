@@ -1,36 +1,41 @@
 use super::*;
 use crate::physics::{SIMULATION_DT, vehicle_collision_groups};
 
+fn frs_on_grade(grade: f32) -> (PhysicsWorld, RigidBodyHandle, Vector<f32>) {
+    let mut world = PhysicsWorld::new();
+    world.select_map("road_precision").unwrap();
+    let handle = world
+        .spawn_vehicle_for_player("driver".into(), [0.; 3], "frs", "red")
+        .unwrap();
+    // The ramp and chassis share a frame. Compare speed along the road,
+    // not horizontal speed, which falls even at constant climbing speed.
+    let rot = Rotation::from_axis_angle(&Vector::x_axis(), -grade.atan());
+    let origin = vector![0., 25., -20.];
+    let up = rot * Vector::y();
+    let forward = rot * Vector::z();
+    world.colliders.insert(
+        ColliderBuilder::cuboid(12., 0.5, 90.)
+            .position(Isometry::from_parts((origin - up * 0.5).into(), rot))
+            .collision_groups(vehicle_collision_groups(false))
+            .build(),
+    );
+    world.step(SIMULATION_DT);
+    let car = world.vehicles.get_mut("driver").unwrap();
+    car.powertrain.engine_requested = true;
+    car.brake = 1.;
+    let y = car.config.nominal_chassis_y(0.);
+    world.bodies[handle]
+        .set_position(Isometry::from_parts((origin + up * y).into(), rot), true);
+    for _ in 0..120 {
+        world.step(SIMULATION_DT);
+    }
+    (world, handle, forward)
+}
+
 #[test]
 fn road_assists_hold_then_release_and_slow_a_descent() {
     let run = |grade: f32, neutral: bool, launch: bool| {
-        let mut world = PhysicsWorld::new();
-        world.select_map("road_precision").unwrap();
-        let handle = world
-            .spawn_vehicle_for_player("driver".into(), [0.; 3], "frs", "red")
-            .unwrap();
-        // The ramp and chassis share a frame. Compare speed along the road,
-        // not horizontal speed, which falls even at constant climbing speed.
-        let rot = Rotation::from_axis_angle(&Vector::x_axis(), -grade.atan());
-        let origin = vector![0., 25., -20.];
-        let up = rot * Vector::y();
-        let forward = rot * Vector::z();
-        world.colliders.insert(
-            ColliderBuilder::cuboid(12., 0.5, 90.)
-                .position(Isometry::from_parts((origin - up * 0.5).into(), rot))
-                .collision_groups(vehicle_collision_groups(false))
-                .build(),
-        );
-        world.step(SIMULATION_DT);
-        let car = world.vehicles.get_mut("driver").unwrap();
-        car.powertrain.engine_requested = true;
-        car.brake = 1.;
-        let y = car.config.nominal_chassis_y(0.);
-        world.bodies[handle]
-            .set_position(Isometry::from_parts((origin + up * y).into(), rot), true);
-        for _ in 0..120 {
-            world.step(SIMULATION_DT);
-        }
+        let (mut world, handle, forward) = frs_on_grade(grade);
         let car = world.vehicles.get_mut("driver").unwrap();
         car.brake = 0.;
         if neutral {
@@ -65,6 +70,77 @@ fn road_assists_hold_then_release_and_slow_a_descent() {
     assert!(neutral > drive + 0.2);
     assert!(run(0.10, false, true) > 0.5);
     assert!(run(0.10, false, false) < -0.15);
+}
+
+#[test]
+fn drift_pad_frs_stops_and_holds_in_drive_until_release() {
+    const DRIVE: u32 = (1 << 6) | (1 << 7);
+    for latch in [false, true] {
+        let (mut world, h, forward) = frs_on_grade(0.10);
+        world.bodies[h].set_linvel(forward * 8., true);
+        let mut packet = crate::state::InputPacket {
+            r#type: "input".into(), seq: 0, dt: SIMULATION_DT,
+            throttle: 0., steer: 0., brake: 0., handbrake: 1.,
+            cockpit_mask: Some(DRIVE), parking_brake: Some(0.),
+            vehicleMask: (VehicleStateFlags::ENGINE_ON | VehicleStateFlags::ABS | VehicleStateFlags::TCS).bits(),
+            playerMask: 0, cabin_mask: None, debug_mask: None, combat: None,
+        };
+        let step = |world: &mut PhysicsWorld, packet: &mut crate::state::InputPacket| {
+            packet.seq += 1;
+            world.apply_player_input_packet("driver", packet);
+            world.step(SIMULATION_DT);
+            let car = &world.vehicles["driver"];
+            assert_eq!(car.cockpit.gear, 1);
+            assert_eq!(car.powertrain.hill_hold_s, 0.);
+            assert_eq!(car.cockpit.drift.pitch, 0., "a hold must never fire a tap");
+        };
+
+        // B is momentary. It reaches full tension after 36 server ticks.
+        for tick in 1..=300 {
+            step(&mut world, &mut packet);
+            let cockpit = &world.vehicles["driver"].cockpit;
+            let expected = (tick as f32 * SIMULATION_DT / 0.60).min(1.);
+            assert!((cockpit.drift.pressure - expected).abs() < 0.0001);
+            assert_eq!(cockpit.parking_force(), 0.);
+        }
+        let stopped = *world.bodies[h].translation();
+        let speed = world.bodies[h].linvel().dot(&forward);
+        assert!(speed.abs() < 0.08, "latch={latch} speed={speed}");
+
+        let anchors = &world.vehicles["driver"].parking_tires;
+        assert!(anchors[..2].iter().all(Option::is_none));
+        assert!(anchors[2..4].iter().all(Option::is_some));
+
+        // Either keep B down or transfer to the explicit full lever at rest.
+        if latch {
+            packet.handbrake = 0.;
+            packet.parking_brake = Some(1.);
+            packet.cockpit_mask = Some(DRIVE | (1 << 11) | (1 << 16) | (3 << 24) | (3 << 30));
+        }
+        for tick in 0..120 {
+            if tick == 60 { packet.throttle = 1.; }
+            step(&mut world, &mut packet);
+            let car = &world.vehicles["driver"];
+            assert_eq!(car.cockpit.parking_force(), if latch { 1. } else { 0. });
+            let travel = (world.bodies[h].translation() - stopped).dot(&forward);
+            assert!(travel.abs() < 0.05, "latch={latch} tick={tick} travel={travel} m");
+        }
+
+        // Leave the throttle down. Releasing the cable should launch the car.
+        packet.handbrake = 0.;
+        if latch {
+            packet.parking_brake = Some(0.);
+            packet.cockpit_mask = Some(DRIVE | (2 << 16) | (3 << 24));
+        }
+        for _ in 0..90 {
+            step(&mut world, &mut packet);
+            let cockpit = &world.vehicles["driver"].cockpit;
+            assert_eq!(cockpit.parking_force(), 0.);
+            assert_eq!(cockpit.drift.pressure, 0.);
+            assert!(world.vehicles["driver"].parking_tires.iter().all(Option::is_none));
+        }
+        assert!(world.bodies[h].linvel().dot(&forward) > 0.5, "latch={latch}");
+    }
 }
 
 #[test]

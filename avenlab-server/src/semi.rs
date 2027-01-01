@@ -1,8 +1,15 @@
-//! Permanent fifth-wheel rigs. Both bodies share model coordinates in the
+//! Fifth-wheel rigs. Both bodies share model coordinates in the
 //! straight pose, but own their collisions, inertia and wheel forces.
 use super::{PhysicsWorld, vehicle_collision_groups};
 use crate::vehicle_state::VehicleConfig;
 use rapier3d::prelude::*;
+
+#[path = "semi_stability.rs"]
+mod stability;
+
+#[path = "semi_coupling.rs"]
+mod coupling;
+pub(crate) use coupling::{Load, Parked};
 
 type Section = (SharedShape, Vector<f32>, MassProperties);
 
@@ -77,6 +84,10 @@ impl PhysicsWorld {
                 .collision_groups(vehicle_collision_groups(false)).build(), h, &mut self.bodies
         );
         self.bodies[h].recompute_mass_properties_from_colliders(&self.colliders);
+        self.couple(truck, h, pin);
+    }
+
+    fn couple(&mut self, truck: RigidBodyHandle, h: RigidBodyHandle, pin: Point<f32>) {
         let limits = |deg: f32| [-deg.to_radians(), deg.to_radians()];
         let fifth_wheel = SphericalJointBuilder::new()
             .local_anchor1(pin).local_anchor2(pin).contacts_enabled(false)
@@ -88,7 +99,8 @@ impl PhysicsWorld {
     }
 
     pub(crate) fn set_semi_load(&mut self, truck: RigidBodyHandle, c: VehicleConfig, kg: f32) -> bool {
-        let Some(&h) = self.semis.get(&truck) else { return false };
+        let Some(h) = self.semi_body(truck) else { return false };
+        self.semi_loads.remove(&truck);
         let [_, (_, _, mut mass)] = sections(c, c.kingpin().unwrap());
         if let Some(cargo) = c.work_payload(kg) { mass += cargo; }
         self.bodies[h].set_additional_mass_properties(mass, true);
@@ -98,14 +110,7 @@ impl PhysicsWorld {
 
     pub(super) fn damp_hitches(&mut self, dt: f32) {
         for (&truck, &deck) in &self.semis {
-            let cab = &self.bodies[truck];
-            let yaw = cab.rotation() * Vector::y();
-            let relative = self.bodies[deck].angvel() - cab.angvel();
-            let swivel = yaw * relative.dot(&yaw);
-            let speed = cab.linvel().norm().min(28.);
-            // Equal and opposite viscous torques. No centering spring: a parked
-            // rig can stay bent, and reversing still requires countersteering.
-            let j = (swivel * (1200. + speed*235.) + (relative - swivel)*8500.) * dt;
+            let j = stability::impulse(self, truck, deck, dt);
             self.bodies[truck].apply_torque_impulse(j, true);
             self.bodies[deck].apply_torque_impulse(-j, true);
         }
@@ -123,7 +128,9 @@ impl PhysicsWorld {
     }
 
     pub(super) fn remove_semi(&mut self, truck: RigidBodyHandle) {
-        if let Some(h) = self.semis.remove(&truck) {
+        self.semi_loads.remove(&truck);
+        let parked = self.parked_semis.remove(&truck);
+        if let Some(h) = self.semis.remove(&truck).or_else(|| parked.map(|p| p.body)) {
             self.bodies.remove(h, &mut self.island_manager, &mut self.colliders, &mut self.joints,
                 &mut self.multibody_joints, true);
         }

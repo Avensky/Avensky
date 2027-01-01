@@ -9,6 +9,38 @@ const part = (name, material) => Object.assign(new Mesh(undefined, new MeshStand
 const point = node => node.getWorldPosition(new Vector3());
 const near = (a, b) => assert.ok(a.distanceTo(b) < 1e-6, `${a.toArray()} vs ${b.toArray()}`);
 
+test("the Service SUV maps its wheel sockets to physical contacts and rejects an incomplete assembly", () => {
+  const vehicle = stagingTestVehicle("review-valley-32");
+  const root = new Group(), steering = new Group();
+  for (const tag of ["FL","FR","BL","BR"]) {
+    const hub = group("Wheel_" + tag);
+    const front = tag.startsWith("F");
+    hub.position.set((tag.endsWith("L") ? 1 : -1) * (front ? vehicle.frontTrack : vehicle.rearTrack) / 2,
+      vehicle.wheelRadius, front ? vehicle.frontAxle : vehicle.rearAxle);
+    for (const name of ["rim","tire","hub"]) hub.add(part(tag + name, name));
+    root.add(hub);
+  }
+  const broken = root.clone(true);
+  broken.getObjectByName("BRrim").removeFromParent();
+  assert.deepEqual(normalizedWheels(broken,vehicle,steering),[]);
+  assert.equal(broken.children.length,4);
+  assert.equal(steering.children.length,0);
+  const wheels = normalizedWheels(root,vehicle,steering);
+  assert.equal(wheels.length,4);
+  assert.equal(root.children.length,0);
+  for (const {definition,pivot,spin} of wheels) {
+    const {name,left,steers,center} = definition;
+    assert.equal(left,name.endsWith("R"));
+    assert.equal(steers,name.startsWith("Wheel_F"));
+    const wheel = spin.getObjectByName(name);
+    for (const angle of [-Math.PI/6,0,Math.PI/6]) {
+      pivot.rotation.y = steers ? angle : 0;
+      spin.rotation.x += .8;
+      near(point(wheel),new Vector3(...center));
+    }
+  }
+});
+
 function fixture() {
   const root = group("Scene");
   root.add(group("Stowed_L_Tire_Rear_Left"), group("Stowed_R_Tire_Rear_Left"));

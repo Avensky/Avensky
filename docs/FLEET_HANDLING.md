@@ -134,6 +134,26 @@ The server and wheel renderer share `work-suspension.json`. These are gameplay e
 
 The server adds 75 kg per online bus rider and rebuilds the mass when the manifest changes. Offline practice riders remain local. Existing freight job eligibility stays in place. The six other load cases use controlled ballast. The load center and length determine axle split and inertia. Damping and braking respond to supported mass. Run `regional_work_fleet` to check rear sag, unloading, stopping from 14 m/s and recovery over a 65 mm one-sided bump.
 
+## Wheel rotation through jumps
+
+Each road wheel keeps its own tread speed while clear of the ground. Coasting
+preserves that speed. Drive torque can spin up powered wheels, traction control
+limits excess speed, the pedal brakes both axles and the cable brakes the rear.
+These inputs produce no tire thrust in the air. On landing, any difference from
+the surface speed uses the longitudinal grip left after cornering, drive and
+braking. The 25–75 ms blend used by the landing damper also filters brief ray gaps.
+Run `bottomed_road_fleet_baja_airborne_controls` to compare a split dirt and
+pavement landing with traction control on and off.
+
+## Recovery flatbed
+
+The Sierra flatbed samples terrain at each of its four struts. Soft ground
+reduces spring and damping response around the loaded height. Its passive road
+tires keep their own grip settings. The trailer follows the driver's progressive
+rear cable and retained lever position. A drift assist after release stays on
+the truck. Full cable pressure can hold loaded trailer tires within available
+grip. Run `flatbed_response_test` for independent pads and brake pressure.
+
 ## Baja No. 27
 
 The all-terrain setup with 20 mm lift uses 135 mm of droop and 175 mm of compression. Test the stock and raised truck with `bottomed_road_fleet_baja` and run `regional_work_fleet_baja` across both Donax jumps and back onto sand. The speed-limiter launches use a separate controlled landing surface. The installed Palm wheel-support run repeats the fitted route using the staged map.

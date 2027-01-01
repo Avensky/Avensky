@@ -241,6 +241,13 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const {save:saveTint}=useWindowTint(vehicle);
   const [presetTint,setPresetTint]=useState<WindowTone | null>(null);
   const [gear,setGear]=useState<RunningGear|null>(null);
+  // A complete set temporarily replaces these parts of the current draft, even across kit layers.
+  const [beforeSet,setBeforeSet]=useState<{wheels:HeroAppearance["wheels"];gear:RunningGear|null}|null>(null);
+  const clearKitPreview = () => {
+    setPresetTint(null);
+    setGear(null);
+    setBeforeSet(null);
+  };
   const unlocked = useSocialStore(s=>profile && s.view?.profile.id===profile
     ? s.view.profile.progression?.garage_suspension?.[vehicle] : undefined);
   const issue = gear ? gearIssue(vehicle,gear,unlocked ?? []) : "";
@@ -248,7 +255,10 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   useLayoutEffect(()=>suspension && !issue
     ? previewSuspension(vehicle,suspension.setting,suspension.ride) : undefined, [vehicle,suspension,issue]);
   const changed = !!draft || (page==="kits" && (!!gear || (presetTint!==null && presetTint!==glass)));
-  const stageGear = (next:RunningGear|null) => {
+  const stageGear = (next:RunningGear|null, piece?:keyof RunningGear) => {
+    if (beforeSet && piece && next) {
+      setBeforeSet({...beforeSet,gear:{...beforeSet.gear,[piece]:next[piece]}});
+    }
     const installed = installedGear(vehicle);
     const delta = {...next};
     if (JSON.stringify(next?.suspension)===JSON.stringify(installed.suspension)) delete delta.suspension;
@@ -325,10 +335,27 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const coastColor = target==="parts" ? "spoilerColor" : target==="hood" ? "hoodColor" : "trunkColor";
   const inherited = target==="parts" && current.trunkColor?.startsWith("#") ? current.trunkColor : paintColor(look);
   const panelColor = current[coastColor] ?? "factory";
-  const preview = (patch: Partial<HeroAppearance>) => {
-    const next = {...current, ...patch};
+  const showLook = (next: HeroAppearance) => {
     const same = JSON.stringify(normalizeHeroAppearance(next, vehicle)) === JSON.stringify(normalizeHeroAppearance(appearance, vehicle));
     tryLook(same ? null : next);
+  };
+  const preview = (patch: Partial<HeroAppearance>, source?: "build"|"rims") => {
+    const next = {...current, ...patch};
+    if (source==="build") {
+      setBeforeSet(null);
+    } else if (beforeSet && "trailKit" in patch) {
+      next.wheels=beforeSet.wheels;
+      stageGear(beforeSet.gear);
+      setBeforeSet(null);
+    } else if (beforeSet && "wheels" in patch) {
+      // The rims-only patch includes the preview tread. Keep each axle's earlier tread instead.
+      const wheels=patch.wheels;
+      setBeforeSet({...beforeSet,wheels:source==="rims" && wheels ? {
+        front:{...wheels.front,tread:beforeSet.wheels?.front.tread ?? "donor"},
+        rear:{...wheels.rear,tread:beforeSet.wheels?.rear.tread ?? "donor"},
+      } : wheels});
+    }
+    showLook(next);
   };
   const hoodChoices = <KitGrid label="Hood shell">
     {(Object.keys(hoodShells) as (keyof typeof hoodShells)[]).map(hoodShell=>
@@ -366,8 +393,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       return;
     }
     if (next) origin.current = next;
-    setPresetTint(null);
-    setGear(null);
+    clearKitPreview();
     tryLook(next === "restore" ? {...FACTORY_APPEARANCE} : null);
     setPage(next);
     const view = sections.find(item => item.id === next)?.view ?? null;
@@ -625,9 +651,13 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               return <KitCard key={kit} label={trailKits[kit]+" set"} badge="A/T · +20 mm"
                 picture={<KitProfile kind="trail" value={kit}/>} data-trail-package={kit}
                 aria-label={trailKits[kit]+" set, all-terrain tires, 20 mm lift, "+(kit==="rally"?"softer springs":"firmer compression")}
-                fitted={matches(appearance,installed)} aria-pressed={matches(current,{...installed,...gear})}
+                fitted={matches(appearance,installed)} aria-pressed={!!beforeSet && matches(current,{...installed,...gear})}
                 disabled={!canSave || !!coastPending || ae86Pending}
-                onPress={()=>{preview(bundle.look);stageGear(bundle.gear);}}/>;
+                onPress={()=>{
+                  setBeforeSet(beforeSet ?? {wheels:current.wheels,gear});
+                  showLook({...current,...bundle.look});
+                  stageGear(bundle.gear);
+                }}/>;
             })}
           </KitGrid>}
           <div className="panel-color-title">Equipment only</div>
@@ -635,7 +665,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             {(Object.keys(trailKits) as TrailKit[]).map(trailKit=>
               <KitCard key={trailKit} label={trailKits[trailKit]} picture={<KitProfile kind="trail" value={trailKit}/>}
                 disabled={!canSave} data-trail-kit={trailKit} fitted={(appearance.trailKit ?? "factory")===trailKit}
-                aria-pressed={(current.trailKit ?? "factory")===trailKit} onPress={()=>preview({trailKit})}/>)}
+                aria-pressed={!beforeSet && (current.trailKit ?? "factory")===trailKit} onPress={()=>preview({trailKit})}/>)}
           </KitGrid>
         </>}
         {activeLayer==="donors" && <KitGrid label="Shared parts">
@@ -685,15 +715,13 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       {((page==="kits" && (activeLayer || changed)) || page==="rims" || page==="tires" || page==="plate" || page==="restore" ||
         (page==="wraps" && (collection || changed)) || (page==="color" && changed) ||
         (paintPage && page!=="stripes")) && <div className="look-actions look-commit" data-controller-row>
-        <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else {tryLook(null);setPresetTint(null);setGear(null);}}} disabled={!changed}>Discard</GameButton>
+        <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else {tryLook(null);clearKitPreview();}}} disabled={!changed}>Discard</GameButton>
         <GameButton variant="custom" disabled={!changed||!canSave||coastPending||ae86Pending||!!issue} onPress={()=>{
           if(!changed||!canSave||coastPending||ae86Pending||issue)return;
-          if(gear){
-            if(!profile || !commitGear(vehicle,gear,unlocked ?? [],onStagesChange))return;
-            setGear(null);
-          }
-          if (presetTint!==null) {saveTint(presetTint);setPresetTint(null);}
+          if(gear && (!profile || !commitGear(vehicle,gear,unlocked ?? [],onStagesChange)))return;
+          if (presetTint!==null) saveTint(presetTint);
           if (draft) apply(page==="plate" ? {...draft, ...normalizePlate(draft)} : draft);
+          clearKitPreview();
           tryLook(null);
           if(page==="restore"){setCabinLayout(vehicle, "seat");saveTint(DEFAULT_WINDOW_TONE);back();}
         }}>{page==="restore"?"Restore factory":profile?"Apply":"Apply preview"}</GameButton>

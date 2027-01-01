@@ -29,16 +29,16 @@ test("Lightbody is one civilian chassis across Road and Utility, with no Law ent
 
 test("Law shows eligible patrol builds and military vehicles and keeps civilian donors on Road",()=>{
   const patrol = ids("law",{group:"Patrol"});
-  const pickups=["review-tacoma-single-cab","review-cars3-ford-f-150-raptor","review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew"];
-  assert.deepEqual(new Set(patrol),new Set(["enforcer","interceptor","stage-nissan-gt-r-black-edition",camry,suv,...pickups]));
+  const donors=["review-tacoma-single-cab","review-cars3-ford-f-150-raptor","review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew","review-valley-32"];
+  assert.deepEqual(new Set(patrol),new Set(["enforcer","interceptor","stage-nissan-gt-r-black-edition",camry,suv,...donors]));
   for (const section of ["law","cars","trucks"]) {
-    assert.deepEqual(new Set(ids(section,{query:"Border Patrol"})),new Set(pickups));
+    assert.deepEqual(new Set(ids(section,{query:"Border Patrol"})),new Set(donors));
   }
-  for (const [index,query] of ["Pacific 14","Dune 26","Sierra 45","Mesa 38","Canyon 71","Summit 18","Ridge 62"].entries()) {
-    assert.deepEqual(ids("law",{query}),[pickups[index]]);
-    assert.deepEqual(ids("law",{},null,garageCatalog(directory,[pickups[index]])),[pickups[index]]);
+  for (const [index,query] of ["Pacific 14","Dune 26","Sierra 45","Mesa 38","Canyon 71","Summit 18","Ridge 62","Valley 32"].entries()) {
+    assert.deepEqual(ids("law",{query}),[donors[index]]);
+    assert.deepEqual(ids("law",{},null,garageCatalog(directory,[donors[index]])),[donors[index]]);
   }
-  assert.deepEqual(ids("law",{},null,vehicleDirectory([],fleet.filter(row=>pickups.includes(row.id)))),[]);
+  assert.deepEqual(ids("law",{},null,vehicleDirectory([],fleet.filter(row=>donors.includes(row.id)))),[]);
   const military=ids("law",{group:"Military"});
   for(const id of ["tank","stage-ah-64","stage-f-16","stage-uss-nimitz"])assert.ok(military.includes(id));
   assert.ok(!ids("law").includes("stage-rescue-helicopter"));
@@ -46,7 +46,7 @@ test("Law shows eligible patrol builds and military vehicles and keeps civilian 
   assert.ok(ids("cars").includes(camry));
   assert.ok(ids("cars").includes("mechanic"));
   assert.ok(!ids("cars").includes("interceptor"));
-  assert.deepEqual(ids("law",{query:"Police SUV"}),[suv]);
+  assert.deepEqual(new Set(ids("law",{query:"Police SUV"})),new Set([suv,"review-valley-32"]));
   assert.deepEqual(ids("law",{},null,vehicleDirectory([],fleet.filter(row=>[camry,suv].includes(row.id)))),[]);
   assert.deepEqual(ids("law",{},null,garageCatalog(directory,["fortuner","brz"])),[]);
   assert.deepEqual(ids("law",{},null,garageCatalog(directory,[camry])),[camry]);
@@ -55,8 +55,9 @@ test("Law shows eligible patrol builds and military vehicles and keeps civilian 
 test("police hardware searches lead to the installed Raptor Crew Cab under its own title",()=>{
   const crew="review-f150-raptor-crew";
   for (const category of ["law","cars","trucks","all"]) {
-    for (const query of ["Police Raptor","Police equipment","Push bar","Police lightbar"])
+    for (const query of ["Police Raptor","Police equipment","Push bar"])
       assert.deepEqual(ids(category,{query}),[crew]);
+    assert.deepEqual(new Set(ids(category,{query:"Police lightbar"})),new Set([crew,"review-valley-32"]));
     assert.deepEqual(ids(category,{query:"Police Raptor"},null,vehicleDirectory([],fleet)),[]);
     assert.deepEqual(ids(category,{query:"Police Raptor"},null,garageCatalog(directory,["review-cars3-ford-f-150-raptor"])),[]);
   }

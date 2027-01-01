@@ -15,6 +15,7 @@ const profiles: Record<string,AudioProfile> = {
   ae86:four, brz:boxer, frs:boxer, 'fr-s':boxer, gt86:boxer, camaro:v8, charger70:v8,
   sierra:v8, supra:six, 'supra-1998':six, skyline34:six, mini:turboFour, cx30:turboFour,
   fortuner:four,landcruiser:v8,
+  'review-valley-32':six,
   'review-tacoma-single-cab':four, 'review-lightbody-85':four, 'review-cars3-ford-f-150-raptor':v8,
   'review-colorado-z71':{...six,turbo:false}, 'review-silverado-centennial':v8, 'review-f150-raptor-crew':six,
   'review-f450-platinum':{...v8,family:'diesel',baseRpm:1050,turbo:true}, 'review-cars3-2021-ram-1500-trx':v8,

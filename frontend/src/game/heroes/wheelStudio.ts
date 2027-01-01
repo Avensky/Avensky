@@ -84,6 +84,30 @@ export function editWheels(setup: Setup, target: Target, patch: Partial<Wheel>):
   return { front: apply('front'), rear: apply('rear') };
 }
 
+type WheelModeDraft = {
+  wheels?: Setup | null;
+  rimStyle?: string;
+  rimColor?: string;
+};
+
+/**
+ * Build the reversible appearance patch for the Standard rims / Custom wheels
+ * switch. The toggle is a real preview action, so the displayed vehicle never
+ * lags behind the selected mode until a second option is chosen.
+ */
+export function wheelModePatch(vehicle: string, custom: boolean, draft: WheelModeDraft) {
+  if (!custom) return { wheels: null };
+  if (draft.wheels) return { wheels: draft.wheels };
+  const patch: Partial<Wheel> = {};
+  if (draft.rimStyle === 'wire' || draft.rimStyle === 'mesh' || draft.rimStyle === 'turbine') {
+    patch.rim = draft.rimStyle;
+  }
+  if (typeof draft.rimColor === 'string' && /^#[0-9a-f]{6}$/i.test(draft.rimColor)) {
+    patch.face = draft.rimColor;
+  }
+  return { wheels: editWheels(initialWheels(vehicle), 'both', patch) };
+}
+
 // The five hosts share a visually inspected default envelope only.
 export function offlinePair(id: string, { front, rear }: Setup) {
   return hosts.includes(id) && hosts.includes(front.rim) && tires.includes(front.tire)

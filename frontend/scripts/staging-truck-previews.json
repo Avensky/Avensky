@@ -154,5 +154,18 @@
     "url": "/models/staging-detail/trucks/lightbody-85.glb",
     "size": 3077256,
     "sha256": "69f07e13d3da4405e322ad55f9950db6137557cce96d3e6be13bb8537852d841"
+  },
+  {
+    "id": "review-valley-32",
+    "label": "Service SUV",
+    "kind": "SUV",
+    "dimensions": [
+      2.091456,
+      1.746866,
+      4.891407
+    ],
+    "url": "/models/staging-detail/trucks/valley-32.glb",
+    "size": 4005264,
+    "sha256": "2c30f8c6635655c43c8bfc223701c6350dbe0430abf6aebc597ffd117bb5cc85"
   }
 ]

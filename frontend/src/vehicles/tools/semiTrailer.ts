@@ -148,27 +148,41 @@ export function mountSemiTrailer(root: Group, id: string, steering: Group, hubs:
     } else frame.add(object);
   }
   const hitch = new Vector3(0, fifthWheelHeight, z), euler = new Euler();
-  const inverse = new Quaternion(), origin = new Vector3();
+  const inverse = new Quaternion(), offset = new Vector3(), shift = new Vector3();
+  const parked = { value: false };
   return {
     matrix: box.matrix,
-    update(angles: number[] | undefined, bodyOrigin: number) {
-      if (semiAngles(angles)) {
-        const [yaw, pitch, roll] = angles;
-        box.quaternion.setFromEuler(euler.set(pitch * MathUtils.DEG2RAD, yaw * MathUtils.DEG2RAD,
-          roll * MathUtils.DEG2RAD, "YXZ"));
-      } else box.quaternion.identity();
-      box.position.copy(hitch).applyQuaternion(box.quaternion).negate().add(hitch);
+    parked,
+    update(angles: readonly number[] | undefined, bodyOrigin: number, deck?: readonly number[], cab?: Group) {
+      shift.set(0, bodyOrigin, 0);
+      if (deck && cab) {
+        // The parked pose is absolute, independent of the interpolated cab.
+        // Both metre-scale models render one origin height below each rigid
+        // body. Undo that offset before rotating, then restore it in cab space.
+        parked.value = true;
+        inverse.copy(cab.quaternion).invert();
+        box.quaternion.fromArray(deck, 3).normalize().premultiply(inverse);
+        offset.fromArray(deck).sub(cab.position).applyQuaternion(inverse);
+        box.position.copy(shift).applyQuaternion(box.quaternion).negate().add(shift).add(offset);
+      } else {
+        parked.value = false;
+        if (semiAngles(angles)) {
+          const [yaw, pitch, roll] = angles;
+          box.quaternion.setFromEuler(euler.set(pitch * MathUtils.DEG2RAD, yaw * MathUtils.DEG2RAD,
+            roll * MathUtils.DEG2RAD, "YXZ"));
+        } else box.quaternion.identity();
+        box.position.copy(hitch).applyQuaternion(box.quaternion).negate().add(hitch);
+        offset.copy(shift).applyQuaternion(box.quaternion).add(box.position).sub(shift);
+      }
       box.updateMatrix();
       bogie.position.copy(box.position);
       bogie.quaternion.copy(box.quaternion);
       inverse.copy(box.quaternion).invert();
-      origin.copy(hitch);
-      origin.y -= bodyOrigin;
     },
-    // Unbend the *sample* before nearest-hub matching. At full lock both
-    // trailer tires can be on the same side of the tractor centreline.
+    // Recover each trailer wheel in its own rigid body's frame. At full
+    // lock both tires can be on the same side of the tractor centreline.
     unbend(point: Vector3, wheel: string) {
-      if (/^r[lr][234]$/i.test(wheel)) point.sub(origin).applyQuaternion(inverse).add(origin);
+      if (/^r[lr][234]$/i.test(wheel)) point.sub(offset).applyQuaternion(inverse);
     },
   };
 }

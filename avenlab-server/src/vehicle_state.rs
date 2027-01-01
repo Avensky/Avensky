@@ -14,6 +14,8 @@ pub struct Pickup {
     pub helper_rate: f32,
     /// Independent wishbones instead of the Sierra rear beam.
     pub independent_rear: bool,
+    /// Only the No. 27 has the Tacoma skid plate and raised overhangs.
+    pub(crate) baja_skid_plate: bool,
     /// Optional high-speed compression circuit resolved from the factory fit.
     pub landing_damper: bool,
     /// Furthest supported drop below the factory hub, in body space.

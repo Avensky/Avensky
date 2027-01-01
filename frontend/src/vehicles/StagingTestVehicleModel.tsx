@@ -52,7 +52,7 @@ import { driverCabinProfile } from "./cockpit/brzWheelPosition";
 import { prepareCabinTrim } from "./cockpit/cabinTrim";
 import { DrivingModel } from "./DrivingModel";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
-import { lightbodyId, type StagingTestVehicle } from "./stagingTestVehicles";
+import { lightbodyId, valleyServiceId, type StagingTestVehicle } from "./stagingTestVehicles";
 import { bindLightbodySuspension } from "./lightbody/suspension.mjs";
 import { prepareHarborRib } from "./harborRibModel";
 import { HAUL_TRUCK } from "./construction";
@@ -210,9 +210,13 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   }, [root, steering, rolling, vehicle.id, vehicle.motion]);
   const work = useMemo(() => worldWorkEquipment(root, vehicle.id, entityId), [root, vehicle.id, entityId]);
   useLayoutEffect(() => work?.reset, [work]);
-  const lamps = useMemo(() => fit ? undefined : prepareReviewLampDraw(vehicle.id, root, trailer?.matrix),
-    [fit, root, vehicle.id, trailer]);
-  const pickupPosition = streetPickup(vehicle.id) || hasPickupOptics(vehicle.id) ? root.position : undefined;
+  const lamps = useMemo(() => {
+    if (fit) return;
+    const draw = prepareReviewLampDraw(vehicle.id, root, trailer?.matrix);
+    if (draw && trailer) draw.mesh.material.uniforms.semiParked = trailer.parked;
+    return draw;
+  }, [fit, root, vehicle.id, trailer]);
+  const pickupPosition = streetPickup(vehicle.id) || hasPickupOptics(vehicle.id) || vehicle.id === valleyServiceId ? root.position : undefined;
   useLayoutEffect(() => bindLampFit(entityId, vehicle.id, lamps?.mesh.geometry,
     trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0, pickupPosition), [entityId, vehicle.id, lamps, trophy, pickupPosition]);
   useLayoutEffect(() => () => lamps?.dispose(), [lamps]);
@@ -275,7 +279,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     patrol.current?.update(clock.elapsedTime,kitLights.current,steadyPatrolLights());
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
-    trailer?.update(pose.trailer, bodyOrigin);
+    trailer?.update(pose.trailer, bodyOrigin, pose.parked_semi, body.current);
     work?.update(pose, camera.position.distanceToSquared(body.current.position), delta);
     roadParts?.update(root, world, pose.health?.road_parts ?? 0, delta, pose.wheels, pose.health?.hood, pose.speed);
     if (equipment.tatra) {
@@ -330,6 +334,9 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     }
     let bump = 0;
     for (const { definition, pivot, spin } of rolling) {
+      // A tractor-only frame has no sample for the six parked tires.
+      // Keep their last travel and spin when cab-only updates arrive.
+      if (trailer?.parked.value && definition.center[2] < 0 && wheels.length === 4) continue;
       const best = hubSampleIndex(samples, definition, vehicle, modelScale);
       if (best < 0) continue;
       const wheel = wheels[best];
@@ -357,7 +364,10 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       // contact plane. Keep the brake on that pivot and spin the tire only.
       if (trophy && vehicle.motion === "ground") {
         pivot.quaternion.fromArray(wheel.rotation).premultiply(inverseRotation).normalize();
-      } else pivot.rotation.set(0, definition.steers ? (wheel.steer_angle ?? 0) : 0, 0);
+      } else {
+        const yaw = definition.steers ? (wheel.steer_angle ?? 0) : 0;
+        pivot.rotation.set(0, vehicle.id === valleyServiceId ? MathUtils.clamp(yaw, -Math.PI/6, Math.PI/6) : yaw, 0);
+      }
       const angle = MathUtils.euclideanModulo(spin.rotation.x + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       spin.rotation.set(angle, 0, 0);
       suspension.current?.sample(pivot);

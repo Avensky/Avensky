@@ -96,6 +96,7 @@ fn drop_sweep(id: &str, registered: crate::vehicle_state::VehicleConfig, fitted:
             );
             let h =
                 w.spawn_vehicle_at_site("p".into(), id, "red", c, None, Some([0., ground, 0., 0.])).unwrap();
+            w.vehicle_health.get_mut("p").unwrap().spawn_protection_s = 0.;
             let pose = Isometry::translation(0., rest + height, 0.)
                 * Rotation::from_euler_angles(f32::to_radians(pitch), 0., f32::to_radians(roll));
             w.bodies[h].set_position(pose, true);
@@ -169,6 +170,8 @@ fn drop_sweep(id: &str, registered: crate::vehicle_state::VehicleConfig, fitted:
                 reserve * 1000.,
                 load / 4.44822
             );
+            assert_eq!(w.vehicle_health["p"].road_wear.suspension_flags(4), 0,
+                "{label}: a clean touchdown bent a mount");
             if !valve {
                 assert!(reserve < 0.005, "{label}: control did not reproduce a hard landing");
                 continue;

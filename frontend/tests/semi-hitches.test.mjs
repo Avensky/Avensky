@@ -36,6 +36,32 @@ test("two visible semis and Sierra keep distinct hitches through delta loss and 
   assert.equal(read(key), undefined);
 });
 
+test("parked poses and load positions survive a delta, rejoin and a return to the keyframe", () => {
+  const key = structuredClone(fixture.keyframe), decoder = new SnapshotDecoder();
+  key.data[3].forEach((row, i) => { row[2] = [dry, "sierra", white][i]; });
+  const parked = [12, 3, -5, 0, 0, 0, 1];
+  const base = { semi_hitches: [[2,[10,0,0]]], semi_states: [[0, parked, "rear"], [2, null, "front"]] };
+  key.data[6] = base;
+  const read = message => decoder.decode(message)?.data.entities.map(e =>
+    [e.parked_semi, e.semi_load, e.trailer]);
+  const first = read(key);
+  const empty = [undefined, undefined, undefined];
+  assert.deepEqual(first, [[parked, "rear", undefined], empty, [undefined, "front", [10,0,0]]]);
+  const replace = data => read({ ...fixture.delta, patch: [1, 64, 0, [0, data]] });
+  assert.deepEqual(replace({ semi_hitches: [[0,[0,0,0]]], semi_states: [[2,parked,null]] }),
+    [[undefined,undefined,[0,0,0]], empty, [parked,undefined,undefined]]);
+  assert.deepEqual(replace({}), [empty, empty, empty]);
+  assert.deepEqual(read({ ...fixture.delta, patch: null }), first);
+  for (const rows of [
+    [[0, parked, "left"]], [[1, parked, null]], [[2, parked, null]], [[0,null,"rear"]],
+    [[0, parked, null],[0, parked, null]], [[0,[0,0,0,0,0,0,0],null]],
+    [[0,[NaN,0,0,0,0,0,1],null]], [[0,parked.slice(1),null]], [[3,parked,null]],
+  ]) {
+    const bad = { ...base, semi_states: rows };
+    assert.equal(read({ ...key, data: [...key.data.slice(0,6), bad] }), undefined);
+  }
+});
+
 function body(z, indexed) {
   const root = new Group(), frame = new Group();
   // Test nested exporter transforms. The same draw has a cab, lower
@@ -129,6 +155,59 @@ for (const [id, z, file] of [[dry, 1.7897, process.env.AVENSKY_DRY_VAN_GLB], [wh
     doors?.reset();
     assert.equal(root.getObjectByName("BigTruck0102DoorL").rotation.y, 0);
     assert.equal(mountSemiTrailer(source, id, steering, hubs.slice(0,4)), undefined);
+  });
+
+  test(id + " keeps a parked trailer fixed across cab motion, then follows a new hitch", () => {
+    const cab = new Group(), origin = new Group(), steering = new Group(), root = body(z, id === white);
+    const hubs = definitions.map(definition => {
+      const pivot = new Group();
+      pivot.position.fromArray(definition.center);
+      steering.add(pivot);
+      return { definition, pivot };
+    });
+    const rig = mountSemiTrailer(root, id, steering, hubs);
+    const pieces = root.getObjectsByProperty("name", "combined");
+    const parkedPosition = new Vector3(10384.25, 135.2, -2045.1);
+    const parkedRotation = new Quaternion().setFromEuler(new Euler(.045, 1.67, -.02, "YXZ"));
+    const parked = [...parkedPosition.toArray(), ...parkedRotation.toArray()];
+    const shift = new Vector3(0, vehicle.originY, 0);
+    const parkedWorld = v => v.clone().sub(shift).applyQuaternion(parkedRotation).add(parkedPosition);
+    origin.position.copy(shift).negate();
+    cab.add(origin);
+    origin.add(root, steering);
+    // Join already parked, then drive forward, turn and reverse. Leave stale
+    // articulation data in the first frame to check pose precedence.
+    for (const d of [0, 2, 70, 35, 0]) {
+      cab.position.copy(parkedPosition).add(new Vector3(d, d*.02, -d*.5));
+      cab.quaternion.setFromEuler(new Euler(-.04, 1.67+d*.06, .03, "YXZ"));
+      rig.update([24, 0, 0], vehicle.originY, parked, cab);
+      assert.equal(rig.parked.value, true);
+      for (const part of pieces) for (const i of part.geometry.index.array) {
+        const local = new Vector3().fromBufferAttribute(part.geometry.attributes.position, i);
+        near(part.localToWorld(local.clone()), i >= 6 ? parkedWorld(local) : origin.localToWorld(local));
+      }
+      if (id === dry) near(root.getObjectByName("BigTruck0102DoorL").getWorldPosition(new Vector3()),
+        parkedWorld(new Vector3(1, 2, -6)));
+      hubs.forEach(({ definition, pivot }, i) => {
+        const local = new Vector3().fromArray(definition.center);
+        // Unequal suspension heights persist on a parked road shoulder.
+        if (i >= 4) local.y += (i - 6) * .012;
+        const wheel = i >= 4 ? parkedWorld(local) : origin.localToWorld(local.clone());
+        const sample = cab.worldToLocal(wheel.clone());
+        rig.unbend(sample, ids[i]);
+        near(sample, local.clone().sub(shift));
+        pivot.position.y = sample.y + vehicle.originY;
+        near(pivot.getWorldPosition(new Vector3()), wheel);
+      });
+    }
+    rig.update([28, -4, 3], vehicle.originY, undefined, cab);
+    assert.equal(rig.parked.value, false);
+    near(hitch.clone().applyMatrix4(rig.matrix), hitch);
+    const point = new Vector3().fromArray(definitions[5].center);
+    point.y -= .012;
+    near(hubs[5].pivot.getWorldPosition(new Vector3()), origin.localToWorld(point.applyMatrix4(rig.matrix)));
+    rig.update(undefined, vehicle.originY);
+    near(hubs[5].pivot.getWorldPosition(new Vector3()), origin.localToWorld(hubs[5].pivot.position.clone()));
   });
 
   if (file) test(id + " installed model moves the rear wall and keeps the windshield on the cab", async () => {

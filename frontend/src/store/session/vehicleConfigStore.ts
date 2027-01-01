@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { ClusterFlags } from "../telemetry/clusterMasks.ts";
 
 // Availability describes simulated readings, not requested input. Older Rust
 // builds publish zero placeholders; absent bits must never mean an empty tank.
@@ -78,7 +79,7 @@ export function parseGaugeConfig(value: unknown): GaugeConfig | null {
       Number.isInteger(hud.cluster_fields) &&
       hud.cluster_fields >= 0 &&
       hud.cluster_fields <= 0xffff
-        ? hud.cluster_fields & 8191
+        ? hud.cluster_fields & (8191 | ClusterFlags.FRONT_SUSPENSION | ClusterFlags.REAR_SUSPENSION)
         : 0,
     // Rust max_speed is m/s. Round the face to readable 40 km/h major bands.
     speedMaxKph: Math.max(

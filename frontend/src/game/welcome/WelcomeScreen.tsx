@@ -655,7 +655,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
               <path d="M6 8h15v13H6zM3 16H2V3h15v2M6 12h15" />
             </svg>
-            For two accounts at once, use a private window or a separate browser profile.
+            Sign in to another account in this tab without changing the other tabs.
           </p>}
         </> : (busy || !connected || (confirmedProfile && !player)) && <p role="status" className="welcome-help">
           {working ? workingMessage : restoring ? "Loading your characters…" : "Waiting for the game server…"}

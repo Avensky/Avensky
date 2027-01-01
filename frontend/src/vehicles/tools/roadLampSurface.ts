@@ -1,3 +1,5 @@
+import { valleyLensMaterial } from "../valley/optics.ts";
+import { charger70Optics } from "./charger70Lamps.ts";
 import { fitLensCoordinates } from "./fitLensCoordinates.ts";
 import { ae86BeamClear, ae86BeamOpen } from "./ae86Beam.ts";
 import { ae86Optics } from "./ae86Lamps.ts";
@@ -33,7 +35,10 @@ export function fitTurnEdges(geometry: BufferGeometry) {
 }
 
 function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTexture) {
+  const mapped = profile instanceof BufferGeometry && valleyLensMaterial(profile);
+  if (mapped) return mapped;
   const ae86 = profile === lensProfiles.ae86;
+  const charger = profile === lensProfiles.charger70;
   const brz = profile === lensProfiles.brz;
   const fitted = brz || profile === lensProfiles.camaro;
   const gr = profile === lensProfiles.supra ? 0 :
@@ -47,7 +52,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       ...(profile instanceof BufferGeometry && profile.userData.model3Lamps ? { MODEL3_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.moldedLenses ? { MOLDED_LENSES:1 } : {}),
       ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
-      ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 ? {} : { FITTED_LENSES:1 }),
+      ...(charger ? { CHARGER_OPTICS:1 } : {}),
+      ...(profile === lensProfiles.timecar ? { TIMECAR_OPTICS:1 } : {}),
+      ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 || charger ? {} : { FITTED_LENSES:1 }),
       ...(profile === lensProfiles.skyline34 ? { SKYLINE_OPTICS:1 } : {}),
       ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}),
       ...(typeof gr === "number" ? { GR_LENS_HEIGHT:gr.toFixed(3) } : {}) },
@@ -57,11 +64,15 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       uniform vec3 hinge;
       #ifdef SEMI_HITCH
         uniform mat4 semiHitch;
+        uniform bool semiParked;
       #endif
       #ifdef REVERSE_LAMPS
         uniform float reversePower;
       #endif
-      #ifdef AE86_OPTICS
+      #ifdef CHARGER_OPTICS
+        varying vec4 chargerPane;
+      #endif
+      #if defined(AE86_OPTICS) || defined(CHARGER_OPTICS) || defined(TIMECAR_OPTICS)
         attribute float reversing;
       #endif
       attribute float lensRole;
@@ -142,6 +153,12 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
         #ifdef FITTED_LENSES
           optic = vec4(lensLocal, code, night);
+          #ifdef TIMECAR_OPTICS
+            if (code==11.) {
+              lightColor=vec4(.9,.95,1.,.95*reversing);
+              optic.xy=vec2(abs(p.x)-.3135,p.y-.102);
+            }
+          #endif
           #ifdef MODEL3_LAMPS
             if (code==14. || code==6. || code==7.) optic.xy=vec2(abs(p.x),p.y);
           #endif
@@ -207,12 +224,20 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
             lightColor.a *= clearance;
           }
         #endif
+        #ifdef CHARGER_OPTICS
+          chargerPane=vec4(p,code);
+          lightColor=vec4(night,brake,p.x>0. ? l : r,reversing);
+        #endif
         if(hinged && lift!=0.) {
           vec3 d=p-hinge;
           p=hinge+vec3(d.x,cos(lift)*d.y-sin(lift)*d.z,sin(lift)*d.y+cos(lift)*d.z);
         }
         #ifdef SEMI_HITCH
-          if (position.z < 0.) p = (semiHitch * vec4(p, 1.)).xyz;
+          if (position.z < 0.) {
+            // A disconnected van has no brake, indicator or reverse feed.
+            if (semiParked) { gl_Position=vec4(2.,2.,2.,1.); return; }
+            p = (semiHitch * vec4(p, 1.)).xyz;
+          }
         #endif
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
       }`,
@@ -232,6 +257,10 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         uniform sampler2D redMask;
         varying vec2 lensUV;
         varying float masked;
+      #endif
+      #ifdef CHARGER_OPTICS
+        varying vec4 chargerPane;
+        ${charger ? charger70Optics : ""}
       #endif
       ${ae86 ? ae86Optics : ""}
       #ifdef GR_LENS_HEIGHT
@@ -261,6 +290,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       #endif
       void main(){
         vec4 lit=lightColor;
+        #ifdef CHARGER_OPTICS
+          lit=chargerLens(chargerPane,lightColor);
+        #endif
         #if defined(PROJECTOR_OPTICS) || defined(FITTED_LENSES)
           #ifdef GR_LENS_HEIGHT
             if (abs(optic.z-4.)<.5) {
@@ -282,6 +314,31 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           // One role per triangle. Perspective interpolation can land a few
           // ulps off the integer even on an otherwise uniform face.
           float role=floor(optic.z+.5);
+          #ifdef TIMECAR_OPTICS
+            // Rectangular fluted glass and incandescent reflectors. Use
+            // each pane's own centre and let fine ribs fade at distance.
+            if (role==1. || role==4. || role==11.) {
+              vec2 ribs=optic.xy*vec2(790.,440.);
+              vec2 detail=1.-smoothstep(vec2(.9),vec2(3.),fwidth(ribs));
+              float facet=dot(cos(ribs)*detail,vec2(.085,.042));
+              if (role==1.) {
+                vec2 q=optic.xy/vec2(.091,.055);
+                float edge=1.-smoothstep(.79,.99,max(abs(q.x),abs(q.y)));
+                float hot=1.-smoothstep(.08,.88,length(q));
+                lit.rgb=mix(vec3(.91,.71,.43),vec3(1.,.98,.84),hot);
+                lit.a=edge*min(1.,.54+.49*hot+facet+.07*step(1.5,optic.w));
+              } else {
+                vec2 q=optic.xy;
+                if (role==11.) q.y-=.048*floor(q.y/.048+.5);
+                float bulb=1.-smoothstep(.003,.031,length(q));
+                lit.rgb*=.81+.19*bulb+facet;
+                lit.a*=.76+.24*bulb;
+              }
+              gl_FragColor=lit;
+              #include <colorspace_fragment>
+              return;
+            }
+          #endif
           #ifdef SKYLINE_OPTICS
             if (role==4.) {
               // Dim annular running lights, with a broader red area on the brake.
@@ -455,8 +512,10 @@ export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry
   const lift = new InstancedBufferAttribute(new Float32Array(capacity), 1);
   const covers = profile === lensProfiles.ae86 || profile === lensProfiles.brz || profile === lensProfiles.camaro || profile === lensProfiles.supra
     ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
-  // One instanced draw can contain several AE86s in different gears.
-  const reverse = profile === lensProfiles.ae86 ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
+  // The Charger bezels stay visible even with all circuits off. Reverse
+  // belongs to each car independently, including when instance slots move.
+  const housings = profile === lensProfiles.charger70;
+  const reverse = profile === lensProfiles.ae86 || profile === lensProfiles.timecar || housings ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
   if (reverse) geometry.setAttribute("reversing", reverse);
   if (covers) geometry.setAttribute("lostCovers", covers);
   geometry.setAttribute("lampState", state);
@@ -484,7 +543,7 @@ export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry
     reverse?.setX(slot, gear);
     return true;
   }
-  return { geometry, state, lift, covers, reverse, material, write, upload() {
+  return { geometry, state, lift, covers, reverse, housings, material, write, upload() {
     if (reverse) reverse.needsUpdate = true;
     if (covers) covers.needsUpdate = true;
     state.needsUpdate = lift.needsUpdate = true;

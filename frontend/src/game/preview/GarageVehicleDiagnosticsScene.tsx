@@ -44,7 +44,7 @@ export function GarageVehicleDiagnosticsScene({ vehicle, popup, trunk, ae86Light
       const [mode, brake, left, right] = garageLampState(test, elapsed);
       const missing = ae86Lights?.updateFogs(mode === 1) ?? 0;
       const reversing = !!lens.reverse && test.reverse;
-      overlay.current.count = mode || brake || left || right || reversing ? 1 : 0;
+      overlay.current.count = mode || brake || left || right || reversing || lens.housings ? 1 : 0;
       if (lens.write(0, mode, brake, left, right, lift, missing, reversing)) lens.upload();
     }
     const clearance = popup ? ae86BeamPower(lift) : 1;

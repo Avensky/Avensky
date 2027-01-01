@@ -1,3 +1,4 @@
+import { ValleyControls } from "./ValleyControls";
 import { KitCard, KitGrid } from "../../game/heroes/KitCard";
 import { RimIcon } from "../../game/heroes/WheelStudioPanel";
 import { KitThumb, TrialPart, TrialProfile, PickupPropArt } from "./TrialKitArt";
@@ -5,7 +6,7 @@ import { pickupEquipment, togglePickupProp } from "./pickupEquipment";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { crewEquipmentUrl } from "./crewEquipment";
 import { centennialPatrolId, crewPatrolId, f450PatrolId, fullPatrol, patrolSelected, patrolSlots,
-  pickupPatrol, policeStyle, togglePatrolPart } from "./pickupPatrol";
+  pickupPatrol, policeStyle, togglePatrolPart, valleyId } from "./pickupPatrol";
 import { borderPatrolLabel, kitLayers, policeEquipmentLabel, streetKitLabel } from "../../game/heroes/vehicleMenuFlow";
 import { factoryStreet, streetPackage, streetRims, streetSlots, streetSlotsFor, type StreetLook } from "./streetParts";
 import type { useStreetEditor } from "./useStreetParts";
@@ -20,6 +21,7 @@ const rimColor = { factory:"#8292a3", polished:"#dfe4ed", bronze:"#b68158" };
 type Editor = NonNullable<ReturnType<typeof useStreetEditor>>;
 
 export function StreetControls({id,look,editor}:{id:string; look:StreetLook; editor:Editor}) {
+  if (id===valleyId) return <ValleyControls look={look} preview={editor.preview}/>;
   const kit = streetPackage(id);
   const patrol = pickupPatrol(id);
   const {parts,paint} = look;
@@ -122,7 +124,7 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
 export function StreetActions({editor}:{editor:Editor}) {
   return <div className="street-actions">
     <small role="status">{!editor.canApply ? "Preview only" : editor.pending ? "Preview · Apply to keep changes" :
-      editor.session ? "This session only" : "Saved per truck on this device"}</small>
+      editor.session ? "This session only" : "Saved per vehicle on this device"}</small>
     {editor.pending && <div role="group" aria-label="Preview changes" data-controller-row data-controller-columns="2">
       {editor.canApply && <button type="button" className="menu-control" data-street-apply onClick={editor.apply}>Apply</button>}
       <button type="button" className="menu-control" data-street-discard onClick={editor.discard}>Discard</button>

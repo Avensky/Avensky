@@ -1,4 +1,5 @@
 import { Box3, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
+import { prepareIndustrialWheelFinish } from "./industrialWheelFinish.ts";
 import { finishRegisteredAlloy, machineAlloy } from "./fleetFinish.ts";
 
 type Match = { material: string; vertices: number; indices: number; count: number };
@@ -63,6 +64,7 @@ function atlasMask(mesh: Mesh, ems: boolean) {
 }
 
 export function prepareUtilityAlloys(id: string, ...roots: Object3D[]) {
+  if(id==="stage-tatra-815" || id==="stage-forklift")return prepareIndustrialWheelFinish(id,...roots);
   const slot=pickup.get(id), atlas=atlasSlots[id], ems=id==="stage-silverado-ambulance", semi=id==="stage-semi-truck-white-trailer";
   if (!slot && !atlas && !ems && !semi) return;
   const meshes = new Set<Mesh>();

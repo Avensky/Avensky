@@ -118,17 +118,30 @@ function checkLensPixels() {
       const mesh = new InstancedMesh(lamp.geometry, lamp.material, 1);
       mesh.frustumCulled = false;
       scene.add(mesh);
-      function frame(end, night, brake, turn = 0) {
+      function frame(end, night, brake, turn = 0, reverse = false) {
         camera.position.set(0, 0, end * 4);
         camera.lookAt(0, 0, 0);
-        lamp.state.setXYZW(0, night, brake, turn, turn);
+        lamp.write(0, night, brake, turn, turn, 0, 0, reverse);
         lamp.upload();
         renderer.render(scene, camera);
         renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
         if (renderer.info.render.calls !== 1) throw Error(id + ' lens draw count');
         let left = 0, right = 0, lit = 0, bright = 0;
+        const housings = [0, 0], backup = [0, 0];
         for (let i = 0; i < pixels.length; i += 4) {
           if (!pixels[i + 3]) continue;
+          // Unpowered valance glass still has coverage. Only the measured
+          // apertures may contain pixels after all rear circuits switch off.
+          if (id === 'charger70' && end < 0) {
+            const x = ((i / 4 % w + .5) / w - .5) * 2.2;
+            const y = (Math.floor(i / 4 / w) + .5) / h * 1.65 - .4;
+            if (Math.hypot((Math.abs(x) - .375) / .042, (y + .170) / .0375) <= 1.04) {
+              const side = Number(x > 0);
+              housings[side]++;
+              if (pixels[i] > 150 && pixels[i + 1] > 125 && pixels[i + 2] > 96) backup[side]++;
+              if (Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) <= 64) continue;
+            }
+          }
           lit++;
           const hot = end > 0 ? pixels[i + 2] > 96 : pixels[i] > 140 && pixels[i + 1] < 100;
           if (hot) {
@@ -136,15 +149,25 @@ function checkLensPixels() {
           }
           bright += pixels[i + 2];
         }
-        return { left, right, lit, bright };
+        return { left, right, lit, bright, housings, backup };
       }
       try {
         const off = frame(1, 0, 0), low = frame(1, 1, 0), stop = frame(-1, 0, 1);
         if (off.lit || !low.left || !low.right || !stop.left || !stop.right)
           throw Error(id + ' missing projector or brake light');
-        if (frame(-1, 0, 0).lit) throw Error(id + ' brake lights stuck on');
-        if (id === 'charger70' && frame(-1, 0, 1, 1).lit >= stop.lit)
-          throw Error('Charger brake overrode inactive indicator chamber');
+        const released = frame(-1, 0, 0);
+        if (released.lit) throw Error(id + ' brake lights stuck on');
+        if (id === 'charger70') {
+          if (released.housings.some(count => count < 450)) throw Error('Missing Charger reverse housing');
+          if (frame(-1, 0, 1, 1).lit) throw Error('Charger brake overrode inactive indicator chambers');
+          const reverse = frame(-1, 0, 0, 0, true);
+          if (reverse.backup.some(count => count < 120) || reverse.left || reverse.right)
+            throw Error('Charger reverse must light both clear lenses without the brakes');
+          if (frame(-1, 0, 0).lit) throw Error('Charger reverse lights stuck on');
+          const high = frame(1, 2, 0);
+          if (high.left < 1.5 * low.left || high.right < 1.5 * low.right)
+            throw Error('Charger inner sealed beams did not switch independently');
+        }
         if (id === 'mini' && frame(1, 2, 0).bright <= low.bright)
           throw Error('Mini high beams did not widen');
         passed++;

@@ -8,6 +8,7 @@ export type RoadSign={
   {kind:"post"} |
   {kind:"street"; text:string; both?:boolean; color?:"blue"} |
   {kind:"stop"} |
+  {kind:"no-left-or-u"} |
   {kind:"guide"; text:string; arrows:number} |
   {kind:"exit"; text:string; number:string; distance?:string} |
   {kind:"gore"; number:string}

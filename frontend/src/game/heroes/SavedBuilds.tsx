@@ -21,7 +21,7 @@ type Options = {
   profile:string|null;
   current:HeroAppearance;
   disabled:boolean;
-  preview:(patch:Partial<HeroAppearance>)=>void;
+  preview:(patch:Partial<HeroAppearance>, source?:"build"|"rims")=>void;
 };
 type Props = Options & {
   vehicle:string;
@@ -30,7 +30,7 @@ type Props = Options & {
   onTint:(tone:WindowTone)=>void;
   skins:readonly {id:string}[];
   pendingGear:RunningGear|null;
-  onGear:(gear:RunningGear|null)=>void;
+  onGear:(gear:RunningGear|null, piece?:keyof RunningGear)=>void;
   unlocked:readonly string[];
 };
 
@@ -119,7 +119,7 @@ export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glas
           data-load-preset={build.name} onClick={()=>{
             onTint(build.tint);
             onGear(build.gear ?? null);
-            preview(style);
+            preview(style,"build");
             setNotice(""); setRemove(null);
             useVehicleStudioStore.getState().focusDetail(null,true);
           }}>
@@ -153,7 +153,7 @@ export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glas
             return <KitCard label={label} picture={<BuildPicture style={style} part={id}/>} key={id} data-recipe-piece={id}
               disabled={disabled || !!unavailable || (locked && id==="paint")}
               aria-pressed={Object.entries(patch).every(([key,value])=>JSON.stringify(look[key as keyof HeroAppearance])===JSON.stringify(value))}
-              onPress={()=>preview(patch)}/>;
+              onPress={()=>preview(patch,id==="rims" ? "rims" : undefined)}/>;
           })}
           <KitCard label="Window tint" picture={<KitProfile kind="preset" color={WINDOW_TONES[build.tint].color}/>} aria-pressed={tint===build.tint} disabled={disabled}
             onPress={()=>onTint(build.tint)}/>
@@ -161,7 +161,7 @@ export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glas
             <KitCard label={id==="suspension"?"Suspension":"Tire setup"} picture={<BuildPicture style={style} part={id}/>} key={id} data-recipe-piece={id}
               aria-pressed={JSON.stringify(gear?.[id])===JSON.stringify(build.gear?.[id])}
               disabled={disabled || !profile || (id==="suspension" && !!issue)}
-              onPress={()=>onGear({...pendingGear,[id]:build.gear?.[id]})}/>)}
+              onPress={()=>onGear({...pendingGear,[id]:build.gear?.[id]},id)}/>)}
         </KitGrid>}
       </>}
       </div>;

@@ -69,6 +69,11 @@ pub struct PhysicsEntitySnapshot<'a> {
     /// Relative ball joint rotation, YXZ degrees. Only a coupled rig sends it.
     #[serde(skip_serializing_if="Option::is_none")]
     pub trailer: Option<[f32;3]>,
+    /// Parked box origin in world space, followed by a unit XYZW quaternion.
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub parked_semi: Option<[f32;7]>,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub semi_load: Option<&'static str>,
     #[serde(skip_serializing_if="Option::is_none")]
     pub trailer_owner: Option<&'a str>,
     #[serde(skip_serializing_if="Option::is_none")]
@@ -211,7 +216,11 @@ pub struct VehicleConfigWithHud {
 }
 impl VehicleConfigPayload {
     pub fn new(player_id: &str, config: VehicleConfig) -> Self {
-        Self { player_id: player_id.to_string(), config: VehicleConfigWithHud { physics: config, hud: config.resources.hud() } }
+        let mut hud = config.resources.hud();
+        if crate::road_damage::suspension::supported(&config) {
+            hud.cluster_fields |= crate::road_damage::suspension::FRONT | crate::road_damage::suspension::REAR;
+        }
+        Self { player_id: player_id.to_string(), config: VehicleConfigWithHud { physics: config, hud } }
     }
 }
 
@@ -744,6 +753,13 @@ impl SharedGameState {
                 paddle_stroke: (vehicle.config.propulsion == crate::vehicle_state::BoatPropulsion::Paddle)
                     .then(|| vehicle.small_craft.stroke(vehicle.steer)),
                 trailer_owner: physics.friend_cargo(ent.body_handle).and_then(|cargo| physics.body_to_player.get(&cargo)).map(String::as_str),
+                parked_semi: physics.parked_semis.get(&ent.body_handle).map(|parked| {
+                    let van = &physics.bodies[parked.body];
+                    let p = van.translation();
+                    let q = van.rotation();
+                    [p.x, p.y, p.z, q.i, q.j, q.k, q.w]
+                }),
+                semi_load: physics.semi_loads.get(&ent.body_handle).map(|load| load.name()),
                 trailer: trailer.map(|rig| rig.body)
                     .or_else(|| physics.semis.get(&ent.body_handle).copied())
                     .and_then(|body| physics.bodies.get(body)).map(|deck| {
@@ -782,7 +798,11 @@ impl SharedGameState {
                 parking_brake: vehicle.cockpit.parking_fraction,
                 cabin_mask: vehicle.cockpit.cabin_snapshot(vehicle.powertrain.running,vehicle.powertrain.engine_requested),
                 cruise_target_kph: vehicle.cockpit.cruise_target_kph(),
-                cluster_mask: vehicle.cockpit.cluster_mask(vehicle.handbrake.max(vehicle.cockpit.drift.pressure)) | if vehicle.brake.max(vehicle.cockpit.drift.pitch) > 0.05 { 1 << 12 } else { 0 },
+                cluster_mask: vehicle.cockpit.cluster_mask(vehicle.handbrake.max(vehicle.cockpit.drift.pressure))
+                    | if vehicle.brake.max(vehicle.cockpit.drift.pitch) > 0.05 { 1 << 12 } else { 0 }
+                    | physics.vehicle_health.get(&ent.id).map_or(0, |h| {
+                        h.road_wear.suspension_flags(physics.wheels.get(&ent.body_handle).map_or(0, Vec::len))
+                    }),
                 collider: VehicleColliderShape {
                     nominal_wheel_center_y: vehicle.config.nominal_wheel_center_y(),
                     chassis_half_extents: vehicle.config.chassis_half_extents,
@@ -970,6 +990,29 @@ mod tests {
         assert!(json["data"][6].get("trailers").is_none());
         snap.entities.clear();
         assert!(packet(&snap)["data"][6].get("semi_hitches").is_none());
+        drop(snap);
+        // A parked box and a handling load use the same visibility boundary
+        // as the tractor, and never masquerade as a Sierra transport.
+        let pose = *room.physics.bodies[h].position();
+        room.physics.align_semi(h, pose);
+        let v = room.physics.vehicles.get_mut("driver").unwrap();
+        v.cockpit.enabled = true;
+        v.cockpit.parking_fraction = 1.;
+        for wheel in room.physics.wheels.get_mut(&h).unwrap() { wheel.grounded = true; }
+        room.physics.semi_command("driver", "front").unwrap();
+        room.physics.semi_command("driver", "detach").unwrap();
+        let mut snap = room.game.build_snapshot(&room.physics);
+        let parked = snap.entities[0].parked_semi.unwrap();
+        assert_eq!(snap.entities[0].semi_load, Some("front"));
+        assert!(snap.entities[0].trailer.is_none());
+        let json = packet(&snap);
+        let meta = &json["data"][6];
+        assert_eq!(meta["semi_states"][0][0], 0);
+        assert_eq!(meta["semi_states"][0][1].as_array().unwrap().len(), parked.len());
+        assert_eq!(meta["semi_states"][0][2], "front");
+        assert!(meta.get("semi_hitches").is_none() && meta.get("trailers").is_none());
+        snap.entities.clear();
+        assert!(packet(&snap)["data"][6].get("semi_states").is_none());
     }
 
     #[test]
@@ -1379,6 +1422,9 @@ mod tests {
         assert!(config["config"].get("resources").is_none(), "server tuning is not a repeated HUD payload");
         let tank = serde_json::to_value(VehicleConfigPayload::new("driver", TANK)).unwrap();
         assert_eq!(tank["config"]["hud"]["telemetry_mask"], 127);
+        let suspension = u64::from(crate::road_damage::suspension::FRONT | crate::road_damage::suspension::REAR);
+        assert_eq!(config["config"]["hud"]["cluster_fields"].as_u64().unwrap() & suspension, suspension);
+        assert_eq!(tank["config"]["hud"]["cluster_fields"].as_u64().unwrap() & suspension, 0);
     }
 
     #[test]
