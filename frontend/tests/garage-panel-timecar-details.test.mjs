@@ -190,7 +190,7 @@ function checkSteelReflections(skin, side, columns, first, last, tolerance, edge
 test("Timecar keeps its intake, conduits and console visible through steering and gullwing splits", async t => {
   const scene = await loadTimecar(t);
   if (!scene) return;
-  const visual = prepareVehicleVisual(scene, "timecar");
+  const visual = prepareVehicleVisual(scene, "timecar", { deferTimecarMolding: true });
   t.after(() => visual.dispose());
   const slot = id => visual.root.getObjectByName("Mesh046_" + id);
   const overlays = [7, 8, 25, 26, 27];
@@ -264,11 +264,24 @@ test("Timecar keeps its intake, conduits and console visible through steering an
       }
     };
   });
+  const { fitTimecarMolding } = await server.ssrLoadModule("/src/vehicles/tools/timecarMolding.ts");
+  const release = fitTimecarMolding(visual.root, hinges);
+  assert.equal(panelSurface(slot(18), "timecar"), "hood");
+  assert.ok(slot(18).getObjectByName("timecar-side-molding"));
+  const bars = hinges.map(({ pivot }) => pivot.getObjectByName("timecar-side-molding"));
+  const closed = bars.map(bar => bar.localToWorld(new Vector3(0, -.059, 0)));
   for (const [left, right] of [[true, false], [false, true], [true, true], [false, false]]) {
     advanceVehiclePartRig(hinges, { "door-left": left, "door-right": right }, 2);
     probes[0](left);
     probes[1](right);
+    bars.forEach((bar, i) => {
+      const current = bar.localToWorld(new Vector3(0, -.059, 0));
+      if (i ? right : left) assert.ok(current.distanceTo(closed[i]) > .4);
+      else assert.ok(current.distanceTo(closed[i]) < 1e-6);
+    });
   }
+  release();
+  assert.ok(bars.every(bar => bar.parent === null));
   doors.dispose();
   releaseSteering();
   for (const [mesh, geometry] of originals) assert.ok(mesh.geometry === geometry, mesh.name);
@@ -509,4 +522,50 @@ test("Timecar keeps the bumper corners and rear bands smooth without softening t
   }
   release();
   assert.equal(bumper.geometry, source);
+});
+
+test("Timecar seats the satin strip in the steel on both sides without painting over lamps or arches", async t => {
+  const scene = await loadTimecar(t);
+  if (!scene) return;
+  const { fitTimecarMolding } = await import("../src/vehicles/tools/timecarMolding.ts");
+  const parked = prepareVehicleVisual(scene, "timecar");
+  const road = scene.clone(true);
+  const release = fitAdventureSurfaces("timecar", road);
+  const body = road.getObjectByName("Mesh046_18"), trim = road.getObjectByName("Mesh046_2");
+  const steel = body.geometry, raw = trim.geometry;
+  assert.equal(fitTimecarMolding(scene), undefined);
+  const undo = fitTimecarMolding(road);
+  assert.equal(fitTimecarMolding(road), undefined);
+  assert.equal(raw.index.count - trim.geometry.index.count, 30);
+  assert.deepEqual([...trim.geometry.index.array.filter(i => i >= 8458 && i <= 8463)], [8458,8459,8460,8461,8462,8463]);
+  for (const root of [road, parked.root]) {
+    const skin = root.getObjectByName("Mesh046_18"), bar = skin.getObjectByName("timecar-side-molding");
+    assert.equal(bar.material.color.getHex(), 0x222730);
+    assert.equal(bar.geometry.index.count, 2167 * 3);
+    assert.equal(skin.geometry.index.count + bar.geometry.index.count, 13025 * 3);
+    assert.ok(skin.material instanceof MeshStandardMaterial);
+    for (let i = 1651; i <= 1701; i++) {
+      const p = new Vector3().fromBufferAttribute(skin.geometry.attributes.position, i);
+      assert.ok(p.equals(new Vector3().fromBufferAttribute(steel.attributes.position, i)), "hood mask " + i);
+    }
+    root.updateMatrixWorld(true);
+    for (const side of [-1, 1]) {
+      const hit = (y, z) => new Raycaster(new Vector3(2 * side, y, z), new Vector3(-side, 0, 0)).intersectObject(skin)[0];
+      for (const z of [-1.73, -.57, 0, .76, 1.78]) {
+        for (const y of [-.071, -.059, -.047]) assert.equal(hit(y, z)?.object === bar, true, [side, y, z].join());
+        for (const y of [-.073, -.045]) assert.equal(hit(y, z)?.object === skin, true, [side, y, z].join());
+      }
+      for (const z of [-1.161, 1.271]) assert.ok(hit(-.059, z)?.object !== bar);
+    }
+  }
+  let disposed = 0;
+  body.getObjectByName("timecar-side-molding").material.addEventListener("dispose", () => disposed++);
+  undo();
+  undo();
+  assert.equal(disposed, 1);
+  assert.ok(body.geometry === steel && trim.geometry === raw);
+  assert.ok(parked.root.getObjectByName("timecar-side-molding"));
+  release();
+  parked.dispose();
+  assert.ok(body.geometry === scene.getObjectByName(body.name).geometry);
 });
