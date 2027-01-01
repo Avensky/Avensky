@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from functools import lru_cache, partial
 from itertools import chain
 import hashlib
+from html.parser import HTMLParser
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -28,6 +29,10 @@ ARCHIVE_ERRORS = (ValueError, TypeError, OSError, EOFError, RecursionError, tarf
                   zlib.error, subprocess.SubprocessError)
 MANIFEST = "frontend-assets.json"
 MAX_RELEASES = 3
+MAX_MENU_RELEASES = 8
+MENU = re.compile(r"assets/(?:SocialPanel|FleetVehiclePreview)-[\w-]{8,}\.js", re.ASCII)
+GARAGE = re.compile(r"assets/(?:GameUI|FleetProfile|VehiclePreview|CharacterPage|HeroSelection|HeroWorkshop|"
+                    r"GarageEditor|LiveGarage|LobbyChat|driveIntoOpenWorld)-[\w-]{8,}\.js", re.ASCII)
 MAX_RUNS = 20
 HISTORY_WORKERS = 4
 # Limit speculative traffic on a cold runner. Normal newest-first selection
@@ -79,7 +84,39 @@ def current_assets(web, commit):
     return {"schema": 1, "commit": commit, "assets": assets}
 
 
-def read_release(archive, commit):
+class PageModules(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.entries = set()
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == "script" and attributes.get("type") == "module":
+            src = (attributes.get("src") or "").removeprefix("/")
+            if ASSET.fullmatch(src) and src.endswith(".js"):
+                self.entries.add(src)
+
+
+def menu_assets(files, entries, roots):
+    """Select a whole menu graph, never a selection of individual JS files by size."""
+    extra = sorted(name for name in files if GARAGE.fullmatch(name))
+    modules = {name: data.decode("utf-8") for name, data in files.items() if name.endswith(".js")}
+    query = {"roots": roots, "extra": extra, "entries": sorted(entries), "modules": modules}
+    result = subprocess.run(
+        ["node", "--experimental-vm-modules", str(Path(__file__).with_name("menu_modules.mjs"))],
+        input=json.dumps(query, ensure_ascii=False).encode(), capture_output=True, timeout=15, check=True,
+        env={k: v for k, v in os.environ.items() if k not in {"GH_TOKEN", "GITHUB_TOKEN"}})
+    graphs = json.loads(result.stdout)
+    names, garage = set(graphs["menus"]), set(graphs["garage"])
+    if not set(roots) <= names <= modules.keys() or not set(extra) <= garage <= modules.keys():
+        raise ValueError("Incomplete menu graph")
+    # Vite can put the stylesheet preload list in a different chunk from
+    # the lazy module. Preserve the original styles, fonts and images together.
+    names.update(name for name in files if not name.endswith((".js", ".mp3", ".ogg", ".wav", ".m4a")))
+    return names, garage - names
+
+
+def read_release(archive, commit, *, page=None):
     """Validate in memory; never extract an old archive over the current build."""
     files = {}
     metadata = manifest = None
@@ -108,6 +145,9 @@ def read_release(archive, commit):
                     metadata = value
                 else:
                     manifest = value
+            elif name == "web/index.html" and page is not None and entry.size <= MAX_INVENTORY_BYTES:
+                page.feed(source.extractfile(entry).read().decode("utf-8"))
+                page.close()
             elif name.startswith("web/assets/"):
                 asset = name.removeprefix("web/")
                 if not ASSET.fullmatch(asset):
@@ -222,8 +262,11 @@ def current_archive_usage(web, include_files):
     return size, entries
 
 
-def inventory_bytes(manifest, retained):
-    return (json.dumps({**manifest, "retained_releases": retained}, sort_keys=True) + "\n").encode("utf-8")
+def inventory_bytes(manifest, retained, menus=()):
+    inventory = {**manifest, "retained_releases": retained}
+    if menus:
+        inventory["retained_menus"] = list(menus)
+    return (json.dumps(inventory, sort_keys=True) + "\n").encode("utf-8")
 
 
 def retain(web, manifest, releases, *, include_files=()):
@@ -237,35 +280,81 @@ def retain(web, manifest, releases, *, include_files=()):
         raise ValueError(f"Current staging bundle exceeds the receiver limits before retention: "
                          f"{base_bytes + len(inventory)} bytes, {base_entries} entries")
     available = dict(manifest["assets"])
-    hits = downloads = 0
+    menus = []
+    deferred = []
+    garage_sets = []
+    hits = downloads = menu_candidates = 0
+
+    def fits(records, names, candidate):
+        missing = names - available.keys()
+        size = sum(records[name]["bytes"] for name in missing)
+        return (base_entries + len(plan) + len(missing) <= MAX_ENTRIES
+                and retained_bytes + size <= MAX_ASSET_BYTES
+                and base_bytes + retained_bytes + size + len(candidate) <= MAX_ARCHIVE_BYTES)
+
+    def keep(commit, records, files, names, *, menu_only=False):
+        nonlocal inventory, retained_bytes
+        if menu_only:
+            full = retained
+            partial = menus if commit in menus else [*menus, commit]
+        else:
+            full = [*retained, commit]
+            partial = [c for c in menus if c != commit]
+        candidate = inventory_bytes(manifest, full, partial)
+        if not fits(records, names, candidate):
+            return False
+        for name in sorted(names):
+            if name in available:
+                if available[name] != records[name]:
+                    raise ValueError("Immutable frontend asset collision: " + name)
+                continue
+            plan[name] = files[name]
+            available[name] = records[name]
+            retained_bytes += len(files[name])
+        retained[:] = full
+        menus[:] = partial
+        inventory = candidate
+        return True
+
+    def finish_full_releases():
+        # Reserve room for the other tabs before expanding a menu into a
+        # full release. Only the still-missing bytes of possible fits are held.
+        for commit, records, files in deferred:
+            if len(retained) == MAX_RELEASES:
+                break
+            keep(commit, records, files, records.keys())
+        deferred.clear()
+
+    seen = {manifest["commit"]}
     for commit, archive in releases:
-        if commit == manifest["commit"] or commit in retained:
+        if commit in seen:
             continue
+        seen.add(commit)
+        if menu_candidates == MAX_MENU_RELEASES and deferred:
+            finish_full_releases()
+        if len(retained) == MAX_RELEASES:
+            break
         source = archive if isinstance(archive, PublishedArchive) else PublishedArchive(lambda path=archive: path, None)
-        candidate_inventory = inventory_bytes(manifest, [*retained, commit])
-        remaining = min(MAX_ASSET_BYTES - retained_bytes,
-                        MAX_ARCHIVE_BYTES - base_bytes - retained_bytes - len(candidate_inventory))
-        entries_left = MAX_ENTRIES - base_entries - len(plan)
         records = source.cached_assets(commit)
         if records is not None:
             hits += 1
-            # Metadata can avoid a download, but cannot supply bytes or declare
-            # a collision. Confirm any conflicting hash against the real archive.
+            # Only verified original bytes can establish a collision or a menu graph.
             if all(name not in available or available[name] == item for name, item in records.items()):
-                missing = records.keys() - available.keys()
-                if len(missing) > entries_left or sum(records[name]["bytes"] for name in missing) > remaining:
-                    warning(f"skipped {commit[:12]}: indexed release exceeds remaining staging budget")
-                    continue
-                if not missing:
-                    retained.append(commit)
-                    inventory = candidate_inventory
-                    if len(retained) == MAX_RELEASES:
+                if records.keys() <= available.keys():
+                    if deferred:
+                        deferred.append((commit, records, {}))
+                    elif keep(commit, records, {}, records.keys()) and len(retained) == MAX_RELEASES:
                         break
                     continue
-        # Always re-plan from the verified original bytes after a download.
+                can_try_menu = menu_candidates < MAX_MENU_RELEASES and any(MENU.fullmatch(n) for n in records)
+                candidate = inventory_bytes(manifest, [*retained, commit], menus)
+                if not can_try_menu and not fits(records, records.keys(), candidate):
+                    warning(f"skipped {commit[:12]}: indexed release exceeds remaining staging budget")
+                    continue
         try:
             downloads += 1
-            files = read_release(source.download(), commit)
+            page = PageModules()
+            files = read_release(source.download(), commit, page=page)
             if not files:
                 raise ValueError("No original chunks")
         except ARCHIVE_ERRORS as error:
@@ -276,30 +365,50 @@ def retain(web, manifest, releases, *, include_files=()):
         for name, expected in records.items():
             if name in available and available[name] != expected:
                 raise ValueError("Immutable frontend asset collision: " + name)
-        missing = records.keys() - available.keys()
-        size = sum(records[name]["bytes"] for name in missing)
-        if size > remaining or len(missing) > entries_left:
-            warning(f"skipped {commit[:12]}: staging archive would contain "
-                    f"{base_bytes + retained_bytes + size + len(candidate_inventory)} bytes and "
-                    f"{base_entries + len(plan) + len(missing)} entries")
-            continue
-        for name in sorted(missing):
-            plan[name] = files[name]
-        available.update(records)
-        retained_bytes += size
-        retained.append(commit)
-        inventory = candidate_inventory
+        roots = sorted(name for name in records if MENU.fullmatch(name))
+        if roots and menu_candidates < MAX_MENU_RELEASES:
+            menu_candidates += 1
+            try:
+                names, extras = menu_assets(files, page.entries, roots)
+            except ARCHIVE_ERRORS as error:
+                warning(f"could not resolve menu imports for {commit[:12]}: {error}")
+            else:
+                if keep(commit, records, files, names, menu_only=True):
+                    print(f"Verified menu assets {commit[:12]}: {len(names)} files including {', '.join(roots)}")
+                    candidate = inventory_bytes(manifest, [*retained, commit], menus[:-1])
+                    if fits(records, records.keys(), candidate):
+                        deferred.append((commit, records, {n: files[n] for n in records.keys() - available.keys()}))
+                    if extras and fits(records, extras, inventory):
+                        garage_sets.append((commit, records, {n: files[n] for n in extras - available.keys()}, extras))
+                    continue
+                warning(f"menu graph for {commit[:12]} needs "
+                        f"{sum(records[n]['bytes'] for n in names - available.keys())} additional bytes")
+        finish_full_releases()
         if len(retained) == MAX_RELEASES:
             break
+        if not keep(commit, records, files, records.keys()):
+            warning(f"skipped {commit[:12]}: staging archive would exceed the remaining budget")
+        if len(retained) == MAX_RELEASES:
+            break
+    finish_full_releases()
+    for commit, records, files, extras in garage_sets:
+        if commit in menus and keep(commit, records, files, extras, menu_only=True):
+            print(f"Also verified garage and world entry for {commit[:12]} ({len(extras)} additional modules)")
     for name, data in plan.items():
         output = web / name
         output.parent.mkdir(parents=True, exist_ok=True)
         with output.open("xb") as file:
             file.write(data)
+    for name in plan:
+        if record((web / name).read_bytes()) != available[name]:
+            raise ValueError("Retained asset readback failed: " + name)
     # This inventory always describes the new build BEFORE inheritance.
     (web / MANIFEST).write_bytes(inventory)
     print(f"Staging history: {hits} inventory hits, {downloads} archive reads")
-    print(f"Retained {len(plan)} chunks from {len(retained)} published staging releases ({retained_bytes} bytes)")
+    print(f"Menu-only coverage: {len(menus)} publications. "
+          f"Remaining budget: {MAX_ARCHIVE_BYTES - base_bytes - retained_bytes - len(inventory)} bytes")
+    print(f"Retained {len(plan)} chunks from {len(retained)} full and {len(menus)} menu-only "
+          f"published staging releases ({retained_bytes} bytes)")
     return retained
 
 
@@ -321,10 +430,11 @@ def published_archives(repository, directory, cache=None, *, published_indexes=N
 
     # Reuse only successful downloads in this job's temporary directory.
     @lru_cache(maxsize=MAX_RUNS)
-    def download(run_id, target):
-        request("run", "download", run_id, "--repo", repository, "--name", "staging-frontend",
+    def download(run_id, target, compact):
+        artifact = "staging-chunks" if compact else "staging-frontend"
+        request("run", "download", run_id, "--repo", repository, "--name", artifact,
                 "--dir", str(target / "bundle"))
-        return target / "bundle/staging.tar.gz"
+        return target / "bundle" / ("staging-chunks.tar.gz" if compact else "staging.tar.gz")
 
     try:
         runs = json.loads(request("api", f"repos/{repository}/actions/workflows/deploy-staging.yml/runs?branch=main&status=success&per_page={MAX_RUNS}"))["workflow_runs"]
@@ -370,7 +480,7 @@ def published_archives(repository, directory, cache=None, *, published_indexes=N
             index = None
             if cache is not None and type(artifact_id) is int and artifact_id > 0:
                 index = cache / f"artifact-{artifact_id}.json"
-            return commit, PublishedArchive(partial(download, run_id, target), index)
+            return commit, PublishedArchive(partial(download, run_id, target, "staging-chunks" in artifacts), index)
         except (ValueError, KeyError, TypeError, OSError, RecursionError, subprocess.SubprocessError):
             warning(f"could not read published artifact {commit[:12]}; checking earlier releases")
 
