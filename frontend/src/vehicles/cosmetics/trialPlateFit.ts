@@ -1,3 +1,4 @@
+import { miataFitId } from "../miataBase.ts";
 import { InstancedMesh, Matrix4, Mesh, SkinnedMesh, Vector3, type BufferGeometry, type Object3D } from "three";
 import type { plateHolders } from "./plateFits.ts";
 
@@ -64,7 +65,7 @@ const scans = new WeakMap<BufferGeometry, { frame: Matrix4; center: number; dept
 // surface. A single pass over its triangles replaces dozens of raycasts.
 // Reject gaps, glass, lighting, and curved or stepped areas that cannot
 // support the entire plate. Never place a label on a guessed bounding box.
-function bumper(root: Object3D, center: number, height: number): PlateMount | undefined {
+function bumper(root: Object3D, center: number, height: number, recess?: Mesh): PlateMount | undefined {
   const cols=7, rows=43, stride=.02, origin=.22;
   const depth = new Float64Array(rows*cols).fill(Infinity);
   const owners: (Mesh|undefined)[] = [];
@@ -79,7 +80,8 @@ function bumper(root: Object3D, center: number, height: number): PlateMount | un
     if (bounds && (bounds.min.z> -1.35 || bounds.min.x>center+.15 || bounds.max.x<center-.15 ||
         bounds.min.y>origin+(rows-1)*stride || bounds.max.y<origin)) return;
     const allowed=!Array.isArray(material) && material.opacity>=.95 &&
-      !/glass|window|tire|tyre|wheel|exhaust|light|lamp|lens|reflector|spare|hitch|grill|mirror/i.test(material.name+" "+node.name);
+      (recess ? node===recess :
+        !/glass|window|tire|tyre|wheel|exhaust|light|lamp|lens|reflector|spare|hitch|grill|mirror/i.test(material.name+" "+node.name));
     const cached=scans.get(geometry);
     let samples: Float64Array;
     if (cached && cached.center===center && cached.frame.equals(frame)) {
@@ -140,6 +142,17 @@ function bumper(root: Object3D, center: number, height: number): PlateMount | un
 }
 
 export function trialPlateMounts(root: Object3D, model: string): PlateMount[] {
+  // The Miata's painted trunk shares a draw named for the headlight lid.
+  // Accept the complete body, split lids, and the roof-off draw. The
+  // optional deck lip changes only the draw range, never the recess.
+  if (miataFitId(model) === "review-miata-mx5-mx5") {
+    const panel = root.getObjectByName("RLA_miata_headlight_R_popup001_RRpbrPaintPrimary_0");
+    if (!(panel instanceof Mesh) || panel.geometry.attributes.position?.count !== 26070 ||
+        ![107007, 105891, 95541].includes(panel.geometry.index?.count)) return [];
+    const rear = bumper(root, -.00365, .58, panel);
+    return rear && rear.face.y === 580 && Math.abs(rear.face.z + 1853) < 3 &&
+      Math.abs(rear.face.slope - .176) < .02 ? [rear] : [];
+  }
   const ends = new Map<number,PlateMount>();
   root.traverse(mesh=>{
     if (!(mesh instanceof Mesh) || !mesh.visible || !mesh.geometry.getAttribute("position") || !isHolder(model,mesh)) return;

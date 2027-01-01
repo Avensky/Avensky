@@ -2,6 +2,7 @@ import pins from "../../scripts/staging-miata-base.json" with {type:"json"};
 
 export const miataBaseId = "review-miata-mx5-base";
 export const miataModifiedId = "review-miata-mx5-mx5";
+export const isMiata = (id:string) => id === miataBaseId || id === miataModifiedId;
 // The underlying geometry, lamp signatures and mirror fit are unchanged.
 // Never alias saved vehicle IDs or grant a network spawn through this helper.
 export const miataFitId = (id:string) => id === miataBaseId ? miataModifiedId : id;

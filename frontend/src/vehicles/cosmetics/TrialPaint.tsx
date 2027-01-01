@@ -1,3 +1,5 @@
+import { MiataSetup } from "./MiataSetup";
+import { isMiata } from "../miataBase";
 import { isEmsVan } from "../emergency/emergencyLenses";
 import { useSocialStore } from "../../store/social/socialStore";
 import { hasFleetPopups } from "../tools/popupWink";
@@ -78,7 +80,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
   const owner = useSocialStore(s => s.view?.profile.id ?? s.profileOwner);
   const editor=useStreetEditor(id);
   const [paintOpen,setPaintOpen]=useState(!hasPickupEditor(id));
-  const {choice,change:savePaint,key,street}=useChoice(id,true);
+  const {choice,change:savePaint,key,street,miata}=useChoice(id,true);
   const a80 = id === "stage-supra-1998";
   const tint = choice.color || (isEmsVan(id) ? "#f3f5f7" : id==="review-s730-2016" ? "#23596a" : id===transportId ? transportKit.stock : id===valleyId ? valleyKit.stock : a80 ? "#ea510e" : id === "review-civic-ek9-spoon" ? "#087b79" : "#286fdd");
   const {tone:savedTone,save:saveTone}=useWindowTint(id);
@@ -104,6 +106,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
   if (!key || (hasPickupEditor(id) && !editor)) return bodyKits;
   return <>
   {bodyKits}
+  {isMiata(id) && <MiataSetup key={key} id={id} color={choice.color} setup={miata}/>}
   {editor && <StreetControls id={id} editor={editor} look={look}/>}
   {id === WRX_STI && <RallyControls key={key} color={tint}/>}
   <details className="work-print" open={paintOpen} onToggle={e=>setPaintOpen(e.currentTarget.open)} name="trial-finish">
