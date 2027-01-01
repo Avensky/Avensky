@@ -104,3 +104,98 @@ fn regional_corridor_drive() {
     // One fresh room, one stock BRZ and no resets between sections.
     assert!(drive(dir, &path, Grid::Corridor, &approach));
 }
+
+#[derive(serde::Deserialize)]
+struct IslandApproach {
+    direction: String,
+    id: String,
+    probes: [[f32; 5]; 5],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum IslandSurface {
+    Pavement,
+    Ground,
+    Unmatched,
+}
+
+// Five nearby rays allow for a median, a lane offset and small survey error.
+// Use only the first walkable fixed surface in the ±3 m public grade range.
+// Ground over a buried road does not pass as pavement.
+fn island_surface(w: &PhysicsWorld, [x, y, z, nx, nz]: [f32; 5]) -> IslandSurface {
+    let mut surface = IslandSurface::Unmatched;
+    for offset in [0., -1.675, 1.675, -3., 3.] {
+        let origin = point![x + offset * nx, y + 3., z + offset * nz];
+        let ray = Ray::new(origin, -Vector::y());
+        let Some((handle, hit)) = w.query_pipeline.cast_ray_and_get_normal(
+            &w.bodies, &w.colliders, &ray, 6., true, QueryFilter::only_fixed().exclude_sensors(),
+        ) else { continue };
+        if hit.normal.y < 0.9 || hit.time_of_impact <= 0.01 {
+            continue;
+        }
+        let collider = &w.colliders[handle];
+        if native_pavement(collider) {
+            return IslandSurface::Pavement;
+        }
+        if collider.parent().is_none() && collider.user_data == crate::loose_surface::Surface::Dirt as u128 {
+            surface = IslandSurface::Ground;
+        }
+    }
+    surface
+}
+
+#[test]
+fn regional_island_probe_respects_grade_offset_and_covered_pavement() {
+    let mut world = PhysicsWorld::new();
+    let dirt = crate::loose_surface::Surface::Dirt as u128;
+    let road = crate::weather::pavement::PAVEMENT_TAG;
+    let block = |x, y, half, tag| ColliderBuilder::cuboid(half, 0.1, 4.)
+        .translation(vector![x, y, 100.]).user_data(tag).build();
+    world.colliders.insert(block(100., -0.2, 4., dirt));
+    world.colliders.insert(block(103., 0.4, 0.25, road));
+    world.colliders.insert(block(110., -1., 4., road));
+    world.colliders.insert(block(110., 0.4, 4., dirt));
+    world.colliders.insert(block(120., 8., 4., road));
+    world.query_pipeline.update(&world.colliders);
+    let at = |x| island_surface(&world, [x, 0., 100., 1., 0.]);
+    assert_eq!(at(100.), IslandSurface::Pavement);
+    assert_eq!(at(110.), IslandSurface::Ground);
+    assert_eq!(at(120.), IslandSurface::Unmatched);
+}
+
+#[test]
+#[ignore = "Requires the verified normal room and public island approaches"]
+fn regional_island_intersection_pavement_audit() {
+    let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
+    let guide = std::fs::read(std::env::var("AVENLAB_ISLAND_AUDIT").unwrap()).unwrap();
+    let rows: Vec<IslandApproach> = serde_json::from_slice(&guide).unwrap();
+    assert_eq!(rows.iter().filter(|r| r.direction == "toBridge").count(), 23);
+    assert_eq!(rows.iter().filter(|r| r.direction == "fromBridge").count(), 24);
+    assert_eq!(rows.len(), 47);
+    let (mut w, mut room) = open(Path::new(&dir), POINT_LOMA_MANIFEST).unwrap();
+    assert!(room.race, "Expected the pinned staging installation");
+    let mut visited = std::collections::HashSet::new();
+    println!();
+    for row in rows {
+        assert!(visited.insert((row.direction.clone(), row.id.clone())));
+        assert!(!row.id.is_empty() && row.id.len() <= 32 && row.id.bytes().all(|b|
+            b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'));
+        let mut road = 0;
+        let mut ground = 0;
+        for p @ [x, _, z, nx, nz] in row.probes {
+            assert!(p.iter().all(|n| n.is_finite()) && (nx.hypot(nz)-1.).abs() < 0.001);
+            let mut keys = race_pages(x, z, 0., 0.).expect("Approach outside the modeled region");
+            if !keys.is_subset(&room.active) {
+                keys.extend(&room.pins);
+                room.swap(&mut w, &keys).expect("Approach pages unavailable");
+            }
+            match island_surface(&w, p) {
+                IslandSurface::Pavement => road += 1,
+                IslandSurface::Ground => ground += 1,
+                IslandSurface::Unmatched => {}
+            }
+        }
+        println!("Island approach {} {} road={road} ground={ground} unmatched={}",
+            row.direction, row.id, 5-road-ground);
+    }
+}

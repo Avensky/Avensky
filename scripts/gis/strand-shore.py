@@ -1,4 +1,4 @@
-"""Clip 2025 San Diego TIGER/Line area water to the native Strand frame.
+"""Clip 2025 San Diego TIGER/Line area water to the native Coronado and Strand frame.
 
     python3 scripts/gis/strand-shore.py tl_2025_06073_areawater.zip > strandShore.json
 
@@ -16,7 +16,7 @@ from osgeo import ogr
 
 ogr.UseExceptions()
 
-BOUNDS = [-5000, 1200, 8500, 15500]  # west, north, east, south in game metres
+BOUNDS = [-7200, -1850, 8500, 15500]  # west, north, east, south in game metres
 DIGEST = "36bd03012b775391d0947dba239c6b4f3a90f4a8acbc7e6fa7639658bae0b26e"
 project = runpy.run_path(str(Path(__file__).with_name("logan-census.py")))["projected"]
 
@@ -40,7 +40,7 @@ def crop(archive):
     )
     parts = ogr.Geometry(ogr.wkbMultiPolygon)
     # A loose geographic prefilter. Only the native-frame clip fixes the edges.
-    layer.SetSpatialFilterRect(-117.24, 32.55, -117.05, 32.72)
+    layer.SetSpatialFilterRect(-117.25, 32.55, -117.05, 32.74)
     for feature in layer:
         for polygon in polygons(feature.GetGeometryRef()):
             local = ogr.Geometry(ogr.wkbPolygon)

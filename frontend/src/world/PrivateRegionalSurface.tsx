@@ -1,6 +1,7 @@
 import { createStationFleet } from "./stationFleet";
 import { stationCars } from "./palmStation";
 import { LoganShuttle } from "./LoganShuttle";
+import { createHotelDelLandmark } from "./hotelDelLandmark";
 import { createRegionalHorizon } from "./regionalHorizon";
 import { bayColors, bayEmission } from "./bayColors";
 import { detailPalmMaterials } from "./palmMaterials";
@@ -74,8 +75,10 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
     const fleet = palmCrossings.has(manifest) ? createStationFleet(root,life.signal) : undefined;
     const planting = palmCrossings.has(manifest) || usesCoastalFrame(manifest)
       ? createPalmVegetation(root,life.signal) : undefined;
+    const hotel = usesCoastalFrame(manifest) ? createHotelDelLandmark(root) : undefined;
     const loaded = new Map<string, Mesh[]>();
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
+      if(key==="coastal-relief") hotel?.replace(cameraPosition.current.x,cameraPosition.current.z,layers);
       if(key==="palm-station") fleet?.replace(key,layers.length?stationCars:[]);
       planting?.replace(key,layers);
       lamps?.replace(key,layers);
@@ -124,6 +127,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
         root.remove(mountains.mesh);
         mountains.dispose();
       }
+      hotel?.dispose();
       life.abort();
       shoreWater.dispose();
       materials.forEach(material => material.dispose());
