@@ -860,6 +860,46 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     }
   });
 
+  await t.test("manual regional shutter waits for its confirmed map and releases only its own failed lease", async t => {
+    const {socket,nextRequest,transitions}=start(t,{favorite:"brz"});
+    const regional={...hub,id:14,map:"binational_practice",regional_garage_fleet:true};
+    social.setState({view:{...social.getState().view,worlds:[regional],
+      regional_world_id:regional.id,main_world_id:regional.id}});
+    globalThis.location=new URL("https://staging.avensky.com/");
+    t.after(()=>{delete globalThis.location; parking.getState().leave();});
+    network.setState({room_id:hub.id});
+    worldState.getState().setMap({map_id:hub.map});
+    const ready=[];
+    const first=driveIntoOpenWorld("brz",()=>true,undefined,target=>ready.push(target));
+    const join=await nextRequest();
+    assert.equal(join.action,"world_join");
+    assert.equal(join.world_id,regional.id);
+    assert.ok(join.garage_departure);
+    receiveSocialResult({request_id:join.request_id,ok:true,data:{
+      world_id:regional.id,map:regional.map,garage_departure:join.garage_departure}});
+    await nextTurn();
+    assert.equal(socket.sent.length,1,"join ACK is not a map or a spawn");
+    network.setState({room_id:regional.id+1});
+    worldState.getState().setMap({map_id:regional.map});
+    await nextTurn();
+    assert.equal(socket.sent.length,1,"a matching map in a different room cannot spawn");
+    network.setState({room_id:regional.id});
+    worldState.getState().setMap({map_id:regional.map});
+    const spawn=await nextRequest();
+    assert.equal(spawn.vehicle,"brz");
+    assert.equal(spawn.garage_departure,join.garage_departure);
+    assert.equal(spawn.garage_start,"home");
+    const rejected=assert.rejects(first,/blocked departure/);
+    socket.receive({type:"spawn_error",map:regional.map,message:"blocked departure"});
+    await rejected;
+    const finish=await nextRequest();
+    assert.deepEqual([finish.action,finish.garage_departure,finish.entered],
+      ["garage_departure_finish",join.garage_departure,false]);
+    receiveSocialResult({request_id:finish.request_id,ok:true});
+    assert.deepEqual(transitions,[]);
+    assert.deepEqual(ready,[]);
+  });
+
   await t.test("the normal regional home accepts the saved setup on each of the 14 road heroes",async t=>{
     const {socket,nextRequest}=start(t);
     const {HEROES}=await load("store/alpha/alphaStore");
