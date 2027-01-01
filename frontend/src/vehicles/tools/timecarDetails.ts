@@ -1,4 +1,5 @@
 import { fitTimecarAmber, fitTimecarLamps } from "./timecarLamps.ts";
+import { fitTimecarFrontGrille, fitTimecarFrontIntake } from "./timecarFrontGrille.ts";
 import {
   BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
   MeshStandardMaterial, type Texture,
@@ -219,6 +220,7 @@ export function fitTimecarDetail(mesh: Mesh, source: MeshStandardMaterial) {
     }
     if (id === 1) copy.color.set(0x171a1c);
     if (id === 4) exhaustSteel(copy);
+    if (id === 6) fitTimecarFrontIntake(mesh, copy);
     if (id === 16) conduitFinish(copy);
     if (id === 2 || id === 16) fitTimecarLamps(copy, id === 2);
     if (lens) {
@@ -231,7 +233,8 @@ export function fitTimecarDetail(mesh: Mesh, source: MeshStandardMaterial) {
       copy.depthWrite = false;
     }
   }
-  const releaseDetail = id === 4 ? exhaustCores(mesh)
+  const releaseDetail = id === 2 ? fitTimecarFrontGrille(mesh)
+    : id === 4 ? exhaustCores(mesh)
     : id === 26 && source.map ? dashboardReadouts(mesh, source.map) : undefined;
   mesh.material = copy;
   return () => {
