@@ -147,6 +147,43 @@ class RetainedChunksTest(unittest.TestCase):
                 self.assertEqual((web / name).read_bytes(), files[name])
             self.assertFalse((web / "assets/WorldBuilder-Previous.js").exists())
 
+    def test_a_rendered_garage_keeps_lazy_actions_when_another_game_ui_or_world_will_not_fit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web, manifest = current(root)
+            (web / "radio.mp3").write_bytes(b"x" * 16000)
+            ui = "assets/GameUI-Previous.js"
+            profile = "assets/FleetProfile-Previous.js"
+            world = "assets/WorldContents-Previous.js"
+            workshop = "assets/HeroWorkshop-Previous.js"
+            files = {ui: b'import "./shared-A1b2C3d4.js";' + b" " * 3000,
+                     SHARED: b"export default 1;" + b" " * 3000,
+                     SOCIAL: b"export default 1;", FLEET: b"export default 2;",
+                     DRIVE: b'import "./shared-A1b2C3d4.js";', profile: b'import "./GameUI-Previous.js";',
+                     world: b"export default 4;" + b" " * 3000, workshop: b"export default 3;"}
+            old = archive(root / "past.tar.gz", files=files)
+            base, _ = chunks.current_archive_usage(web, [])
+            with patch.object(chunks, "MAX_ARCHIVE_BYTES", base + 1024):
+                chunks.retain(web, manifest, [(OLD, old)])
+            for name in (SOCIAL, FLEET, DRIVE, profile, workshop):
+                self.assertEqual((web / name).read_bytes(), files[name])
+            for name in (ui, SHARED, world):
+                self.assertFalse((web / name).exists())
+
+    def test_unresolved_optional_route_never_strands_the_other_menus(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web, manifest = current(root)
+            files = {SOCIAL: b"export default 1;", FLEET: b"export default 2;",
+                     DRIVE: b'import "./missing-12345678.js";' + b" " * 3000}
+            old = archive(root / "past.tar.gz", files=files)
+            with patch.object(chunks, "MAX_ASSET_BYTES", 2048), patch.object(chunks, "warning") as warn:
+                chunks.retain(web, manifest, [(OLD, old)])
+            warn.assert_called_once_with("skipping incomplete actions graph")
+            for name in (SOCIAL, FLEET):
+                self.assertEqual((web / name).read_bytes(), files[name])
+            self.assertFalse((web / DRIVE).exists())
+
     def test_compact_history_requires_a_published_frontend_and_uses_the_same_reader(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -119,6 +119,12 @@ published builds** before spending the rest on up to **three complete releases**
 An open tab can still fetch these menus when its old world editor or model
 catalog would exceed the 512 MiB receiver limit. Under the same limits the
 planner also tries to include the garage, profile, game UI and world entry.
+For a mounted garage it first saves the lazy actions (including Drive),
+then the workshop. Those two groups can reuse the already loaded GameUI
+imports. The startup and driving renderers are separate groups so either
+one can exceed the remaining budget without displacing the garage menus.
+The log reports the groups retained for each commit. A Drive action alone
+does not guarantee a cold world renderer will be available for that tab.
 
 For each menu, Node parses the original Vite imports without running the code.
 The menu group includes both entry files when present, their static imports,
