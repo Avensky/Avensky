@@ -23,6 +23,7 @@ const shells:Record<string,RegExp>={
   "review-tacoma-trd-pro-2024":/^Deep Ocean Blue/,
   "review-lightbody-85":/^Lightbody Paint$/,
   [valleyId]:/^Paint$/,
+  "review-s730-2016":/^(carpaint|upperPanel)$/,
   [transportId]:/^Tactical Paint$/,
   [coloradoPatrolId]:/^Street_Paint$/,
   [centennialPatrolId]:/^CEN_Paint$/,

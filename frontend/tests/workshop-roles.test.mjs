@@ -28,6 +28,15 @@ test("Lightbody is one civilian chassis across Road and Utility, with no Law ent
   assert.deepEqual(ids("law",{query:"Lightbody"}),[]);
 });
 
+test("the S730 road tractor stays in Freight and uses a heavy diesel",()=>{
+  const id="review-s730-2016";
+  assert.deepEqual(ids("trucks",{group:"Freight",query:"Scania S730"}),[id]);
+  assert.deepEqual(ids("trucks",{mode:"Make",group:"Scania"}),[id]);
+  assert.deepEqual(ids("trucks",{mode:"Collection",group:"Heavy haulers",query:"S730"}),[id]);
+  assert.ok(!ids("law",{query:"S730"}).includes(id));
+  assert.equal(vehicleAudioProfile(id).family,"diesel");
+});
+
 test("Sentinel 44 and SWAT lead to one owned utility chassis with road diesel audio",()=>{
   const id="review-tactical-44";
   for(const [section,group] of [["trucks","Service"], ["law","Patrol"], ["all",""]]){

@@ -176,6 +176,11 @@ fn regional_work_fleet_valley_32_gear_requires_an_owned_active_copy() {
 }
 
 #[test]
+fn regional_work_fleet_s730_gear_requires_an_owned_active_copy() {
+    check_owned_service_gear(crate::vehicle_setup::S730, 28_000);
+}
+
+#[test]
 fn regional_work_fleet_tactical_44_gear_requires_an_owned_active_copy() {
     check_owned_service_gear(crate::vehicle_setup::TACTICAL_44, 28_000);
 }

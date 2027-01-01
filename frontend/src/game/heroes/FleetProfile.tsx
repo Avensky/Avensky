@@ -8,6 +8,7 @@ import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 
 // Static type illustrations. The 3D inspection is the only place a trial model is requested.
 const profiles = {
+  tractor: "M8 41V18L13 9Q21 4 45 5L54 10V36H60V31H76V41H39L37 36L32 33H24L19 36L17 41Z M12 19L17 14H34V24H12Z M17 28H33V31 M38 13V30 M43 11V36 M50 36V9 M12 34H17 M7 37H14 M57 36H74 M79 41L81 36Q91 27 101 36L103 41H112V35H104 M82 30H104L106 26H87Z M40 44H75",
   tactical: "M6 40V30L12 25 24 23 35 11H51L55 8H108L113 14V41H102L98 35 93 33H88L82 36 80 41H39L37 36 31 33H25L19 36 17 41H6Z M27 23L36 14H46V23Z M48 12V39 M55 10V40 M61 15H71V22H61Z M77 15H87V22H77Z M93 15H103V22H93Z M37 27H44 M58 28H108 M4 29V43H15 M8 31H16 M33 10V7H44V10 M40 44H77 M111 25H114V34H111",
   valley: "M6 40V32Q8 28 16 27L33 25L48 14Q61 11 78 14L100 23L111 25L114 34L110 41H102 M80 41H39 M18 41H6 M39 25L50 16H60V25Z M64 16H76L94 25H64Z M38 26V39 M62 26V40 M55 29H59 M76 29H80 M8 31H19L16 34H8 M112 28H105L108 31H113 M42 37H77",
   lightbody: "M8 40V26L35 25 46 13H62V26H113V40H101 M81 40H38 M18 40H8 M40 25L48 16H59V25Z M62 28V40 M39 28V40 M53 30H57 M40 43H61 M7 29H17V33H7 M108 28V35H113 M6 25V40 M3 28H7 M3 38H7 M65 26V13H69L80 26 M64 11H70V13H64Z M14 40L19 34H36L40 40 M79 40L85 34H98L103 40",
@@ -37,6 +38,7 @@ const profiles = {
 
 function fleetProfile(craft: StagingTestVehicle): keyof typeof profiles {
   const id = craft.id;
+  if (id === "review-s730-2016") return "tractor";
   if (id === tacticalId) return "tactical";
   if (id === "review-valley-32") return "valley";
   if (id === lightbodyId) return "lightbody";
@@ -72,7 +74,7 @@ export function FleetProfile({ craft }: { craft: StagingTestVehicle }) {
     {key === "motorcycle" && <><circle cx="27" cy="44" r="10"/><circle cx="96" cy="44" r="10"/>
       <circle cx="27" cy="44" r="5"/><circle cx="96" cy="44" r="5"/></>}
     {key === "forklift" && <><circle cx="67" cy="44" r="8"/><circle cx="92" cy="44" r="6"/></>}
-    {["colorado", "centennial", "raptorCrew", "lightbody", "valley", "tactical"].includes(key) && [28,91].map(cx =>
+    {["colorado", "centennial", "raptorCrew", "lightbody", "valley", "tactical", "tractor"].includes(key) && [28,91].map(cx =>
       <g key={cx}>
         <circle cx={cx} cy="43" r={key === "centennial" ? 10 : 8} strokeWidth="2.5" />
         <circle cx={cx} cy="43" r="4" />
