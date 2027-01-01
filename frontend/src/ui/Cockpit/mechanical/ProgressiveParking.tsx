@@ -147,8 +147,10 @@ export function ProgressiveParking({
   const finish = (cancel = false) => {
     const held = pull.current;
     if (!held) return;
-    const elapsed = performance.now() - held.began;
-    const tap = elapsed <= held.tapMs;
+    const releasedAt = performance.now();
+    // Compare to the inclusive deadline before rounding the elapsed duration.
+    const tap = releasedAt <= held.began + held.tapMs;
+    const elapsed = releasedAt - held.began;
     if (held.momentary && tap) {
       const remaining = E_BRAKE_MIN_TAP_MS - elapsed;
       clear();
