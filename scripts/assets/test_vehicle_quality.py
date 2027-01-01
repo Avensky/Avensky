@@ -75,6 +75,8 @@ class Quality(TestCase):
         carrier = dict(vehicle("Car carrier"), name="Auto Transporter")
         self.assertIn("work", required(carrier))
         self.assertNotIn("transport", required(carrier))
+        for kind in ("Transport", "Personnel carrier"):
+            self.assertIn("transport", required(vehicle(kind)))
         self.assertNotIn("steering", required(vehicle("Motorcycle")))
         self.assertNotIn("seats", required(vehicle("Drone", category="air")))
         self.assertIn("emergency", required(vehicle("Pickup", "review-f150-raptor-crew")))
