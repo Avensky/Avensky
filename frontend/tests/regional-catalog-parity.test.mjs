@@ -64,9 +64,11 @@ async function verifySurfaces(t, names, minimumSaved, directory = "../../avenlab
   }
   const original = await bundle("production");
   const packed = await bundle("staging");
-  const context = { TextDecoder, atob };
+  // Decode into this realm so strict comparison can distinguish -0 from
+  // +0 without a lossy second JSON serialization across the VM boundary.
+  const context = { TextDecoder, atob, JSON };
   runInNewContext(packed, context);
-  assert.deepEqual(JSON.parse(JSON.stringify(context.palmSurfaces)), expected);
+  assert.deepEqual(Array.from(context.palmSurfaces), expected);
   const saved = Buffer.byteLength(original) - Buffer.byteLength(packed);
   t.diagnostic("Staging surface bundle saved " + saved + " bytes before transport compression");
   assert.ok(saved > minimumSaved);
