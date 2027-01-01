@@ -282,10 +282,12 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
   const passengerStanding = useVehicleBrowsePreview(s=>s.busPassengerStanding);
   const paintId = illustrated ? "" : vehicle.id;
-  const portraitKey = useTrialPaint(display.model, paintId, undefined, undefined, true, bodyKit);
+  const plateLight = useRef(false);
+  const portraitKey = useTrialPaint(display.model, paintId, isMiata(paintId) ? plateLight : undefined, undefined, true, bodyKit);
   useStreetPickup(display.model, paintId, portraitKey);
   const rally = useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useLayoutEffect(() => {
+    plateLight.current = Boolean((mask & VehicleFlags.HEADLIGHTS) || (cluster & 8));
     lampDraw.current?.update(mask, cluster, 0, test?.reverse);
     beamDraw.current?.update(inspecting && Boolean(mask & VehicleFlags.HEADLIGHTS), Boolean(cluster & 8));
     rally.current?.setLights(Boolean(mask & VehicleFlags.HEADLIGHTS));
@@ -350,7 +352,9 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   useFrame(({clock}, delta)=>{
     if (popups.current?.step(delta, mask, cluster, 0, lampDraw.current?.popupPower)) invalidate();
     cabinRig.current?.signals(mask, clock.elapsedTime);
-    if (signal && view === "Exterior" && lampDraw.current) {
+    // The Miata's front bulbs and dashboard arrows live on the model
+    // itself. Keep both blinking when the exterior overlay is hidden.
+    if (signal && (view === "Exterior" || cabinRig.current) && lampDraw.current) {
       lampDraw.current.update(mask, cluster, clock.elapsedTime, test?.reverse);
       invalidate();
     }
