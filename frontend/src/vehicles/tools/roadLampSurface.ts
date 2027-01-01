@@ -157,6 +157,10 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
         #ifdef FITTED_LENSES
           optic = vec4(lensLocal, code, night);
+          #ifdef TACTICAL_LAMPS
+            optic.z = lensRole;
+            if (lensRole==13.) lightColor=vec4(amber,night>.5 ? .92 : 0.);
+          #endif
           #ifdef TIMECAR_OPTICS
             optic.xy=vec2(abs(p.x),p.y);
             if ((code==6. || code==7.) && p.z< -1.97) p.z-=${timecarTurnClearance};
@@ -322,7 +326,19 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
             // The projected coordinates follow each cutout, positive outboard.
             // A second reflector comes on inboard of the low beam on high.
             vec2 cell=optic.xy;
-            if (role==1.) {
+            if (role==13.) {
+              lit.a*=1.-.52*smoothstep(.48,1.,abs(cell.y));
+            } else if (role==12.) {
+              // High-beam flood pair. Keep the black bezel and fade the
+              // six individual reflectors into a single patch at distance.
+              vec2 face=abs(cell);
+              vec2 led=cell*vec2(1.5,1.);
+              vec2 delta=fract(led+vec2(.5,0.))-.5;
+              float detail=1.-smoothstep(.20,.55,max(fwidth(led.x),fwidth(led.y)));
+              float hot=mix(.78,1.-smoothstep(.14,.46,length(delta)),detail);
+              lit.rgb=mix(vec3(.60,.77,1.),vec3(1.,.99,.94),hot);
+              lit.a=(.54+.46*hot)*(1.-smoothstep(.78,.92,max(face.x,face.y)));
+            } else if (role==1.) {
               vec2 q=cell*vec2(2.12,1.);
               float low=length(q-vec2(.96,0.));
               float high=length(q+vec2(.96,0.));

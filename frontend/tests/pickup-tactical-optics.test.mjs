@@ -5,6 +5,8 @@ import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMateri
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { VehicleFlags as F } from "../src/store/input/protocol/inputMasks.ts";
 import { tacticalId } from "../src/vehicles/stagingTestVehicles.ts";
+import { mountValleyAppearance, prepareValleySurfaces } from "../src/vehicles/tools/valleyAppearance.ts";
+import { fullPatrol, valleyPolice } from "../src/vehicles/cosmetics/pickupPatrol.ts";
 import { bindLampFit, fittedBeamHeight, fittedBeamMounts } from "../src/vehicles/tools/completeRoadLamps.ts";
 import { auditReviewLamps } from "../src/vehicles/tools/reviewLamps.ts";
 import { prepareReviewLampDraw } from "../src/vehicles/tools/reviewLampDraw.ts";
@@ -37,6 +39,12 @@ function fixture() {
   const [l,r] = pair(.9608,1.0922,.5631,.5987);
   add("turnL", [l,[1.027,1.1538,.8947,.9258,3.013]]);
   add("turnR", [r,[-1.1522,-1.0354,.8941,.9293,3.011]]);
+  add("body",pair(.92828,1.13519,2.76464,2.90319,1.39854));
+  const shell = new Group(), panel = root.getObjectByName("body");
+  shell.name = "Body_Shell";
+  root.add(shell);
+  shell.add(panel);
+  for (const i of [2,3,6,7]) panel.geometry.attributes.position.setZ(i,1.43127);
   add("beaconL", [[.3,.4,2.82,2.9,.1]]);
   return root;
 }
@@ -54,12 +62,26 @@ function check(root, headlights, brakes) {
   const {position,lensRole,lensLocal,lampState,turnEdge} = geometry.attributes;
   assert.equal(material.defines.TACTICAL_LAMPS,1);
   assert.ok(turnEdge.array.every(x => x === 0));
+  assert.ok(geometry.userData.tacticalRoof);
   const corners = new Set();
+  const roof = [0,0], markers = [0,0,0];
   for (const i of geometry.index.array) {
     const code = lensRole.getX(i), left = position.getX(i)>0, front = position.getZ(i)>0;
     assert.ok(Math.max(Math.abs(lensLocal.getX(i)),Math.abs(lensLocal.getY(i))) < 1.02);
+    if (code===13) {
+      assert.ok(front && Math.abs(position.getY(i)-2.76)<.025);
+      markers[1+Math.round(position.getX(i))]++;
+      continue;
+    }
+    if (code===12) {
+      assert.ok(front && position.getY(i)>2.76);
+      roof[Number(left)]++;
+      continue;
+    }
     corners.add([code,left?"L":"R",front?"F":"B"].join(""));
   }
+  assert.deepEqual(roof,[6,6]);
+  if (headlights===8) assert.deepEqual(markers,[60,60,60]);
   assert.deepEqual(corners, new Set(["1LF","1RF","4LB","4RB","6LF","6LB","7RF","7RB","11LB","11RB"]));
   for (const [flags,bits,t,reverse,expected] of [
     [F.HEADLIGHTS,0,0,false,[1,0,0,0]],
@@ -100,6 +122,25 @@ test("Tactical road lamps stay isolated from the roof bar and follow the chassis
   assert.equal(beacon.visible,true);
 });
 
+test("A broken roof pair cannot light the housings or disable the road lamps",()=>{
+  for (const mutate of [
+    m=>{m.visible=false;},
+    m=>{m.geometry.attributes.position.setZ(0,1.33);},
+    m=>{m.geometry.index.array.set([0,1,2],3);},
+    m=>{m.geometry.setDrawRange(0,6);},
+  ]) {
+    const root=fixture();
+    mutate(root.getObjectByName("body"));
+    const draw=prepareReviewLampDraw(tacticalId,root);
+    assert.equal(auditReviewLamps(tacticalId,root).ok,false);
+    assert.equal(draw.mesh.geometry.userData.tacticalRoof,false);
+    assert.ok(!draw.mesh.geometry.attributes.lensRole.array.includes(12));
+    draw.update(0,SERVICE_BRAKE_LAMP);
+    assert.ok(draw.mesh.visible);
+    draw.dispose();
+  }
+});
+
 test("A missing cell, crossed signal or invalid surface fails the tactical fit",()=>{
   for (const mutate of [
     root=>{ root.getObjectByName("reverse").visible=false; },
@@ -119,5 +160,22 @@ test("Fitted Tactical Transport has independent lamps on all four corners",{
   skip: !process.env.AVENSKY_TACTICAL_GLB,
 },async()=>{
   const {scene} = await loadVehicleGeometry(await readFile(process.env.AVENSKY_TACTICAL_GLB));
-  check(scene,8,14);
+  const reset=prepareValleySurfaces(scene,true);
+  for (const parts of [undefined,fullPatrol,valleyPolice]) {
+    const kit=mountValleyAppearance(scene,parts,true);
+    const bar=scene.getObjectByName("Lightbar"), cells=[];
+    bar.traverseVisible(n=>{if (n.material?.name.startsWith("beacon")) cells.push(n.material);});
+    assert.equal(cells.length,parts ? 2 : 0);
+    for (const [t,on,reduced] of [[.1,true,false],[.7,true,false],[.7,true,true],[.7,false,false]]) {
+      kit.update(t,on,reduced);
+      for (const cell of cells) {
+        const red = (cell.name==="beaconL") === !!parts.policeLightbar;
+        assert.equal(cell.emissive.getHex(),red ? 0xff1428 : 0x146bff);
+        assert.equal(cell.emissiveIntensity,!on ? 0 : reduced ? 2 : red===(t<.54) ? 3.8 : .15);
+      }
+    }
+    check(scene,8,14);
+    kit.dispose();
+  }
+  reset();
 });
