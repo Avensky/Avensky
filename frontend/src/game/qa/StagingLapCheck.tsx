@@ -8,6 +8,7 @@ import { palmViews, palmVistas, type CameraMode } from "./palmVistas";
 import type { PalmFrame } from "./PalmDriveView";
 const PalmSignalCheck = lazy(() => import("./PalmSignalCheck"));
 const PalmBenchCheck = lazy(() => import("./PalmBenchCheck"));
+const CoronadoStreetsCheck = lazy(() => import("./CoronadoStreetsCheck"));
 const CoronadoIslandCheck = lazy(() => import("./CoronadoIslandCheck"));
 const StrandNorthCheck = lazy(() => import("./StrandNorthCheck"));
 const Camera = lazy(async () => ({default:(await import("./PalmDriveView")).PalmDriveView}));
@@ -129,7 +130,7 @@ function RoomDetails({ room }: { room: StagingRoomStatus }) {
 }
 
 function localPreview() {
-  return ["#palm-signals","#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts", "#strand-north", "#coronado-island"].includes(location.hash) ? location.hash : "";
+  return ["#palm-signals","#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts", "#strand-north", "#coronado-island", "#coronado-streets"].includes(location.hash) ? location.hash : "";
 }
 
 export default function StagingLapCheck() {
@@ -267,6 +268,9 @@ export default function StagingLapCheck() {
     }
   }
 
+  if (preview === "#coronado-streets") return <Suspense fallback={<p role="status">Loading street network…</p>}>
+    <CoronadoStreetsCheck/>
+  </Suspense>;
   if (preview === "#coronado-island") return <Suspense fallback={<p role="status">Loading Coronado…</p>}>
     <CoronadoIslandCheck/>
   </Suspense>;

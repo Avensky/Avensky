@@ -1,0 +1,47 @@
+# Coronado and Silver Strand road authoring sources
+
+The compact street grid uses all original 2025 Census TIGER/Line vertices rounded in the existing project registration. X and Z are metres, with east and south positive. TLIDs identify road features and TNIDs identify actual shared endpoints. Digitization order describes geometry. It does not establish traffic direction or the number of lanes.
+
+## Regenerate the grid
+
+Download the San Diego County EDGES and FACES archives and the national FACESMIL table from the [2025 Census distribution](https://www2.census.gov/geo/tiger/TIGER2025/). Run from the project root with the three zip files available locally.
+
+```sh
+python3 scripts/gis/coronado-grid.py tl_2025_06073_edges.zip tl_2025_06073_faces.zip tl_2025_us_facesmil.zip frontend/src/worldBuilder/roads/coronadoStreetGrid.json
+python3 scripts/gis/test_coronado_grid.py
+```
+
+The importer verifies all three source archive hashes. It uses road classes S1100, S1200, S1400, S1630 and S1640. Village roads adjoin a non-installation face of Coronado (PLACEFP 16378) and lie north of 32.666°N. The Southern Village limit includes Strand Way and the Shores. Interior installation streets, alleys, trails, service aisles, residential blocks and bridge deck meshes are outside this extraction. Public-road dedication and current physical access need separate evidence.
+
+The SR-75 mainline uses the existing 9th-to-Orange TIGER chains and the return from 7th to 9th. Each side street extends to its next mapped decision point when its public-facing approach is present in the source. At 7th the additional junction at local Palm has its own north–south connector. The signed list `toNinth` follows positive TIGER digitization from north of 7th to the south side of 9th. The northbound source gap near the Cays is intentional in the topology. The island grid ends at the two native bridge-deck join nodes. Coronado Bay Road and the transitions at those joins need deck profiles.
+
+## County inventory cross-check
+
+The attribute crosswalk uses [County ROADS_ALL](https://gis-public.sandiegocounty.gov/arcgis/rest/services/sdep_warehouse/ROADS_ALL/FeatureServer/0). Each signed ROADSEGID identifies a source feature and its geometric alignment with the corresponding TIGER line. Positive aligns with the county vertices. The compact county table retains its original field codes. Spatially ambiguous or uncorroborated matches remain open. Functional road classes describe designations, so they cannot establish actual through or turn-lane counts at stop lines. The county sometimes models both carriageways as a single two-way line.
+
+Compile a fresh candidate crosswalk into a temporary file for review before replacing the checked-in one. The tool can also take an archived county FeatureCollection via `--snapshot`.
+
+```sh
+python3 scripts/gis/coronado-county-evidence.py frontend/src/worldBuilder/roads/coronadoStreetGrid.json /tmp/coronado-county-evidence.json
+```
+
+Each match requires compatible names, an absolute local tangent dot product of at least 0.88 and distances of at most 9 m at samples spaced no farther than 12 m apart. A gap under 0.35 m between the best and second-best matches is ambiguous. Exact legal restrictions, signs, pockets and stop lines need traffic-control evidence. `dedicated-inventory` records a dedicated road in constructed or maintained status with no pending flag. Private or restricted records and alternate classifications receive a review status. At Rainbow the county inventory classifies Bayside Way toward Pelican Lane as private. Its entrance is absent from the northbound TIGER topology.
+
+Geometry comes from the U.S. Census Bureau. County classification evidence is derived from SanGIS road inventory and was processed for this project. [SanGIS use and accuracy notice](https://gis.sangis.org/Documents/documents/SanGIS%20Legal%20Notice.pdf).
+
+## Compare the county inventory back to the grid
+
+The optional reverse audit uses GDAL/OGR to intersect the active, dedicated county vehicle-road inventory with Coronado's civilian TIGER faces. The bridge edge lies on this municipal footprint even though the game keeps its deck in a separate asset. A boundary tolerance of approximately 5 m limits disagreement from differently positioned source lines.
+
+```sh
+python3 scripts/gis/audit-coronado-grid.py frontend/src/worldBuilder/roads/coronadoStreetGrid.json tl_2025_06073_faces.zip tl_2025_us_facesmil.zip
+```
+
+In the audited snapshot 593 of 634 distinct county segment IDs had a recorded crosswalk to at least one TIGER feature. A second, looser comparison sampled every other county segment at intervals up to 12 m and used a 15 m distance threshold and a 0.82 absolute tangent dot product. All samples passed for 24 segments, some passed for nine, and eight had no such match. The last group contains five SR-75 directional or ramp records and three Glorietta Boulevard records. These sample comparisons support visual review only.
+
+Near Coronado Cays, signed county segment 58289 connects to 58304 at county node
+111520. One source describes a shared centerline and the other a northbound
+carriageway. The incoming Census geometry is about 11–13 m from the county line.
+The current generator preserves that northbound gap pending a registered
+directional trace. At SR 75/7th, the southbound auxiliary exit leads toward
+Old Palm. The northbound auxiliary is a right turn.
