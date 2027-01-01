@@ -24,7 +24,7 @@ fn candidate() -> VehicleConfig {
         front_wheel_drive: false,
         differential: Differential::LimitedSlip { preload_nm: 100., power_lock: 0.42 },
         pickup: Some(Pickup { empty_front: 0.47, helper_rate: 0.75,
-            independent_rear: false, landing_damper: false }),
+            independent_rear: false, baja_skid_plate: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
         all_terrain_tires: false,
         front_axle_z: 2.738,
         rear_axle_z: -1.693,
@@ -88,7 +88,9 @@ fn course(loaded: bool, bump_side: Option<f32>) -> (PhysicsWorld, RigidBodyHandl
 
 #[test]
 fn candidate_is_not_registered_and_keeps_nominal_fit() {
-    for id in [ID, "silverado-ambulance", "stage-silverado-ambulance"] {
+    assert!(config_for_vehicle("stage-silverado-ambulance").is_none());
+    assert!(staging_fleet_config("stage-silverado-ambulance").is_some());
+    for id in [ID, "silverado-ambulance"] {
         assert!(config_for_vehicle(id).is_none());
         assert!(staging_fleet_config(id).is_none());
         assert!(staging_test_config(id).is_none());

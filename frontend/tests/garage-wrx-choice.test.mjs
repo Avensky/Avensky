@@ -74,6 +74,15 @@ test("the Rally and patrol inspector updates the local car and portrait without 
     const preset = text => act(async () => {
       [...document.querySelectorAll('[role="button"]')].find(el => el.textContent === text).click();
     });
+    const checkCards = (label, count) => {
+      const grid = get('[aria-label="'+label+'"]');
+      assert.equal(grid.dataset.controllerColumns,"2");
+      assert.equal(grid.childElementCount,count);
+      for (const card of grid.children) {
+        assert.ok(card.matches(".hero-portrait-card.kit-card[aria-pressed]"));
+        assert.ok(card.querySelector(".vehicle-choice-art svg"));
+      }
+    };
     const options = () => JSON.parse(get("output").textContent);
     const portrait = () => get("output").dataset.portrait;
     const summary = () => get("summary");
@@ -93,7 +102,29 @@ test("the Rally and patrol inspector updates the local car and portrait without 
     assert.deepEqual(options(), [fullRally, factoryRally]);
     assert.deepEqual(readRally(key), saved);
     assert.ok(portrait().includes("spoiler"));
+    const { useGarageDiagnostics } = await load("game/preview/garageDiagnosticsStore.ts");
+    const lights = () => useGarageDiagnostics.getState().tests[WRX_STI];
+    const lampLayer = [...document.querySelectorAll("summary")].find(el => el.textContent.trim() === "Lights");
+    const toggle = () => act(async () => {
+      lampLayer.click();
+      await new Promise(resolve => window.setTimeout(resolve, 10));
+    });
+    const beforeLights = portrait();
+    await toggle();
+    assert.equal(lights()?.lights, "low");
+    for (const label of ["Brake lights", "Reverse lights", "Left"]) {
+      await act(async () => [...document.querySelectorAll(".garage-diagnostics button")]
+        .find(el => el.textContent === label).click());
+    }
+    assert.deepEqual([lights().brake, lights().reverse, lights().signal], [true, true, "left"]);
+    assert.equal(portrait(), beforeLights);
+    await toggle();
+    assert.equal(lights(), undefined);
+    assert.deepEqual(readRally(key), saved);
+    await toggle();
+    assert.equal(lights().reverse, false);
     await show("owner");
+    assert.equal(lights(), undefined);
     assert.deepEqual(options(), [saved, factoryRally]);
     window.history.replaceState({}, "", "/");
     await show(null);
@@ -101,6 +132,28 @@ test("the Rally and patrol inspector updates the local car and portrait without 
     await show("owner", specC);
     assert.equal(get("[data-rally-part]"), null);
     assert.deepEqual(options(), [factoryRally, factoryRally]);
+    // All three sedans reuse this inspector. The preview belongs to
+    // the current owner and must never be written into a saved finish.
+    for (const id of ["review-camry-xv70-hybrid", "review-model-3-standard-source", "review-model-3-realistic-graphics"]) {
+      await show("owner", id);
+      const layer = [...document.querySelectorAll("summary")].find(el => el.textContent.trim() === "Lights");
+      const look = portrait();
+      await act(async () => {
+        layer.click();
+        await new Promise(resolve => window.setTimeout(resolve, 10));
+      });
+      const state = () => useGarageDiagnostics.getState().tests[id];
+      assert.equal(state()?.lights, "low");
+      for (const label of ["High beam", "Reverse lights", "Right", "Brake lights"]) {
+        await act(async () => [...document.querySelectorAll(".garage-diagnostics button")]
+          .find(el => el.textContent === label).click());
+      }
+      assert.deepEqual([state().lights, state().reverse, state().signal, state().brake], ["high", true, "right", true]);
+      assert.equal(portrait(), look);
+      await show("other", id);
+      assert.equal(state(), undefined);
+    }
+    await show("owner", specC);
     const row = roadMetadata.get(WRX_STI);
     roadMetadata.set(WRX_STI, { ...row, sha256: "changed-export" });
     await show("owner");
@@ -113,6 +166,7 @@ test("the Rally and patrol inspector updates the local car and portrait without 
     await select("Window tint", "bronze");
     const initial = portrait();
     await act(async () => summary().click());
+    checkCards("Avensky Rally",2+rallyParts.length);
     await preset("Full kit");
     assert.deepEqual(options(), [fullRally, factoryRally]);
     assert.notEqual(portrait(), initial);
@@ -143,6 +197,7 @@ test("the Rally and patrol inspector updates the local car and portrait without 
     assert.ok(portrait().includes("patrol"));
     await show("owner",sedan);
     assert.equal(summary().textContent,"Body kits");
+    checkCards("Patrol equipment",2);
     assert.ok(!portrait().includes("patrol"));
     window.history.replaceState({}, "", "/");
     await show("owner",sedan);

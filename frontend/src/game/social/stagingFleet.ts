@@ -1,3 +1,4 @@
+import { miataBaseId, miataBaseReady } from "../../vehicles/miataBase";
 import { electraReleaseReady, isPoliceElectra, touringElectraReady } from "../../vehicles/electraFleet";
 import { ae86Edition } from "../../vehicles/ae86Installed";
 import { bajaDetail } from "../../vehicles/tacomaBaja";
@@ -19,7 +20,7 @@ export function currentFleetWorld(view?: SocialView | null) {
 
 export function availableFleet() {
   return stagingAssetsEnabled
-    ? [...stagingTestVehicles,...normalizedRoad].filter(craft => !ae86Edition(craft.id) && (craft.motion !== "ground" || isFleetGround(craft)) && assetAvailable(craft.url))
+    ? [...stagingTestVehicles,...normalizedRoad].filter(craft => !ae86Edition(craft.id) && (craft.motion !== "ground" || isFleetGround(craft)) && assetAvailable(craft.url) && (craft.id !== miataBaseId || miataBaseReady(assetAvailable)))
     : [];
 }
 

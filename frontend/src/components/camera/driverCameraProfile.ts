@@ -6,8 +6,11 @@ import { kayakSeatEye } from "../../vehicles/boatPropulsion";
 import { readDriverEye } from "../../vehicles/drivers/driverEye";
 import { modelOffset } from "../../vehicles/tools/roadLamps";
 import { normalizeCameraPlacement, type CameraPlacement } from "./cameraPlacement";
+import { supra98DriverEye, supra98DriverFov } from "../../vehicles/tools/supra98Eye";
+import staging from "../../../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
 
 export const DRIVER_EYE_SOCKETS: Record<string, CameraPoint> = {
+  "stage-supra-1998": supra98DriverEye(staging.find(row => row.id === "stage-supra-1998")!),
   cx30: [.385, .375, .19], mini: [.34, .26, .21],
   sierra: [.38, .59, .64], fortuner: [-.38, .47, .15], landcruiser: [.4, .51, .10],
   // Aft operator position just ahead of the outboard, looking over the bow.
@@ -39,5 +42,6 @@ export function driverCameraProfile(me: PhysicsEntitySnapshot, fov: number): Cam
   return normalizeCameraPlacement({ x: eye.x, y: eye.y, z: eye.z,
     yaw: Math.atan2(direction.x, direction.z) * 180 / Math.PI,
     pitch: Math.atan2(direction.y, Math.hypot(direction.x, direction.z)) * 180 / Math.PI,
-    fov, duration: 4, roll: 0, frameX, frameY: 0 });
+    fov: me.vehicle_id === "stage-supra-1998" ? supra98DriverFov(aspect, fov) : fov,
+    duration: 4, roll: 0, frameX, frameY: 0 });
 }

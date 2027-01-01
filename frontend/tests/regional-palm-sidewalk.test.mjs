@@ -180,14 +180,14 @@ test("Curved returns are tangent to both road edges and leave every side street 
     const nx=(z-v)/run*Math.sign((u-x)*(r-z)),nz=(u-x)/run*Math.sign((u-x)*(r-z));
     const radius=((p-u)**2+(r-v)**2)/(2*((p-u)*nx+(r-v)*nz));
     if(Math.abs(radius-4.2672)<.001) full++;
-    else assert.ok((x===4312 || x===6515) && radius>2.15 && radius<4.2672);
+    else assert.ok(x===6515 && radius>2.15 && radius<4.2672);
     for(const [a,b,c,d,e,f] of arc) {
       assert.ok(Math.abs(Math.hypot(a-u-radius*nx,c-v-radius*nz)-radius)<.001);
       assert.ok(Math.hypot(a-d,c-f)>1.94);
       assert.ok(walkEarth((a+d)/2,99,(c+f)/2)<Math.max(b,e)-.3);
     }
   }
-  assert.equal(full,45);
+  assert.equal(full,46);
   for(const j of west.junctions) for(const north of [false,true]) for(const d of [-1,1]) {
     const x=j.x+j.half*d;
     assert.equal(seen.has(x+":"+north),Boolean(north?j.north:j.south) && (north || x<6515));
@@ -216,6 +216,34 @@ test("Car wash flares leave a flush walk and a clear westbound bike crossing",t=
     if(Math.abs(x-exit.x)<exit.width/2)for(const distance of [.2,2,4,7.9]){
       assert.ok(Math.abs(elevation(deck,x,n-distance)-y)<.001);
       assert.ok(walkEarth(x,99,n-distance)<y);
+    }
+  }
+});
+
+test("All six north street crossings share complete Float32 edges with westbound Palm",t=>{
+  const road=palmWest();
+  t.after(()=>road.forEach(({geometry})=>geometry.dispose()));
+  const pos=road.find(m=>m.layer===2).geometry.attributes.position;
+  const edges=new Map();
+  // The road winds east to west along its north edge. Matching just the
+  // endpoints of the full opening can leave gaps between rounded stations.
+  for(let i=0;i<pos.count;i+=3) for(let j=0;j<3;j++) {
+    const a=i+j,b=i+(j+1)%3;
+    if(pos.getX(a)<=pos.getX(b))continue;
+    edges.set([pos.getX(b),pos.getZ(b),pos.getX(a),pos.getZ(a)].join(),[pos.getY(b),pos.getY(a)]);
+  }
+  assert.equal(walks.lots[0].crossing,null);
+  const publicStreets=walks.lots.filter(lot=>lot.crossing!==null);
+  assert.equal(publicStreets.length,6);
+  for(const {crossing,cuts} of publicStreets) {
+    const rows=walks.rows[crossing].filter(([x])=>x>=cuts[0][0] && x<=cuts.at(-1)[1]);
+    assert.equal(rows[0][0],cuts[0][0]);
+    assert.equal(rows.at(-1)[0],cuts.at(-1)[1]);
+    for(let i=1;i<rows.length;i++) {
+      const [x,h,,z]=rows[i-1],[u,y,,v]=rows[i];
+      const heights=edges.get([x,z,u,v].map(Math.fround).join());
+      assert.ok(heights,"missing road edge at "+x+" to "+u);
+      assert.ok(Math.abs(heights[0]-h)<.00015 && Math.abs(heights[1]-y)<.00015);
     }
   }
 });

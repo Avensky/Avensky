@@ -12,7 +12,24 @@ use tokio_tungstenite::{
 };
 
 const STAGING_ORIGIN: &str = "https://staging.avensky.com";
+pub(super) const RECONNECT_PROTOCOL: &str = "avensky-reconnect-v1";
 pub const PROOF_MAX_AGE_MS: u64 = 5_000;
+
+// The selector routes a HttpOnly cookie at the portal; it grants no admission
+// and carries no credential. The verified HMAC binds the precise label.
+fn tab_protocol(value: &str) -> Option<bool> {
+    let (slot, takeover) = if let Some(slot) = value.strip_prefix("avensky-tab-reconnect-v1.") {
+        (slot, true)
+    } else {
+        (value.strip_prefix("avensky-tab-v1.")?, false)
+    };
+    (slot.len() == 32 && slot.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+        .then_some(takeover)
+}
+
+pub(super) fn selected_protocol(value: &str) -> Option<&str> {
+    (value == RECONNECT_PROTOCOL || tab_protocol(value).is_some()).then_some(value)
+}
 
 pub fn staging_now_ms() -> u64 {
     SystemTime::now()
@@ -32,6 +49,7 @@ pub enum Admission {
         expires: u64,
         issued: u64,
         session: Option<String>,
+        takeover: bool,
     },
 }
 
@@ -89,6 +107,13 @@ impl StagingGate {
             Some(_) => return Admission::Denied,
             None => (None, value),
         };
+        let protocol = header("sec-websocket-protocol");
+        let tab = tab_protocol(protocol);
+        if (protocol.contains("avensky-tab-") && tab.is_none())
+            || (tab.is_some() && session.is_none())
+        {
+            return Admission::Denied;
+        }
         let now_ms = staging_now_ms();
         if request.uri().path() != "/ws/"
             || header("origin") != STAGING_ORIGIN
@@ -113,6 +138,10 @@ impl StagingGate {
             hmac.update(b":");
             hmac.update(digest.as_bytes());
         }
+        if tab.is_some() {
+            hmac.update(b":tab:");
+            hmac.update(protocol.as_bytes());
+        }
         if hmac.verify_slice(&bytes).is_err() {
             return Admission::Denied;
         }
@@ -121,6 +150,9 @@ impl StagingGate {
             expires,
             issued,
             session: session.map(str::to_owned),
+            // A subprotocol expresses intent only. Keep the exact /ws/ and
+            // /socket URLs intact when the proxy forwards the authorization check.
+            takeover: protocol == RECONNECT_PROTOCOL || tab == Some(true),
         }
     }
 }
@@ -191,8 +223,44 @@ mod tests {
         let tag = format!("{:x}", mac.finalize().into_bytes());
         assert!(
             matches!(gate.admit(&request(&profile, now, &format!("{digest}.{tag}"))),
-            Admission::Player { session: Some(value), .. } if value == digest)
+            Admission::Player { session: Some(value), takeover: false, .. } if value == digest)
         );
+        let mut reconnect = request(&profile, now, &format!("{digest}.{tag}"));
+        *reconnect.uri_mut() = "/ws/?takeover=1".parse().unwrap();
+        assert!(matches!(gate.admit(&reconnect), Admission::Player { takeover: false, .. }));
+        *reconnect.uri_mut() = "/ws/".parse().unwrap();
+        reconnect.headers_mut().insert("sec-websocket-protocol", RECONNECT_PROTOCOL.parse().unwrap());
+        assert!(matches!(gate.admit(&reconnect), Admission::Player { takeover: true, .. }));
+        reconnect.headers_mut().insert("sec-websocket-protocol", "unknown".parse().unwrap());
+        assert!(matches!(gate.admit(&reconnect), Admission::Player { takeover: false, .. }));
+        let slot = "1".repeat(32);
+        let other_slot = "2".repeat(32);
+        for (protocol, takeover) in [
+            (format!("avensky-tab-v1.{slot}"), false),
+            (format!("avensky-tab-reconnect-v1.{slot}"), true),
+        ] {
+            assert_eq!(selected_protocol(&protocol), Some(protocol.as_str()));
+            // A legacy unsigned selector or a differently selected slot cannot
+            // bind the browser's requested account to the proof.
+            let mut unbound = request(&profile, now, &format!("{digest}.{tag}"));
+            unbound.headers_mut().insert("sec-websocket-protocol", protocol.parse().unwrap());
+            assert!(matches!(gate.admit(&unbound), Admission::Denied));
+            let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).unwrap();
+            mac.update(format!("avensky-staging-ws:{profile}:{now}:{expires}:{digest}:tab:{protocol}").as_bytes());
+            let bound_tag = format!("{:x}", mac.finalize().into_bytes());
+            let mut scoped = request(&profile, now, &format!("{digest}.{bound_tag}"));
+            scoped.headers_mut().insert("sec-websocket-protocol", protocol.parse().unwrap());
+            assert!(matches!(gate.admit(&scoped), Admission::Player { takeover: actual, .. } if actual == takeover));
+            scoped.headers_mut().insert("sec-websocket-protocol", protocol.replace(slot.as_str(), other_slot.as_str()).parse().unwrap());
+            assert!(matches!(gate.admit(&scoped), Admission::Denied));
+            scoped.headers_mut().remove("sec-websocket-protocol");
+            assert!(matches!(gate.admit(&scoped), Admission::Denied));
+        }
+        reconnect.headers_mut().insert("sec-websocket-protocol", "avensky-tab-v1.invalid".parse().unwrap());
+        assert!(matches!(gate.admit(&reconnect), Admission::Denied));
+        let mut invalid = request(&"b".repeat(32), now, &signed(now));
+        invalid.headers_mut().insert("sec-websocket-protocol", RECONNECT_PROTOCOL.parse().unwrap());
+        assert!(matches!(gate.admit(&invalid), Admission::Denied));
         for proof in [
             format!("{}.{tag}", "e".repeat(64)),
             format!("{digest}.{}", signed(now)),

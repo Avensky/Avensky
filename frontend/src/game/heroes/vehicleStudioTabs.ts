@@ -1,10 +1,10 @@
+import { vehicleWorkshopModes } from "./vehicleMenuFlow";
 import type { VehicleStudioTab } from "./vehicleStudioStore";
 import { getVehicleStockPerformance } from "./vehiclePerformance";
 
 
 export const VEHICLE_STUDIO_TABS = [
-  { id: "paint", label: "Appearance" },
-  { id: "performance", label: "Performance" },
+  ...vehicleWorkshopModes,
   { id: "tuning", label: "Tuning" },
   { id: "engine", label: "Engine" },
   { id: "abilities", label: "Abilities" },

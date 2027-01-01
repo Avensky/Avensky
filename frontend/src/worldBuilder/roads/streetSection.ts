@@ -49,3 +49,17 @@ export function streetSection({lanes:input,bikes,left,right}:SectionOptions) {
     width:sides[0].outside+sides[1].outside,side:(sign:StreetSide)=>sides[sign===-1?0:1]};
 }
 export const palmSection=streetSection(palmOptions);
+
+// Westbound, in decreasing X. The right lane at Ninth drops into a stop.
+// Beyond the loading zone, ease both through lanes one lane toward the
+// curb to release a left lane beside the median. Share the fitted taper
+// with headless drives without importing the renderer or its dependencies.
+export const palmNinth={crossing:4548, merge:4526, shift:4468, full:4390} as const;
+export function palmThrough([x,,c,north]:number[]) {
+  const {crossing,shift,full}=palmNinth;
+  const t=x>crossing?0:Math.max(0,Math.min(1,(x-full)/(shift-full)));
+  const offset=palmSection.laneWidth*t*t*(3-2*t);
+  const outer=x<full?north+palmSection.shoulder:c-palmSection.traffic+offset;
+  const through=c-palmSection.edge(2)+offset, split=c-palmSection.edge(1)+offset;
+  return {outer,through,split};
+}

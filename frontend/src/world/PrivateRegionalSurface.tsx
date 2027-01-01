@@ -10,6 +10,7 @@ import { useWorldStore } from "../store/world/worldStore";
 import { streetLampPower } from "../worldBuilder/scene/streetLampPower";
 import { nightAt } from "./nightSky";
 import { weatherAt } from "./weather";
+import { createPalmSignalCycle } from "./palmSignalCycle";
 import { createPalmStreetlights } from "./palmStreetlights";
 import { createPalmSigns } from "./palmSigns";
 import { createPalmVegetation } from "./palmVegetation";
@@ -63,22 +64,30 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
         color, side: DoubleSide, roughness: .88,
         emissive: bayEmission(color), emissiveIntensity: .65,
       }))];
+    const shoreWater = materials[5].clone();
+    shoreWater.vertexColors = true;
     const releaseDetail = palmCrossings.has(manifest) ? detailPalmMaterials(materials) : undefined;
     const life = new AbortController();
+    const signals = palmCrossings.has(manifest) ? createPalmSignalCycle(life.signal) : undefined;
     const lamps = palmCrossings.has(manifest) ? createPalmStreetlights(root,life.signal) : undefined;
     const signs = palmCrossings.has(manifest) ? createPalmSigns(root,life.signal) : undefined;
     const fleet = palmCrossings.has(manifest) ? createStationFleet(root,life.signal) : undefined;
-    const planting = palmCrossings.has(manifest) ? createPalmVegetation(root,life.signal) : undefined;
+    const planting = palmCrossings.has(manifest) || usesCoastalFrame(manifest)
+      ? createPalmVegetation(root,life.signal) : undefined;
     const loaded = new Map<string, Mesh[]>();
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
       if(key==="palm-station") fleet?.replace(key,layers.length?stationCars:[]);
       planting?.replace(key,layers);
       lamps?.replace(key,layers);
+      signals?.replace(key,layers);
       signs?.replace(key,layers);
       for (const mesh of loaded.get(key) ?? []) root.remove(mesh);
       loaded.delete(key);
       if (!layers.length) return;
-      const meshes = layers.map(({layer, geometry}) => new Mesh(geometry, materials[layer - 1]));
+      const meshes = layers.map(({layer, geometry}) => {
+        const material = layer === 6 && geometry.hasAttribute("color") ? shoreWater : materials[layer - 1];
+        return new Mesh(geometry, signals?.materialFor(geometry) ?? material);
+      });
       root.add(...meshes);
       loaded.set(key, meshes);
     });
@@ -98,7 +107,9 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       fleet?.tick(x,z);
       planting?.tick(x,z,now,get().gl);
       if (lamps) {
-        const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
+        const snapshot = useNetworkStore.getState().snapshot;
+        const time = vehiclePresentationSeconds(snapshot);
+        signals?.tick(snapshot ? time : NaN);
         const map = useWorldStore.getState().map;
         const weather = weatherAt(time,x,z);
         const night = nightAt(map?.sky ?? "starry_night",map?.map_id,time);
@@ -114,6 +125,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
         mountains.dispose();
       }
       life.abort();
+      shoreWater.dispose();
       materials.forEach(material => material.dispose());
       releaseDetail?.();
     };

@@ -1,3 +1,4 @@
+import { hidePlantProxies, plantPlacements } from "./palmPlacements.ts";
 import { bayColors } from "./bayColors.ts";
 import type { BufferGeometry } from "three";
 
@@ -21,6 +22,11 @@ const surfaces = new WeakMap<CanvasRenderingContext2D, ReturnType<typeof rasterT
 // The installed sectors are immutable and contain world-space metre coordinates.
 function prepare(geometry: BufferGeometry, layer: number) {
   const points = geometry.getAttribute("position");
+  // The software rasterizer has no textured asset loader. Keep legacy
+  // placement silhouettes out of this camera, even on mixed batches.
+  const batch = [{geometry}];
+  const sites = plantPlacements(batch);
+  if (sites.length) hidePlantProxies(batch, new Set(sites));
   const index = geometry.getIndex();
   const coords = new Float32Array(points.count * 3);
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -33,11 +39,22 @@ function prepare(geometry: BufferGeometry, layer: number) {
     minY = Math.min(minY, y); maxY = Math.max(maxY, y);
     minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
   }
-  const faces = index?.array ?? Uint32Array.from({ length: points.count }, (_, i) => i);
+  const all = index?.array ?? Uint32Array.from({ length: points.count }, (_, i) => i);
+  const {start, count} = geometry.drawRange;
+  const faces = all.subarray(start, start + count);
   const colors = new Uint32Array(Math.floor(faces.length / 3));
   const [r, g, b] = surfaceColors[layer];
+  const waterTint = layer === 6 ? geometry.getAttribute("color") : undefined;
   for (let i = 0; i < colors.length; ++i) {
     const a = 3 * faces[3*i], d = 3 * faces[3*i+1], e = 3 * faces[3*i+2];
+    if (waterTint) {
+      // Each shoreline cell fades across the same linear color ramp
+      // as the live view. The software view stores sRGB pixels.
+      const tint = (channel:number) => Math.pow((waterTint.getComponent(a/3,channel) +
+        waterTint.getComponent(d/3,channel) + waterTint.getComponent(e/3,channel))/3, 1/2.2);
+      colors[i] = rgba(Math.round(r*tint(0)), Math.round(g*tint(1)), Math.round(b*tint(2)));
+      continue;
+    }
     const ux = coords[d]-coords[a], uy = coords[d+1]-coords[a+1], uz = coords[d+2]-coords[a+2];
     const vx = coords[e]-coords[a], vy = coords[e+1]-coords[a+1], vz = coords[e+2]-coords[a+2];
     const nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;

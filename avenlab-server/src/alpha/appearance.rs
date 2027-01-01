@@ -221,7 +221,8 @@ impl HeroAppearance {
             || !matches!((vehicle, self.coast_kit.as_str()), (_, "stock") | ("brz", "v1" | "v2")) {
             return Err("Choose a compatible Coast 86 body and kit.".into());
         }
-        if !matches!((vehicle, self.roof_style.as_str()), (_, "factory") | ("camaro", "solid")) {
+        if !matches!((vehicle, self.roof_style.as_str()),
+            (_, "factory") | ("camaro", "solid") | ("sierra", "single-cab")) {
             return Err("Choose a roof that fits this vehicle.".into());
         }
         let full_kit = matches!(vehicle, "brz" | "camaro");
@@ -357,6 +358,30 @@ mod tests {
      assert!(wire.get("roofStyle").is_none());
      assert_eq!(wire["hoodArt"], "rally");
      assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), style);
+ }
+
+ #[test]
+ fn sierra_cab_is_optional_and_independent_of_trail_equipment() {
+     let owned = std::collections::BTreeSet::from(["factory".to_owned()]);
+     for kit in ["factory", "rally", "baja"] {
+         let mut style: HeroAppearance = serde_json::from_value(json!({"trailKit": kit})).unwrap();
+         style.validate("sierra", &owned).unwrap();
+         assert_eq!(style.roof_style, "factory");
+         let crew = json!(&style);
+         assert!(crew.get("roofStyle").is_none());
+         style.roof_style = "single-cab".into();
+         style.validate("sierra", &owned).unwrap();
+         for other in ["camaro", "brz", "review-sierra-2500-hd-double-cab"] {
+             assert!(style.validate(other, &owned).is_err());
+         }
+         let wire = json!(&style);
+         assert_eq!(wire["roofStyle"], "single-cab");
+         assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), style);
+         style.roof_style = "factory".into();
+         assert_eq!(json!(&style), crew);
+         style.roof_style = "solid".into();
+         assert!(style.validate("sierra", &owned).is_err());
+     }
  }
 
  #[test]

@@ -295,6 +295,37 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
     });
 
     await t.test(
+      "the steering lamp accepts independent front suspension and EPS warnings",
+      async () => {
+        const { FRONT_SUSPENSION: front, REAR_SUSPENSION: rear, EPS_WARNING: eps } = ClusterFlags;
+        assert.equal(front, 1 << 14);
+        assert.equal(rear, 1 << 15);
+        const gauges = (cluster_fields) =>
+          parseGaugeConfig({ ...calibrated, hud: { ...calibrated.hud, cluster_fields } });
+        assert.equal(gauges(8191 | front | rear).clusterFields, 8191 | front | rear);
+        assert.equal(gauges(65536 | front).clusterFields, 0);
+        const { ResourceLights } = await load("ui/Dashboard/InstrumentLights.tsx");
+        const steering = async (cluster_mask, fields, now = 1001) => {
+          const data = projectVehicleTelemetry({ ...base, cluster_mask }, true, 1000, now, gauges(fields));
+          await act(async () => root.render(h(ResourceLights, {
+            mask: data.clusterMask, fields: data.config.clusterFields, live: data.signal === "live",
+            power: "running", absEnabled: true, tcsEnabled: true, cockpitMask: 0, resourceMask: 0,
+          })));
+          return document.querySelector('[data-lamp="Steering warning"]').getAttribute("aria-label");
+        };
+        try {
+          assert.equal(await steering(front, front | rear), "Steering warning: on");
+          assert.equal(await steering(0, front | rear), "Steering warning: off");
+          assert.equal(await steering(rear, front | rear), "Steering warning: off");
+          assert.equal(await steering(front, eps), "Steering warning: off");
+          assert.equal(await steering(eps, eps), "Steering warning: on");
+          assert.equal(await steering(front, front, 1501), "Steering warning: unavailable");
+        } finally {
+          await act(async () => root.render(h(Dashboard)));
+        }
+      },
+    );
+    await t.test(
       "FR-S launch icon, latched TRAC OFF and Sport are separate fuel/temp telltales",
       async () => {
         const beam = document.querySelector('[data-lamp="High beam"]');

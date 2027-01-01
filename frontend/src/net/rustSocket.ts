@@ -1,3 +1,4 @@
+import { validEmergencyReading } from "../vehicles/emergency/emergencySnapshot";
 import { validWorkPose } from "./workSnapshot";
 import { readRegionalSignals } from "../worldBuilder/roads/regionalSignals";
 import { applyRegionalLand, validRegionalAdmission } from "./regionalLand";
@@ -8,6 +9,7 @@ import { ridePayload } from "./rideSetup";
 import { installGarageSpecs } from "./garageSpecs";
 import { resolveRustWebSocketUrl, STAGING_PORTAL_ORIGIN, STAGING_PORTAL_SOCKET } from "./deploymentEnvironment";
 import { returnToStagingSignIn } from "./stagingAccount";
+import { confirmStagingTabProfile, stagingPortalRequest, stagingSocketProtocol } from "./stagingTab";
 import { receiveHubActors, receiveHubCharacters, receiveNearbySpeech, resetHub } from "../game/hub/hubStore";
 import { receiveHubResult, resetHubControls } from "../game/hub/hubControls";
 import { resetHubQuest } from "../game/hub/hubQuestStore";
@@ -449,8 +451,11 @@ function pauseEntry(issue: EntryIssue) {
 
 /** Explicit retry also releases a live transport stuck waiting for its profile. */
 export function retryEntryConnection() {
+  // Capture the reason before teardown resets social state. This intent belongs
+  // to one user gesture, never to a background retry or a later tab load.
+  const takeOver = useSocialStore.getState().entryIssue?.kind === "other-tab";
   disconnectRustServer();
-  connectRustServer();
+  openRustConnection(takeOver);
 }
 
 function finiteTuple(value: unknown, length: number): boolean {
@@ -482,7 +487,7 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
         (entity.driver == null || isDriverAppearance(entity.driver)) &&
         (entity.health?.road_parts === undefined || isRoadPartMask(entity.health.road_parts)) &&
         (entity.health?.hood === undefined || isHoodReading(entity.health.hood, entity.health.road_parts)) &&
-        validWorkPose(entity) && validSmallCraftFields(entity, passengerIds) && validBusFields(entity, passengerIds) &&
+        validEmergencyReading(entity,snap.tick) && validWorkPose(entity) && validSmallCraftFields(entity, passengerIds) && validBusFields(entity, passengerIds) &&
         (entity.wheels === undefined ||
           (Array.isArray(entity.wheels) &&
             entity.wheels.every(
@@ -502,6 +507,10 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
 }
 
 export function connectRustServer(): WebSocket {
+  return openRustConnection(false);
+}
+
+function openRustConnection(takeOver: boolean): WebSocket {
   reconnectEnabled = true;
   if (
     socket &&
@@ -515,7 +524,10 @@ export function connectRustServer(): WebSocket {
   const decoder = new SnapshotDecoder();
   const url = getRustWsUrl();
   const usesStagingPortal = url === STAGING_PORTAL_SOCKET && window.location.origin === STAGING_PORTAL_ORIGIN;
-  const connection = new WebSocket(url);
+  // Keep the staging verifier's route unchanged. Only the explicit handoff
+  // negotiates a subprotocol and requires the game to acknowledge it.
+  const protocol = usesStagingPortal ? stagingSocketProtocol(takeOver) : undefined;
+  const connection = protocol ? new WebSocket(url, protocol) : new WebSocket(url);
   socket = connection;
   let pendingResult: unknown;
   // Old callbacks cannot clear or close the replacement session.
@@ -532,8 +544,10 @@ export function connectRustServer(): WebSocket {
     if (issue?.kind === "server") { pauseEntry(issue); return; }
     if (usesStagingPortal) {
       const generation = sessionGeneration;
-      void fetch("/__alpha/verify", { cache: "no-store" }).then(response => {
-        if (response.status === 401 && generation === sessionGeneration && reconnectEnabled)
+      const request = stagingPortalRequest("/__alpha/verify");
+      void fetch(request.path, { cache: "no-store", headers: request.headers }).then(response => {
+        if ((response.status === 401 || (request.path !== "/__alpha/verify" && response.status !== 204)) &&
+            generation === sessionGeneration && reconnectEnabled)
           pauseEntry({ kind: "session-expired" });
       }).catch(() => { /* The normal reconnect flow handles network loss. */ });
     }
@@ -558,6 +572,11 @@ export function connectRustServer(): WebSocket {
 
   connection.onopen = () => {
     if (!isCurrent()) return;
+    if (protocol?.startsWith("avensky-tab-") && connection.protocol !== protocol) {
+      // Mixed or outdated gateway/server must not open an unselected player.
+      pauseEntry({ kind: "session-expired" });
+      return;
+    }
     lastPacketMs = performance.now();
     useNetworkStore.getState().setConnected(true);
     setSocialConnection(connection);
@@ -702,6 +721,12 @@ export function connectRustServer(): WebSocket {
         receiveRegionalReceipt(message);
         return;
       case "social_state":
+        if (usesStagingPortal && !confirmStagingTabProfile(message.data?.profile?.id)) {
+          // Never publish the wrong roster or send recovery actions for it.
+          // Public sign-in markup is safe and does not log out another tab.
+          pauseEntry({ kind: "session-expired" });
+          return;
+        }
         receiveSocialState(message.data);
         if(pendingResult&&useSocialStore.getState().view){
           receiveMatchResult(pendingResult);

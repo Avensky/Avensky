@@ -1,7 +1,8 @@
 import { clearGarageValue, garageCopyKey, readGarageValue, subscribeGarageCopies } from "./garageCopyContext.ts";
-import { stockTires, storeTires, supportsTires, tiresFor, type TireSetup } from "./tireSetup.ts";
+import { bindGearStore } from "./garageGearSync.ts";
+import { validTireSetup, stockTires, storeTires, supportsTires, tiresFor, type TireSetup } from "./tireSetup.ts";
 import { nitrousRequest } from "../game/heroes/cabinLayout.ts";
-import { airPresetFor, hydraulicPresetFor, isSetting, sameRide, suspensionSettings, type SettingId } from "./suspensionKits.ts";
+import { supportsFleetSetup, airPresetFor, hydraulicPresetFor, isSetting, sameRide, suspensionSettings, type SettingId } from "./suspensionKits.ts";
 export const stockRide = Object.freeze({ height: 0, spring: 0, compression: 0, rebound: 0, front: 0, rear: 0 } as const);
 export type Ride = Record<keyof typeof stockRide, number>;
 export const ridePresets: Record<string, Ride> = {
@@ -10,6 +11,11 @@ export const ridePresets: Record<string, Ride> = {
   Rally: { height: 2, spring: -2, compression: -1, rebound: 1, front: -1, rear: -1 },
   Baja: { height: 2, spring: 0, compression: 1, rebound: 1, front: -1, rear: -1 },
 };
+const gearListeners = new Set<(vehicle: string) => void>();
+export function subscribeGearChanges(listener: (vehicle:string) => void) {
+  gearListeners.add(listener);
+  return () => { gearListeners.delete(listener); };
+}
 const entries = new Map<string, Ride>();
 const listeners = new Set<() => void>();
 subscribeGarageCopies(() => listeners.forEach(listener => listener()));
@@ -67,6 +73,7 @@ function writeRide(vehicle: string, ride: Ride, id:SettingId|null) {
     else clearGarageValue(fittingKey(vehicle));
   } catch { persisted=false; }
   listeners.forEach(listener => listener());
+  gearListeners.forEach(listener => listener(vehicle));
   return persisted;
 }
 
@@ -96,12 +103,14 @@ export function saveBuild(vehicle: string, patch: Partial<Build>) {
   try { localStorage.setItem(buildKey(vehicle), JSON.stringify(build)); }
   catch { persisted = false; }
   listeners.forEach(listener => listener());
+  gearListeners.forEach(listener => listener(vehicle));
   return persisted;
 }
 
 export function saveTires(vehicle: string, value: TireSetup) {
   const persisted = storeTires(vehicle,value);
   listeners.forEach(listener => listener());
+  gearListeners.forEach(listener => listener(vehicle));
   return persisted;
 }
 
@@ -113,7 +122,7 @@ export const roadSetups = {
 export type RoadSetup = keyof typeof roadSetups;
 
 export function checkRoadSetup(ride: Ride, tires: TireSetup, stages: Build["stages"], offsets = false) {
-  const standard = tires.front === 0 && tires.rear === 0;
+  const standard = tires.front === 0 && tires.rear === 0 && !tires.width && !tires.sidewall && !tires.pressure;
   const stockRubber = standard && tires.compound === "road" && !stages.tires;
   const stockSuspension = isStock(ride) && !stages.suspension;
   const preset = standard && !offsets && !stages.tires && !stages.suspension
@@ -138,6 +147,8 @@ export function applyRoadSetup(vehicle: string, key: RoadSetup) {
   const { compound, setting } = roadSetups[key];
   // Notify once, with both settings installed, including session-only changes.
   const persisted = storeTires(vehicle, { compound, front: 0, rear: 0 });
+  // Dry Sport adjusts the free rate controls without claiming a spring kit.
+  if (key === "sport") return saveRide(vehicle, suspensionSettings[setting].ride) && persisted;
   return installSuspension(vehicle, setting) && persisted;
 }
 
@@ -153,7 +164,7 @@ function suspensionRequest(vehicle: string) {
 
 // Fleet trials have a separate bottle request and no powertrain upgrades.
 export function fleetSuspension(vehicle: string) {
-  if (vehicle !== "stage-supra-1998") return {};
+  if (!supportsFleetSetup(vehicle)) return {};
   const tires = tiresFor(vehicle);
   if (tires === stockTires && isStock(rideFor(vehicle))) return {};
   return { suspension: { ...suspensionRequest(vehicle), ...(tires !== stockTires && { tire_setup: tires }) } };
@@ -178,3 +189,6 @@ export function subscribeRide(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
+
+bindGearStore({subscribeGearChanges, saveTires, saveRide, installSuspension, saveBuild, validRide, validTireSetup,
+  rideFor, tiresFor, buildFor, fittedSetting, isSetting, sameRide, suspensionSettings});

@@ -1,6 +1,6 @@
 import { buildFor, fittedSetting, installSuspension, rideFor, ridePresets, saveBuild, saveRide, saveTires, stockRide, type Ride } from "../../net/rideSetup.ts";
-import { isSetting, kits, sameRide, supportsHydraulics, suspensionSettings, type SettingId } from "../../net/suspensionKits.ts";
-import { compounds, stockTires, supportsCamber, supportsTires, tiresFor, type TireSetup } from "../../net/tireSetup.ts";
+import { isSetting, kits, sameRide, supportsActiveSuspension, supportsFleetSetup, supportsHydraulics, suspensionSettings, type SettingId } from "../../net/suspensionKits.ts";
+import { allTerrainTires, validTireSetup, supportsTires, tiresFor, type TireSetup } from "../../net/tireSetup.ts";
 import { ae86Slots, normalizeAe86Parts } from "../../vehicles/cosmetics/ae86Parts.ts";
 import { availableSlots, kitLabels, normalizeBodyKit } from "../../vehicles/cosmetics/bodyKits.ts";
 import { fitsHood, normalizeHood } from "../../vehicles/cosmetics/hoodOptions.ts";
@@ -29,26 +29,33 @@ export function installedGear(vehicle:string):RunningGear {
 export function validGear(vehicle:string, gear:RunningGear) {
   if (!supportsTires(vehicle) || !gear || typeof gear!=="object" || (!gear.tires && !gear.suspension) ||
       (Object.hasOwn(gear,"suspension") && !gear.suspension) || (Object.hasOwn(gear,"tires") && !gear.tires)) return false;
-  const max = getVehicleTuningLimits(vehicle).maxStage;
+  const max = supportsFleetSetup(vehicle) ? 0 : getVehicleTuningLimits(vehicle).maxStage;
   const stage = (n:number) => Number.isInteger(n) && n>=0 && n<=max;
   if (gear.suspension) {
     const {ride,setting} = gear.suspension;
     if (!stage(gear.suspension.stage) || !ride || Object.keys(ride).length!==Object.keys(stockRide).length ||
         !(Object.keys(stockRide) as (keyof Ride)[]).every(k=>Number.isInteger(ride[k]) && Math.abs(ride[k])<=2)) return false;
     if (setting!==null && (!isSetting(setting) || !sameRide(ride,suspensionSettings[setting].ride) ||
-        (suspensionSettings[setting].kit==="hydraulic" && !supportsHydraulics(vehicle)))) return false;
+        (suspensionSettings[setting].kit==="hydraulic" && !supportsHydraulics(vehicle)) ||
+        (suspensionSettings[setting].kit==="air" && !supportsActiveSuspension(vehicle)))) return false;
   }
   if (gear.tires) {
     const {setup} = gear.tires;
-    if (!stage(gear.tires.stage) || !setup || Object.keys(setup).length!==Object.keys(stockTires).length || !compounds.includes(setup.compound) ||
-        ![setup.front,setup.rear].every(n=>Number.isInteger(n) && n<=0 && n>=(supportsCamber(vehicle)?-2:0))) return false;
+    if (!stage(gear.tires.stage) || !validTireSetup(vehicle,setup)) return false;
   }
   return true;
 }
 
+// Older Dry Sport presets included the paid spring marker. Restore just the
+// validated conventional rates for drivers without that kit.
+function ownedSetting(gear: RunningGear, unlocked: readonly string[]) {
+  const id = gear.suspension?.setting;
+  return id === "sport" && !unlocked.includes("springs") ? null : id;
+}
+
 export function gearIssue(vehicle:string, gear:RunningGear, unlocked:readonly string[]) {
   if (!validGear(vehicle,gear)) return "Setup unavailable";
-  const id = gear.suspension?.setting;
+  const id = ownedSetting(gear,unlocked);
   const kit = id && kits.find(k=>k.id===suspensionSettings[id].kit);
   return kit && !unlocked.includes(kit.id) ? "Unlock "+kit.title.toLowerCase()+" first" : "";
 }
@@ -71,7 +78,8 @@ export function commitGear(vehicle:string, gear:RunningGear, unlocked:readonly s
     stages.tires = tires.stage;
   }
   if (suspension) {
-    if (suspension.setting) installSuspension(vehicle,suspension.setting);
+    const setting = ownedSetting(gear,unlocked);
+    if (setting) installSuspension(vehicle,setting);
     else saveRide(vehicle,suspension.ride);
     stages.suspension = suspension.stage;
   }
@@ -88,7 +96,7 @@ function wheelSetup(vehicle:string, look:HeroAppearance) {
   });
 }
 
-// The tread is cosmetic. Only the installed compound, camber and tune feed physics.
+// The tread is cosmetic. Only the installed tire setup and suspension tune feed physics.
 export function trailPackage(vehicle:string, current:HeroAppearance, kit:"rally"|"baja") {
   if (!fitsHood(vehicle) || !supportsTires(vehicle) || !canFitWheels(vehicle) || current.ae86_parts?.hood==="mesa") return null;
   const {stages} = buildFor(vehicle);
@@ -96,7 +104,7 @@ export function trailPackage(vehicle:string, current:HeroAppearance, kit:"rally"
     look:{trailKit:kit,wheels:editWheels(wheelSetup(vehicle,current),"both",{tread:kit==="rally"?"at":"mud"})},
     gear:{
       suspension:{ride:kit==="rally"?ridePresets.Rally:ridePresets.Baja,setting:null,stage:stages.suspension ?? 0},
-      tires:{setup:stockTires,stage:stages.tires ?? 0},
+      tires:{setup:allTerrainTires,stage:stages.tires ?? 0},
     },
   };
 }
@@ -123,6 +131,7 @@ export function recipePieces(vehicle:string, style:Required<HeroAppearance>, cur
     pieces.push({id:"trail",label:"Off-road equipment",patch:{trailKit}});
   }
   if (vehicle==="camaro") pieces.push({id:"roof",label:"Roof",patch:{roofStyle}});
+  if (vehicle==="sierra") pieces.push({id:"cab",label:"Cab",patch:{roofStyle}});
   if (vehicle==="brz") {
     pieces.push({id:"coast",label:"Base & widebody",patch:{coast_base,coast_kit}},
       {id:"trunk",label:"Trunk bottle",patch:{trunkProp}},{id:"seats",label:"Seats",patch:{seats}});

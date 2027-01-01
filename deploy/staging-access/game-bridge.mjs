@@ -75,6 +75,10 @@ export function gameBridge(key, url = "ws://127.0.0.1:9002/__alpha_bridge") {
     async supportsSessionTakeover() {
       return (await request("metadata")).session_takeover_version === 2;
     },
+    async supportsTabGrants() {
+      const metadata = await request("metadata");
+      return metadata.session_takeover_version === 2 && metadata.tab_grant_version === 1;
+    },
     sessionChanged: (profile_id, session_digest) => request("session_changed", { profile_id, session_digest }),
     disconnect: (profile_id, session_digest) => request("disconnect", { profile_id, session_digest }),
   };
@@ -88,14 +92,21 @@ export function gameSocketGate({ accounts, key, origin }) {
       res.writeHead(403).end();
       return;
     }
-    const cookie = sessionCookie(req);
+    const selectedCookie = socketCookieName(req);
+    if (!selectedCookie) { res.writeHead(403).end(); return; }
+    const cookie = sessionCookie(req, selectedCookie);
     let viewer;
     try { viewer = accounts.viewer(cookie); }
     catch { res.writeHead(503).end(); return; }
     if (!viewer?.game_profile) { res.writeHead(401).end(); return; }
     const issued = Date.now();
-    const proof = createHmac("sha256", key)
-      .update(`avensky-staging-ws:${viewer.game_profile}:${issued}:${viewer.expires}:${viewer.digest}`).digest("hex");
+    const mac = createHmac("sha256", key)
+      .update(`avensky-staging-ws:${viewer.game_profile}:${issued}:${viewer.expires}:${viewer.digest}`);
+    // A mixed old/new gateway or modified protocol must fail rather than
+    // silently admit the legacy account. Old unscoped proof format is stable.
+    if (selectedCookie !== cookieName)
+      mac.update(":tab:" + req.headers["sec-websocket-protocol"]);
+    const proof = mac.digest("hex");
     res.writeHead(204, {
       "X-Avensky-Alpha-Profile": viewer.game_profile,
       "X-Avensky-Alpha-Expires": String(viewer.expires),
@@ -107,7 +118,49 @@ export function gameSocketGate({ accounts, key, origin }) {
 }
 
 export const cookieName = "__Host-avensky-alpha";
-export function sessionCookie(req) {
-  const cookie = req.headers.cookie?.split(";").map(row => row.trim()).find(row => row.startsWith(cookieName + "="));
-  return cookie?.slice(cookieName.length + 1) ?? "";
+const tabSlot = /^[0-9a-f]{32}$/;
+const tabProtocol = /^avensky-tab-(?:reconnect-)?v1\.([0-9a-f]{32})$/;
+const tabHeader = "x-avensky-tab-slot";
+
+// A slot is a non-secret routing label, not admission proof. The associated
+// HttpOnly cookie must still resolve to an active, non-revoked server grant.
+// An explicitly selected invalid or absent slot must never use the legacy
+// cookie or another tab's cookie.
+export function portalCookieName(req) {
+  const slot = req.headers[tabHeader];
+  if (slot === undefined) return cookieName;
+  return typeof slot === "string" && tabSlot.test(slot) ? cookieName + "-" + slot : undefined;
+}
+
+function socketCookieName(req) {
+  if (req.headers[tabHeader] !== undefined) return undefined;
+  const protocol = req.headers["sec-websocket-protocol"];
+  if (protocol === undefined) return cookieName;
+  if (typeof protocol !== "string") return undefined;
+  const match = tabProtocol.exec(protocol);
+  if (match) return cookieName + "-" + match[1];
+  // Keep legacy and original explicit reconnect behavior; reject malformed or
+  // mixed tab protocol offers instead of accidentally resolving the legacy login.
+  return protocol.includes("avensky-tab-") ? undefined : cookieName;
+}
+
+export function sessionCookie(req, name = portalCookieName(req)) {
+  if (!name || typeof req.headers.cookie !== "string") return "";
+  const cookies = req.headers.cookie.split(";").map(row => row.trim())
+    .filter(row => row.startsWith(name + "="));
+  return cookies.length === 1 ? cookies[0].slice(name.length + 1) : "";
+}
+
+// Native document, module, image and GLB GETs cannot attach a tab header.
+// They may share static bytes within an authorized browser, but never choose
+// a player. The caller must restrict this to shared static-resource routes.
+export function hasScopedBrowserGrant(req, accounts) {
+  if (req.headers[tabHeader] !== undefined || typeof req.headers.cookie !== "string") return false;
+  const names = new Set(req.headers.cookie.split(";").map(row => row.trim().split("=")[0])
+    .filter(name => name?.startsWith(cookieName + "-") && tabSlot.test(name.slice(cookieName.length + 1))));
+  if (names.size > 32) return false;
+  for (const name of names) {
+    if (accounts.viewer(sessionCookie(req, name))) return true;
+  }
+  return false;
 }

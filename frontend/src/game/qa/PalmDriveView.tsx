@@ -1,25 +1,7 @@
-import { createStationFleet } from "../../world/stationFleet";
-import { stationCars } from "../../world/palmStation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  AmbientLight, BackSide, Color, DirectionalLight, DoubleSide, Float32BufferAttribute,
-  Fog, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
-  Quaternion, Scene, SphereGeometry, Vector3, WebGLRenderer, type BufferGeometry,
-} from "three";
-import { bayColors, bayEmission } from "../../world/bayColors";
-import { detailPalmMaterials } from "../../world/palmMaterials";
-import { createPalmStreetlights } from "../../world/palmStreetlights";
-import { createPalmSigns } from "../../world/palmSigns";
-import { createPalmVegetation } from "../../world/palmVegetation";
-import { palmVistas, type CameraMode as Mode, type PalmVista } from "./palmVistas";
-import { createRegionalHorizon } from "../../world/regionalHorizon";
-import { palmCrossings, sectorsNear } from "../../world/regionalSurface";
-import { onPalmDeck } from "../../world/palmCrossing";
-import { onPalmWest } from "../../world/palmWest";
-import { exit4KeyAt } from "../../world/palmExit4Surface";
-import { palmStreetKeyAt } from "../../world/palmWestSurface";
-import { onPalmMain } from "../../world/palmMainSurface";
-import { openRoadViewSurface } from "../../world/roadViewSurface";
+import { PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer } from "three";
+import { palmVistas, type CameraMode as Mode } from "./palmVistas";
+import { daylight, openPalmView, staticView, surfaceMaterials } from "./palmViewScene";
 import { loadPalmBrz, validPose, type PalmFrame } from "./palmDriveCar";
 
 export type { PalmFrame } from "./palmDriveCar";
@@ -29,34 +11,6 @@ type Props = {
   frame: { current: PalmFrame | null };
   mode: Mode;
 };
-
-// The authored concrete flyover replaces the indexed survey triangles.
-// Check its live stream key and the nearest signed sector independently.
-// A loop camera can focus on landscaping, with the road below the lens.
-function staticView(
-  mode: PalmVista, view: Awaited<ReturnType<typeof openRoadViewSurface>>, loaded: ReadonlySet<string>,
-) {
-  const { focus, eye } = palmVistas[mode];
-  const [sector] = sectorsNear(view.manifest, ...focus);
-  if (mode === "parkride" || mode === "palmcourt" || mode === "platforms" || mode === "palmlights" ||
-      mode === "station" || mode === "hollister" || mode === "harris" ||
-      mode === "island" || mode === "eastgate" || mode === "turnwest" ||
-      mode === "gates" || mode === "parking" || mode === "centerlane")
-    return () => loaded.has("palm-station") && (!sector || loaded.has(sector)) && view.ready(...focus);
-  if (mode === "rainbow" || mode === "bikeway" || mode === "seacoast")
-    return () => loaded.has("palm-rainbow") && (!sector || loaded.has(sector)) && view.ready(...focus);
-  if (mode === "wash" || mode === "queue" || mode === "divider")
-    return () => loaded.has("palm-medians") && loaded.has("palm-west") && loaded.has("palm-walks") &&
-      (!sector || loaded.has(sector)) && view.ready(...focus);
-  if (mode === "median" || mode === "pocket")
-    return () => loaded.has("palm-medians") && loaded.has("palm-west") && (!sector || loaded.has(sector)) && view.ready(...focus);
-  for (const [x,z] of [focus, [eye[0],eye[2]]]) {
-    const key = onPalmDeck(x,z) ? "palm-crossing" : onPalmMain(x,z) ? "palm-main"
-      : onPalmWest(x,z) ? "palm-west" : palmStreetKeyAt(x,z) ?? exit4KeyAt(x,z);
-    if (key) return () => loaded.has(key) && (!sector || loaded.has(sector)) && view.ready(x,z);
-  }
-  return () => !!sector && loaded.has(sector) && view.ready(...focus);
-}
 
 // A parked BRZ has no new pose to invalidate its view. Keep the last image
 // between frames and give a restored tab a fresh frame on the next tick.
@@ -73,66 +27,6 @@ function palmRedraw() {
   };
 }
 
-function daylight(scene: Scene) {
-  const haze = new Color("#dce9ec"), blue = new Color("#4d99cf");
-  scene.background = haze;
-  scene.fog = new Fog(haze, 105, 710);
-  const sky = new SphereGeometry(3650, 40, 32);
-  const p = sky.getAttribute("position"), colors: number[] = [];
-  for (let i = 0; i < p.count; i++) {
-    const t = Math.min(1, Math.max(0, p.getY(i)/2200));
-    colors.push(...haze.clone().lerp(blue, Math.sqrt(t)).toArray());
-  }
-  sky.setAttribute("color", new Float32BufferAttribute(colors, 3));
-  const dome = new Mesh(sky, new MeshBasicMaterial({
-    side: BackSide, vertexColors: true, depthWrite: false, fog: false, toneMapped: false,
-  }));
-  dome.renderOrder = -100;
-  const horizon = createRegionalHorizon();
-  const sun = new DirectionalLight(0xffebcb, 2.1);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(512, 512);
-  Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 50 });
-  sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.normalBias = .012;
-  const sunlight = new Vector3(-11, 19, 8);
-  const hemi = new HemisphereLight(0xfff7ee, 0xc0af96, 1.75);
-  const ambient = new AmbientLight(0xffedd5, .55);
-  scene.add(dome, horizon.mesh, sun, sun.target, hemi, ambient);
-  return {
-    night(dark: boolean) {
-      sun.intensity = dark ? .075 : 2.1;
-      hemi.intensity = dark ? .14 : 1.75;
-      ambient.intensity = dark ? .05 : .55;
-      dome.material.color.set(dark ? 0x172a46 : 0xffffff);
-      if (scene.fog) scene.fog.color.set(dark ? 0x121f31 : haze);
-      horizon.mesh.visible = !dark;
-    },
-    update(eye: Vector3, center: Vector3, dt: number) {
-      dome.position.copy(eye);
-      sun.position.copy(center).add(sunlight);
-      sun.target.position.copy(center);
-      horizon.update(eye, scene.fog, dt);
-    },
-    dispose() { sky.dispose(); dome.material.dispose(); horizon.dispose(); sun.shadow.dispose(); },
-  };
-}
-
-function surfaceMaterials() {
-  const asphalt = (color: string, bias: number) => new MeshStandardMaterial({
-    color, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: bias, polygonOffsetUnits: bias,
-  });
-  return [
-    new MeshStandardMaterial({ color: "#bba984" }), asphalt("#414647", -1),
-    asphalt("#e9e6cd", -2), asphalt("#e4b638", -2),
-    new MeshStandardMaterial({ color: "#989563" }),
-    new MeshStandardMaterial({ color: "#367a89", roughness: .47 }),
-    ...bayColors.map(color => new MeshStandardMaterial({
-      color, side: DoubleSide, roughness: .88, emissive: bayEmission(color), emissiveIntensity: .65,
-    })),
-  ];
-}
-
 export function PalmDriveView({ receipt, frame, mode }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const lens = useRef(mode);
@@ -146,7 +40,6 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
     if (!target) return;
     const life = new AbortController(), { signal } = life;
     const scene = new Scene(), camera = new PerspectiveCamera(52, 16/9, .18, 3800);
-    const roadMeshes = new Map<BufferGeometry, Mesh>();
     const materials = surfaceMaterials(), sky = daylight(scene);
     let car: Awaited<ReturnType<typeof loadPalmBrz>> | undefined;
     let renderer: WebGLRenderer | undefined;
@@ -162,33 +55,16 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
       sky.dispose();
       materials.forEach(m => m.dispose());
       scene.clear();
-      roadMeshes.clear();
       renderer?.dispose();
     }
     signal.addEventListener("abort", release, { once: true });
 
     async function open(element: HTMLCanvasElement) {
-      const world = receipt.world_id, revision = receipt.map_revision;
-      if (typeof world !== "number" || !Number.isSafeInteger(world) || typeof revision !== "string") return fail();
       let dirty = true;
-      const loaded = new Set<string>();
-      const lamps = createPalmStreetlights(scene,signal);
-      const signs = createPalmSigns(scene,signal,()=>{ element.dataset.signs=signs.summary(); dirty=true; });
-      const fleet = createStationFleet(scene,signal);
-      const planting = createPalmVegetation(scene,signal);
-      const view = await openRoadViewSurface(receipt, world, revision, signal, (key, layers) => {
-        if(key==="palm-station") fleet.replace(key,layers.length?stationCars:[]);
-        planting.replace(key,layers);
-        lamps.replace(key,layers);
-        signs.replace(key,layers);
-        element.dataset.signs = signs.summary();
-        if (layers.length) loaded.add(key);
-        else loaded.delete(key);
-        dirty = true;
-      });
+      const { view, loaded, sync, lamps, fleet, planting } = await openPalmView(
+        scene, materials, signal, receipt, summary => { element.dataset.signs = summary; dirty = true; },
+      );
       if (signal.aborted) return;
-      if (!palmCrossings.has(view.manifest) || !view.matches(receipt)) return fail();
-      signal.addEventListener("abort", detailPalmMaterials(materials), { once: true });
       const gl = renderer = new WebGLRenderer({ canvas: element, antialias: true, alpha: false, preserveDrawingBuffer: true });
       gl.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
       gl.shadowMap.enabled = true;
@@ -214,28 +90,7 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
         dirty = true;
       }).catch(() => { carFailed = true; dirty = true; });
 
-      // A worker can replace or evict a sector between updates. The stream
-      // owns each geometry, so detach old meshes without disposing it twice.
       let ready: (() => boolean) | undefined;
-      function sync() {
-        const sectors = [...view.layers()];
-        const wanted = new Set<BufferGeometry>();
-        for (const layers of sectors) for (const { geometry, layer } of layers) {
-          wanted.add(geometry);
-          if (roadMeshes.has(geometry)) continue;
-          const mesh = new Mesh(geometry, materials[layer-1]);
-          mesh.receiveShadow = layer === 2 || layer === 1;
-          scene.add(mesh);
-          roadMeshes.set(geometry, mesh);
-          dirty = true;
-        }
-        for (const [geometry, mesh] of roadMeshes) if (!wanted.has(geometry)) {
-          scene.remove(mesh);
-          roadMeshes.delete(geometry);
-          dirty = true;
-        }
-      }
-
       const center = new Vector3(), forward = new Vector3(), aim = new Vector3(), q = new Quaternion();
       let last = 0, streamAt = -Infinity, previous: PalmFrame | null = null;
       const redraw = palmRedraw();
@@ -252,7 +107,7 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
           last = now;
           const choice = lens.current, pose = frame.current;
           const vista = palmVistas[choice === "chase" ? "overview" : choice];
-          const night = choice==="night" || choice==="palmlights";
+          const night = choice==="night" || choice==="palmlights" || choice==="hollisterlights";
           const moving = validPose(pose);
           const chase = choice === "chase" && moving;
           if (choice !== priorMode) {

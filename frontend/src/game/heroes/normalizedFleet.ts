@@ -1,3 +1,4 @@
+import {miataBaseId} from '../../vehicles/miataBase.ts';
 import truckPreviews from "../../../scripts/staging-truck-previews.json" with { type: "json" };
 import {ae86Edition} from '../../vehicles/ae86Installed.ts';
 import {roadCatalog} from '../../vehicles/roadCatalog.ts';
@@ -6,7 +7,7 @@ import {workshopMetadata,type StagingTestVehicle} from '../../vehicles/stagingTe
 import {indexTerms,type VehicleEntry} from '../alpha/vehicleDirectory.ts';
 
 // The local importer never grants a network spawn. Hosted rows use availableFleet.
-const catalog = roadCatalog.filter(row => !ae86Edition(row.id));
+const catalog = roadCatalog.filter(row => !ae86Edition(row.id) && row.id !== miataBaseId);
 const local=new Map<string,File>();
 const listeners=new Set<()=>void>();
 let revision=0;

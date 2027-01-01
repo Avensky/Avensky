@@ -19,6 +19,9 @@ use std::{
 mod palm;
 mod crossing;
 mod teleport;
+mod street_ground;
+#[cfg(test)]
+mod logan_crossing;
 pub(crate) use teleport::drop_pose;
 mod work_fleet;
 pub(crate) use work_fleet::{palm_vehicle, palm_vehicle_config, work_fleet_configured};
@@ -345,6 +348,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
     if race && approved == POINT_LOMA_MANIFEST {
         palm::install(&mut catalog)?;
         crossing::install(&mut catalog, groups)?;
+        street_ground::install(&mut catalog, groups)?;
     }
     let tiles = catalog.tile_count();
     let mut world = PhysicsWorld::from_editor_document(file).map_err(|e| e.to_string())?;
@@ -445,6 +449,7 @@ impl MixedRoom {
             receipt["civic_stops"] = json!(self.stops);
             if self.manifest == POINT_LOMA_MANIFEST {
                 receipt["exit_5a"] = json!(true);
+                receipt["street_ground"] = json!(1);
                 receipt["palm_crossing"] = json!(1);
                 receipt["palm_avenue"] = json!(2);
                 receipt["palm_north"] = json!(1);
@@ -453,6 +458,7 @@ impl MixedRoom {
                 receipt["palm_streets"] = json!(1);
                 receipt["palm_exit4"] = json!(1);
                 receipt["palm_station"] = json!(1);
+                receipt["palm_station_point"] = teleport::station_point();
                 receipt["baja_trail"] = json!(1);
                 receipt["palm_teleports"] = teleport::points();
                 receipt["palm_fleet_teleport"] = json!(1);
@@ -467,7 +473,7 @@ impl MixedRoom {
     }
     pub(crate) fn admit_vehicle(&self, model: &str, count: usize) -> Result<()> {
         if self.halted || model != "brz" || count >= 2 {
-            return Err("Regional mixed trial supports two stock BRZ drivers.".into());
+            return Err("Regional mixed trial supports two BRZ drivers.".into());
         }
         Ok(())
     }
@@ -476,6 +482,7 @@ impl MixedRoom {
     // No entitlement to the private bay or a caller-provided pose is needed.
     pub(crate) fn logan_street(
         &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str,
+        config: crate::vehicle_state::VehicleConfig,
     ) -> Option<RigidBodyHandle> {
         if !self.race || self.manifest != POINT_LOMA_MANIFEST || self.halted
             || model != "brz" || w.active_map_id() != Some("binational_practice")
@@ -483,10 +490,11 @@ impl MixedRoom {
         {
             return None;
         }
-        self.street_departure(w, id, model, team, LOGAN_STREET)
+        self.street_departure(w, id, model, team, LOGAN_STREET, config)
     }
     fn street_departure(
         &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str, street: [f32; 4],
+        config: crate::vehicle_state::VehicleConfig,
     ) -> Option<RigidBodyHandle> {
         for car in w.vehicles.values() {
             let body = w.bodies.get(car.body)?;
@@ -500,7 +508,6 @@ impl MixedRoom {
         wanted.extend(race_pages(street[0], street[2], 0., 0.)?);
         if !self.ring.room_fits(&wanted, self.reserve) { return None; }
         self.swap(w, &wanted).ok()?;
-        let config = crate::vehicle_setup::config_for_vehicle(model)?;
         w.spawn_vehicle_at_site(id.into(), model, team, config, None, Some(street)).ok()
     }
 
@@ -553,6 +560,10 @@ impl MixedRoom {
         {
             b.set_linvel(Vector::zeros(), true);
             b.set_angvel(Vector::zeros(), true);
+            if let Some(&h) = w.semis.get(&v.body) {
+                w.bodies[h].set_linvel(Vector::zeros(), true);
+                w.bodies[h].set_angvel(Vector::zeros(), true);
+            }
         }
     }
     fn valid_structures(&self, w: &PhysicsWorld) -> bool {
@@ -570,7 +581,8 @@ impl MixedRoom {
         let vehicles = w
             .vehicles
             .values()
-            .filter_map(|v| w.bodies.get(v.body))
+            .flat_map(|v| std::iter::once(v.body).chain(w.semi_body(v.body)))
+            .filter_map(|h| w.bodies.get(h))
             .map(|b| b.colliders().len())
             .sum::<usize>();
         w.colliders.len() == self.structures.len() + self.ring.live_collider_count() + vehicles
@@ -673,6 +685,17 @@ impl MixedRoom {
         // Retain the parked body's entire window and independently cover
         // each standing capsule plus its next supported step.
         let mut wanted = self.pins.clone();
+        // The detached van remains an occupied obstacle even when its owner
+        // drives out of the original streaming window.
+        for parked in w.parked_semis.values() {
+            let p = w.bodies[parked.body].translation();
+            let Some(keys) = body_pages(p.x, p.z, 0., 0., parked.radius) else {
+                self.halted = true;
+                return false;
+            };
+            occupied.extend(keys.iter().copied());
+            wanted.extend(keys);
+        }
         for [x, _, z] in walkers {
             if let Some(keys) = walker_pages(x, z) {
                 occupied.extend(keys);
@@ -762,7 +785,7 @@ impl MixedRoom {
             || !self.recovery_ready(to.translation.vector)
             || !race_window(to.translation.x, to.translation.z, 0., 0., true, footprint(&v.config))
                 .is_some_and(|ks| ks.is_subset(&self.active))
-            || wheel_support(w, v.config, to).nearby != 4
+            || wheel_support(w, v.config, to).nearby != v.config.wheels
             || !w.vehicle_pose_clear(handle, v.config, to)
         {
             return None;
@@ -770,13 +793,15 @@ impl MixedRoom {
         let [cx, cy, cz] = v.config.chassis_com_offset;
         let hull = crate::road_hulls::shape(&v.config);
         let path = to * Isometry::translation(cx, cy, cz);
+        let own_deck = w.semis.get(&handle).copied();
+        let external = |_: ColliderHandle, c: &Collider| own_deck.is_none() || c.parent() != own_deck;
         let clear = w.query_pipeline.cast_shape(
             &w.bodies, &w.colliders, &path, &delta, &*hull,
             rapier3d::parry::query::ShapeCastOptions {
                 max_time_of_impact: 1., ..Default::default()
             },
             QueryFilter::default().exclude_sensors().exclude_rigid_body(handle)
-                .groups(crate::physics::vehicle_collision_groups(false)),
+                .predicate(&external).groups(crate::physics::vehicle_collision_groups(false)),
         ).is_none();
         clear.then_some(to)
     }
@@ -800,22 +825,26 @@ impl MixedRoom {
                 continue;
             }
             let pose = *body.position();
-            let support = wheel_support(w, v.config, pose);
+            let trailer = w.semis.get(&v.body).map(|&h| *w.bodies[h].position());
+            let mut moving = v.config;
+            if w.parked_semis.contains_key(&v.body) { moving.wheels = 4; }
+            let support = mounted_support(w, moving, pose, trailer);
             let upright = (pose.rotation * Vector::y()).y >= 0.85;
             // One unloaded corner on a driveway edge must not reset driver
-            // input every tick. Leave that wheel in droop and the other three
+            // input every tick. Leave that wheel in droop and the remaining hubs
             // entirely under the real tire solver. The trial remains strict.
             // Longer projections are only a streaming guard for the
             // installed jump ribbon. Never feed them into contact forces,
             // recovery positions, fuel stops or pavement admission.
-            if support.fixed < 4 && !(self.race && upright && (support.nearby >= 3
+            let required = moving.wheels;
+            if support.fixed < required && !(self.race && upright && (support.nearby + 1 >= required
                 || crossing::supported_jump(&self.ring, w, v.config, pose))) {
                 let back = self.supported_return(w, id, *old).unwrap_or(*old);
                 w.relocate_vehicle(id, back);
                 Self::stop(w, id);
                 continue;
             }
-            if self.race && upright && support.nearby == 4 {
+            if self.race && upright && support.nearby == required {
                 self.supported.insert(id.clone(), (v.body, pose));
             }
             // Match the 3 L/s stop-only fuel service used at authored bays.
@@ -838,7 +867,7 @@ impl MixedRoom {
         }
     }
 }
-// Keep the four vertical safety rays separate from the suspension. They
+// Keep the vertical safety rays separate from the suspension. They
 // validate streamed support and must never push a tire up or create traction.
 #[derive(Default)]
 struct WheelSupport {
@@ -871,31 +900,39 @@ fn wheel_support(
     c: crate::vehicle_state::VehicleConfig,
     pose: Isometry<f32>,
 ) -> WheelSupport {
+    mounted_support(w, c, pose, None)
+}
+
+fn mounted_support(
+    w: &PhysicsWorld,
+    c: crate::vehicle_state::VehicleConfig,
+    pose: Isometry<Real>,
+    trailer: Option<Isometry<Real>>,
+) -> WheelSupport {
     use crate::loose_surface::Surface;
     let mut result = WheelSupport::default();
     let road_distance = support_distance(c);
-    for (track, z) in [(c.front_track_width, c.front_axle_z), (c.rear_track_width, c.rear_axle_z)] {
-        for side in [-0.5, 0.5] {
-            let p = pose * point![track * side, c.wheel_y, z];
-            let ray = Ray::new(point![p.x, p.y + 0.35, p.z], -Vector::y());
-            let Some((handle, hit)) = w.query_pipeline.cast_ray_and_get_normal(
-                &w.bodies, &w.colliders, &ray, 1.4, true, QueryFilter::only_fixed().exclude_sensors(),
-            ) else { continue; };
-            if hit.normal.y <= 0.65 { continue; }
-            result.fixed += 1;
-            // A roof, steep bank or distant lower roadway cannot qualify a
-            // partial crossing or a recovery. Use installed mesh tags only.
-            if (hit.time_of_impact - road_distance).abs() > 0.15 || hit.normal.y < 0.7 { continue; }
-            let collider = &w.colliders[handle];
-            if native_pavement(collider) {
-                result.pavement += 1;
-                result.nearby += 1;
-            } else if collider.parent().is_none() && collider.shape().as_trimesh().is_some()
-                && (collider.user_data == Surface::Dirt as u128
-                    || (collider.user_data == Surface::Sand as u128 && crossing::in_baja_area(p.x, p.z)))
-            {
-                result.nearby += 1;
-            }
+    for (i, (x, z)) in c.support_mounts().enumerate() {
+        let frame = if c.trailer_mount(i) { trailer.unwrap_or(pose) } else { pose };
+        let p = frame * point![x, c.wheel_y, z];
+        let ray = Ray::new(point![p.x, p.y + 0.35, p.z], -Vector::y());
+        let Some((handle, hit)) = w.query_pipeline.cast_ray_and_get_normal(
+            &w.bodies, &w.colliders, &ray, 1.4, true, QueryFilter::only_fixed().exclude_sensors(),
+        ) else { continue; };
+        if hit.normal.y <= 0.65 { continue; }
+        result.fixed += 1;
+        // A roof, steep bank or distant lower roadway cannot qualify a
+        // partial crossing or a recovery. Use installed mesh tags only.
+        if (hit.time_of_impact - road_distance).abs() > 0.15 || hit.normal.y < 0.7 { continue; }
+        let collider = &w.colliders[handle];
+        if native_pavement(collider) {
+            result.pavement += 1;
+            result.nearby += 1;
+        } else if collider.parent().is_none() && collider.shape().as_trimesh().is_some()
+            && (collider.user_data == Surface::Dirt as u128
+                || (collider.user_data == Surface::Sand as u128 && crossing::in_baja_area(p.x, p.z)))
+        {
+            result.nearby += 1;
         }
     }
     result
@@ -1003,6 +1040,7 @@ mod tests {
             crate::weather::pavement::PAVEMENT_TAG,
         ).unwrap();
         crossing::install(&mut catalog, groups).unwrap();
+        street_ground::install(&mut catalog, groups).unwrap();
         room.swap(&mut w, &Keys::new()).unwrap();
         room.ring = MixedRing::new(catalog);
         room.ring.enable_free_drive();
@@ -1090,6 +1128,10 @@ mod tests {
         (dir, hex(&manifest), keys)
     }
 
+    fn stock_brz() -> crate::vehicle_state::VehicleConfig {
+        crate::vehicle_setup::config_for_vehicle("brz").unwrap()
+    }
+
     pub(crate) fn shoulder_room() -> (PhysicsWorld, MixedRoom) {
         let (dir, pin, _) = fixture_road(true, true);
         let (mut w, mut room) = open(&dir, &pin).unwrap();
@@ -1132,7 +1174,7 @@ mod tests {
     #[test]
     fn regional_low_speed_tread_meets_the_lip_before_the_ray() {
         let (mut w, mut room) = shoulder_room();
-        let h = room.street_departure(&mut w, "a", "brz", "red", [0., 1., 11.7, 0.]).unwrap();
+        let h = room.street_departure(&mut w, "a", "brz", "red", [0., 1., 11.7, 0.], stock_brz()).unwrap();
         let c = w.vehicles["a"].config;
         let gap = 0.1;
         let edge_z = (-3619800. - FRAME[1]) as f32;
@@ -1154,8 +1196,22 @@ mod tests {
 
     #[test]
     fn regional_brz_rolls_from_dirt_onto_a_raised_paved_edge() {
+        drive_onto_pavement(stock_brz());
+    }
+
+    #[test]
+    fn coast_trail_builds_cross_the_65_mm_dirt_to_pavement_step() {
+        for (spring, compression) in [(-2, -1), (0, 1)] {
+            let ride = json!({"height":2,"spring":spring,"compression":compression,
+                "rebound":1,"front":-1,"rear":-1,"tire_setup":{"compound":"all-terrain"}});
+            let config = crate::vehicle_tuning::regional_brz_config(Some(&ride)).unwrap();
+            drive_onto_pavement(config);
+        }
+    }
+
+    fn drive_onto_pavement(fit: crate::vehicle_state::VehicleConfig) {
         let (mut w, mut room) = shoulder_room();
-        let h = room.street_departure(&mut w, "a", "brz", "red", [0., 1., 11.7, 0.]).unwrap();
+        let h = room.street_departure(&mut w, "a", "brz", "red", [0., 1., 11.7, 0.], fit).unwrap();
         let config = w.vehicles["a"].config;
         assert_eq!(paved_wheels(&w, config, *w.bodies[h].position()), 0);
         let mut split = false;
@@ -1183,7 +1239,7 @@ mod tests {
     #[test]
     fn regional_corner_keeps_input_but_a_missing_axle_stays_guarded() {
         let (mut w, mut room) = shoulder_room();
-        let h = room.street_departure(&mut w, "a", "brz", "red", [5.5, 1.065, 23.8, 0.]).unwrap();
+        let h = room.street_departure(&mut w, "a", "brz", "red", [5.5, 1.065, 23.8, 0.], stock_brz()).unwrap();
         let c = w.vehicles["a"].config;
         let safe = *w.bodies[h].position();
         assert_eq!(paved_wheels(&w, c, safe), 4);
@@ -1217,13 +1273,13 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
         room.race = true;
         room.ring.enable_free_drive();
-        assert!(room.logan_street(&mut w, "a", "brz", "red").is_none(), "unrelated revision");
-        assert!(room.street_departure(&mut w, "a", "brz", "red", [4., 12., 250., 0.]).is_none());
+        assert!(room.logan_street(&mut w, "a", "brz", "red", stock_brz()).is_none(), "unrelated revision");
+        assert!(room.street_departure(&mut w, "a", "brz", "red", [4., 12., 250., 0.], stock_brz()).is_none());
         let street = [4., 1., 250., -std::f32::consts::FRAC_PI_2];
-        let a = room.street_departure(&mut w, "a", "brz", "red", street).unwrap();
+        let a = room.street_departure(&mut w, "a", "brz", "red", street, stock_brz()).unwrap();
         let before = *w.bodies[a].translation();
-        assert!(room.street_departure(&mut w, "b", "brz", "blue", street).is_none());
-        let b = room.street_departure(&mut w, "b", "brz", "blue", [4., 1., 325., 0.]).unwrap();
+        assert!(room.street_departure(&mut w, "b", "brz", "blue", street, stock_brz()).is_none());
+        let b = room.street_departure(&mut w, "b", "brz", "blue", [4., 1., 325., 0.], stock_brz()).unwrap();
         assert_eq!(*w.bodies[a].translation(), before);
         assert_ne!(a, b);
         assert!((w.bodies[a].rotation() * Vector::z()).x < -0.99);

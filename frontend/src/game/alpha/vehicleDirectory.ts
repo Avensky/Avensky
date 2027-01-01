@@ -1,4 +1,5 @@
 import { cityElectra, sheriffElectra, touringElectra } from "../../vehicles/electraFleet.ts";
+import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses.ts";
 import type { HEROES } from "../../store/alpha/alphaStore";
 import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
 
@@ -39,10 +40,19 @@ const fleet: Record<string, Description> = {
   [touringElectra]: ["Motorcycles", "Touring motorcycle", undefined, "Harley Davidson civilian base touring cruiser bike"],
   [sheriffElectra]: ["Patrol", "Police motorcycle", undefined, "Harley Davidson FLHTP highway patrol bike sheriff"],
   [cityElectra]: ["Patrol", "Police motorcycle", undefined, "Harley Davidson FLHTP city police bike"],
+  [AMBULANCE_ID]: ["Service", "Ambulance", "EMS Ambulance", "Silverado Chevrolet Chevy Avensky EMS medical rescue emergency response paramedic"],
   "stage-supra-1998": ["Sports cars", "Sports coupe", "1998 Toyota Supra"],
   "stage-nissan-gt-r-black-edition": ["Patrol", "Patrol car", "Nissan GT-R Patrol", "police"],
   "stage-city-bus": ["Bus & van", "Transit bus", "City Bus", "passenger"],
-  "review-tacoma-single-cab": ["Pickups", "Pickup", undefined, "Toyota Tacoma Single Cab work truck palm parcel delivery"],
+  "review-tacoma-single-cab": ["Pickups", "Pickup", undefined, "Toyota Tacoma Single Cab work truck palm parcel delivery Mexican GTR Black Cherry twin turbo V8"],
+  "review-cars3-ford-f-150-raptor": ["Pickups", "Pickup", undefined, "Ford F150 Raptor single cab short bed work truck Mexican GTR Canyon Copper twin turbo V8"],
+  "review-valley-32": ["Crossovers", "SUV", undefined, "Valley 32 Service SUV AWD police Border Patrol guard lightbar Palm courier"],
+  "review-lightbody-85": ["Pickups", "Pickup", undefined, "Lightbody 1985 single cab classic compact off-road work truck Palm courier"],
+  "review-colorado-z71": ["Pickups", "Pickup", undefined, "Chevrolet Chevy Colorado Z71 crew cab off-road work truck Palm courier"],
+  "review-silverado-centennial": ["Pickups", "Pickup", undefined, "2018 Chevrolet Chevy Silverado Centennial work truck Palm utility"],
+  "review-f150-raptor-crew": ["Pickups", "Pickup", undefined, "Ford F150 F-150 Raptor crew cab four door off-road work truck Palm courier"],
+  "review-f450-platinum": ["Pickups", "Pickup", undefined, "Ford Super Duty F450 F-450 Platinum work truck dually diesel palm utility"],
+  "review-cars3-2021-ram-1500-trx": ["Pickups", "Pickup", undefined, "Ram Dodge 1500 TRX 2021 stock supercharged V8 off-road work truck palm courier"],
   "review-tacoma-baja-sprint": ["Pickups", "Pickup", undefined, "Toyota Tacoma Baja Sprint off-road work truck palm parts courier"],
   "review-strand-rescue-08": ["Work pickups", "Rescue pickup", undefined, "work truck palm beach patrol supplies"],
   "stage-van": ["Bus & van", "Van", "Work Van", "cargo delivery"],
@@ -92,6 +102,7 @@ export function heroClass(hero: Hero) {
 export function fleetClass(craft: StagingTestVehicle): Category {
   if (craft.motion === "boat") return "sea";
   if (craft.motion !== "ground") return "air";
+  if (craft.id === "review-valley-32") return "suvs";
   if (craft.fleetGroup === "police") return "special";
   return craft.fleetGroup === "car" ? "cars" : "trucks";
 }
@@ -148,7 +159,10 @@ export function vehicleDirectory(heroes: readonly Hero[], vehicles: readonly Sta
       const terms = indexTerms(name, hero.name, hero.vehicle, hero.id, VEHICLE_CLASSES[category], group, type, aliases, hero.role, "garage customize");
       return { id: hero.id, name, category, group, type, terms, hero, access: "garage" as const };
     }),
-    ...vehicles.map(craft => {
+    // The ambulance is not a reference preview. A future release must provide
+    // the matching authoritative profile and verified asset before exposing it.
+    ...vehicles.filter(craft => craft.id !== AMBULANCE_ID ||
+      (installed.has(AMBULANCE_ID) && craft.motion === "ground" && craft.fleetGroup === "utility")).map(craft => {
       const category = fleetClass(craft);
       const [group, type, name = craft.label, aliases = ""] = describeCraft(craft);
       const access = installed.has(craft.id) ? "trial" as const : "preview" as const;

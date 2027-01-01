@@ -1,7 +1,11 @@
+import { rainbowEnd, strandTaper } from "./strandAlignment.ts";
 import plan from "../../../avenlab-server/src/world/palmRainbow.json" with {type:"json"};
 import { rainbowPoint as at } from "../worldBuilder/roads/palmRainbow.ts";
 import { avenueBrush, glyphs } from "./palmAvenue.ts";
 import { paintBeach } from "./palmBeach.ts";
+import { seventhBend, seventhEdges, seventhOpening } from "../worldBuilder/roads/strandJunctions.ts";
+import { paintStrandJunctions } from "./strandJunctions.ts";
+import { strandSignals } from "./strandSignals.ts";
 import { gardenBrush } from "./palmGarden.ts";
 
 type Row=number[];
@@ -9,7 +13,7 @@ type Brush=ReturnType<typeof avenueBrush>;
 const {street,deck,soil,beach,edge,path,lanes}=plan;
 const concrete=7,steel=8,white=3,green=18;
 export function onPalmRainbow(x:number,z:number) {
-  if(x<2925 || x>4261 || z<13698 || z>14665) return false;
+  if(x<2925 || x>4329 || z<13698 || z>14735) return false;
   const contains=([a,b,c]:Row[])=>{
     const side=(p:Row,q:Row)=>(q[2]-p[2])*(x-p[0])-(q[0]-p[0])*(z-p[2]);
     return side(a,b)>=-1e-5 && side(b,c)>=-1e-5 && side(c,a)>=-1e-5;
@@ -56,11 +60,13 @@ export function palmRainbow() {
   deck.forEach(([a,b,c],i)=>g.tri(i<plan.asphaltStart?concrete:2,a,b,c));
   soil.forEach(([a,b,c],i)=>g.tri(i>=plan.dirtStart && i<plan.dirtEnd?25:27,a,b,c));
   paintBeach(g,beach);
+  paintStrandJunctions(g,beach,edge);
+  strandSignals(g);
   stop(g);
   const lip=(r:Row,k:number,h=0)=>at(r,r[5]+k,h+r[6]);
   for(let i=1;i<edge.length;i++) {
     const a=edge[i-1],b=edge[i],x=a[0];
-    const cross=x<=4189.635 && b[0]>=4177.635;
+    const cross=(x<=4189.635 && b[0]>=4177.635) || (x<=3958 && b[0]>=3952);
     if(!cross && (a[7] || b[7])) {
       for(const k of [0,1]) {
         if(k && b[0]===3916) continue;
@@ -68,21 +74,40 @@ export function palmRainbow() {
         g.quad(concrete,side(a,0),side(b,0),side(b,-.33),side(a,-.33));
       }
     }
-    if((a[5] || b[5]) && i%2) {
+    if(x<=3942 && (a[5] || b[5]) && i%2) {
       g.quad(white,at(a,-.22,.045),at(b,-.22,.045),at(b,-.08,.045),at(a,-.08,.045));
     }
     if(b[0]>=3916) {
-      const cycle=(r:Row,s:number,h:number)=>at(r,r[5]+r[8]+s,h+(r[8]<0?0:r[6]));
-      const stripe=(color:number,t:number,w:number,h=.055)=>
-        g.quad(color,cycle(a,t-w,h),cycle(b,t-w,h),cycle(b,t+w,h),cycle(a,t+w,h));
-      if(x<3982 || cross) stripe(green,0,.86,.045);
+      // The full Palm buffer narrows to a 1.8 m shoulder. Interpolate at
+      // each vertex so adjacent segments share both edges, then follow the
+      // existing flush ramp away from the bus bay onto the raised bypass.
+      const section=(r:Row)=>{
+        const taper=strandTaper(r[0]), bypass=(r[8]+1.76)/4.96;
+        const point=(d:number,h=.055)=>at(r,r[5]+d,h+(d<0?0:r[6]));
+        if(r[0]>=4189.635) {
+          // Follow the curb outside the right pocket. Resolve the angled
+          // motor edge in the frontage frame, which runs along world Z.
+          const [x,,z]=r,offset=seventhBend.offset(x,z);
+          const gap=(offset-seventhEdges.NB[4])/(offset-seventhBend.offset(x,z+1));
+          const t=seventhOpening(x),buffer=-3.65+(3.65-gap)*t;
+          const inside=buffer+.55*(1-t),outside=-.42+.31*t;
+          return {point,center:(inside+outside)/2,half:(outside-inside)/2,buffer};
+        }
+        const center=r[8]+(.86*taper-r[5])*(1-bypass);
+        const half=1.34-.62*taper+.22*bypass;
+        return {point,center,half,buffer:-3.65+1.85*taper};
+      };
+      const l=section(a), r=section(b);
+      const stripe=(color:number,lo:number,hi:number,w:number,end=w,h=.055)=>
+        g.quad(color,l.point(lo-w,h),r.point(hi-end,h),r.point(hi+end,h),l.point(lo+w,h));
+      if(cross) stripe(green,l.center,r.center,Math.min(.86,l.half),Math.min(.86,r.half),.045);
+      else if(x<3982) stripe(green,l.center,r.center,l.half-.08,r.half-.08,.045);
       if(!cross) {
-        const w=x>=3982?1.34:.94;
-        for(const sign of [-1,1]) stripe(white,w*sign,.05);
-        if(x>=3982) stripe(white,-1.89,.06);
+        for(const sign of [-1,1]) stripe(white,l.center+l.half*sign,r.center+r.half*sign,.05);
+        if(x>=3982 && !(b[0]>=4189.635 && x<=4204)) stripe(white,l.buffer-a[5],r.buffer-b[5],.06);
       }
     }
-    if(!cross && (x>4195 || x<4172) && x>3924 && i%4===1) {
+    if(!cross && (x>4197 || x<4170) && (x>3968 || x<3944) && x>3924 && i%4===1) {
       const [u,h,v]=lip(a,a[7]+2.45,-a[6]-.36);
       if(i%16===1) plants.palm([u,h,v],7+plants.random()*2);
       else plants.bush([u,h,v],.68,i%3===0);
@@ -108,5 +133,7 @@ export function palmRainbow() {
       plants.agave([x,y-.14,z],.55+plants.random()*.4);
     }
   }
-  return [...g.finish(),...plants.finish()];
+  const layers=g.finish();
+  rainbowEnd.set(layers.find(l=>l.layer===2)!.geometry,lanes.at(-1)!);
+  return [...layers,...plants.finish()];
 }

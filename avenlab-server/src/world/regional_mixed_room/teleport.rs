@@ -24,6 +24,15 @@ pub(super) fn points() -> Value {
 }
 
 const LAUNCH: &str = "palm-launch";
+const STATION: &str = "palm-station";
+// Face north on the driveway so the first on-foot landing probe finds
+// the garden's west sidewalk. Leave the eleven numbered road pins intact.
+const STATION_GRID: [f32; 4] = [7454.5, 12.4, 14639.6, std::f32::consts::PI];
+
+pub(super) fn station_point() -> Value {
+    let [x, _, z, _] = STATION_GRID;
+    json!({"id":STATION, "label":"Palm Station · Garden court", "x":x, "z":z})
+}
 
 pub(super) fn launch_point() -> Option<Value> {
     let [x, _, z, _] = crossing::work_departure()?;
@@ -63,6 +72,8 @@ impl MixedRoom {
         }
         let grid = if point == LAUNCH {
             crossing::work_departure()
+        } else if point == STATION {
+            Some(STATION_GRID)
         } else {
             sites().into_iter().find(|s| s.0 == point).map(|s| s.2)
         }.ok_or("Unknown Palm Avenue point.")?;
@@ -87,7 +98,7 @@ impl MixedRoom {
             if self.swap(w, &previous).is_err() {
                 self.halted = true;
             }
-            return Err("No clear four-wheel landing at this point.".into());
+            return Err("No clear landing with all wheels supported at this point.".into());
         };
         Ok(pose)
     }
@@ -157,7 +168,7 @@ fn supported_pose(w: &PhysicsWorld, id: &str, [x, hint, z, yaw]: [f32; 4]) -> Op
         vector![x, road + clearance / hit.normal.y, z].into(),
         Rotation::face_towards(&tangent, &hit.normal),
     );
-    (paved_wheels(w, config, pose) == 4
+    (paved_wheels(w, config, pose) == config.wheels
         && w.vehicle_recovery_support(config, pose, road)
         && w.vehicle_pose_clear(car.body, config, pose)
         && !w.coast.as_ref().is_some_and(|c| c.hazard(&pose.translation.vector, road).is_some()))
@@ -187,6 +198,37 @@ mod tests {
             assert_eq!(rows.iter().filter(|r| r["id"] == id).count(), 1);
             assert!(rows.contains(&json!({"id":id, "label":label, "x":x, "z":z})));
         }
+    }
+
+    #[test]
+    fn palm_station_point_supports_the_car_west_walk_and_longbed() {
+        use crate::{hub::travel, world::regional_mixed_room::tests::palm_fixture};
+        let (mut w, mut live) = palm_fixture();
+        // The public fixture has the station triangles but no private
+        // installation receipt. Exercise placement without advertising a pin.
+        assert!(live.installation().get("palm_station_point").is_none());
+        assert_eq!(points().as_array().unwrap().len(), 11);
+        assert_eq!(station_point()["id"], "palm-station");
+        assert_eq!(station_point()["label"], "Palm Station · Garden court");
+        crossing::structures(&mut w, InteractionGroups::new(Group::GROUP_1, Group::GROUP_2));
+        live.swap(&mut w, &live.pins.clone()).unwrap();
+        let body = w.spawn_vehicle_for_player("a".into(), [0.; 3], "brz", "red").unwrap();
+        let original = *w.bodies[body].position();
+        assert!(live.palm_destination(&mut w, "a", STATION).is_err());
+        let pose = live.load_destination(&mut w, "a", STATION_GRID).unwrap();
+        assert_eq!(paved_wheels(&w, w.vehicles["a"].config, pose), 4);
+        let (drop, yaw) = drop_pose(&w, "a", pose);
+        assert!(yaw.cos() < -0.999 && (drop[1] - 12.4).abs() < 0.005);
+        let feet = travel::landing(&w, "a", drop, yaw).expect("garden sidewalk landing");
+        assert!((feet - vector![7451.3, 12.565, 14639.6]).norm() < 0.005, "{feet:?}");
+        assert!(walker_pages(feet.x, feet.z).unwrap().is_subset(&live.active));
+        let grade = live.delivery_lane(&mut w, drop, yaw).expect("longbed clearance");
+        let stop = travel::Stop {
+            driver: "a".into(), vehicle: "brz".into(), body, point: STATION.into(),
+            drop, yaw, grade, started: None,
+        };
+        assert!(stop.nearby(feet.into()) && stop.clear(feet.into()));
+        assert_eq!(*w.bodies[body].position(), original);
     }
 
     #[test]

@@ -5,20 +5,20 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Box3, ShaderLib, Vector3 } from "three";
+import { Box3, Group, MathUtils, ShaderLib, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { prepareGarageMirrors } from "../src/game/preview/garageMirrors.ts";
 import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
 import { VEHICLE_ASSETS } from "../src/vehicles/assetCatalog.ts";
 import { mirrorParts } from "../src/vehicles/cockpit/mirrorParts.ts";
-import { normalizedRoad, stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
+import { electraGlides, normalizedRoad, stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
 import { faces, mirrorFits } from "../src/vehicles/tools/mirrorFits.ts";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
 import trucks from "./staging-truck-previews.json" with { type: "json" };
 
 // The archive A80 is also registered as stage-supra-1998 at the same URL.
-const trial = [...stagingTestVehicles.filter(v => v.motion === "ground"), ...normalizedRoad, ...trucks];
+const trial = [...stagingTestVehicles.filter(v => v.motion === "ground"), ...normalizedRoad, ...trucks, ...electraGlides];
 const land = Object.entries(VEHICLE_ASSETS)
   .filter(([, v]) => v.group === "land" && !trial.some(t => t.url === v.model))
   .map(([id, v]) => ({ id, url: v.model, hero: true }));
@@ -32,6 +32,9 @@ function fit(id) {
 }
 
 function markedSides(root, garage) {
+  // SkeletonUtils.clone rebinds skinned meshes. Refresh the attached bind
+  // inverses before Box3 or getVertexPosition reads the W09 cab at 1:100.
+  root.updateMatrixWorld(true);
   const box = new Box3().setFromObject(root, true);
   const center = box.getCenter(new Vector3()), point = new Vector3();
   const outer = .25 * box.getSize(new Vector3()).x;
@@ -68,13 +71,28 @@ function markedSides(root, garage) {
   return [...sides].sort().join(" ") || "unconfirmed";
 }
 
-export function auditMirrors({ id, hero }, scene) {
+export function auditMirrors(entry, scene, checkCamera) {
+  const { id, hero } = entry;
   const visual = hero ? prepareVehicleVisual(scene, id) : { root: clone(scene) };
   const { root } = visual;
   const dispose = hero ? visual.dispose : prepareTrialSurfaces(id, root);
+  // A diagonal export (e.g. the forklift) has no meaningful left/right until
+  // mounted with the same alignment as StagingTestVehicleModel. Reuse that
+  // frame for the glass and the camera survey, including the garage pass.
+  const chassis=new Group(), mount=new Group();
+  chassis.add(mount);
+  if (entry.transform) {
+    const {size,rawSize,yaw,origin}=entry.transform;
+    mount.scale.fromArray(size).divide(new Vector3().fromArray(rawSize));
+    mount.position.fromArray(origin).multiply(mount.scale).negate();
+    chassis.rotation.y=MathUtils.degToRad(yaw);
+  }
+  mount.add(root);
+  const frame=new Group().add(chassis);
   let leave;
   try {
-    const road = markedSides(root, false);
+    const road = markedSides(frame, false);
+    checkCamera?.(frame);
     if (hero) {
       const hubs = [];
       root.traverse(part => {
@@ -88,9 +106,10 @@ export function auditMirrors({ id, hero }, scene) {
     }
     if (hero) prepareGarageMirrors(root, id, visual.materials);
     leave = prepareGaragePointLights(root, "vehicle");
-    return { road, garage: markedSides(root, true) };
+    return { road, garage: markedSides(frame, true) };
   } finally {
     leave?.();
+    root.removeFromParent();
     dispose?.();
   }
 }

@@ -2,6 +2,7 @@ import {
   BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial,
   Vector3, type Scene,
 } from "three";
+import { createBridgeHorizon } from "./bridgeHorizon.ts";
 import { coastHeight } from "./regionalRelief.ts";
 
 // The drivable world is in metres, +X east and +Z south. Compress only the
@@ -65,6 +66,8 @@ export function createRegionalHorizon() {
   mesh.raycast = () => {};
   mesh.frustumCulled = false;
   mesh.visible = false;
+  const bridge = createBridgeHorizon();
+  mesh.add(bridge.group);
 
   // Resample in small slices during travel, never on a stationary camera
   // turn. Only publish complete rings so no sweep appears across the sky.
@@ -76,6 +79,7 @@ export function createRegionalHorizon() {
     const range = fog && "far" in fog ? fog.far : 930;
     const visibility = Math.min(1, Math.max(0, (range - 250) / 600));
     mesh.visible = ready && visibility > 0;
+    bridge.update(eye, fog, visibility);
     if (!visibility) return; // submerged or dense marine layer
     if (fog) material.color.copy(fog.color);
     material.opacity = visibility;
@@ -107,5 +111,5 @@ export function createRegionalHorizon() {
     position.needsUpdate = true;
     blend = Math.max(0, blend - seconds);
   }
-  return { mesh, update, dispose() { geometry.dispose(); material.dispose(); } };
+  return { mesh, update, dispose() { bridge.dispose(); geometry.dispose(); material.dispose(); } };
 }

@@ -15,7 +15,7 @@ async fn private_portal_admin_can_review_the_fleet_but_never_spend_or_grant_titl
     let expiry = timestamp() + 600;
     db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)", rusqlite::params![session,expiry]).unwrap();
     let (driver, view, _messages) = test_socket(&s).await;
-    s.attach_staging_profile(&driver, profile, crate::net::staging_now_ms(), expiry, Some(&session)).await.unwrap();
+    s.attach_staging_profile(&driver, profile, crate::net::staging_now_ms(), expiry, Some(&session), false).await.unwrap();
     let saved = s.handle(&driver, json!({"action":"character_create","name":"Test Driver",
         "style":"street","body":"male"})).await.unwrap();
     s.publish_for(Some(&driver)).await;
@@ -45,7 +45,7 @@ async fn private_portal_admin_can_review_the_fleet_but_never_spend_or_grant_titl
     assert!(!s.accounts.as_ref().unwrap().garage_reviewer(&driver,profile));
     db.execute("UPDATE testers SET admin=0", []).unwrap();
     let (ordinary, _, _rx) = test_socket(&s).await;
-    s.attach_staging_profile(&ordinary, profile, crate::net::staging_now_ms(), expiry, Some(&session)).await.unwrap();
+    s.attach_staging_profile(&ordinary, profile, crate::net::staging_now_ms(), expiry, Some(&session), false).await.unwrap();
     assert!(s.handle(&ordinary, save).await.is_err());
     drop(db);
     cleanup(s).await;
@@ -65,7 +65,7 @@ async fn garage_build_claim_is_staging_only_per_career_and_complimentary() {
     let expiry = timestamp() + 600;
     db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)", rusqlite::params![session,expiry]).unwrap();
     let (driver, _view, _messages) = test_socket(&s).await;
-    s.attach_staging_profile(&driver, owner, crate::net::staging_now_ms(), expiry, Some(&session)).await.unwrap();
+    s.attach_staging_profile(&driver, owner, crate::net::staging_now_ms(), expiry, Some(&session), false).await.unwrap();
     let create = |name: &str| json!({"action":"character_create","name":name,"style":"street","body":"male"});
     let first = s.handle(&driver, create("First Driver")).await.unwrap();
     let slot = &first["profile"]["active_character_id"];
@@ -571,7 +571,7 @@ async fn road_orders_check_ownership_save_identity_and_database_retries() {
     let expiry = timestamp()+600;
     db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)",rusqlite::params![session,expiry]).unwrap();
     let (driver,_view,_messages)=test_socket(&s).await;
-    s.attach_staging_profile(&driver,owner,crate::net::staging_now_ms(),expiry,Some(&session)).await.unwrap();
+    s.attach_staging_profile(&driver,owner,crate::net::staging_now_ms(),expiry,Some(&session), false).await.unwrap();
     let create=|name:&str| json!({"action":"character_create","name":name,"style":"street","body":"male"});
     let first=s.handle(&driver,create("First Driver")).await.unwrap();
     let slot=&first["profile"]["active_character_id"];
@@ -609,6 +609,95 @@ async fn road_orders_check_ownership_save_identity_and_database_retries() {
     let saved=dbstate.profile(owner).unwrap().characters[slot.as_str().unwrap()].inactive.as_ref().unwrap();
     assert_eq!(saved.collection.counts["skyline34"],2);
     assert_eq!(saved.cash,0);
+    drop(db);
+    cleanup(s).await;
+}
+
+#[tokio::test]
+async fn regional_work_fleet_tacoma_upgrades_follow_one_copy_across_saves() {
+    let mut s = server(2, 6);
+    s.private_staging = true;
+    s.accounts = Some(AccountAccess::default());
+    let registered = s.staging_account(&json!({"action":"register","name":"Truck Driver",
+        "login":"garage-tacoma","password":"a test-only garage passphrase"})).await.unwrap();
+    let owner = registered["profile_id"].as_str().unwrap();
+    let db = portal_fixture(&s, owner);
+    db.execute_batch("ALTER TABLE testers ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;").unwrap();
+    let session = "d".repeat(64);
+    let expiry = timestamp() + 600;
+    db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)", rusqlite::params![session, expiry]).unwrap();
+    let (driver, _view, _messages) = test_socket(&s).await;
+    s.attach_staging_profile(&driver, owner, crate::net::staging_now_ms(), expiry, Some(&session), false).await.unwrap();
+    let create = |name: &str| json!({"action":"character_create","name":name,"style":"street","body":"male"});
+    let first = s.handle(&driver, create("First Driver")).await.unwrap();
+    let slot = &first["profile"]["active_character_id"];
+    let base = "review-tacoma-single-cab";
+    let sprint = "review-tacoma-baja-sprint";
+    let trophy = "review-tacoma-baja";
+    let fit = |vehicle: &str, copy: u32, revision: u64| json!({
+        "action":"garage_build_claim","base":base,"vehicle":vehicle,"character_slot_id":slot,
+        "confirm":true,"equip":true,"garage_copy":copy,"garage_revision":revision
+    });
+    assert!(s.handle(&driver, fit(trophy, 1, 0)).await.is_err());
+    // A pre-existing owner has two Single Cabs. No Sierra, rescue or TRD
+    // build may be fitted by sending another admitted fleet ID.
+    {
+        let mut data = s.data.lock().await;
+        let p = &mut data.profiles.get_mut(owner).unwrap().progression;
+        p.collection.counts.insert(base.into(), 2);
+        p.cash = 22000;
+    }
+    for (key, forged) in [
+        ("character_slot_id", json!("other")), ("garage_copy", json!(2)),
+        ("garage_copy", json!(4294967297_u64)), ("garage_copy", Value::Null),
+        ("garage_revision", json!(1)), ("equip", json!(false)), ("confirm", json!(false)),
+        ("vehicle", json!("review-strand-rescue-08")), ("vehicle", json!("review-tacoma-trd-pro-2024")),
+        ("vehicle", json!("review-sierra-2500-hd-double-cab")), ("price", json!(0)),
+    ] {
+        let mut request = fit(trophy, 1, 0);
+        request[key] = forged;
+        assert!(s.handle(&driver, request).await.is_err(), "{key}");
+    }
+    let receipt = s.handle(&driver, fit(trophy, 1, 0)).await.unwrap();
+    assert_eq!(receipt, s.handle(&driver, fit(trophy, 1, 0)).await.unwrap());
+    assert_eq!(receipt["garage_revision"], 1);
+    assert_eq!(receipt["garage_copy"], 1);
+    assert_eq!(receipt["charged"], 0);
+    assert_eq!(receipt["cash"], 22000);
+    assert_eq!(receipt["garage_collection"]["fitted"][base], trophy);
+    assert_eq!(receipt["garage_collection"]["counts"], json!({(base):2}));
+
+    let mut order = json!({"action":"garage_order","character_slot_id":slot,"confirm":true,
+        "order":{"kind":"buy","vehicle":trophy,"number":2,"avb":16000,"veyrite":0,
+            "revision":1,"cosmetics":first["profile"]["progression"]["cosmetics_revision"]}});
+    assert!(s.handle(&driver, order.clone()).await.is_err());
+    order["order"]["kind"] = json!("select");
+    order["order"]["vehicle"] = json!(base);
+    order["order"]["avb"] = json!(0);
+    let selected = s.handle(&driver, order.clone()).await.unwrap();
+    assert_eq!(selected["garage_collection"]["fitted"], json!({}));
+    assert!(s.handle(&driver, fit(trophy, 1, 0)).await.is_err());
+    let other = s.handle(&driver, fit(sprint, 2, 2)).await.unwrap();
+    assert_eq!(other["garage_collection"]["fitted"][base], sprint);
+    assert!(s.handle(&driver, fit(base, 2, 2)).await.is_err());
+    let stock = s.handle(&driver, fit(base, 2, 3)).await.unwrap();
+    assert_eq!(stock["garage_collection"]["fitted"], json!({}));
+    assert!(stock["garage_vehicles"].as_array().unwrap().contains(&json!(sprint)));
+    let refit = s.handle(&driver, fit(sprint, 2, 4)).await.unwrap();
+    assert_eq!(refit["garage_revision"], 5);
+    order["order"]["number"] = json!(1);
+    order["order"]["revision"] = json!(5);
+    order["order"]["cosmetics"] = selected["cosmetics_revision"].clone();
+    let original = s.handle(&driver, order).await.unwrap();
+    assert_eq!(original["garage_collection"]["fitted"][base], trophy);
+    assert_eq!(original["cash"], 22000);
+    let second = s.handle(&driver, create("Second Driver")).await.unwrap();
+    assert_eq!(second["profile"]["progression"]["garage_collection"]["fitted"], json!({}));
+    assert!(s.handle(&driver, fit(base, 1, 6)).await.is_err());
+    let state = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    let saved = state.profile(owner).unwrap().characters[slot.as_str().unwrap()].inactive.as_ref().unwrap();
+    assert_eq!(saved.collection_view()["fitted"][base], trophy);
+    assert_eq!(saved.garage_revision, 6);
     drop(db);
     cleanup(s).await;
 }

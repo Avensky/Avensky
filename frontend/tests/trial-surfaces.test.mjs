@@ -84,7 +84,7 @@ test("the installed A80 trial uses its color palette and a transparent windshiel
   const release = prepareTrialSurfaces("stage-supra-1998", copy);
   const materials = new Map();
   copy.traverse(node => { if (node.isMesh) materials.set(node.material.name, node.material); });
-  assert.equal(materials.get("wigeon").color.getHexString(), "c41b24");
+  assert.equal(materials.get("wigeon").color.getHexString(), "ea510e");
   assert.equal(materials.get("wigeon_glass").transparent, true);
   assert.equal(materials.get("wigeon_glass").depthWrite, false);
   release();

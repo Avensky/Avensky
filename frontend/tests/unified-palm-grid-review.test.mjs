@@ -56,9 +56,13 @@ test("Palm grid carries Saturn lane suggestions south and protects local field c
     assert.ok(panel.querySelectorAll("svg circle").length===2);
     const count=()=>[input(2).value,input(3).value,panel.querySelector("input").checked];
     await choose(1,north);
+    assert.match(panel.textContent,/4 southbound and 2 northbound/);
     const before=count();
     await choose(1,first);
-    await choose(2,"2");
+    assert.match(panel.textContent,/2 southbound and 4 northbound/);
+    assert.deepEqual(count(),["2","2",false]);
+    await choose(3,"1");
+    await act(async()=>panel.querySelector("input").click());
     await press("Apply lanes");
     await choose(1,second);
     assert.deepEqual(count(),["2","1",true]);
@@ -85,6 +89,40 @@ test("Palm grid carries Saturn lane suggestions south and protects local field c
     assert.match(panel.textContent,/one lane to two, then three/);
     assert.match(panel.textContent,/straight to Hollister St/);
     assert.equal(input(2).value,"1");
+    await choose(0,"Thermal Ave");
+    assert.match(panel.textContent,/Right turns only to and from eastbound Palm/);
+    await choose(1,"thermal-ave-north");
+    assert.match(panel.textContent,/Right turns only to and from westbound Palm/);
+    await choose(0,"18th St");
+    assert.match(panel.textContent,/Right turns only to and from eastbound Palm/);
+    await choose(0,"Palm Ave");
+    await choose(1,"palm-18th");
+    assert.match(panel.textContent,/raised median runs continuously/);
+    assert.doesNotMatch(panel.textContent,/Shared left-turn lane/);
+    await press("Review shore route · 6.16 km");
+    assert.equal(input(1).value,"south-saturn");
+    await press("Next block");
+    assert.equal(input(1).value,"south-18th");
+    await choose(0,"Seacoast Dr");
+    assert.match(panel.textContent,/Planned street/);
+    await choose(1,"coast-dahlia-ave");
+    assert.match(panel.textContent,/Turn right onto Palm/);
+    await press("Next block");
+    assert.equal(input(1).value,"old-palm-seacoast-dr");
+    await verify();
+    await press("Apply lanes");
+    await press("Previous block");
+    assert.match(panel.textContent,/1 verified/);
+    await choose(0,"Palm Ave");
+    await choose(1,"old-palm-carolina-st");
+    assert.match(panel.textContent,/north on 7th/);
+    await press("Back to Saturn");
+    assert.equal(input(1).value,"south-saturn");
+    for(const line of panel.querySelectorAll("svg polyline"))
+      for(const pt of line.getAttribute("points").split(" ")) {
+        const [x,z]=pt.split(",").map(Number);
+        assert.ok(x>0 && x<334 && z>0 && z<177,pt);
+      }
   } finally {
     if(root) await act(async()=>root.unmount());
     await vite?.close();

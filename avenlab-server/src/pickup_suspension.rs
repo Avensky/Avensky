@@ -235,11 +235,24 @@ pub(super) fn baja_reaches(
 // tire on a crest can have zero load and still be touching pavement.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Landing {
+    pub(super) terrain: super::terrain_suspension::Response,
+    pub(super) spin: super::wheel_spin::Spin,
     free_s: f32,
     gain: f32,
 }
 
+// A short seam stays stock. Blend in the landing response over 25–75 ms.
+pub(super) fn flight_gain(free_s: f32) -> f32 {
+    let t = ((free_s - 0.025) / 0.050).clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
 impl Landing {
+    pub(super) fn clear_impact(&mut self) {
+        self.free_s = 0.;
+        self.gain = 0.;
+    }
+
     pub(super) fn airborne(&mut self, dt: f32) {
         self.free_s = (self.free_s + dt).min(0.075);
         self.gain = 0.;
@@ -247,9 +260,7 @@ impl Landing {
 
     pub(super) fn compression(&mut self, speed: f32) -> f32 {
         if self.free_s > 0. {
-            // Fade in over 25–75 ms of flight. A short seam stays stock.
-            let t = ((self.free_s - 0.025) / 0.050).clamp(0., 1.);
-            self.gain = t * t * (3. - 2. * t);
+            self.gain = flight_gain(self.free_s);
             self.free_s = 0.;
         }
         if speed <= 0.55 {

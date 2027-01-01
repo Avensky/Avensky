@@ -2,12 +2,12 @@ import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Mesh, MeshBasicM
 import type { RoadSign } from "./roadSigns.ts";
 
 type Panel=Exclude<RoadSign,{kind:"post"}>;
-const green="#006346", white="#fafbf3", ink="#171b1c";
-export const plateDepth=(site:Panel)=>site.kind==="street" || site.kind==="stop" ? .045 : .14;
+const green="#006346", blue="#1754a3", white="#fafbf3", ink="#171b1c";
+export const plateDepth=(site:Panel)=>site.kind==="street" || site.kind==="stop" || site.kind==="no-left-or-u" ? .045 : .14;
 const key=(site:Panel)=>{
   switch(site.kind) {
-    case "stop": return "stop";
-    case "street": return "street "+site.text;
+    case "stop": case "no-left-or-u": return site.kind;
+    case "street": return "street "+(site.color??"green")+" "+site.text;
     case "guide": return site.text+" "+site.arrows;
     case "exit": return site.number+" "+site.text+" "+(site.distance??"only");
     case "gore": return "gore "+site.number;
@@ -46,7 +46,44 @@ function paint(ctx:CanvasRenderingContext2D,site:Panel,w:number,h:number) {
     label("STOP",w/2,h*.53,h*.36,w*.83);
     return;
   }
-  ctx.fillStyle=green;
+  if(site.kind==="no-left-or-u") {
+    ctx.fillStyle=white;
+    ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle=ink;
+    ctx.lineWidth=4;
+    ctx.beginPath();
+    ctx.roundRect(5,5,w-10,h-10,10);
+    ctx.stroke();
+    ctx.scale(w,h);
+    ctx.lineWidth=.065;
+    ctx.beginPath();
+    ctx.moveTo(.65,.79);
+    ctx.lineTo(.65,.40);
+    ctx.arc(.51,.40,.14,0,Math.PI,true);
+    ctx.lineTo(.37,.435);
+    ctx.moveTo(.65,.61);
+    ctx.lineTo(.34,.61);
+    ctx.stroke();
+    ctx.fillStyle=ink;
+    ctx.beginPath();
+    ctx.moveTo(.22,.61);
+    ctx.lineTo(.37,.51);
+    ctx.lineTo(.37,.71);
+    ctx.closePath();
+    ctx.moveTo(.37,.52);
+    ctx.lineTo(.27,.40);
+    ctx.lineTo(.47,.40);
+    ctx.fill();
+    ctx.strokeStyle="#ca2028";
+    ctx.lineWidth=.075;
+    ctx.beginPath();
+    ctx.arc(.5,.5,.408,0,2*Math.PI);
+    ctx.moveTo(.21,.21);
+    ctx.lineTo(.79,.79);
+    ctx.stroke();
+    return;
+  }
+  ctx.fillStyle=site.kind==="street" && site.color==="blue"?blue:green;
   ctx.fillRect(0,0,w,h);
   ctx.strokeStyle=white;
   ctx.lineWidth=4;
@@ -86,7 +123,7 @@ export function signLettering(sites:RoadSign[]) {
   let x=0,y=0,line=0;
   for(const site of panels) {
     if(cells.has(key(site))) continue;
-    const square=site.kind==="stop" || site.kind==="gore";
+    const square=site.kind==="stop" || site.kind==="gore" || site.kind==="no-left-or-u";
     const w=square?256:512,h=site.kind==="street"?128:256;
     if(x+w>width) { x=0; y+=line; line=0; }
     cells.set(key(site),{x:x+4,y:y+4,w:w-8,h:h-8,site});

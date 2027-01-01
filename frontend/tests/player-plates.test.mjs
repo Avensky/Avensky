@@ -104,3 +104,54 @@ test("an unlabelled rear mount requires a supported continuous surface outside l
   assert.deepEqual(trialPlateMounts(root,"review-test"),[]);
   assert.equal(mountLicensePlate(root,"tank",{plateText:"PILOT"}),undefined);
 });
+
+import { AMBULANCE_ID } from "../src/vehicles/emergency/emergencyLenses.ts";
+test("private ambulance tags use one player texture and never fall back to a guessed bumper",t=>{
+ const calls=textCalls(t),root=new Group();
+ const original=["front","rear"].map(side=>new MeshStandardMaterial({name:"AvenskyPlayerPlate:"+side}));
+ const plates=original.map(material=>new Mesh(new PlaneGeometry(.3,.15,8,4),material));
+ root.add(plates[0]);
+ assert.equal(mountLicensePlate(root,AMBULANCE_ID,{plateText:"RESCUE1"},true),undefined);
+ root.add(plates[1]);
+ const clone=root.clone(true);
+ const one=mountLicensePlate(root,AMBULANCE_ID,{plateText:"RESCUE1"},true,"garage");
+ assert.ok(one);assert.equal(calls.at(-1)[0],"RESCUE1");
+ assert.equal(plates[0].material,plates[1].material);
+ assert.equal(plates[0].material.map.flipY,false);
+ assert.equal(plates[0].material.emissiveIntensity,.22);
+ const two=mountLicensePlate(clone,AMBULANCE_ID,{plateText:"RESCUE2"},true);
+ assert.ok(two);assert.equal(calls.at(-1)[0],"RESCUE2");
+ assert.notEqual(clone.children[0].material.map,plates[0].material.map);
+ one.update({plateText:"ALPHA"});assert.equal(calls.at(-1)[0],"ALPHA");
+ one.dispose();assert.equal(plates[0].material,original[0]);assert.equal(plates[1].material,original[1]);
+ two.dispose();assert.equal(clone.children[0].material,original[0]);
+});
+
+test("optional private fitted plate GLB mounts the two exact authored surfaces",
+ {skip:!process.env.AVENSKY_PRIVATE_PLATE_GLB},async t=>{
+ const {readFile}=await import("node:fs/promises");
+ const {GLTFLoader}=await import("three/addons/loaders/GLTFLoader.js");
+ const {default:sharp}=await import("sharp");
+ const oldSelf=globalThis.self,oldBitmap=globalThis.createImageBitmap;
+ globalThis.self=globalThis;
+ globalThis.createImageBitmap=async blob=>{
+   const {width,height}=await sharp(Buffer.from(await blob.arrayBuffer())).metadata();return {width,height,close(){}};
+ };
+ let scene;
+ try{
+   const b=await readFile(process.env.AVENSKY_PRIVATE_PLATE_GLB);
+   scene=(await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),"")).scene;
+ }finally{
+   if(oldSelf===undefined)delete globalThis.self;else globalThis.self=oldSelf;
+   if(oldBitmap===undefined)delete globalThis.createImageBitmap;else globalThis.createImageBitmap=oldBitmap;
+ }
+ const tags=[];
+ scene.traverse(o=>{if(o.isMesh&&o.material.name.startsWith("AvenskyPlayerPlate:"))tags.push(o);});
+ assert.equal(tags.length,2);
+ const stock=tags.map(o=>o.material);
+ const calls=textCalls(t);
+ const registration=mountLicensePlate(scene,AMBULANCE_ID,{plateText:"RESCUE1"},true);
+ assert.ok(registration);assert.equal(calls.at(-1)[0],"RESCUE1");
+ assert.equal(tags[0].material,tags[1].material);
+ registration.dispose();assert.deepEqual(tags.map(o=>o.material),stock);
+});

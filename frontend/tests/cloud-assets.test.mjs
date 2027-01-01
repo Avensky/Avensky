@@ -35,7 +35,7 @@ test("staging scenery prefabs round-trip through an editor draft and all driving
   }
   assert.equal(new Set(stagingScenery.map(piece => piece.id)).size, stagingScenery.length);
   assert.equal(parseLayout(JSON.parse(JSON.stringify(draft)), "harbor_loop").objects.length, stagingScenery.length);
-  assert.equal(stagingTestVehicles.filter(vehicle => vehicle.motion === "ground").length, 13);
+  assert.equal(stagingTestVehicles.filter(vehicle => vehicle.motion === "ground").length, 14);
   assert.ok(stagingTestVehicles.every(vehicle => release.assets[vehicle.url]));
 });
 
@@ -195,7 +195,9 @@ test("all 96 World Builder and 34 active normalized models resolve while all 37 
   for (const { url, sha256, size } of vehicles) assert.deepEqual(approved[url], { sha256, size });
   const active = vehicles.filter(row => !ae86Sources.includes(row.url));
   assert.equal(active.length, 34);
-  const evaluation = [...catalog, ...active];
+  const miata = JSON.parse(readFileSync(new URL("../scripts/staging-miata-base.json", import.meta.url), "utf8"));
+  for(const {url,sha256,size} of miata) assert.deepEqual(release.assets[url], {sha256,size});
+  const evaluation = [...catalog, ...active, ...miata.filter(row=>row.url.startsWith(prefix))];
   const runtime = { id: release.id, paths: release.assets };
   assert.equal(catalog.length, 96);
   assert.equal(new Set(catalog.map(item => item.url)).size, 96);

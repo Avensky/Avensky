@@ -232,9 +232,47 @@ fn install_parts(mut c: VehicleConfig, stages: &Map<String, Value>) -> Result<Ve
     Ok(c)
 }
 
-pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig, String> {
+// Rebuild from the admitted physical model before checking the bay, street
+// or fallback. The same request can contain a practice powertrain, but only
+// the running gear crosses into Free Drive. Never accept raw physics fields.
+pub(crate) fn regional_ride(base: VehicleConfig, request: Option<&Value>) -> Result<VehicleConfig, String> {
+    if !base.wheeled_ground() || base.motorcycle {
+        return Err("This vehicle has no road suspension setup.".into());
+    }
+    let mut fit = match request {
+        Some(v) => serde_json::from_value::<Ride>(v.clone()).map_err(|_| "Invalid garage settings")?,
+        None => Ride::default(),
+    };
+    fit.stages.retain(|key, _| matches!(key.as_str(), "tires" | "suspension"));
+    apply_ride(base, Ride {
+        height: fit.height, spring: fit.spring, compression: fit.compression,
+        rebound: fit.rebound, front: fit.front, rear: fit.rear,
+        air_preset: fit.air_preset, hydraulic_preset: fit.hydraulic_preset,
+        stages: fit.stages, tire_setup: fit.tire_setup,
+        ..Ride::default()
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn regional_brz_config(request: Option<&Value>) -> Result<VehicleConfig, String> {
+    let stock = crate::vehicle_setup::config_for_vehicle("brz").ok_or("Unknown vehicle.")?;
+    regional_ride(stock, request)
+}
+
+pub fn garage_ride(c: VehicleConfig, value: &Value) -> Result<VehicleConfig, String> {
     let r: Ride = serde_json::from_value(value.clone()).map_err(|_| "Invalid garage settings")?;
-    if c.tracked || c.wheels != 4 || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear]
+    // Practice and standalone trial setups still require measured fitment.
+    // Only the regional launcher's road catalog admits the other fleet rigs.
+    if r.tire_setup != TireSetup::STOCK && c.suspension_fit.is_none()
+        && !matches!(c.road_hull, Some(crate::road_hulls::RoadHull::Brz | crate::road_hulls::RoadHull::Camaro))
+    {
+        return Err("Unsupported tire setup".into());
+    }
+    apply_ride(c, r)
+}
+
+fn apply_ride(mut c: VehicleConfig, r: Ride) -> Result<VehicleConfig, String> {
+    if !c.wheeled_ground() || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear]
         .iter().any(|v| !(-2..=2).contains(v)) {
         return Err("Unsupported suspension setting".into());
     }
@@ -267,7 +305,7 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
     let camber = matches!(c.road_hull, Some(RoadHull::Brz | RoadHull::Camaro));
     if !r.tire_setup.valid()
         || (r.tire_setup.has_camber() && !camber)
-        || (r.tire_setup != TireSetup::STOCK && c.suspension_fit.is_none() && !camber)
+        || (r.tire_setup != TireSetup::STOCK && (!c.wheeled_ground() || c.motorcycle))
     {
         return Err("Unsupported tire setup".into());
     }
@@ -298,25 +336,36 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
     let scale = |step: i8| 1. + 0.1 * f32::from(step);
     let height = r.road_height(&c)?;
     let original_floor = c.chassis_floor_y();
-    let sag = c.suspension_sag / scale(r.spring);
+    let mut sag = c.suspension_sag / scale(r.spring);
     // k = static load / sag. Compensate the resulting ride-height change
     // so spring rate and perch height remain independently adjustable.
-    // On pickups the lift extends usable compression travel at the same
-    // bump-stop height. Do not also add the lift to the minimum strut length.
-    // A compact hydraulic cylinder keeps the factory compression stop
-    // at Level. Allocate its lower ride height and firmer spring within
-    // that stroke instead of pulling the stop up into the wheel arch.
+    // A conventional spring changes static sag. A damper or anti-roll
+    // adjustment must never move the mechanical compression stop. Keep its
+    // body-space position fixed so usable bump travel changes by exactly
+    // the ride-height adjustment, on either side of any named preset.
+    let conventional = r.air_preset.is_none() && r.hydraulic_preset.is_none();
+    if let Some(pickup) = c.pickup.as_mut().filter(|_| conventional) {
+        if let Some(limit) = pickup.droop_limit {
+            // Each raised perch step adds 5 mm of unladen reach, until
+            // the strap runs out. A lifted body already uses part of the
+            // shell's droop allowance. Damping edits never move either stop.
+            let droop = (sag + height.max(0.) * 0.5).min(limit - height);
+            pickup.droop_offset = droop - sag;
+            pickup.landing_damper |= height > 0.;
+            sag = droop;
+        }
+    }
     let compact = r.hydraulic_preset.is_some()
         && c.suspension_fit.and_then(|fit| fit.hydraulics) == Some(crate::hydraulics::Travel::Compact);
-    // A lowered conventional kit on a shallow arch uses the stock bump
-    // stop too. A stiffer spring must not push the tire further into the body.
-    let low_springs = height < 0. && r.air_preset.is_none() && r.hydraulic_preset.is_none()
-        && c.suspension_fit.is_some_and(|fit| fit.air_out_mm <= 20);
-    let travel = if compact || low_springs {
-        height + (sag - c.suspension_sag)
-    } else if c.pickup.is_some() { height.max(0.) } else { 0. };
-    c.suspension_max_length += travel;
-    c.suspension_rest_length += height - travel + (sag - c.suspension_sag);
+    let extension = height + (sag - c.suspension_sag);
+    if conventional || compact {
+        c.suspension_max_length += extension;
+    } else {
+        // Preserve the measured strokes of air bags and longer cylinders.
+        let travel = if c.pickup.is_some() { height.max(0.) } else { 0. };
+        c.suspension_max_length += travel;
+        c.suspension_rest_length += extension - travel;
+    }
     c.suspension_sag = sag;
     c.center_of_mass_height += height;
     c.arb_front *= scale(r.front);

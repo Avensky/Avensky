@@ -1,3 +1,4 @@
+import "./tab-session.test.mjs";
 import assert from "node:assert/strict";
 import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -18,6 +19,161 @@ import { gameSocketGate, LOGIN_FAILED } from "./game-bridge.mjs";
 const origin = "https://staging.avensky.com";
 const password = "a separate staging passphrase for QA";
 const newPassword = "a new separate staging passphrase for QA";
+
+test("three tab-selected portal grants share one browser cookie jar without selecting another account", async t => {
+  const accountsByEmail = new Map([
+    ["tab-a@example.test", "a".repeat(32)],
+    ["tab-b@example.test", "b".repeat(32)],
+    ["tab-c@example.test", "c".repeat(32)],
+    ["legacy@example.test", "d".repeat(32)],
+  ]);
+  const calls = [];
+  const game = {
+    async enroll(email, value) {
+      if (value !== password || !accountsByEmail.has(email)) throw Error(LOGIN_FAILED);
+      return accountsByEmail.get(email);
+    },
+    async authenticate(email, value) {
+      if (value !== password || !accountsByEmail.has(email)) throw Error(LOGIN_FAILED);
+      return accountsByEmail.get(email);
+    },
+    async sessionChanged(profile) { calls.push(["grant", profile]); },
+    async disconnect(profile) { calls.push(["disconnect", profile]); },
+  };
+  const accounts = testerAccounts(":memory:", randomBytes(32), game);
+  const portal = createPortal({ origin, accounts, game });
+  const key = randomBytes(32).toString("hex");
+  const gate = gameSocketGate({ origin, accounts, key });
+  async function address(server) {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    return "http://127.0.0.1:" + server.address().port;
+  }
+  const portalUrl = await address(portal);
+  const gateUrl = await address(gate) + "/socket";
+  t.after(async () => {
+    await Promise.all([portal, gate].map(server => new Promise(resolve => server.close(resolve))));
+    accounts.close();
+  });
+  // One actual cookie jar, as a regular Chrome profile shares cookies across
+  // tabs. The selector alone cannot authenticate a user or recover a grant.
+  const jar = new Map();
+  const cookie = () => [...jar].map(([name, value]) => name + "=" + value).join("; ");
+  const request = (path, slot, fields, extraHeaders = {}) => fetch(portalUrl + (slot === undefined ? path
+    : "/__alpha/tab-session/" + (path === "/sign-in" ? "sign-in" : path.slice("/__alpha/".length))), {
+    method: fields ? "POST" : "GET", redirect: "manual",
+    headers: { origin, cookie: cookie(), Accept: "application/json",
+      ...(slot === undefined ? {} : { "x-avensky-tab-slot": slot }), ...extraHeaders },
+    ...(fields ? { body: new URLSearchParams(fields) } : {}),
+  });
+  function receiveCookie(response, expectedName) {
+    const header = response.headers.get("set-cookie");
+    assert.ok(header?.startsWith(expectedName + "="), "selected cookie name");
+    assert.match(header, /; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
+    const nameValue = header.split(";")[0];
+    const value = nameValue.slice(expectedName.length + 1);
+    if (value) jar.set(expectedName, value);
+    else jar.delete(expectedName);
+  }
+  const legacyName = "__Host-avensky-alpha";
+  const slots = ["1".repeat(32), "2".repeat(32), "3".repeat(32)];
+  const emails = [...accountsByEmail.keys()];
+  for (const [i, email] of emails.entries()) {
+    const invite = accounts.issueInvite(email);
+    const slot = slots[i];
+    const response = await request("/__alpha/enroll", slot, { email, password, invite: invite.code });
+    assert.equal(response.status, 303);
+    receiveCookie(response, slot === undefined ? legacyName : legacyName + "-" + slot);
+  }
+  async function assertIdentity(slot, email) {
+    const session = await request("/__alpha/session", slot);
+    assert.equal(session.status, 200);
+    const sessionData = await session.json();
+    assert.equal(sessionData.email, email);
+    if (slot !== undefined) assert.equal(sessionData.profileId, accountsByEmail.get(email));
+    const admission = await fetch(gateUrl, { headers: { origin, cookie: cookie(),
+      ...(slot === undefined ? {} : { "sec-websocket-protocol": "avensky-tab-v1." + slot }) } });
+    assert.equal(admission.status, 204);
+    assert.equal(admission.headers.get("x-avensky-alpha-profile"), accountsByEmail.get(email));
+    assert.equal(admission.headers.has("set-cookie"), false);
+    if (slot !== undefined) {
+      const reconnect = await fetch(gateUrl, { headers: { origin, cookie: cookie(),
+        "sec-websocket-protocol": "avensky-tab-reconnect-v1." + slot } });
+      assert.equal(reconnect.status, 204);
+      assert.equal(reconnect.headers.get("x-avensky-alpha-profile"), accountsByEmail.get(email));
+      for (const [response, protocol] of [[admission, "avensky-tab-v1." + slot],
+        [reconnect, "avensky-tab-reconnect-v1." + slot]]) {
+        const digest = createHash("sha256").update(jar.get(legacyName + "-" + slot)).digest("hex");
+        const text = `avensky-staging-ws:${accountsByEmail.get(email)}:${response.headers.get("x-avensky-alpha-issued")}:${response.headers.get("x-avensky-alpha-expires")}:${digest}:tab:${protocol}`;
+        assert.equal(response.headers.get("x-avensky-alpha-proof"), digest + "." + createHmac("sha256", key).update(text).digest("hex"));
+      }
+      const verified = await fetch(portalUrl + "/__alpha/verify", { headers: { cookie: cookie(),
+        "x-avensky-tab-slot": slot, "x-forwarded-uri": "/__staging-assets/fixture/car.glb" } });
+      assert.equal(verified.status, 204);
+      assert.equal(verified.headers.has("x-avensky-alpha-proof"), false);
+    }
+  }
+  for (const [i, email] of emails.entries()) await assertIdentity(slots[i], email);
+  // Native static GETs have no selector, but may load shared bytes using one
+  // active scoped grant. Neither the socket nor identity APIs use this rule.
+  const scopedOnly = [...jar].filter(([name]) => name !== legacyName).map(([name, value]) => name + "=" + value).join("; ");
+  const nativeVerify = (path, method = "GET", cookies = scopedOnly) => fetch(portalUrl + "/__alpha/verify",
+    { headers: { cookie: cookies, "x-forwarded-uri": path, "x-forwarded-method": method } });
+  for (const path of ["/", "/assets/game.js", "/__staging-assets/fixture/car.glb", "/audio/example.ogg"])
+    assert.equal((await nativeVerify(path)).status, 204, path);
+  for (const path of ["/ws/", "/__alpha/account", "/assets/../__alpha/account", "/assets/%2e%2e/__alpha/account"])
+    assert.equal((await nativeVerify(path)).status, 401, path);
+  assert.equal((await nativeVerify("/assets/game.js", "POST")).status, 401);
+  assert.equal((await nativeVerify("/assets/game.js", "GET", "")).status, 401);
+  assert.equal((await fetch(gateUrl, { headers: { origin, cookie: scopedOnly } })).status, 401);
+  const neutral = await fetch(portalUrl + "/__alpha/tab-session/account", { headers: { cookie: cookie() } });
+  assert.equal(neutral.status, 200);
+  const neutralMarkup = await neutral.text();
+  assert.match(neutralMarkup, /data-tab-bootstrap="\/__alpha\/tab-session\/account"/);
+  assert.doesNotMatch(neutralMarkup, /tab-a@example|tab-b@example|legacy@example|name="password"/);
+  // An old-style selected POST must not reach a different account's mutation.
+  assert.equal((await fetch(portalUrl + "/__alpha/sign-out", { method: "POST",
+    headers: { origin, cookie: cookie(), "x-avensky-tab-slot": slots[0] }, body: new URLSearchParams() })).status, 403);
+  assert.equal((await request("/__alpha/sign-out", slots[0], {}, { "x-avensky-expected-profile": accountsByEmail.get(emails[1]) })).status, 401);
+  await assertIdentity(slots[0], emails[0]);
+  const missing = "4".repeat(32);
+  assert.equal((await request("/__alpha/session", missing)).status, 401);
+  assert.equal((await request("/__alpha/sign-out", missing, {})).status, 401);
+  assert.equal((await request("/__alpha/session", "not-a-slot")).status, 400);
+  assert.equal((await fetch(portalUrl + "/__alpha/verify", { headers: { cookie: cookie(),
+    "x-avensky-tab-slot": missing, "x-forwarded-uri": "/__staging-assets/fixture/car.glb" } })).status, 401);
+  const duplicate = legacyName + "-" + slots[0] + "=untrusted";
+  assert.equal((await fetch(gateUrl, { headers: { origin, cookie: cookie() + "; " + duplicate,
+    "sec-websocket-protocol": "avensky-tab-v1." + slots[0] } })).status, 401);
+  for (const protocol of ["avensky-tab-v1." + missing, "avensky-tab-reconnect-v1." + missing]) {
+    assert.equal((await fetch(gateUrl, { headers: { origin, cookie: cookie(),
+      "sec-websocket-protocol": protocol } })).status, 401);
+  }
+  for (const protocol of ["avensky-tab-v1.invalid", "avensky-tab-v1." + slots[0] + ", avensky-reconnect-v1"]) {
+    assert.equal((await fetch(gateUrl, { headers: { origin, cookie: cookie(),
+      "sec-websocket-protocol": protocol } })).status, 403);
+  }
+  // An explicit same-account login elsewhere replaces only that account's
+  // grant, not the other tabs or the legacy login.
+  const reauth = await request("/sign-in", missing, { email: emails[0], password });
+  assert.equal(reauth.status, 303);
+  receiveCookie(reauth, legacyName + "-" + missing);
+  assert.equal((await request("/__alpha/session", slots[0])).status, 401);
+  await assertIdentity(missing, emails[0]);
+  await assertIdentity(slots[1], emails[1]);
+  await assertIdentity(slots[2], emails[2]);
+  await assertIdentity(undefined, emails[3]);
+  const logout = await request("/__alpha/sign-out", slots[1], {});
+  assert.equal(logout.status, 303);
+  receiveCookie(logout, legacyName + "-" + slots[1]);
+  assert.deepEqual(calls.at(-1), ["disconnect", accountsByEmail.get(emails[1])]);
+  assert.equal((await request("/__alpha/session", slots[1])).status, 401);
+  assert.equal((await fetch(gateUrl, { headers: { origin, cookie: cookie(),
+    "sec-websocket-protocol": "avensky-tab-reconnect-v1." + slots[1] } })).status, 401);
+  await assertIdentity(missing, emails[0]);
+  await assertIdentity(slots[2], emails[2]);
+  await assertIdentity(undefined, emails[3]);
+});
 
 test("the installed standalone sign-in uses the palette shipped with the app", async t => {
   const dir = await mkdtemp(join(tmpdir(), "avensky-portal-"));
@@ -69,6 +225,74 @@ test("signed-out requests can load only the garage entry graph and its exact rel
     const access = await fetch(base + "verify", { headers: { "x-forwarded-uri": path } });
     assert.equal(access.status, 401, path);
   }
+});
+
+test("enrollment accepts an intact invitation URL or raw code without changing authentication", async t => {
+  const accounts = testerAccounts(":memory:", randomBytes(32));
+  const server = createPortal({ origin, accounts });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(async () => { await new Promise(resolve => server.close(resolve)); accounts.close(); });
+  const base = `http://127.0.0.1:${server.address().port}/__alpha/`;
+  const code = "a".repeat(64);
+  const allowed = origin + "/__alpha/enroll#" + code;
+  const page = await (await fetch(base + "enroll")).text();
+  assert.match(page, /Invitation link or code/);
+  assert.match(page, /name="invite" minlength="64" maxlength="512" pattern="\[0-9a-f\]\{64\}"/);
+  const script = await (await fetch(base + "invite.js")).text();
+  function fixture(hash = "", name = "invite") {
+    const events = new Map(), historyCalls = [], label = { hidden: false };
+    const field = { name, value: "", closest: () => label,
+      addEventListener: (type, handler) => events.set(type, handler) };
+    runInNewContext(script, {
+      URL, location: { origin, pathname: name === "invite" ? "/__alpha/enroll" : "/__alpha/reset", hash },
+      history: { replaceState: (...args) => historyCalls.push(args) },
+      document: { querySelector: () => field },
+    });
+    return { field, label, historyCalls, paste(value) { field.value = value; events.get("input")?.(); return field.value; } };
+  }
+  for (const hash of ["#" + code, "#%61" + code.slice(1)]) {
+    const view = fixture(hash);
+    assert.equal(view.field.value, code);
+    assert.equal(view.label.hidden, false, "the recovered code can be corrected");
+    assert.deepEqual(historyCallsOf(view), ["/__alpha/enroll"]);
+  }
+  function historyCallsOf(view) { return view.historyCalls.map(args => args[2]); }
+  for (const hash of ["", "#token=" + code, "#%GG", "#" + code.toUpperCase(), "#short"]) {
+    const view = fixture(hash);
+    assert.equal(view.field.value, "");
+    assert.equal(view.label.hidden, false);
+    assert.equal(view.historyCalls.length, 0);
+  }
+  const view = fixture();
+  for (const value of [code, "  " + code + "  ", allowed, origin + "/__alpha/enroll#%61" + code.slice(1)]) {
+    assert.equal(view.paste(value), code);
+  }
+  for (const value of ["https://other.invalid/__alpha/enroll#" + code,
+    origin + "/__alpha/reset#" + code, origin + "/__alpha/enroll?token=" + code,
+    origin + "/__alpha/enroll#token=" + code, origin + "/__alpha/enroll#%GG",
+    origin + "/__alpha/enroll#" + code + "0", "https://x@" + origin.slice(8) + "/__alpha/enroll#" + code]) {
+    assert.equal(view.paste(value), value, "a noncanonical value must not become an invitation");
+  }
+  const reset = fixture("#" + code, "reset");
+  assert.equal(reset.field.value, code);
+  assert.equal(reset.label.hidden, true, "password-reset link behavior is unchanged");
+  assert.deepEqual(historyCallsOf(reset), ["/__alpha/reset"]);
+  const invited = accounts.issueInvite("invite-fixture@example.net", true);
+  const selected = view.paste(origin + "/__alpha/enroll#" + invited.code);
+  assert.equal(selected, invited.code);
+  const post = (email, from = origin) => fetch(base + "enroll", {
+    method: "POST", redirect: "manual", headers: { origin: from },
+    body: new URLSearchParams({ email, invite: selected, password }),
+  });
+  assert.equal((await post(invited.email, "https://other.invalid")).status, 403);
+  assert.equal((await post("different-fixture@example.net")).status, 400);
+  const accepted = await post(invited.email);
+  assert.equal(accepted.status, 303);
+  const cookie = accepted.headers.get("set-cookie");
+  assert.match(cookie, /^__Host-avensky-alpha=[a-f0-9]{64};.*HttpOnly; Secure; SameSite=Lax$/);
+  assert.equal((await fetch(base + "verify", { headers: { cookie: cookie.split(";")[0] } })).status, 204);
+  assert.equal((await post(invited.email)).status, 400, "an invite stays single-use");
 });
 
 test("invites grant access once and revocation invalidates existing cookies", async t => {

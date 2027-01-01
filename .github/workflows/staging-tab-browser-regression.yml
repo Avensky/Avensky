@@ -1,0 +1,37 @@
+name: Staging tab browser regression
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/staging-tab-browser-regression.yml"
+      - "deploy/staging-access/**"
+      - "frontend/src/net/stagingTabSession.mjs"
+      - "frontend/public/images/sign-in-*"
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-three-tab-chromium:
+    name: Synthetic three-account Chrome profile
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install isolated browser test dependency
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/avensky-tab-browser" --no-audit --no-fund --ignore-scripts --no-package-lock playwright@1.51.1
+      - name: Exercise three synthetic accounts in one Chromium cookie jar
+        run: |
+          set -euo pipefail
+          export AVENSKY_TEST_CHROMIUM="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          export AVENSKY_TEST_PLAYWRIGHT="$RUNNER_TEMP/avensky-tab-browser/node_modules/playwright"
+          test -x "$AVENSKY_TEST_CHROMIUM"
+          "$AVENSKY_TEST_CHROMIUM" --version
+          node --test deploy/staging-access/tab-session-browser.test.mjs

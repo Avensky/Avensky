@@ -24,8 +24,9 @@ const dict = (v:unknown):v is Record<string,unknown> => v!==null && typeof v==="
 const amount = (v:unknown):v is number => typeof v==="number" && Number.isSafeInteger(v) && v>=0;
 const list = (v:unknown):v is string[] => Array.isArray(v) && v.every(id=>typeof id==="string");
 const lists = (v:unknown):v is Record<string,string[]> => dict(v) && Object.values(v).every(list);
-function validCollection(v:unknown):v is Collection {
+export function validCollection(v:unknown):v is Collection {
   if(!dict(v) || !amount(v.veyrite) || !lists(v.finishes))return false;
+  if (v.fitted !== undefined && (!dict(v.fitted) || !Object.values(v.fitted).every(id=>typeof id==="string")))return false;
   const {counts,active} = v;
   return dict(counts) && dict(active) && Object.values(counts).every(n=>amount(n)&&n>0)
     && Object.entries(active).every(([id,n])=>amount(n)&&n>0&&amount(counts[id])&&n<=counts[id]);

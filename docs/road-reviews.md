@@ -15,13 +15,141 @@ Open [staging reviews](https://staging.avensky.com/reviews.html) in a signed-in 
 
 For an installed-world review record the client SHA, map revision, room manifest when available, observed location and camera. Compare the actual render and drive against the intended lanes, terrain supports and underpass space. Record observed failures separately from compiler and browser smoke tests. Integration, physical device testing and release approval require their own evidence.
 
+## Palm at 9th to Orange Avenue
+
+Open the [northbound route plan](https://staging.avensky.com/?ib-loop-check#strand-north).
+The map and elevation slider work without claiming a player connection. Use **Next**
+to advance from Palm at 9th past Rainbow and Coronado Cays to the Orange Avenue
+approach. Zoom in to compare the fitted guide with nearby survey lines. The
+World Editor offers the same **9th → Orange** preset in corridor review.
+
+Select **Inspect lanes** for the driver's view of each approach. West of
+9th the curb lane merges and serves the bus berth. Two more lanes open
+on the left. A separate right slip serves Delaware Street. Keep this
+one-in, one-out access off the signal and the protected left schedule.
+At Rainbow the northbound turn bay sits outside the bike lane.
+
+Use `strandStops` in `worldBuilder/roads/strandJunctions.ts` to adjust a
+stop line. Specify travel direction, local surface and motor-lane edges
+from the driver's left to right. Leave a gap for bike space. Paint and
+signal heads use these same points and the approach bearing. The grid
+exports the positions, auxiliary lane type, turn restrictions and estimate flag.
+
+At **SR 75 and 7th**, use route directions. Each approach carries three
+through lanes. The fourth lane exits toward Old Palm southbound and turns
+right northbound. Northbound has no left turn or U-turn. Two overhead
+circular heads and one curb repeater serve that approach. Keep the turn
+restriction local so Rainbow retains its northbound left. Check the bike
+shoulder outside the turn lane and the transition to two through lanes
+on the way to Rainbow.
+
+At **Old Palm and 7th**, look for low signals on four shared corner
+posts. Each Palm approach has a streetlight on the right. The short
+link on 7th carries two lanes each way. The turn assignments marked
+as estimates, exact post positions, taper lengths and the opposite
+driveway at Rainbow still need field confirmation. The fit uses the
+existing one-way Old Palm branch east of 7th. The [city review, pp. J-28–29](https://files.ceqanet.lci.ca.gov/334184-2/attachment/is7yNAdagQ-7Kl0I8iR2uOiwxzKtDk4Mexqs2NNzen5-SWACEl5-Sx7t0UQvs9efWOb59JFIC3t_5rjs0#page=29)
+describes the two Rainbow lefts, eastbound right at 7th and separate
+Delaware access. Proposed reconstruction is excluded.
+
+Both through lanes at Delaware follow SR 75. The two lefts feed
+Old Palm. The 12.62 km test takes the inside through lane and uses the eastern
+carriageway at Coronado Cays. It ends where the northbound Strand survey meets
+Orange. Lane positions and grades are estimates. The separate I-5 to IB study
+below runs in the other direction and retains its open issues.
+
+Rebuild the northbound reference with the county archive linked below.
+The two TIGER chains overlap south of the Cays. A single interpolated span
+joins the guides there. The inventory job checks this against the public data.
+
+```sh
+python3 scripts/gis/logan-census.py tl_2025_06073_edges.zip --strand-north > strandNorth.json
+cmp strandNorth.json frontend/src/worldBuilder/roads/strandNorth.json
+node --test frontend/tests/regional-strand*.test.mjs
+node --input-type=module -e "import {buildStrandCorridor} from './frontend/src/worldBuilder/roads/strandCorridor.ts'; console.log(JSON.stringify(buildStrandCorridor()))" > strand-north.json
+```
+
+The Palm native drive workflow exports this route for the pinned normal room.
+At intervals of at most half a metre, it checks the loaded pages, deck height,
+normal and four wheel positions. All five sections must join exactly before
+one stock BRZ attempts the trip and a two-second stop. At Orange, the driver
+brakes below 0.15 m/s and selects Park using the same input as the Palm
+turns. With both brakes released, the vehicle must stay within 5 cm of
+the initial hold position. A map preview or a pavement pass alone cannot
+verify a continuous drive.
+
+The live markings follow measured asphalt. Check the cycle buffer taper at
+7th and bus stop bypass at Rainbow. The bay-side path needs a clear strip
+of dry ground. Leave unverified road widths, missing ground and the Cays
+crossing clear.
+
+Northbound, select **Highway after Rainbow** to inspect the taper exit. Two
+lanes per direction continue along the measured asphalt. Each set of dashes
+follows its carriageway through the bends. The fitted taper ends 74 m past
+the signal. Lane widths and taper lengths are gameplay estimates.
+
+Use the coastline on the route plan to compare the Pacific beach, Cays inlets
+and bay with Free Drive. The shore is clipped from the
+[2025 Census county area-water polygons](https://www2.census.gov/geo/tiger/TIGER2025/AREAWATER/tl_2025_06073_areawater.zip).
+Refresh the checked-in footprint with GDAL and the pinned archive.
+
+```sh
+python3 scripts/gis/strand-shore.py tl_2025_06073_areawater.zip > strandShore.json
+cmp strandShore.json frontend/src/worldBuilder/roads/strandShore.json
+```
+
+From the open Strand, look toward the north end of the bay for the curved
+bridge, and inland for the hills. The bridge uses the same crest as the
+drivable deck. Distance, weather and intervening ridges affect the view.
+The visible beach slope, seabed and distant piers are approximate.
+
 ## Palm intersections and divided streets
 
 Run `node frontend/build-palm-blocks.mjs --check` from the repository root with the same Node 24 dependencies as the street generator. This works offline. To regenerate the shared geometry files after changing the junctions, run `node frontend/build-palm-blocks.mjs avenlab-server/src/world`. Review the resulting diff, then run `node --test frontend/tests/regional-palm-*.test.mjs`. The real streets workflow repeats the check on road edits.
 
 Use `intersectionMedians` in `worldBuilder/roads/intersectionMedian.ts` for a divided approach with enough room for a raised bed. Supply longitudinal bounds, junction openings with crosswalk clearance, a pair of lateral limits and a pavement height sampler in metres. Use `pocketFactor` for the approaching paint and the bed edge together. The tool merges overlapping openings and rounds the remaining ends. `plantingSites` reserves sight lines and keeps trunks in wide sections. Palm is the first adapter. A painted centre line on a narrow street needs no bed.
 
-Compare [the left-turn divider at 11th](https://staging.avensky.com/?ib-loop-check#palm-pocket) with [the wider planted median](https://staging.avensky.com/?ib-loop-check#palm-median). On the regular 3+3 section the 6.08 m bed curves down to a bare 0.75 m concrete divider, taken from Saturn. The 3.55 m auxiliary lane opens 47 m from the center with a 13 m taper. At 11th this leaves 21.5 m of queue before the stop line. The entire taper stays free of planting. A panel flag drives both the visible concrete and native firm surface. At Thermal and 16th only westbound has a receiving street for a left turn. The crossing remains open, with no eastbound left or U-turn arrow inferred. Preserve Saturn’s separately fitted double left and the beach fork.
+Compare [the left-turn divider at 11th](https://staging.avensky.com/?ib-loop-check#palm-pocket) with [the wider planted median](https://staging.avensky.com/?ib-loop-check#palm-median). On the regular 3+3 section the 6.08 m bed curves down to a bare 0.75 m concrete divider, taken from Saturn. The ordinary 3.55 m auxiliary lane opens 47 m from the center with a 13 m taper. Westbound at 11th this leaves 21.5 m of queue before the stop line. The entire taper stays free of planting. A panel flag drives both the visible concrete and native firm surface. At 16th only westbound has a left pocket. Preserve Saturn’s separately fitted double left and the beach fork.
+
+### Early left turns between 13th and 9th
+
+[Inspect the three early lefts](https://staging.avensky.com/?ib-loop-check#palm-early-lefts)
+from above or select **Approach** to look along the turn lane. Portrait puts
+the direction of travel up. Landscape keeps north up in the overhead view.
+The preview uses the game road after sign-in without connecting a player.
+
+| Palm approach | Turn onto | Start before junction center | Taper |
+| --- | --- | ---: | ---: |
+| Westbound | 12th St south | 76 m | 32 m |
+| Eastbound | 11th St north | 58.5 m | 26 m |
+| Westbound | 10th St south | 58.5 m | 26 m |
+
+The aerials identify the approaches. Lengths are gameplay estimates.
+Set the approach direction, reach and taper with `earlyLeft` in the
+intersection builder. Use `palmAccess.ts` for Palm's street list. The
+builder checks the receiving arm and limits opposing pockets to their
+share of a block. Between 10th and 11th the two tapers meet at the
+full-width center of one raised island. Dashed white entries become
+solid beside each queue. Keep the ordinary westbound bay at 11th.
+
+The three BRZ guides begin 10 m ahead of the entry in the inside through
+lane. Regenerate the median and turn guides together. Check both tire
+tracks on the open pavement and the rounded nose alongside them.
+
+### Palm from 16th to Saturn
+
+[Inspect the whole median](https://staging.avensky.com/?ib-loop-check#palm-16th-saturn)
+or select a street and drag along the curb. This road preview opens
+after sign-in without requesting a player connection.
+
+Keep one raised island between the 16th Street and Saturn Boulevard
+turn openings. The current fit leaves 539.6 m of continuous divider.
+The left-turn pockets narrow the island near the ends. Concrete joins
+the planted bed without a driveway opening. Both Thermal entrances and
+18th Street allow right turns in and out only. Thermal's crosswalk stripes
+stop on each side of the island. The geometry build checks for one
+continuous bed, and the native walking test checks
+vehicle contact across its concrete, soil and 10 m loading boundaries.
 
 ### Palm westbound at 16th and 13th
 
@@ -31,8 +159,8 @@ At [16th](https://staging.avensky.com/?ib-loop-check#palm-divider), hold
 the north edge straight, fit a twin-arm light to the bare island and open
 the south edge into the planted bed. The westbound dividers here and
 at 13th narrow to 0.55 m. At [13th](https://staging.avensky.com/?ib-loop-check#palm-queue)
-allow 99 m to the junction center. A 13 m taper and 12.5 m stop offset
-leave 73.5 m of full-width queue. The opposite approach keeps 47 m.
+allow 99 m to the junction center. A 36 m taper and 12.5 m stop offset
+leave 50.5 m of full-width queue. The opposite approach uses 76 m.
 Use optional forwardReach or backwardReach on the street schedule.
 The next opening limits the reach and opposing pockets share a short block.
 
@@ -97,6 +225,37 @@ existing Palm intersection positions, adjusts survey offsets and preserves the i
 at each join. Six more streets cross Donax, including Emory, 10th, Florida, 12th, Georgia and 18th.
 Florence and 16th stop at Donax in the fitted grid. Do not infer through connections from partial traces.
 
+### Saturn to the shore and back to Palm
+
+In the same grid choose **Review shore route**. Use **Next block** to go west from
+Saturn along Coronado Avenue and Imperial Beach Boulevard. Turn north at Seacoast
+Drive, then east at Palm Avenue. The last editable block ends at 7th. The return
+guide follows the existing movement north on 7th to eastbound SR 75 and ends at
+Palm and 9th. Confirm that movement and lane assignments on site. The inbound
+beach fork from Delaware ends at 7th and stays westbound only.
+
+Rebuild the centerlines and junction arms with
+`python3 scripts/gis/palm-shore.py tl_2025_06073_edges.zip > frontend/src/worldBuilder/roads/palmShoreTrace.json`.
+The same `--grid` export includes `shore.blocks` in travel order, junction distances
+from Saturn, approach names and sides, and a list of segments where a lane choice
+would block the route. The 69 source nodes count offset arms separately. Their
+shapes describe mapped branches, not signals, stop signs or turn permissions.
+Keep the paired mouths at Delaware, 7th and 4th separate. Keep Donax discontinuous
+and follow the two different Elm connections on 7th.
+
+Use the [completed boulevard project](https://www.savecaliforniastreets.org/wp-content/uploads/2021/01/2021-01-29_601482c28546b_IBBlvdAwardSubmittal_SupportDocs_2021SaveCAStreets.pdf)
+and [bikeway scope](https://catc.ca.gov/-/media/ctc-media/documents/ctc-meetings/2021/2021-10/79-4-16.pdf)
+as starting points. Check where the center lane ends, where the bike path separates,
+and how angled parking, crosswalks and curb extensions affect each approach.
+The [city circulation map](https://www.imperialbeachca.gov/DocumentCenter/View/2388/General-Plan-LCP-Updated-2024#page=24)
+provides historical context only. Lane suggestions stay within each profile.
+
+The route is a planning layer. Before driving, fit west from the existing boulevard
+lip at X 4515.635, extend the terrain and native surface, and resolve the 11.33 m
+offset from the mapped Seacoast junction to the installed Palm edge at X 2925.
+The first Palm block remains marked planned pending that join. Check curb returns,
+road contacts, grading and traffic movements in the installed room separately.
+
 ### Exit 4 southbound to Imperial Beach
 
 Open the [freeway sign](https://staging.avensky.com/?ib-loop-check#palm-exit4sign),
@@ -105,17 +264,130 @@ Open the [freeway sign](https://staging.avensky.com/?ib-loop-check#palm-exit4sig
 In the grid, select **I-5 exits → I-5 SB → Coronado**. The entry count is one.
 The owner's overhead reference shows two intervening lanes and two groups of
 three arrows at the terminal. From the driver's left, the movements are left across I-5,
-straight to Hollister and right onto westbound Coronado Avenue. Only the right turn
-connects to a receiving road here. The other signal heads show static red aspects.
-The separate return loop, the overpass, Hollister / Outer Road and northbound ramps
-remain to be fitted. The southbound mainline is fitted only to the end of the trace.
+straight to Hollister and right onto westbound Coronado Avenue. The bridge carries the eastbound movement to Outer Road. Signals are static.
+At the [north crossing](https://staging.avensky.com/?ib-loop-check#palm-hollisterwalk)
+check the separate ramp crossings and refuge. The west zebra meets both sidewalk ramps.
+At [Hollister](https://staging.avensky.com/?ib-loop-check#palm-coronadoterminal)
+check that both south corners follow the pavement, end before the signal bases
+and leave the south arm open. The northwest walk turns beside the ramp.
+The northeast refuge keeps the two marked crossings connected.
+
+For a branch that ends in open ground, set `roundWalkAt` to its first or
+last station in metres. The builder rounds only the exposed tips, preserving
+the original boundary. An adjoining sidewalk takes precedence at a shared
+corner. Check the four branch ends at [Green Bay](https://staging.avensky.com/?ib-loop-check#palm-greenbay)
+and [Nestor](https://staging.avensky.com/?ib-loop-check#palm-nestor).
+Keep driveway cuts and crosswalk landings clear of end caps.
+
+Review the [bridge](https://staging.avensky.com/?ib-loop-check#palm-coronadoover),
+[westbound entrance](https://staging.avensky.com/?ib-loop-check#palm-coronadowest)
+and [Outer Road](https://staging.avensky.com/?ib-loop-check#palm-outerroad).
+Heading west toward Hollister, look for one left, two through and one
+right into the I-5 South return. The right splits off before the other three
+reach the light. The reverse approach adds turn storage toward Outer Road.
+The crest carries two motor lanes and one bike lane each way. Each bike
+lane crosses the turning path in green. Only the eastbound (south) side
+has a sidewalk across I-5. On the westbound edge, check the narrow curb
+and rail outside the bike lane. The full sidewalks resume at the Hollister
+ramp crossing and Outer Road corner. The owner confirmed the sides.
+The 0.4 m curb, 2.1 m sidewalk and landing tapers are game estimates.
+Entry radii, widths, tapers and elevations
+are fitted estimates. Check the seven overpass and freeway guides with
+`regional_palm_exit4_bridge_loop_and_both_mainlines`.
+
+#### Outer Road and the I-5 North ramps
+
+Face [south from Outer Road](https://staging.avensky.com/?ib-loop-check#palm-outerapproach).
+The two lanes on the right enter I-5 North. The island separates them from the
+two exit queues on the left. One entrance lane takes the right turn from Coronado,
+the other takes the offset through movement from Outer Road. Check the
+[exit taper](https://staging.avensky.com/?ib-loop-check#palm-exit4north)
+and [frontage bend](https://staging.avensky.com/?ib-loop-check#palm-outerbend).
+The frontage street continues to Palm Station. Follow the two
+curb returns at the Coronado signal. Each sidewalk must remain concentric
+with its pavement through the flared opening. Keep the opposing ramp offset.
+
+Check the [northbound connection](https://staging.avensky.com/?ib-loop-check#palm-northlink)
+from the end of the acceleration lane to the Palm split. The four mainline
+lanes join the existing Palm rows. Their bend and vertical transition are
+fitted to the two installed ends. Run `regional_palm_exit4_north_to_palm`
+for a continuous BRZ drive from Coronado Avenue through the loop, under
+the bridge, along the outside lane, up the next exit and left onto Palm.
+Check both exit banks against the same ground samples on client and server.
+Check the [I-5 divider](https://staging.avensky.com/?ib-loop-check#palm-i5divider)
+from Palm to Coronado at both road detail levels. Follow each inside yellow
+line along the bend. The two paved shoulders meet a continuous concrete
+barrier that widens around the seven bridge columns. The fitted section
+keeps at least 2 m clear on each side. Check both faces of the barrier and
+the drivable shoulders at streaming boundaries with
+`regional_palm_exit4_owns_both_shoulders_and_the_center_barrier`.
+
+Use only the approved private planting catalog in review captures.
+
+Use `splitRampIntersection` with an exit center, entrance and exit lane counts,
+approaching and receiving counts, lane and shoulder widths, island width and
+a signed offset from the island to the opposing double yellow. Looking across
+the avenue toward the ramps, positive offsets move left. The builder derives
+lane centers, both mouths and crossing stripe centers in metres. Inspect the
+result in the grid on **Hollister / Outer Rd**. The entry and queue counts
+follow the July 2026 photos. The island width, flare, upstream tapers, grade
+and turn assignments still need an on-site check.
+
+Run `regional_palm_exit4_northbound_turns_and_outer_road` to drive both exit
+turns and the frontage connection. Run `regional_palm_exit4_outer_hill_both_directions`
+to check tire contact across the [dirt crest](https://staging.avensky.com/?ib-loop-check#palm-outerhill).
+Keep a four-metre gap between mature plants. The terrain pass eases the cut
+back into existing ground over 20 m beyond the surface edges.
+
+In the [north-up terminal view](https://staging.avensky.com/?ib-loop-check#palm-coronadoterminal),
+each Coronado approach has two through lanes and one left. Two lanes receive traffic
+on the opposite side. The south surface extends 42 m from the center. Hollister has two lanes approaching from the south, including a left, and
+one southbound lane. Keep curb parking separate. See the existing improvements on
+[sheet 1, PDF page 28](https://www.sandiego.gov/sites/default/files/dsd_ho-21-043_hollister_gas_nup_cup.pdf).
+The narrow separator uses paint here. The street grid keeps stop-line counts separate
+from through traffic in the junction.
+
+Check [Hollister at night](https://staging.avensky.com/?ib-loop-check#palm-hollisterlights).
+The four lighted arms carry 11 heads. Both Coronado approaches have three,
+the off-ramp has three and northbound Hollister has two. The game treats
+the second northbound lane as a right turn because the opposite ramp only
+feeds traffic into the intersection. The pole setbacks and timing are estimates.
+
+Follow Coronado west to the [Saturn T](https://staging.avensky.com/?ib-loop-check#palm-coronadosaturn).
+The two southbound turns at Saturn are inferred from the center lane and the T.
+This signal alternates the avenue and the north leg. Green Bay and Hollister
+have separate protected turn phases. Nestor has paired highway lamps.
+
+For another junction, pass the motor lane count and its inner and outer
+markings in driver order to `laneCenters`. Add each marked turn at its
+own center and supply the far curb to `approachPlan` through `california`.
+Check the arm against the incoming stop line, including any stagger.
+Run `node --test frontend/tests/regional-palm-coronado-lighting.test.mjs`.
+
+Face west at [Nestor Way](https://staging.avensky.com/?ib-loop-check#palm-nestor)
+and [Green Bay Street](https://staging.avensky.com/?ib-loop-check#palm-greenbay).
+Each block has two through lanes each way plus a shared center lane. The fifth lane
+feeds westbound lefts on the near side and eastbound lefts on the far side. The two
+outside bicycle lanes are additional. Green Bay has a staggered signal and two yellow
+crosswalks. At Nestor only the side approaches stop. The builder uses separate openings
+for the two curbs and tapers the center lane back into the existing Saturn approach.
+The aerials guide the counts. Lane widths, pocket lengths, access curves and grades
+are estimates. Check both short southbound turns with the native BRZ guides.
+
+The [Hollister to Saturn aerial](https://staging.avensky.com/?ib-loop-check#palm-hollistersaturn)
+frames both ends of Coronado Avenue in landscape. The ramp signal is at Hollister.
+The street builder uses the shared Saturn and Coronado node at the other end,
+about 810 m west. Through this section it samples the mapped centerline directly.
+Only the estimated elevation blends into the regional terrain over 470 m.
+The transition back to the installed Thermal alignment runs west of Saturn through
+18th. The test compares both sets of centerline breakpoints and both junction lips.
 
 The builder continues the four southbound lanes from the Palm deck through the split.
 The reference establishes the lane sequence. Widening 170–132 m and 78–43 m before the
-stop bar, the 15 m right turn and vertical profile are estimates. The working centerline
+stop bar, the 12 m right turn and vertical profile are estimates. The working centerline
 moves up to roughly 26 m from the county ramp trace near the freeway to clear the
 existing paired decks, then aligns with the junction. Keep the through freeway below
-the avenue when adding the bridge. Do not join the outgoing loop to the off-ramp.
+the avenue. Do not join the outgoing loop to the off-ramp.
 
 Run `node frontend/build-palm-blocks.mjs --check` to check the deck, soil, paint and guides.
 The surface and lamp placement use the same generated stations. Older room manifests omit
@@ -138,10 +410,10 @@ keeps 64 m of overlap on departure. Fixtures use the existing shared models and 
 The CPU view can still draw plant geometry. The server independently pages 10 m collision
 tiles. Leaving the camera window never removes another driver's contact surface.
 
-For the trail-enabled plan, 764 samples visit a maximum of 24 of 32 blocks at once, with
-up to 14 detailed. The original grid used 13,006,152 bytes of position and normal arrays.
-The largest settled sample uses 3,038,544 bytes. While swapping owners, old and new arrays
-can overlap, reaching 3,797,784 bytes here. A stationary focus makes no new builds. Leaving
+Before adding the north side of Palm, 774 samples visit a maximum of 24 of 32 blocks at once, with
+up to 14 detailed. The whole grid uses 13,112,928 bytes of position and normal arrays.
+The largest settled sample uses 3,044,880 bytes. While swapping owners, old and new arrays
+can overlap, reaching 3,820,680 bytes here. A stationary focus makes no new builds. Leaving
 the area releases all grid layers. These numbers exclude the plan, temporary construction
 data, shared models, native collision and GPU memory.
 
@@ -297,8 +569,7 @@ a second left, the straight return and a right to Palm East. Westbound
 Palm also has a right turn to the return. These movements, the two
 bridge types and the gravel and planting layout follow the owner's
 reference views. The curvature, crossfalls, lane transition distances,
-pier spacing, hill and shoulder grades are game estimates. Signals show
-one fixed phase. The Main Street ramp ends at a temporary
+pier spacing, hill and shoulder grades are game estimates. The ramp signals cycle with Palm Avenue. The Main Street ramp ends at a temporary
 marker before the street intersection. The four through lanes continue.
 
 On staging, use the development map in a stopped solo BRZ. Points 5
@@ -368,7 +639,15 @@ entrance past the diagonal rank, around the planted row ends and back
 along the platform. The central path connects to the promenade at two
 flush crossings. Check [the arrival court](https://staging.avensky.com/?ib-loop-check#palm-palmcourt)
 between the bus stop and cycle racks. Three solar shelters provide timber
-seating and double-sided pay stations. These are visual fixtures only.
+seating and double-sided pay stations. Fare screens remain decorative.
+On foot, approach a free seat from the front and stop. Press F, controller
+Y or the on-screen Sit action. Use the same control to stand. The server
+checks support and reserves one slot per walker. Palm has 48 platform
+seats, 36 pavilion seats and four on the two Park Bench props by the racks.
+The installed props share the catalog's batched geometry. To reuse one,
+pass its layout object to `catalogBenchSeats`, include those stable IDs in
+the installed seat registry on both sides, and verify clearance on the
+destination floor. Only Park Bench (stage-prop-166) has a calibrated fit.
 
 The generated layout fits 230 bays, including 201 fixed cars and 29 open
 spaces. Cars use shared civilian exteriors with 16 finishes and compact
@@ -376,6 +655,41 @@ collision boxes. The private drive checks the westbound right turn and
 first aisle in a stock BRZ. Use the native bay test for parked car clearance
 and the frontend parking test for the perimeter and cross aisles.
 Parking is static and has no reservations.
+
+In World Builder, open **Real streets → Trolley stops & parking**. Adjust
+the lot, fill and placement, then generate the plan. **Export stop** saves
+geometry and poses. **Save recipe** saves only the parameters for the CLI.
+
+Run `node frontend/build-palm-blocks.mjs --trolley > stop.json` for the
+Palm Avenue v1 kit. Add a recipe path after `--trolley` to override defaults,
+for example `{"preset":"palm-avenue-v1","name":"Cypress","origin":[20,4,7],"yaw":0,"parking":"compact","occupancy":0.9,"seed":42}`.
+The origin marks the track centre at the street crossing in world metres.
+Yaw rotates around +Y in radians from a track heading of −Z. Choose
+`full` (230 bays), `compact` (113) or `none` (platforms only). Omit
+`occupancy` for Palm’s fill pattern or set a fraction from 0 to 1.
+Use the exported tracks, surfaces, parking poses, catalog props and seat
+anchors to author a stop. Pass the saved `recipe` to `buildTrolleyStop` to
+rebuild it. Export leaves the live world untouched. Fit local roads and
+signals separately. Run `node frontend/build-palm-blocks.mjs --check` to
+verify the installed Palm geometry and bench anchors.
+
+Use [Palm Station · seat check](https://staging.avensky.com/?ib-loop-check#palm-benches)
+to cycle Dorian and Vesper through sit and stand on the three forecourt designs.
+After staging sign-in the preview builds the same station geometry locally,
+measures both animated rigs and leaves any active player session alone.
+For the signed road camera, select **Load surroundings from Free Drive**.
+This optional check needs the player connection. If another tab is using it,
+the preview stays available. Select **Retry camera** after leaving that game.
+For a player test, use Map → Test travel → Palm Station · Garden court in the
+solo world, walk to the front of a bench and use Sit on bench, then Stand up.
+The room checks ground support, approach and occupancy for each seat.
+
+Use `catalogBenchSeats` on fitted catalog placements before installing seats.
+It takes the editor’s degree yaw and returns standing points and radian headings.
+Park Bench and Bench 02 have two seats each, Bench 01 has three. The station
+includes two of each for 14 forecourt seats. Full, compact and platforms-only
+layouts have 98, 86 and 48 seats respectively. Verify support and clearance at
+the destination before enabling interaction on other placements.
 
 Check [both platforms](https://staging.avensky.com/?ib-loop-check#palm-platforms)
 and [canopy lighting](https://staging.avensky.com/?ib-loop-check#palm-palmlights).
@@ -406,7 +720,7 @@ and [pedestrian plan](https://www.sandiego.gov/sites/default/files/2024-03/dsd_a
 inform the street order and openings. The local 12.4 m level, signal positions,
 approach lengths, turn pockets, platform and track spacing are gameplay fits.
 Side streets are short approaches. Both platforms have walking support. Gate
-arms are raised, signal faces have a fixed phase and structures are visual.
+arms are raised, street signals cycle and structures are visual.
 Palm has no active train service, signal preemption or player boarding yet.
 The existing shared trolley short turn is in Barrio Logan.
 
@@ -481,15 +795,17 @@ Drive Palm from the I-5 crossing to the fork for the beach and Silver
 Strand. Turn north on Saturn for the Southland Plaza entrance, or south
 for Donax and Coronado. Donax runs west to 9th with connections to Palm
 at Thermal, 16th, 13th and 11th. Thermal, 13th and 11th continue south
-to the Imperial Beach Boulevard and Coronado Avenue corridor. The north
-ends of Saturn and 13th and the plaza driveway are partial extensions.
+to the Imperial Beach Boulevard and Coronado Avenue corridor. North of Palm, Saturn reaches the Boundary Avenue alignment and 13th reaches
+the northern end of its survey. The plaza driveway ends in a level 20 m turnaround.
+The terminal street names locate the ends of this build. Cross traffic on Boundary
+and Canal is outside this update.
 
 Use the [city corridor map](https://www.sandiego.gov/sites/default/files/legacy/planning/community/profiles/otaymesanestor/palmavesd/pdf/palm_ave_corridor_map_11x17.pdf)
 and [technical report](https://www.sandiego.gov/sites/default/files/final_palm_avenue_technical_report.pdf)
 for the Saturn street layout. Elevations are gameplay estimates tied to
 the fitted Palm profile, 9th Street pavement and broad South Bay relief.
 Street widths, grades and lengths between anchors remain adjustable.
-Signals display a fixed phase. Poles, chevrons and guardrails are visual.
+Signals cycle in Free Drive. Poles, chevrons and guardrails are visual.
 
 Stop the BRZ in the normal solo staging room. Open **M → Test travel**.
 Point 9 faces Donax from Saturn. Point 10 faces the two-lane flyover next
@@ -542,7 +858,68 @@ opening in the existing road schedule. Keep the curb edges, lane widths,
 grades and absent approaches from the installed road. The six large
 openings retain their signals. Fourteen smaller side approaches stop at
 Palm. Donax and 11th uses the two-lane all-way plan as a gameplay estimate.
-The heads show fixed aspects. Signs do not enforce vehicle behaviour.
+The six additional north approaches have separate stop controls.
+Signs and signals are visual. The game does not issue penalties for red lights.
+
+### Palm Station to 9th
+
+[Review the 22 westbound camera positions](https://staging.avensky.com/?ib-loop-check#palm-signals)
+without opening a player socket. The preview uses the road geometry and a grid
+under the cut, with a separate playback clock. Step between locations, switch to
+Overhead or select 8× speed. Enter the signed world to review installed terrain
+and vehicle contact. Free Drive uses simulation time shared by the room.
+
+The fit preserves 15 surface junctions between station access and 9th,
+plus the I-5 North and South ramp signals. New north arms at 15th, 16th,
+Thermal, Alice, Betty and Claire take right turns only. The two 16th arms
+share one camera. Thermal north is about 221 m east of its southern arm.
+Keep the existing left-turn restrictions. The game estimates these movements,
+widths, tapers and grades. The county traces in `scripts/gis/palm-grid.py` supply
+street order and connectivity. The four links are Carol, Doris, Calla and Cypress.
+
+The 10 signals follow an 80-second game cycle offset for a westbound 35 mph
+progression. At nine sites Palm gets 46 seconds of green, then 4 amber and 2 all red.
+Cross traffic gets 22 green, 4 amber and 2 all red. Signals display red if
+the room clock is unavailable. Still renders retain a reference phase.
+
+At Palm and Saturn, open the [west](https://staging.avensky.com/?ib-loop-check#palm-saturn-west),
+[east](https://staging.avensky.com/?ib-loop-check#palm-saturn-east),
+[north](https://staging.avensky.com/?ib-loop-check#palm-saturn-north) or
+[south](https://staging.avensky.com/?ib-loop-check#palm-saturn-south) view. These
+links use a local road preview after sign-in. Select Overhead on Palm to follow
+the median into the turn lanes. The preview fits regional ground to the cut.
+Verify live terrain and room time in Free Drive.
+
+The four reference views support different mast layouts. Supply the road
+builder with `california` approaches using the far curb, optional median or
+repeater, and projected lane centres ordered from left to right. A protected
+island supports a split pair. Other arms extend from the right sidewalk.
+Both Saturn queues use two lefts, one through and one right with two
+receiving lanes. The extra pockets taper back to four total lanes. These
+assignments, tapers, socket elevations and game timings are estimates.
+Palm through and right run for 26 seconds, Palm lefts for 9, northbound
+Saturn for 10 and southbound for 11. Each release has 4 seconds of amber
+and 2 seconds of all red before the next movement.
+
+At 13th and Saturn the median generator reuses the sidewalk curb return
+to round the ends of long concrete dividers. A 36 m taper opens a left
+lane in the width of the planted centre. Through lanes stay in place.
+Leave the raised island unstriped and mark the auxiliary lane in white.
+Keep the yellow separation on open, undivided pavement.
+
+After regenerating the blocks, run `node frontend/build-palm-blocks.mjs --turns`
+to write steering guides for native tests. Then run the normal `--check` and
+`node --test frontend/tests/regional-palm-turns.test.mjs`. The inventory checks
+111 movements with a second left-turn path westbound on Palm and in both
+directions on Saturn for 114 paths in all. Tire checks sample the rendered pavement every half metre
+or less, independently of the compressed native guides.
+
+Run `cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_palm_turns_drive`
+for a fresh stock BRZ on each approach. The test rejects unsupported wheels,
+off-road travel, aborted runs, resets and missed stops. The driver brakes below
+0.15 m/s, selects Park and releases both pedals. The car must stay within 5 cm
+of the parked position for two seconds. The private westbound drive repeats the turns on the verified regional installation. These tests
+exercise the turn geometry independently of the signal clock.
 
 The walk generator fits a 14 ft radius at 45 corners and reduces the
 radius at the west Delaware and northeast Saturn tapers. Its sampled

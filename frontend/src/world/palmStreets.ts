@@ -1,3 +1,9 @@
+import { inSaturnApproach } from "../worldBuilder/roads/saturnApproach.ts";
+import { northExits } from "../worldBuilder/roads/lotExit.ts";
+import { saturnPanel } from "./palmSaturnPaint.ts";
+import { centerPaint } from "./palmCenterLane.ts";
+import { avenueLighting } from "./coronadoLighting.ts";
+import type { CenterLane } from "../worldBuilder/roads/centerTurnLane.ts";
 import { signalLayers } from "./bayColors.ts";
 import { approachPlan } from "../worldBuilder/roads/approachPlan.ts";
 import { joinPalmWalks, streetLinks, streetEdgeProfile, streetOpening } from "../worldBuilder/roads/sideStreetFit.ts";
@@ -12,7 +18,7 @@ import { palmStreetSites } from "./palmStreetSites.ts";
 import { streetBlockIndex } from "../worldBuilder/roads/streetBlockStream.ts";
 
 type Row = number[];
-type Street = typeof plan.roads[number];
+type Street = typeof plan.roads[number] & {centerLane?:CenterLane};
 type Point = [number,number,number];
 type Brush = ReturnType<typeof avenueBrush>;
 type Garden = ReturnType<typeof gardenBrush>;
@@ -38,6 +44,8 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
     span(g,l,surface(a,x-w/2,h),surface(a,x+w/2,h),surface(b,u+w/2,h),surface(b,u-w/2,h));
   const edges=[streetEdgeProfile(street,east,-1),streetEdgeProfile(street,east,1)];
   const fit=(r:Row,d:number)=>edges[d<0?0:1](r);
+  const band=street.centerLane;
+  const paint=band && centerPaint(band,rows,fit,stripe);
   for(let i=1;i<rows.length;i++) {
     const a=rows[i-1],b=rows[i],m=(a[0]+b[0])*.5;
     const center=(a[1]+b[1])*.5;
@@ -49,6 +57,14 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
         span(g,2,lo(a),hi(a),hi(b),lo(b));
         span(g,5,edge(a,d,0,-.09),edge(a,d,5,-.38),edge(b,d,5,-.38),edge(b,d,0,-.09));
         if(!full)continue;
+        if(street.queue && inSaturnApproach(street.queue,m)) {
+          if(d<0) saturnPanel(g,a,b,street.queue);
+          continue;
+        }
+        if(band && paint && m>=band.start && m<=band.end) {
+          if(d<0)paint.panel(g,a,b);
+          continue;
+        }
         const open=streetOpening(curb,m,d);
         const left=fit(a,d), right=fit(b,d);
         const dedicated=left.separate && right.separate;
@@ -92,6 +108,7 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
   // White cycle stencils on the measured crown. Add double chevrons in
   // shared lanes and keep symbols outside crossings, driveways and flares.
   for(let s=first+31;s<last-14;s+=64) {
+    if(street.queue && inSaturnApproach(street.queue,s+3*street.queue.dir)) continue;
     const row=samplePalm(rows,s);
     add(east?s:row[1],east?row[1]:s,(g,full)=>{
       if(!full)return;
@@ -153,12 +170,45 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
     g.sign({kind:"street",text:sign,position,yaw:east?-d*Math.PI/2:d>0?Math.PI:0,
       width:Math.min(w-.2,Math.max(2.7,sign.length*.35)),height:.81});
   }
-  for(const [s,half,,,lights] of openings) {
+  if(band && paint) {
+    add(last,rows.at(-1)![1],(g,full)=>{if(full)paint.terminal(g);});
+    band.sites.forEach((site,index)=>{
+      const {x,z,northHalf,southHalf,name}=site;
+      const through={forward:lanes/2,backward:lanes/2};
+      const lighting=avenueLighting(rows,through,fit,site);
+      add(x,z,(g,full)=>{
+        if(!full)return;
+        paint.junction(g,index);
+        lighting.draw(g);
+        for(const {axis,side,rule} of lighting.controls.arms) {
+          if(axis==="main")continue;
+          const fromNorth=side<0,half=fromNorth?northHalf:southHalf;
+          const radius=samplePalm(rows,x)[3];
+          const road=plan.roads.find(r=>r.name===name+(fromNorth?" access":""))!;
+          const line=(v:number,t:number):Point=>{
+            const [s,c,h,,fall]=samplePalm(road.rows,z+side*(radius+v));
+            return [c+side*t,h-Math.abs(t)*fall+.05,s];
+          };
+          // Inbound right side faces north on the south leg and south
+          // on the north leg. The through road at Nestor has no stop.
+          span(g,3,line(5,.2),line(5,half-.35),line(5.4,half-.35),line(5.4,.2));
+          if(rule==="stop") {
+            const post=line(5.4,half+.65);
+            stopAssembly(g.sign,post,fromNorth?Math.PI:0,"CORONADO AVE",name.toUpperCase());
+          }
+        }
+      });
+    });
+  }
+  for(const [s,half,north,south,lights] of openings) {
     if(!lights) continue;
     const label=!east?"SOUTHLAND":s<4600?"9TH ST":s<5500?"13TH ST":s<6300?"THERMAL AVE":"SATURN BLVD";
+    const lighting=band && north && !south && Math.abs(s+half-band.start)<.01
+      ? avenueLighting(rows,{forward:lanes/2,backward:lanes/2},fit,{x:s,half}) : undefined;
     const row=samplePalm(rows,s);
     add(east?s:row[1],east?row[1]:s,(g,full)=>{
       if(!full)return;
+      lighting?.draw(g);
       for(const d of [-1,1]) {
         if(s-d*(half+6)<first || s-d*(half+6)>last) continue;
         const side=east?d:-d;
@@ -167,7 +217,7 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
         for(let k=.35;k<a[3]-.35;k+=1.07) for(const dir of [-1,1])
           stripe(g,3,a,b,dir*k,dir*k,.46,.052);
         stripe(g,3,line(4.8),line(5.25),side*a[3]/2,side*a[3]/2,a[3]-.55,.049);
-        signal(g,Math.min(last,Math.max(first,s+d*(half+.91))),d,label);
+        if(!lighting)signal(g,Math.min(last,Math.max(first,s+d*(half+.91))),d,label);
       }
     });
   }
@@ -204,15 +254,57 @@ function donaxStop(add:Register) {
   });
 }
 
+// Approach plates and stop bars belong to their own street block. At
+// Palm, paint a right arrow on the inbound lane before the flush apron.
+function northStops(add:Register) {
+  function stop(r:Street,east:boolean,d:number,across:string,along:string,right=false) {
+    const rows=r.rows;
+    const s=(d<0?rows[0]:rows.at(-1)!)[0]-d*(right?1:4);
+    const side=east?d:-d;
+    const [,c,y,w,g]=samplePalm(rows,s);
+    add(east?s:c,east?c:s,(brush,full)=>{
+      if(!full)return;
+      const point=(back:number,lateral:number)=>{
+        const [u,v,h,,fall]=samplePalm(rows,s-d*back);
+        const a=side*lateral;
+        return east?[u,h-Math.abs(a)*fall+.045,v+a]:[v+a,h-Math.abs(a)*fall+.045,u];
+      };
+      brush.quad(3,point(0,.24),point(.38,.24),point(.38,w-.22),point(0,w-.22));
+      const edge=c+side*(w+.67);
+      const post=east?[s,y-w*g,edge]:[edge,y-w*g,s];
+      stopAssembly(brush.sign,post,east?-d*Math.PI/2:d>0?Math.PI:0,across,along);
+      if(right) {
+        const p=(u:number,v:number)=>point(u,w/2+v);
+        brush.quad(3,p(5,-.6),p(5,-.22),p(2.6,-.22),p(2.6,-.6));
+        brush.quad(3,p(2.6,-.6),p(2.6,.45),p(2.21,.45),p(2.21,-.6));
+        brush.tri(3,p(3.23,.42),p(2.4,1.42),p(1.57,.42));
+      }
+    });
+  }
+  for(const {name,x} of northExits) {
+    const arm=plan.roads.find(r=>r.name===name && r.rows.at(-1)![1]===x)!;
+    const street=name.toUpperCase()+(name==="Thermal"?" AVE":" ST");
+    stop(arm,false,1,"PALM AVE",street,true);
+    if(["Alice","Betty","Claire"].includes(name))stop(arm,false,-1,"DORIS ST",street);
+  }
+  for(const [name,left,right] of [["Carol","THERMAL AVE","SATURN BLVD"],
+      ["Calla","FLORENCE ST","13TH ST"],["Cypress","FLORENCE ST","13TH ST"],["Doris","","SATURN BLVD"]]) {
+    const link=plan.links.find(r=>r.name===name)!;
+    const street=name.toUpperCase()+(name==="Carol" || name==="Doris"?" ST":" AVE");
+    if(left)stop(link,true,-1,left,street);
+    stop(link,true,1,right,street);
+  }
+}
+
 export const palmStreetWalks=(links:Street[])=>joinPalmWalks(west,walks,links);
 
 function schedule(trail:boolean,add:Register) {
   for(const r of plan.roads) scheduleStreet(add,r,false);
   const links=streetLinks(trail);
   links.forEach((curb,i)=>scheduleStreet(add,plan.links[i],true,curb));
-  const {runs,corners}=trail?walks.side:palmStreetWalks(links);
+  const {runs,corners,caps}=trail?walks.side:palmStreetWalks(links);
+  const low=([x,y,z]:Row)=>[x,y-.51,z];
   function walk(run:Row[],origin?:Row) {
-    const low=([x,y,z]:Row)=>[x,y-.51,z];
     for(let i=1;i<run.length;i++) {
       const start=run[i-1],end=run[i];
       add((start[0]+end[0])/2,(start[2]+end[2])/2,g=>{
@@ -222,17 +314,23 @@ function schedule(trail:boolean,add:Register) {
         else g.quad(7,a,b,d,c);
         g.quad(7,c,d,low(d),low(c));
         if(origin) {
-          // Flush pedestrian apron on the existing shoulder. Do not add
-          // unbacked asphalt or change the installed driveable road edge.
-          if(up) g.tri(7,origin,a,b);
-          else g.tri(7,origin,b,a);
+          // Fill up to the curved curb with asphalt. Extending the walk
+          // to the old intersection point would square off its inside edge.
+          if(up) g.tri(2,origin,a,b);
+          else g.tri(2,origin,b,a);
         } else g.quad(7,a,b,low(b),low(a));
       });
     }
   }
   for(const run of runs) walk(run);
+  for(const cap of caps) {
+    walk(cap);
+    const tip=cap.at(-1)!,a=tip.slice(0,3),b=tip.slice(3);
+    add((a[0]+b[0])/2,(a[2]+b[2])/2,g=>g.quad(7,a,b,low(b),low(a)));
+  }
   for(const corner of corners) walk(corner.arc,corner.origin);
   donaxStop(add);
+  northStops(add);
   for(const site of palmStreetSites())
     add(site.x,site.z,(g,full,plants,instances)=>{
       if(full || instances)site.draw(g,plants,instances);

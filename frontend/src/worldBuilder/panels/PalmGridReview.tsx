@@ -10,34 +10,59 @@ type Review = {build:Builder; grid:Grid; edits:Edits};
 const storage = "avensky.street-settings.palm-grid.v1";
 const saturn = "saturn-palm-donax";
 const confidence = {
-  photo:"Counted from aerial", mapped:"Mapped count", estimate:"Estimate", inherited:"Suggested from a nearby segment",
+  photo:"Photo reference", mapped:"Mapped count", estimate:"Estimate", inherited:"Suggested from a nearby segment",
   selected:"Your estimate", verified:"Verified in person",
 };
 
-function GridPlan({segments,current,choose}:{segments:Segment[]; current:Segment; choose:(id:string)=>void}) {
+function GridPlan({grid,current,choose}:{grid:Grid; current:Segment; choose:(id:string)=>void}) {
+  const {segments,shore}=grid;
+  const here=shore.blocks.findIndex(b=>b.id===current.id);
+  const step=shore.blocks[here];
+  const next=shore.blocks[here+1];
+  const verified=shore.blocks.filter(b=>segments.some(s=>s.id===b.id && s.source==="verified")).length;
+  const length=next?.startM??shore.returnM;
+  const stations=step?shore.stations.filter(j=>j.distanceM>step.startM && j.distanceM<=length):[];
   // Keep both axes in metres. Labels sit clear of the traces on small screens.
-  const X=(x:number)=>12+(x-3800)*.075, Z=(z:number)=>19+(z-14000)*.075;
-  const points=(s:Segment)=>s.points.map(([x,z])=>X(x).toFixed(2)+","+Z(z).toFixed(2)).join(" ");
+  const X=(x:number)=>18+(x-2900)*.06, Z=(z:number)=>24+(z-14000)*.06;
+  const points=(s:Pick<Segment,"points">)=>s.points.map(([x,z])=>X(x).toFixed(2)+","+Z(z).toFixed(2)).join(" ");
   return <>
-    <svg viewBox="0 0 334 177" role="img" aria-label="Palm and Coronado Avenue street plan, north up">
+    <svg viewBox="0 0 334 177" role="img" aria-label="Palm, Seacoast and Coronado Avenue street plan, north up">
       <g fill="none" strokeLinejoin="round">
         {segments.map(s=><polyline key={s.id} points={points(s)}
           stroke={s.installed?"#6ad9c3":"#ffbd74"} strokeDasharray={s.installed?undefined:"4 2"}
           strokeWidth={s.kind==="local"?1:2} onClick={()=>choose(s.id)}>
           <title>{s.street} · {s.from} → {s.to}</title>
         </polyline>)}
+        {step && <polyline points={points({points:shore.returnGuide})} stroke="#ffbd74" strokeDasharray="2 1" pointerEvents="none"/>}
         <polyline points={points(current)} stroke="#fff" strokeWidth="4" strokeLinecap="round"/>
       </g>
       {[current.points[0],current.points.at(-1)!].map(([x,z],i)=>
         <circle key={i} cx={X(x)} cy={Z(z)} r="3.5" fill="#fff" stroke="#091623"/>)}
-      <g fill="#edf4fb" stroke="#091623" strokeWidth="3" paintOrder="stroke" fontSize="13" fontWeight="600">
-        <text x="9" y="19">Strand</text><text x="53" y="54">9th</text>
-        <text x="104" y="54">Palm Ave</text><text x="171" y="29">Saturn Blvd</text>
-        <text x="273" y="21">I-5</text><text x="9" y="154">Imperial Beach Blvd</text>
-        <text x="163" y="154">Coronado Ave</text>
+      <g fill="#edf4fb" stroke="#091623" strokeWidth="3" paintOrder="stroke" fontSize="12" fontWeight="600" pointerEvents="none">
+        <text x="22" y="20">Strand</text><text x="107" y="54">9th</text>
+        <text x="138" y="54">Palm Ave</text><text x="187" y="23">Saturn</text>
+        <text x="269" y="25">I-5</text><text x="19" y="133">Imperial Beach Blvd</text>
+        <text x="164" y="133">Coronado Ave</text>
+        <text transform="translate(12 111) rotate(-90)" fontSize="11">Seacoast</text>
       </g>
     </svg>
     <div className="ww-palm-key"><span>Fitted</span><span>Planned</span><span>Selected</span></div>
+    {step ? <>
+      <p>Shore route · Block {here+1} of {shore.blocks.length} · {(step.startM/1000).toFixed(2)} km from Saturn · {verified} verified</p>
+      <div className="ww-action-row">
+        <WorldButton disabled={here===0} onPress={()=>choose(shore.blocks[here-1].id)}>Previous block</WorldButton>
+        <WorldButton onPress={()=>choose((next??shore.blocks[0]).id)}>{next?"Next block":"Back to Saturn"}</WorldButton>
+      </div>
+      {stations.length>0 && <p>Mapped junctions · {stations.map(j=>{
+        const names=[...new Set(j.arms.map(a=>a[0]).filter(name=>name!==current.street))];
+        return names.join(" / ")+" ("+j.shape+")";
+      }).join(" · ")}</p>}
+      <p>{current.fieldCheck??"Check lane changes and turn pockets west of Saturn."}</p>
+      {current.street==="Imperial Beach Blvd" && current.to==="Seacoast Dr" && <p>Turn right onto Seacoast Drive before the beach access.</p>}
+      {current.street==="Seacoast Dr" && current.to==="Palm Ave" && <p>Turn right onto Palm Avenue. Check the join at the beach.</p>}
+      {!next && <p>Check the return north on 7th to eastbound SR 75 and Palm at 9th. The beach fork runs west only.</p>}
+      {shore.blocked.length>0 && <p role="alert">Check travel direction on {shore.blocked.length} route segments.</p>}
+    </> : <WorldButton onPress={()=>choose(shore.blocks[0].id)}>Review shore route · {(shore.lengthM/1000).toFixed(2)} km</WorldButton>}
   </>;
 }
 
@@ -53,10 +78,26 @@ function Counts({road,save,reset}:{road:Segment; save:(v:Edits[string])=>void; r
   const options=[0,1,2,3,4].map(n=><option key={n} value={n}>{n}</option>);
   return <div className="ww-palm-counts">
     <p role="status">{road.installed?"Fitted street":"Planned street"} · {road.lanes?confidence[road.source]:"Needs a lane count"}</p>
-    {road.approach && <p>Exit 4 widens from one lane to two, then three. At the stop line, from the driver's left,
+    {road.palmAccess==="right-in-out" && <p>Right turns only to and from {road.from==="Palm"?"eastbound":"westbound"} Palm Avenue.</p>}
+    {road.raisedMedian && <p>The raised median runs continuously between 16th Street and Saturn Boulevard.</p>}
+    {road.id==="south-outer-rd" && <p>Two through lanes each way. Approaching Hollister westbound or Outer Road eastbound,
+      a left pocket opens and a right lane crosses the bike markings to I-5. Three lanes reach the light.</p>}
+    {road.bikes && <p>Bike lanes run along both curbs. {center && shared && "The shared center lane becomes a left-turn pocket at each approach."}</p>}
+    {road.queue && <p>At Palm, Saturn has {road.queue.forward} southbound and {road.queue.backward} northbound lanes.
+      The four approaching lanes are modeled as two left turns, one through and one right turn.
+      The counts below apply beyond the turn pockets.</p>}
+    {road.stopLines && <p>At the fitted stop lines, Coronado has {road.stopLines.westbound} westbound
+      and {road.stopLines.eastbound} eastbound lanes, each including a left turn.
+      Hollister has {road.stopLines.northbound} northbound lanes and the I-5 exit has {road.stopLines.southbound} southbound lanes.
+      The counts below cover through lanes across the junction.</p>}
+    {road.splitRamp && <p>Coronado signal · {road.splitRamp.approaching.length} lanes approaching,
+      {" "}{road.splitRamp.receiving.length} returning. Across the avenue, {road.splitRamp.entrance.lanes.length} lanes
+      enter I-5 North beside {road.splitRamp.exit.lanes.length} exit lanes. The island and offset are estimated.</p>}
+    {road.id==="exitCoronadoNB" && <p>Exit 4 opens into a left onto westbound Coronado and a right onto eastbound Coronado. The upstream lane count and taper are estimates.</p>}
+    {road.id==="exitCoronadoSB" && <p>Exit 4 widens from one lane to two, then three. At the stop line, from the driver's left,
       turn left across I-5, continue straight to Hollister St or turn right toward Imperial Beach.
-      The westbound turn is connected. Taper lengths and grade are estimated.</p>}
-    <label>{road.approach?"Entry lanes from I-5 South":"Through to "+road.to}
+      The westbound route continues to Saturn. The eastbound route crosses the bridge to Outer Road. Taper lengths and grade are estimated.</p>}
+    <label>{road.approach?"Entry lanes from "+road.from:"Through to "+road.to}
       <select value={forward} disabled={locked} onChange={e=>setForward(e.target.value)}>
         <option disabled value="">Set</option>{options}
       </select>
@@ -67,9 +108,9 @@ function Counts({road,save,reset}:{road:Segment; save:(v:Edits[string])=>void; r
           <option disabled value="">Set</option>{options}
         </select>
       </label>
-      <label>Shared left-turn lane
+      {!road.raisedMedian && <label>Shared left-turn lane
         <input type="checkbox" disabled={locked || !shared} checked={center && shared} onChange={e=>setCenter(e.target.checked)}/>
-      </label>
+      </label>}
     </>}
     {valid && <p>{+forward + +backward} through {+forward + +backward===1?"lane":"lanes"}{center && shared?" + 1 shared turn lane":""}</p>}
     <label>Verified in person
@@ -132,8 +173,8 @@ export function PalmGridReview() {
     <summary>Palm &amp; Coronado Avenue grid</summary>
     {busy && <p role="status">Loading street plan…</p>}
     {error && <p role="alert">{error}</p>}
-    {road && <div className="ww-palm-tools">
-      <GridPlan segments={segments} current={road} choose={choose}/>
+    {road && review && <div className="ww-palm-tools">
+      <GridPlan grid={review.grid} current={road} choose={choose}/>
       <label>Street
         <select value={road.street} onChange={e=>choose(segments.find(s=>s.street===e.target.value)!.id)}>
           {[...new Set(segments.map(s=>s.street))].map(name=><option key={name}>{name}</option>)}

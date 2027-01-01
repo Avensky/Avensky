@@ -1,17 +1,23 @@
 //! Server-owned breakaway state. This never adds mass or a physical obstacle.
 //! In wire order each two-bit slot is intact / flexing / loose / detached.
 mod hood;
+pub(crate) mod suspension;
+#[cfg(test)]
+mod strut_tests;
 pub(crate) use hood::Hood;
 use crate::{
     physics::{PhysicsWorld, vehicle_collision_groups},
     road_hulls::RoadHull,
     vehicle_state::VehicleConfig,
+    vehicle_setup::supra_1998_model_scale,
 };
 use rapier3d::{parry::query::ShapeCastOptions, prelude::*};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Wear {
     pub(crate) hood: Hood,
+    pub(crate) suspension: [suspension::Strut; crate::vehicle_setup::physical_axles::MAX_WHEELS],
+    pub(crate) pre_step_deck_velocity: Vector<Real>,
     pub(crate) scrape_pending: Real,
     separation: [Real; 7],
     flex: [Real; 7],
@@ -76,10 +82,11 @@ fn mirrors(model: RoadHull, ride: Real) -> [(Point<Real>, Vector<Real>); 2] {
         // midpoint is 0.713 m in model space, above a -0.070 m tire plane.
         RoadHull::Supra1998 => (0.753, -0.739, 0.783, 0.289, vector![0.043, 0.069, 0.078]),
     };
-    let ride = if matches!(model, RoadHull::Supra1998) { 0.510 } else { ride };
+    let scale = if matches!(model, RoadHull::Supra1998) { supra_1998_model_scale() } else { 1. };
+    let ride = if matches!(model, RoadHull::Supra1998) { 0.510 * scale } else { ride };
     [
-        (point![left, y - ride, z], half),
-        (point![right, y - ride, z], half),
+        (point![left * scale, y * scale - ride, z * scale], half * scale),
+        (point![right * scale, y * scale - ride, z * scale], half * scale),
     ]
 }
 
@@ -98,7 +105,10 @@ pub(crate) fn panel_hits(
     let half_length = config.chassis_half_extents[2];
     let (nose, tail, cover_top, door_x, door_z, door_top) = match config.road_hull {
         Some(RoadHull::GrSupra) => (1.37, -1.58, -0.10, 0.78, -0.72..0.445, 0.20),
-        Some(RoadHull::Supra1998) => (1.31, -1.54, 0.13, 0.58, -0.52..0.562, 0.23),
+        Some(RoadHull::Supra1998) => {
+            let s = supra_1998_model_scale();
+            (1.31*s, -1.54*s, 0.13*s, 0.58*s, -0.52*s..0.562*s, 0.23*s)
+        },
         _ => (
             0.72 * half_length,
             -0.72 * half_length,
@@ -444,3 +454,4 @@ mod tests {
         }
     }
 }
+

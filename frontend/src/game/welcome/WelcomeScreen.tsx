@@ -3,6 +3,7 @@ import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { GarageCredentialFields } from "./GarageCredentialFields";
 import { GarageOrbitSurface } from "../preview/GarageOrbitSurface";
 import { GameButton } from "../../components/GameButton";
+import { MenuIcon } from "../../components/menus/MenuIcon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { isTypingTarget, menuActionForKey, type MenuAction } from "../../controls/inputRouting";
 import { requestSocial, selectAccount, signOutPlayerProfile, socialConnectionGeneration } from "../../net/socialClient";
@@ -201,6 +202,10 @@ export function WelcomeScreen({ onGarageCharacter }: {
   const signInReason = entryIssue?.kind === "session-replaced" || entryIssue?.kind === "session-expired" ? entryIssue.kind : undefined;
   const otherTab = stagingAccountPortal && entryIssue?.kind === "other-tab";
   const showRecovery = sessionPending && Boolean(entryIssue || connectionSlow || unconfirmedSignIn || restoreError);
+  // Only a deliberate retry carries the title treatment into the wait. Normal
+  // sign-in and roster handoffs already have their own presentation.
+  const reconnecting = sessionPending && attempt > 0 && !showRecovery;
+  const recoveryView = showRecovery ? "options" : reconnecting ? "connecting" : undefined;
 
   const fromPortal = useRef(document.documentElement.hasAttribute("data-entry-handoff"));
   useLayoutEffect(() => {
@@ -220,7 +225,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
   function entryNotice() {
     if (signInReason) return sessionEndNotices[signInReason];
     if (otherTab && working) return "Opening sign-in…";
-    if (entryIssue?.kind === "other-tab") return "This account is active in another tab. Close that tab before reconnecting here.";
+    if (entryIssue?.kind === "other-tab") return "Reconnect to pause the other tab and continue here.";
     if (entryIssue?.kind === "server") return entryIssue.message;
     if (unconfirmedSignIn) return "The game server could not verify this sign-in.";
     if (restoreError) return restoreError;
@@ -241,6 +246,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
       void returnToStagingSignIn(false, signInReason).catch(() => notify("Couldn’t open sign-in. Check your connection and try again.", "alert"));
       return;
     }
+    setConnectionSlow(false);
     setAttempt(previous => previous + 1);
     retryEntryConnection();
   }
@@ -297,7 +303,10 @@ export function WelcomeScreen({ onGarageCharacter }: {
 
   useEffect(() => {
     setConnectionSlow(false);
-    if (!sessionPending) return;
+    if (!sessionPending) {
+      setAttempt(0);
+      return;
+    }
     const timeout = window.setTimeout(() => setConnectionSlow(true), 6000);
     return () => window.clearTimeout(timeout);
   }, [sessionPending, attempt]);
@@ -547,7 +556,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
         navigateFormRows(root.current!, (root.current!.contains(document.activeElement) ? document.activeElement : root.current!.querySelector(".garage-field[data-selected=true] input")) as HTMLElement, event.key.slice(5).toLowerCase() as MenuAction, remembered.current);
       }
     }}>
-      <GarageEntryHeader showBrand={showBrand} account={accountRoot && player ? {
+      <GarageEntryHeader showBrand={showBrand || Boolean(recoveryView)} account={accountRoot && player ? {
         profileOpen: accountOpen, busy: busy || managing, onBack: () => back(), onLogOut: () => void run(logOut, { kind: "logout", player }),
         onProfile: () => { if (accountOpen) leaveProfile(); else setShowSettings(true); },
       } : undefined} />
@@ -618,15 +627,36 @@ export function WelcomeScreen({ onGarageCharacter }: {
           {connected && !accounts && <p className="welcome-help">This welcome screen needs the updated game server.</p>}
         </>}
       </section>}
-      <aside className={screen === "welcome" ? "garage-notices" : "welcome-notices"} aria-label="Announcements and issues" data-other-tab={otherTab || undefined}>
+      <aside className={screen === "welcome" ? "garage-notices" : "welcome-notices"}
+        aria-label={recoveryView ? "Session recovery" : "Announcements and issues"}
+        data-recovery={recoveryView} data-other-tab={otherTab || undefined}>
         {sessionPending ? <>
-          <p role="status">{entryNotice()}</p>
-          {showRecovery && <div data-controller-row className="welcome-connection-actions">
-            <GameButton variant="menu" disabled={working} onPress={recoverEntry}>{signInReason ? "Return to sign-in" : "Reconnect"}</GameButton>
-            {otherTab && <GameButton variant="menu" disabled={working}
-              onPress={() => void run(() => returnToStagingSignIn(false, "other-tab"))}>Use another account</GameButton>}
+          {recoveryView && <>
+            <div className="recovery-kicker">
+              <span aria-hidden="true" />
+              {reconnecting ? "Session recovery" : entryIssue?.kind === "other-tab" ? "Active in another tab" : signInReason ? "Account" : "Connection"}
+            </div>
+            <h1>{reconnecting ? "Rejoining" : otherTab ? <>Play here<span>?</span></> : signInReason ? "Sign in again" : "Reconnect?"}</h1>
+          </>}
+          <p role="status" id="garage-connection-status">{entryNotice()}</p>
+          {reconnecting && <div className="recovery-signal" aria-hidden="true" />}
+          {showRecovery && <div data-controller-row data-controller-columns="auto" className="welcome-connection-actions">
+            <GameButton variant="custom" pressFeedback className="chamfered-frame" disabled={working}
+              aria-describedby="garage-connection-status" onPress={recoverEntry}>
+              <MenuIcon name={signInReason ? "profile" : "resume"} />
+              {signInReason ? "Return to sign-in" : "Reconnect"}
+            </GameButton>
+            {otherTab && <GameButton variant="custom" pressFeedback className="chamfered-frame" disabled={working}
+              aria-describedby="garage-account-hint" onPress={() => void run(() => returnToStagingSignIn(false, "other-tab"))}>
+              <MenuIcon name="profile" />Use another account
+            </GameButton>}
           </div>}
-          {otherTab && <p>To play both accounts at once, open staging.avensky.com in a private window or another browser profile.</p>}
+          {otherTab && <p id="garage-account-hint" className="recovery-hint">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+              <path d="M6 8h15v13H6zM3 16H2V3h15v2M6 12h15" />
+            </svg>
+            Sign in to another account in this tab without changing the other tabs.
+          </p>}
         </> : (busy || !connected || (confirmedProfile && !player)) && <p role="status" className="welcome-help">
           {working ? workingMessage : restoring ? "Loading your characters…" : "Waiting for the game server…"}
         </p>}

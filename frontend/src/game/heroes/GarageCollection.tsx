@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import { useSocialStore } from "../../store/social/socialStore";
 import { crystalPaints, market, placeOrder, type Order } from "./garageOrders";
 import { collectionLabel } from "./vehicleMenuFlow";
+import { VehiclePortrait } from "./VehicleLayers";
+import { KitFace, KitGrid, kitCardClass } from "./KitCard";
 import { entries } from "./workshopCatalog";
 import "./garageCollection.css";
 
@@ -29,11 +31,11 @@ export function GarageCollection({owner,slot,vehicle,disabled,preview,flush}:{
   if(!garage || !career)return null;
   const {garage_revision:revision,cosmetics_revision:cosmetics,cash=0,garage_vehicles:titles=[]}=career;
   if(revision==null || cosmetics==null)return null;
-  const models=new Map<string,{name:string;hero:boolean}>();
+  const models=new Map<string,typeof entries[number]>();
   for(const item of entries){
     const id=item.hero?.vehicle??item.id;
     if(item.access==="preview" || models.has(id) || (id!==vehicle && (!market[id] || titles.includes(id) || id==="ae86")))continue;
-    models.set(id,{name:item.name,hero:!!item.hero});
+    models.set(id,item);
   }
   const model=models.get(target);
   if(!model)return null;
@@ -71,11 +73,7 @@ export function GarageCollection({owner,slot,vehicle,disabled,preview,flush}:{
           disabled={busy||active===n||!!quote} onClick={()=>void submit(order("select",n))}>
           #{n}{target==="brz"&&n===1?" Loaner":""}{active===n?" · Active":""}</button>)}
     </div>}
-    <label>Road showroom
-      <select value={target} disabled={busy} onChange={e=>{choose(e.target.value);review(null);report("");}}>
-        {Array.from(models,([id,m])=><option key={id} value={id}>{m.name}</option>)}
-      </select>
-    </label>
+    <div className="panel-color-title">{model.name}</div>
     {quote ? <>
       <p>{quote.kind==="tideglass"?"Unlock Tideglass for every owned "+model.name:
         "Add "+model.name+" #"+quote.number+(quote.kind==="nightfall"?" with Nightfall":"")}?</p>
@@ -99,7 +97,20 @@ export function GarageCollection({owner,slot,vehicle,disabled,preview,flush}:{
       })}
     </>}
     <p role="status">{pending?"Checking garage…":message || (disabled?"Apply or discard edits before switching cars.":
-      loaner?"Select an owned car to fit rare paint.":"Each car keeps its own setup.")}</p>
+      loaner?"Owned cars can fit rare paint.":"")}</p>
+    {!quote && models.size>1 && <>
+      <div className="panel-color-title">Road showroom</div>
+      <KitGrid label="Road showroom">
+        {Array.from(models,([id,item])=>
+          <button type="button" key={id} className={kitCardClass} data-showroom-car={id}
+            disabled={busy} aria-pressed={id===target} onClick={e=>{
+              choose(id);review(null);report("");
+              e.currentTarget.closest(".garage-collection")?.scrollIntoView?.({block:"start"});
+            }}>
+            <KitFace label={item.name} picture={<VehiclePortrait item={item}/>} badge={id===vehicle?"In garage":avb(market[id])}/>
+          </button>)}
+      </KitGrid>
+    </>}
     <details><summary>Earn Veyrite</summary>
       <p>First Delivery +1 · One More Lap +1 · Rookie Cup title +2. Each pays once per character. A finish works on every owned copy of that model.</p>
     </details>

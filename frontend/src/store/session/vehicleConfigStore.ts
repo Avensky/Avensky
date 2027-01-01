@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { ClusterFlags } from "../telemetry/clusterMasks.ts";
 
 // Availability describes simulated readings, not requested input. Older Rust
 // builds publish zero placeholders; absent bits must never mean an empty tank.
@@ -78,7 +79,7 @@ export function parseGaugeConfig(value: unknown): GaugeConfig | null {
       Number.isInteger(hud.cluster_fields) &&
       hud.cluster_fields >= 0 &&
       hud.cluster_fields <= 0xffff
-        ? hud.cluster_fields & 8191
+        ? hud.cluster_fields & (8191 | ClusterFlags.FRONT_SUSPENSION | ClusterFlags.REAR_SUSPENSION)
         : 0,
     // Rust max_speed is m/s. Round the face to readable 40 km/h major bands.
     speedMaxKph: Math.max(
@@ -126,3 +127,13 @@ export const useVehicleConfigStore = create<{
   },
   reset: () => set({ byPlayer: {} }),
 }));
+
+// Compact snapshots carry the gear, with supported fields advertised separately
+// per driver. An explicit snapshot mask always takes precedence.
+export function isReverseGear(playerId: string, pose: { gear?: number; telemetry_mask?: number }) {
+  if (pose.gear !== -1) return false;
+  const mask = pose.telemetry_mask === undefined
+    ? useVehicleConfigStore.getState().byPlayer[playerId]?.telemetryMask ?? 0
+    : pose.telemetry_mask;
+  return Number.isSafeInteger(mask) && mask >= 0 && Boolean(mask & TelemetryFields.GEAR);
+}

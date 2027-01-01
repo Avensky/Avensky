@@ -45,7 +45,7 @@ test("Every Palm junction is named and only the 14 minor inbound arms have stop 
       const side=near.filter(o=>Math.sign(o.position[2]-j.z)===d);
       assert.equal(side.filter(o=>o.text==="PALM AVE").length,+open,j.name);
       const sign=side.find(o=>o.kind==="stop");
-      assert.equal(!!sign,open && j.half<7,j.name);
+      assert.equal(!!sign,open && palmJunction(j).profile.control==="minor-stop",j.name);
       if(!sign) continue;
       assert.equal(Math.cos(sign.yaw),d);
       const [x,,z]=side.find(o=>o.kind==="post").position;
@@ -57,7 +57,7 @@ test("Every Palm junction is named and only the 14 minor inbound arms have stop 
 
 test("11th and Donax use all four near-right posts outside pavement",t=>{
   const {sites}=sector(t,palmStreets);
-  const posts=sites.filter(o=>o.kind==="post");
+  const posts=sites.filter(o=>o.kind==="post" && Math.abs(o.position[0]-4894)<20);
   assert.equal(posts.length,4);
   assert.equal(new Set(posts.map(o=>o.yaw)).size,4);
   for(const {position:[x,,z],yaw} of posts) {
@@ -113,6 +113,27 @@ test("Stream eviction and late model loads never leave a duplicate or dispose ed
   for(const g of Object.values(kit)) g.dispose();
 });
 
+test("Blue and green street blades share lettering only within the same color",t=>{
+  const fills=[],labels=[];
+  const ctx=new Proxy({
+    fillRect(){fills.push(this.fillStyle);},
+    fillText(text){labels.push([text,this.fillStyle]);},
+  },{get:(obj,k)=>obj[k]??(()=>{})});
+  globalThis.document={createElement:()=>({getContext:()=>ctx})};
+  t.after(()=>{delete globalThis.document;});
+  const blade={kind:"street",text:"PALM AVE",width:2.6,height:.45,yaw:0,position:[0,3,0]};
+  const blue={...blade,color:"blue"};
+  const {mesh,dispose}=signLettering([blade,blue,{...blue,both:true},blade]);
+  t.after(dispose);
+  assert.deepEqual(fills,["#006346","#1754a3"]);
+  assert.deepEqual(labels,[["PALM AVE","#fafbf3"],["PALM AVE","#fafbf3"]]);
+  const {uv}=mesh.geometry.attributes;
+  assert.notEqual(uv.getX(0),uv.getX(6));
+  assert.equal(uv.getX(6),uv.getX(12));
+  assert.equal(uv.getX(6),uv.getX(18));
+  assert.equal(uv.getX(0),uv.getX(24));
+});
+
 test("Two-sided street blades read from both directions without mirrored lettering",t=>{
   const {sites}=sector(t,palmWest);
   const words=[];
@@ -122,7 +143,9 @@ test("Two-sided street blades read from both directions without mirrored letteri
   const {mesh,dispose}=signLettering(sites);
   t.after(dispose);
   assert.equal(words.filter(w=>w==="STOP").length,1);
-  assert.equal(words.filter(w=>w==="PALM AVE").length,1);
+  const palmColors=new Set(sites.filter(s=>s.kind==="street" && s.text==="PALM AVE").map(s=>s.color??"green"));
+  assert.ok(palmColors.has("green"));
+  assert.equal(words.filter(w=>w==="PALM AVE").length,palmColors.size);
   const {position,uv}=mesh.geometry.attributes;
   let index=0;
   for(const s of sites) if(s.kind!=="post") {

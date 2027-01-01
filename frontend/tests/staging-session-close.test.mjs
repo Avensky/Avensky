@@ -11,7 +11,7 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     static CONNECTING = 0;
     readyState = 0;
     bufferedAmount = 0;
-    constructor() { sockets.push(this); }
+    constructor(url, protocols) { this.url = url; this.protocols = protocols; sockets.push(this); }
     open() { this.readyState = 1; this.onopen?.(); }
     close(code = 1000) {
       if (this.readyState === 3) return;
@@ -44,7 +44,7 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     transport = await vite.ssrLoadModule("/src/net/rustSocket.ts");
     const { useSocialStore: social } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
     const { useUIStore: ui } = await vite.ssrLoadModule("/src/store/menus/uiStore.ts");
-    window.avenskyPortalNavigation = { async showSignIn(...args) { formRequests.push(args); } };
+    window.avenskyPortalNavigation = { async showSignIn(...args) { formRequests.push(args); }, hasTabLease(slot) { return slot === "a".repeat(32); } };
     t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
     const stayPaused = () => {
       const count = sockets.length;
@@ -54,6 +54,8 @@ test("terminal staging closes pause retries and leave the winning player's cooki
       assert.equal(sockets.length, count, "no foreground, watchdog or timer retry");
     };
     const first = transport.connectRustServer();
+    assert.equal(first.url, "wss://staging.avensky.com/ws/");
+    assert.equal(first.protocols, undefined);
     first.close(4002);
     assert.equal(social.getState().entryIssue?.kind, "other-tab");
     assert.equal(ui.getState().screen, "welcome");
@@ -62,6 +64,8 @@ test("terminal staging closes pause retries and leave the winning player's cooki
 
     transport.retryEntryConnection();
     const active = sockets.at(-1);
+    assert.equal(active.url, first.url, "the verifier receives the normal WebSocket route");
+    assert.equal(active.protocols, "avensky-reconnect-v1", "only a deliberate retry after 4002 requests the session");
     active.open();
     active.receive({ type: "welcome", player_id: "first", server_id: "stage", social_version: 1, staging_sign_in: true });
     active.receive({ type: "social_state", data: { profile: { id: "one", name: "Player" },
@@ -69,7 +73,11 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     active.receive({ type: "social_error", message: "The invitation has expired." });
     assert.equal(social.getState().entryIssue, null, "an in-game social error leaves the transport alone");
     active.close(1006);
-    transport.connectRustServer().open();
+    t.mock.timers.tick(3001);
+    assert.equal(sockets.length, 3);
+    assert.equal(sockets.at(-1).url, first.url);
+    assert.equal(sockets.at(-1).protocols, undefined, "transport recovery does not repeat a takeover");
+    sockets.at(-1).open();
     sockets.at(-1).receive({ type: "welcome", player_id: "second" });
     verifications.shift()({ status: 401 });
     await Promise.resolve();
@@ -80,7 +88,10 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     stayPaused();
     await new Promise(resolve => setImmediate(resolve));
 
-    transport.connectRustServer().close(1006);
+    transport.retryEntryConnection();
+    assert.equal(sockets.at(-1).url, first.url);
+    assert.equal(sockets.at(-1).protocols, undefined, "a replaced credential cannot request the session");
+    sockets.at(-1).close(1006);
     verifications.shift()({ status: 401 });
     await Promise.resolve();
     assert.match(formRequests[1][1], /Your session ended/);
@@ -89,6 +100,30 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     await new Promise(resolve => setImmediate(resolve));
     transport.connectRustServer().close(4003);
     assert.deepEqual(formRequests[2], formRequests[1], "explicit revocation and confirmed HTTP expiry use the same public form");
+    stayPaused();
+    await new Promise(resolve => setImmediate(resolve));
+
+    const slot = "a".repeat(32);
+    window.sessionStorage.setItem("avensky.staging.tab-slot.v1", slot);
+    window.sessionStorage.removeItem("avensky:staging-tab-profile-v1");
+    const scoped = transport.connectRustServer();
+    assert.equal(scoped.url, first.url);
+    assert.equal(scoped.protocols, "avensky-tab-v1." + slot);
+    scoped.close(4002);
+    transport.retryEntryConnection();
+    const scopedReconnect = sockets.at(-1);
+    assert.equal(scopedReconnect.protocols, "avensky-tab-reconnect-v1." + slot);
+    scopedReconnect.protocol = scopedReconnect.protocols;
+    scopedReconnect.open();
+    scopedReconnect.receive({ type: "welcome", player_id: "scoped", server_id: "stage", social_version: 1, staging_sign_in: true });
+    scopedReconnect.receive({ type: "social_state", data: { profile: { id: "tab-a", name: "Player A" },
+      limits: { max_active_worlds: 1 }, players: [], teammates: [], requests: [], groups: [], worlds: [], world_invites: [], maps: [] } });
+    assert.equal(social.getState().view?.profile.id, "tab-a");
+    scopedReconnect.receive({ type: "social_state", data: { profile: { id: "tab-b", name: "Player B" },
+      limits: { max_active_worlds: 1 }, players: [], teammates: [], requests: [], groups: [], worlds: [], world_invites: [], maps: [] } });
+    assert.equal(social.getState().entryIssue?.kind, "session-expired");
+    assert.notEqual(social.getState().view?.profile.id, "tab-b");
+    assert.equal(formRequests.at(-1)[0], false);
     stayPaused();
   } finally {
     transport?.disconnectRustServer();
@@ -101,3 +136,4 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     }
   }
 });
+

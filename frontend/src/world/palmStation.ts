@@ -1,5 +1,4 @@
 import { stationLandscape } from "./stationLandscape.ts";
-import { signalLayers } from "./bayColors.ts";
 import plan from "../../../avenlab-server/src/world/palmStation.json" with {type:"json"};
 import { stationParking } from "./stationParking.ts";
 import { avenueBrush, mergePaint, roadArrow, samplePalm } from "./palmAvenue.ts";
@@ -102,7 +101,7 @@ function keepRight(g:Brush,bed:number[][],dir:number) {
 }
 
 // The mast and sign share a single coordinate frame for both road axes.
-// Far-side Palm signals face the approaching lanes. Cross traffic sees red.
+// Far-side Palm signals face the approaching lanes.
 function signals(g:Brush,j:Junction) {
   for(const {axis,side,rule} of j.arms) {
     if(rule!=="signal") continue;
@@ -129,8 +128,9 @@ function signals(g:Brush,j:Junction) {
           const [x,q]=at(mast-.29,lane+r*Math.cos(a));
           return [x,h+r*Math.sin(a),q];
         };
-        for(let i=0;i<12;i++) g.tri(k===(main?0:2)?(main?signalLayers.green:signalLayers.red):20,
-          point(0,0),point(i*Math.PI/6,.15),point((i+1)*Math.PI/6,.15));
+        g.lens(j.x,main,k,layer=>{
+          for(let i=0;i<12;i++) g.tri(layer,point(0,0),point(i*Math.PI/6,.15),point((i+1)*Math.PI/6,.15));
+        });
       }
     }
     const [x,q]=at(mast,reach/2);

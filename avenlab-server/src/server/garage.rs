@@ -1,4 +1,6 @@
 use super::*;
+#[path = "garage_gear.rs"]
+mod gear;
 use crate::social::garage::{GarageLayout, SavedGarage};
 
 fn installed_build_chassis(id: &str) -> bool {
@@ -27,8 +29,8 @@ impl Server {
              self.accounts.as_ref().is_some_and(|access| access.garage_reviewer(player, &profile.id)))
     }
 
-    /// Add a complimentary complete build. This is inventory only. Home,
-    /// marina and regional driving continue to check their own admission.
+    /// Claim an included build, optionally fitting it to one active copy.
+    /// Home, marina and regional driving keep their own admission checks.
     pub(super) async fn claim_garage_build(
         &self,
         player: &str,
@@ -63,12 +65,26 @@ impl Server {
         // Validate against a copy of this career before taking a snapshot of
         // every account. Rejected requests and retries never need one.
         let mut p = profile.progression.clone();
-        p.claim_garage_build(base, vehicle, revision)?;
-        let result = json!({
+        let copy = match (value.get("equip"), value.get("garage_copy")) {
+            (None, None) => None,
+            (Some(Value::Bool(true)), Some(number)) => Some(number.as_u64()
+                .and_then(|n| u32::try_from(n).ok()).ok_or("Choose the active car number.")?),
+            _ => return Err("Choose a build and its active car number.".into()),
+        };
+        if copy.is_some() {
+            p.update_garage_build(base, vehicle, revision, copy)?;
+        } else {
+            p.claim_garage_build(base, vehicle, revision)?;
+        }
+        let mut result = json!({
             "character_slot_id": slot, "base": base, "vehicle": vehicle,
             "charged": 0, "cash": p.cash, "garage_revision": p.garage_revision,
             "garage_vehicles": p.garage_vehicles(), "garage_suspension": p.garage_suspension,
         });
+        if let Some(number) = copy {
+            result["garage_copy"] = json!(number);
+            result["garage_collection"] = p.collection_view();
+        }
         if p.garage_revision != profile.progression.garage_revision {
             let previous = data.clone();
             data.profiles.get_mut(&owner).ok_or("Profile unavailable.")?.progression = p;

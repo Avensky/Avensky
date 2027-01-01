@@ -52,16 +52,16 @@ test("Saturn keeps its asymmetric widening and removes orphan bike stripes on sh
   assert.ok(donax.rows.every(r=>!streetEdgeProfile(donax,true,1)(r).separate));
 });
 
-test("68 curved corners meet both walks and 27 Palm connectors meet the original graded landings",()=>{
+test("95 curved corners meet both walks and 29 Palm connectors meet the original graded landings",()=>{
   const {runs,corners}=palmStreetWalks(plan.links);
   const ends=runs.flatMap(run=>[run[0],run.at(-1)]);
   const connected=arc=>ends.filter(end=>end.every((v,k)=>v===arc[k])).length;
-  assert.equal(corners.length,68);
+  assert.equal(corners.length,95);
   for(const {arc} of corners) {
     assert.equal(connected(arc[0]),1);
     assert.equal(connected(arc.at(-1)),1);
   }
-  assert.equal(walks.corners.reduce((n,c)=>n+connected(c.arc.at(-1)),0),27);
+  assert.equal(walks.corners.reduce((n,c)=>n+connected(c.arc.at(-1)),0),29);
   for(const run of [...runs,...corners.map(c=>c.arc)]) for(let i=0;i<run.length;i++) {
     const a=run[i];
     assert.ok(Math.abs(Math.hypot(a[3]-a[0],a[5]-a[2])-streetStandards.walk)<.01);
@@ -89,4 +89,25 @@ test("Sidewalks clear street pavement and the two active trail mouths without sh
     const u=(x(0)+x(1)+x(2))/3, v=(z(0)+z(1)+z(2))/3;
     assert.ok(!onPalmStreet(u,v) && !onPalmWest(u,v) && !onBajaTrail(u,v),String([u,v]));
   }
+});
+
+test("The pavement reaches each rounded curb without a concrete wedge in the turn",t=>{
+  const layers=palmStreets(true);
+  t.after(()=>layers.forEach(l=>l.geometry.dispose()));
+  const key=face=>face.map(p=>p.map(Math.fround).join()).sort().join("/");
+  const fans=new Set();
+  for(const {origin,arc} of walks.side.corners)for(let i=1;i<arc.length;i++)
+    fans.add(key([origin,arc[i-1].slice(0,3),arc[i].slice(0,3)]));
+  const paved=new Set();
+  for(const {layer,geometry} of layers)if(layer===2 || layer===7){
+    const {array}=geometry.attributes.position;
+    for(let i=0;i<array.length;i+=9){
+      const face=key([0,3,6].map(k=>array.subarray(i+k,i+k+3)));
+      if(!fans.has(face))continue;
+      assert.equal(layer,2);
+      assert.ok(!paved.has(face));
+      paved.add(face);
+    }
+  }
+  assert.equal(paved.size,fans.size);
 });

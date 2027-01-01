@@ -1,15 +1,28 @@
+import { mountSupra98Instruments } from "./cockpit/supra98Instruments";
+import { startVehicleTelemetry, useVehicleTelemetryStore } from "../store/telemetry/vehicleTelemetryStore";
+import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ElectraGlidePresentation } from "./ElectraGlidePresentation";
+import { mountAmbulanceWheel, ambulanceTravelHeight } from "./emergency/ambulanceWheelRig";
+import { mountAmbulanceRoadLamps } from "./emergency/ambulanceRoadLamps";
+import { mountEmergencyLenses } from "./emergency/emergencyLenses";
+import { worldEmergencyFrame } from "./emergency/emergencySnapshot";
 import { cargoView } from "../world/longbedCargo";
 import { bindLampFit } from "./tools/completeRoadLamps";
 import { isTrophyTruck, trophyFit } from "./tacomaBaja";
-import { hasWorkHubs, workHubHeight } from "./tools/workTruckHubs";
+import { hasWorkHubs, hubSampleIndex, workHubHeight } from "./tools/workTruckHubs";
+import { mountSemiTrailer } from "./tools/semiTrailer";
 import { bajaHubHeight, fitBajaCoilovers, updateBajaSuspension } from "./tools/bajaWheels";
 import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
+import { stagingModelScale, sourceHubHeight } from "./stagingModelScale";
 import { fitWheelWells } from "./tools/wheelWell";
 import { prepareReviewLampDraw } from "./tools/reviewLampDraw";
 import { normalizedWheels } from "./tools/normalizedWheels";
 import { bindElectraGlide, isElectraGlide } from "./tools/electraGlide";
 import { useRallyEquipment } from "./cosmetics/useRallyEquipment";
+import { useStreetPickup } from "./cosmetics/useStreetPickup";
+import { hasPickupOptics } from "./tools/pickupRoadOptics";
+import { isReverseGear } from "../store/session/vehicleConfigStore";
+import { streetPickup } from "./cosmetics/streetParts";
 import { useTrialPaint } from "./cosmetics/useTrialPaint";
 import { hasCargoFit } from "./nitrousFits";
 import { useKits } from "./nitrousInventory.ts";
@@ -34,9 +47,13 @@ import { BusCabin } from "./bus/BusCabin";
 import { busId } from "../net/busSnapshot";
 import { usePracticePassengers } from "../game/hub/palmPracticeStore";
 import { useHubStore } from "../game/hub/hubStore";
+import { isLocalDriverView } from "./cockpit/driverView";
+import { driverCabinProfile } from "./cockpit/brzWheelPosition";
+import { prepareCabinTrim } from "./cockpit/cabinTrim";
 import { DrivingModel } from "./DrivingModel";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
-import type { StagingTestVehicle } from "./stagingTestVehicles";
+import { lightbodyId, valleyServiceId, type StagingTestVehicle } from "./stagingTestVehicles";
+import { bindLightbodySuspension } from "./lightbody/suspension.mjs";
 import { prepareHarborRib } from "./harborRibModel";
 import { HAUL_TRUCK } from "./construction";
 import { prepareTatraBed, showTatraBed } from "./tatraBed";
@@ -76,7 +93,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   const workHubs = vehicle.motion === "ground" && hasWorkHubs(vehicle.id);
   const archiveSupra = vehicle.id === "stage-supra-1998";
   const trophy = useMemo(() => isTrophyTruck(vehicle.id, scene), [vehicle.id, scene]);
-  const bodyOrigin = vehicle.originY + (archiveSupra ? supra98Ground : 0);
+  const modelScale = stagingModelScale(vehicle.id);
+  const bodyOrigin = vehicle.originY + (archiveSupra ? supra98Ground * modelScale : 0);
   const roadParts = usePilotRoadParts(archiveSupra ? "supra-1998" : undefined, entityId, false);
   const bottleStyle = useKits(s => s[vehicle.id]?.style);
   const layout = useCabinLayout(s => s[vehicle.id]);
@@ -91,8 +109,9 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     const scale = new Vector3().fromArray(size).divide(new Vector3().fromArray(rawSize));
     return { scale, position: new Vector3().fromArray(origin).negate().multiply(scale), yaw: MathUtils.degToRad(yaw) };
   }, [vehicle.transform]);
-  const { root, steering, rolling, rotors, equipment, electra } = useMemo(() => {
-    const root = vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene.clone(true);
+  const { root, steering, rolling, rotors, equipment, electra, trailer } = useMemo(() => {
+    const root = vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene)
+      : vehicle.id === "review-w09-wrecker" ? cloneSkinned(scene) as Group : scene.clone(true);
     if (trophy) fitBajaCoilovers(root);
     root.updateMatrixWorld(true);
     // Drone blade geometry may be offset from its local origin.
@@ -121,6 +140,10 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     const authored = isElectraGlide(vehicle.id);
     const electra = authored ? bindElectraGlide(root, vehicle.id) : undefined;
     const rolling = authored ? [] : vehicle.wheels.flatMap(definition => {
+      if (vehicle.id === "stage-silverado-ambulance") {
+        const fitted=mountAmbulanceWheel(root,steering,definition);
+        return fitted?[fitted]:[];
+      }
       // GLTFLoader strips reserved characters from nodes such as wheel.001.
       const mesh = root.getObjectByName(definition.name) ?? root.getObjectByName(PropertyBinding.sanitizeNodeName(definition.name));
       if (!mesh) return [];
@@ -139,6 +162,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     });
     if (!authored && !vehicle.wheels.length) rolling.push(...splitRoadWheels(root, vehicle.id, steering));
     if (!authored && !rolling.length) rolling.push(...normalizedWheels(root, vehicle, steering));
+    const trailer = mountSemiTrailer(root, vehicle.id, steering, rolling);
     const boom = root.getObjectByName("ExcavatorBoom");
     const bucket = root.getObjectByName("ExcavatorBucket");
     const pivot = boom?.parent ? new Group() : undefined;
@@ -165,24 +189,67 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       load,
       tatra: vehicle.id === HAUL_TRUCK ? prepareTatraBed(root) : undefined,
     };
-    return { root, steering, rolling, rotors, equipment, electra };
+    return { root, steering, rolling, rotors, equipment, electra, trailer };
   }, [scene, vehicle, trophy]);
   useLayoutEffect(() => {
     if (archiveSupra) return fitWheelWells(root, "supra-1998");
   }, [archiveSupra, root]);
+  const suspension = useRef<ReturnType<typeof bindLightbodySuspension>>(undefined);
   useLayoutEffect(() => {
-    if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
-  }, [root, steering, vehicle.id, vehicle.motion]);
+    if (vehicle.motion !== "ground") return;
+    // Prepare the per-copy linkage and frame before finishing the metal.
+    // Restore the finish before releasing the geometry it borrowed.
+    const rig = vehicle.id === lightbodyId ? bindLightbodySuspension(root, rolling) : undefined;
+    const restoreSurfaces = prepareTrialSurfaces(vehicle.id, root, steering);
+    suspension.current = rig;
+    return () => {
+      suspension.current = undefined;
+      restoreSurfaces();
+      rig?.dispose();
+    };
+  }, [root, steering, rolling, vehicle.id, vehicle.motion]);
   const work = useMemo(() => worldWorkEquipment(root, vehicle.id, entityId), [root, vehicle.id, entityId]);
   useLayoutEffect(() => work?.reset, [work]);
-  const lamps = useMemo(() => fit ? undefined : prepareReviewLampDraw(vehicle.id, root), [fit, root, vehicle.id]);
+  const lamps = useMemo(() => {
+    if (fit) return;
+    const draw = prepareReviewLampDraw(vehicle.id, root, trailer?.matrix);
+    if (draw && trailer) draw.mesh.material.uniforms.semiParked = trailer.parked;
+    return draw;
+  }, [fit, root, vehicle.id, trailer]);
+  const pickupPosition = streetPickup(vehicle.id) || hasPickupOptics(vehicle.id) || vehicle.id === valleyServiceId ? root.position : undefined;
   useLayoutEffect(() => bindLampFit(entityId, vehicle.id, lamps?.mesh.geometry,
-    trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0), [entityId, vehicle.id, lamps, trophy]);
+    trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0, pickupPosition), [entityId, vehicle.id, lamps, trophy, pickupPosition]);
   useLayoutEffect(() => () => lamps?.dispose(), [lamps]);
+  const roadLamps=useRef<ReturnType<typeof mountAmbulanceRoadLamps>>(undefined);
+  useLayoutEffect(()=>{
+    const mounted=mountAmbulanceRoadLamps(root,vehicle.id);
+    roadLamps.current=mounted;
+    return ()=>{mounted?.dispose();roadLamps.current=undefined;};
+  },[root,vehicle.id]);
   const patrol=usePatrolBar(root,vehicle.id);
+  const emergency=useRef<ReturnType<typeof mountEmergencyLenses>>(undefined);
+  useLayoutEffect(()=>{
+    const lenses=mountEmergencyLenses(root,vehicle.id);
+    emergency.current=lenses;
+    return ()=>{lenses?.dispose();emergency.current=undefined;};
+  },[root,vehicle.id]);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
+  const instruments=useRef<ReturnType<typeof mountSupra98Instruments>>(undefined);
+  useLayoutEffect(()=>{
+    if (!archiveSupra || !local) return;
+    const mounted=mountSupra98Instruments(root);
+    if (!mounted) return;
+    instruments.current=mounted;
+    const stop=startVehicleTelemetry();
+    return ()=>{stop();mounted.dispose();instruments.current=undefined;};
+  },[archiveSupra,local,root]);
+  useFrame(({clock})=>{
+    const data=useVehicleTelemetryStore.getState().data;
+    instruments.current?.update(local && body.current?.visible ? data : undefined,clock.elapsedTime);
+  });
   const kitLights = useRef(false);
-  useTrialPaint(root,local ? vehicle.id : "",kitLights,local ? undefined : {model:vehicle.id,entityId});
+  const paintKey = useTrialPaint(root,local ? vehicle.id : "",kitLights,local ? undefined : {model:vehicle.id,entityId});
+  const streetRide = useStreetPickup(root, local ? vehicle.id : "", paintKey, steering);
   const rally = useRallyEquipment(root, local ? vehicle.id : "", steering);
   useWorkPrint(root,local ? vehicle.id : "",false);
   useLayoutEffect(() => {
@@ -191,17 +258,28 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useFrame(({ scene: world, clock, camera }, delta) => {
     const pose = cargoView(getInterpolated(entityId));
     if (!body.current) return;
+    if(emergency.current){
+      const net=useMotionView.getState();
+      emergency.current.update(worldEmergencyFrame(net.snapshot,entityId,
+        Boolean(net.connected && pose),performance.now(),steadyPatrolLights()));
+    }
     body.current.visible = Boolean(pose);
     if (!pose) {
+      roadLamps.current?.update(0,0,clock.elapsedTime);
       work?.reset();
       return roadParts?.reset();
     }
-    lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime);
+    roadLamps.current?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime);
+    // Follow the shell even on the first pose, before wheel samples arrive.
+    if (lamps && pickupPosition) lamps.mesh.position.copy(pickupPosition);
+    lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime,
+      isReverseGear(entityId, pose), Math.abs(pose.speed));
     kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));
     rally.current?.setLights(kitLights.current);
     patrol.current?.update(clock.elapsedTime,kitLights.current,steadyPatrolLights());
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
+    trailer?.update(pose.trailer, bodyOrigin, pose.parked_semi, body.current);
     work?.update(pose, camera.position.distanceToSquared(body.current.position), delta);
     roadParts?.update(root, world, pose.health?.road_parts ?? 0, delta, pose.wheels, pose.health?.hood, pose.speed);
     if (equipment.tatra) {
@@ -239,12 +317,12 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (!rolling.length && !electra) return;
     inverseRotation.copy(body.current.quaternion).invert();
 
-    // Select by physical side and axle position. The authored wheel names
-    // disagree with the coordinate-system side on several models.
     const wheels = pose.wheels;
     if (!wheels?.length) return;
+    samples.length = wheels.length;
     for (let i = 0; i < wheels.length; i++) {
       wheelPose.fromArray(wheels[i].position).sub(body.current!.position).applyQuaternion(inverseRotation);
+      trailer?.unbend(wheelPose, wheels[i].id);
       const sample = samples[i] ??= { left: false, y: 0, z: 0 };
       sample.left = wheelPose.x < 0;
       sample.y = wheelPose.y;
@@ -254,20 +332,24 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       electra.update(samples, wheels, pose.collider?.nominal_wheel_center_y ?? vehicle.wheelRadius - bodyOrigin, delta);
       return;
     }
+    let bump = 0;
     for (const { definition, pivot, spin } of rolling) {
-      let best = -1, nearest = Infinity;
-      for (let i = 0; i < wheels.length; i++) {
-        if (samples[i].left !== definition.left) continue;
-        const distance = Math.abs(samples[i].z - definition.center[2]);
-        if (distance < nearest) { nearest = distance; best = i; }
-      }
+      // A tractor-only frame has no sample for the six parked tires.
+      // Keep their last travel and spin when cab-only updates arrive.
+      if (trailer?.parked.value && definition.center[2] < 0 && wheels.length === 4) continue;
+      const best = hubSampleIndex(samples, definition, vehicle, modelScale);
       if (best < 0) continue;
       const wheel = wheels[best];
       // Steering is a sibling of the shell under the same origin shift.
       // Follow the simulated hub vertically even while leaning or on a bump.
-      if (archiveSupra) pivot.position.y = samples[best].y + bodyOrigin;
+      if (archiveSupra) pivot.position.y = sourceHubHeight(samples[best].y, bodyOrigin, modelScale);
       else if (workHubs) {
         pivot.position.y = workHubHeight(definition.center[1], samples[best].y, bodyOrigin, vehicle.wheelRadius, vehicle.id);
+        if (streetRide.current) bump = Math.max(bump, pivot.position.y - definition.center[1]);
+      } else if (vehicle.id === "stage-silverado-ambulance" && vehicle.motion === "ground") {
+        // Preserve the fitted hub centers, following only actual native travel.
+        const nominal = pose.collider?.nominal_wheel_center_y ?? vehicle.wheelRadius - bodyOrigin;
+        pivot.position.y=ambulanceTravelHeight(definition.center[1],samples[best].y,nominal);
       } else if (vehicle.id === "review-sierra-2500-hd-double-cab" && vehicle.motion === "ground") {
         // Apply only the change from the parked hub height.
         // Keep the slight offset of each authored tire relative to its axle.
@@ -282,13 +364,41 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       // contact plane. Keep the brake on that pivot and spin the tire only.
       if (trophy && vehicle.motion === "ground") {
         pivot.quaternion.fromArray(wheel.rotation).premultiply(inverseRotation).normalize();
-      } else pivot.rotation.set(0, definition.steers ? (wheel.steer_angle ?? 0) : 0, 0);
+      } else {
+        const yaw = definition.steers ? (wheel.steer_angle ?? 0) : 0;
+        pivot.rotation.set(0, vehicle.id === valleyServiceId ? MathUtils.clamp(yaw, -Math.PI/6, Math.PI/6) : yaw, 0);
+      }
       const angle = MathUtils.euclideanModulo(spin.rotation.x + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       spin.rotation.set(angle, 0, 0);
+      suspension.current?.sample(pivot);
+    }
+    suspension.current?.update();
+    // Give back the drop as the tires use the remaining wheel arch travel.
+    if (streetRide.current) {
+      const { stockY, drop } = streetRide.current;
+      root.position.y = stockY - Math.max(0, Math.min(drop, .125 - bump));
+      if (lamps && pickupPosition) lamps.mesh.position.y = pickupPosition.y;
     }
   }, electra ? -.1 : 0);
+  // Only the local driver needs live cameras. Read the already-fitted panes
+  // in chassis space, after the driving LOD and wheel pivots are installed.
+  const cabin = useRef<ReturnType<typeof prepareCabinTrim>>(undefined);
+  useLayoutEffect(() => () => {
+    cabin.current?.dispose();
+    cabin.current=undefined;
+  }, [root, entityId, local, vehicle.id]);
+  useFrame(({camera, clock, size}) => {
+    const car=body.current;
+    if (!local || !car?.visible || vehicle.motion!=="ground" || !isLocalDriverView(entityId)) {
+      cabin.current?.apply();
+      return;
+    }
+    const trim=cabin.current ??= prepareCabinTrim(car,vehicle.id,true);
+    trim?.apply(driverCabinProfile(entityId),true);
+    trim?.tick(clock.elapsedTime,size.width<1000,camera);
+  });
   return <group ref={body} visible={false} dispose={null}>
-    <group position={[0,-bodyOrigin,trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle)/2 : 0]}>
+    <group position={[0,-bodyOrigin,trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle)/2 : 0]} scale={modelScale}>
       {fit ? <group rotation={[0, fit.yaw, 0]}>
         <group position={fit.position} scale={fit.scale}><primitive object={root}/></group>
       </group> : electra ? <ElectraGlidePresentation id={entityId} model={root} forkDegrees={electra.forkDegrees}/> : <primitive object={root}/>}

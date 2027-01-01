@@ -929,7 +929,7 @@ test("duplicate staging tab offers a manual account switch without signing out t
     static CONNECTING = 0;
     static OPEN = 1;
     readyState = TabSocket.CONNECTING;
-    constructor() { sockets.push(this); }
+    constructor(url, protocols) { this.url = url; this.protocols = protocols; sockets.push(this); }
     close(code = 1000) {
       if (this.readyState === 3) return;
       this.readyState = 3;
@@ -939,7 +939,7 @@ test("duplicate staging tab offers a manual account switch without signing out t
   const previous = Object.getOwnPropertyDescriptor(globalThis, "WebSocket");
   Object.defineProperty(globalThis, "WebSocket", { configurable: true, value: TabSocket });
   t.after(() => Object.defineProperty(globalThis, "WebSocket", previous));
-  window.avenskyPortalNavigation = { async showSignIn(...args) {
+  window.avenskyPortalNavigation = { independentTabGrants: 1, async showSignIn(...args) {
     requests.push(args);
     if (requests.length === 1) throw Error("Portal unavailable");
   } };
@@ -954,10 +954,40 @@ test("duplicate staging tab offers a manual account switch without signing out t
   assert.equal(social.getState().entryIssue?.kind, "other-tab");
   assert.ok(document.activeElement === button("Reconnect"));
   assert.ok(button("Use another account"));
+  assert.equal(document.querySelectorAll(".garage-entry-brand").length, 1);
+  const recovery = document.querySelector('.garage-notices[data-recovery="options"]');
+  const brand = document.querySelector(".garage-entry-brand");
+  assert.equal(recovery.querySelector("h1").textContent, "Play here?");
+  const description = label => document.getElementById(button(label).getAttribute("aria-describedby"))?.textContent;
+  assert.match(description("Reconnect"), /pause the other tab/i);
+  assert.match(description("Use another account"), /without changing the other tabs/i);
+  // Mobile wraps the second choice below the first. Only the visible row changes.
+  button("Reconnect").getBoundingClientRect = () => ({ top: 0, height: 48 });
+  button("Use another account").getBoundingClientRect = () => ({ top: 56, height: 48 });
+  await action("down");
+  assert.ok(document.activeElement === button("Use another account"));
+  await action("up");
+  assert.ok(document.activeElement === button("Reconnect"));
+  assert.equal(sockets.length, 1);
+  assert.equal(requests.length, 0);
+  assert.match(document.querySelector('.garage-notices [role="status"]').textContent, /pause the other tab/i);
   await act(async () => button("Reconnect").click());
+  assert.ok(brand.isConnected, "keep the original header through the retry");
+  assert.ok(recovery.isConnected && recovery.dataset.recovery === "connecting");
+  assert.equal(recovery.querySelector("h1").textContent, "Rejoining");
+  assert.match(recovery.querySelector('[role="status"]').textContent, /contacting the game server/i);
+  assert.ok(recovery.querySelector('.recovery-signal[aria-hidden="true"]'));
+  assert.equal(recovery.querySelector('[role="button"]'), null);
+  await action("activate");
   assert.equal(sockets.length, 2);
+  assert.equal(sockets[0].protocols, undefined);
+  assert.equal(sockets[1].url, "wss://staging.avensky.com/ws/");
+  assert.equal(sockets[1].protocols, "avensky-reconnect-v1");
   await act(async () => sockets[1].close(4002));
   assert.deepEqual(requests, [], "the conflicting socket never starts an account change");
+  assert.equal(recovery.dataset.recovery, "options");
+  assert.equal(recovery.querySelector(".recovery-signal"), null);
+  assert.ok(document.activeElement === button("Reconnect"));
   await act(async () => document.activeElement.dispatchEvent(
     new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
   assert.ok(document.activeElement === button("Use another account"));
@@ -969,6 +999,7 @@ test("duplicate staging tab offers a manual account switch without signing out t
   assert.equal(requests.length, 1);
   assert.equal(requests[0][0], false);
   assert.match(requests[0][1], /\S/);
+  assert.equal(requests[0][2], true);
   assert.ok(document.querySelector('[role="alert"]')?.textContent, "portal failure is visible and retryable");
   await act(async () => button("Use another account").click());
   assert.equal(requests.length, 2);

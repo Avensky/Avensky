@@ -33,6 +33,15 @@ pub(super) fn avenue_guide(westbound: bool) -> &'static [[f32; 3]] {
 
 #[cfg(test)]
 pub(super) fn connector_guide(name: &str) -> Vec<Vertex> {
+    if name == "coronadoToPalm" {
+        let mut path = exit4::guide("coronadoLoopNorth").unwrap();
+        path.extend(exit4::guide("northToPalm").unwrap());
+        let north = north_plan();
+        assert_eq!(north.routes["diverge"].last(), north.routes["left"].first());
+        path.extend_from_slice(&north.routes["diverge"]);
+        path.extend_from_slice(&north.routes["left"][1..]);
+        return path;
+    }
     if name == "southRamp" {
         // Begin west of Saturn on the actual Palm East guide. Move into
         // the new fourth lane, take its right branch and finish on I-5.
@@ -54,10 +63,10 @@ pub(super) fn connector_guide(name: &str) -> Vec<Vertex> {
         }
         return path;
     }
-    if name == "exit4West" { return exit4::guide(); }
     if let Some(route) = streets::plan().routes.get(name) {
         return route.clone();
     }
+    if let Some(route) = exit4::guide(name) { return route; }
     let mut path = north_plan().routes.remove(name).expect("unknown Palm connector");
     if name == "flyoverRight" {
         // Test the auxiliary lane across the original north tile seam,
@@ -171,11 +180,13 @@ pub(super) fn grade(x: f64, y: f64, z: f64, road: bool) -> f64 {
         else if y>12. && (6935.635..=7002.65).contains(&x) && (14672.0..=14695.).contains(&z) {
             y+0.45*ease((x-6935.635)/25.)*ease((7002.65-x)/42.015)
         } else { y };
-    if !(6958.0..=7155.0).contains(&x) || !(14500.0..=14900.0).contains(&z) { return y; }
+    if !(6958.0..=7155.0).contains(&x) || !(14500.0..=14927.0).contains(&z) { return y; }
     if !road {
-        // Set the bank back from the through lanes. Ease back into the
-        // untouched survey on the west side of the abutment.
-        let cut = ease((x-7029.)/14.) * ease((z-14559.)/16.) * ease((7110.-x)/12.);
+        // Ease the tight bridge cut out to full-width shoulders, retaining
+        // clearance for the southbound slip backing through z=14895.
+        let open = ease((z-14676.)/32.);
+        let cut = ease(1.+(x-7043.)/(14.+18.*open)) * ease(1.+(7098.-x)/(12.+20.*open))
+            * ease((z-14559.)/16.) * ease((14927.-z)/32.);
         return y - cut*(y-1.95).max(0.);
     }
     if x <= 7118. && z <= 14694.5 && y > 4. && (x > 7040. || y > 12.) {
@@ -291,6 +302,31 @@ fn planted_height(faces: &[[Vertex; 3]], x: f32, z: f32) -> Option<f32> {
     faces.iter().filter_map(|f| face_height(f,x,z)).reduce(f32::max).filter(|h| h.is_finite())
 }
 
+// Match palmSurface.freewayBank. Ease each verge against the same original
+// height, with a 3 m shoulder and round ends where the next mesh takes over.
+fn freeway_bank(p: &Crossing, n: &North, x: f32, y: f32, z: f32) -> f32 {
+    const START: f32 = 14676.;
+    const RUN: f32 = 32.;
+    if z <= START || z >= p.north.last().unwrap()[0]+RUN || !(7000.0..=7260.).contains(&x) {
+        return y;
+    }
+    let fade = ease(((z-START)/RUN).into()) as f32;
+    let mut floor = y;
+    let mut cut = |station: f32, west: f32, east: f32, height: f32| {
+        let d = (west-x-3.).max(x-east-3.).max(0.).hypot(z-station)/RUN;
+        if d < 1. {
+            floor = floor.min(y-(y-height+0.40).max(0.)*fade*(1.-d*d*(3.-2.*d)));
+        }
+    };
+    for rows in [&p.south,&p.north] {
+        let [s,center,h] = at(rows,z.min(rows.last().unwrap()[0])).unwrap();
+        cut(s,center-8.95,center+8.95,h);
+    }
+    let [s,west,east,l,r] = at(&n.exit,z.min(n.exit.last().unwrap()[0])).unwrap();
+    cut(s,west,east,l.min(r));
+    floor
+}
+
 fn north_bank(p: &Crossing, n: &North, x: f32, mut h: f32, z: f32) -> f32 {
     // Cut the old dirt between the shoulders, even past the tile seam.
     // The fitted bank itself is installed separately by north_earth.
@@ -343,22 +379,30 @@ fn ribbon<const N: usize>(
 
 // Both sides of Saturn use the same two panels and diagonals, so the
 // crossfall and tire normals agree with the client even through a taper.
-fn avenue(faces: &mut Faces, rows: &[[f32; 8]], split: Option<[f32; 4]>) {
+fn avenue(faces: &mut Faces, rows: &[[f32; 8]], split: Option<[f32; 4]>, north: &[Vertex]) {
     for w in rows.windows(2) {
         let [mut a, b] = [w[0], w[1]];
         // At the fork the outer three lanes continue on the two ramps.
         if let Some([x,_,z,half]) = split && a[0] == x { a[4] = z-half; }
         let point = |[x,y,center,_,_,_,_,fall]: [f32;8], z:f32| [x,y-(z-center).abs()*fall,z];
-        for (i,j) in [(3,2), (2,4)] {
-            quad(faces, point(a,a[i]), point(a,a[j]), point(b,b[j]), point(b,b[i]));
+        // Keep the usual diagonal. At a public crossing, share the walk's
+        // actual curb vertices so rounding cannot leave a gap for a tire ray.
+        let center = point(b, b[2]);
+        let mut curb = point(a, a[3]);
+        faces.push([curb, point(a, a[2]), center]);
+        for &p in north.iter().filter(|p| p[0] > a[0] && p[0] < b[0]) {
+            faces.push([curb, center, p]);
+            curb = p;
         }
+        faces.push([curb, center, point(b, b[3])]);
+        quad(faces, point(a, a[2]), point(a, a[4]), point(b, b[4]), center);
     }
 }
 
 fn decks(p: &Crossing, n: &North) -> Faces {
     let mut faces = loop_plan().deck.clone();
     faces.extend_from_slice(&cycle().paving);
-    avenue(&mut faces, &p.stations, Some(p.flyover[0]));
+    avenue(&mut faces, &p.stations, Some(p.flyover[0]), &[]);
     for branch in [&p.flyover, &p.low] {
         ribbon(&mut faces, branch, |[x,y,z,h]| [[x,y,z-h],[x,y,z+h]]);
     }
@@ -404,7 +448,8 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
         let h = grade(x,y,z,road);
         if road { return h; }
         let (x,z) = (x as f32, z as f32);
-        let mut floor = north_bank(&layout, &north, x, bank(&layout, x, h as f32, z), z);
+        let base = freeway_bank(&layout, &north, x, h as f32, z);
+        let mut floor = north_bank(&layout, &north, x, bank(&layout, x, base, z), z);
         // Between the former high slip and Palm, clip the old terrain
         // to the same fitted hill triangles used by the installed ground.
         if (6880.0..=7001.).contains(&x) && (14672.0..=14710.).contains(&z)
@@ -412,8 +457,8 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
         {
             floor = floor.min(soil-0.35);
         }
-        floor = lower_ground(x, floor, z);
-        station::bank(x.into(), access.bank(x, floor, z).into(), z.into())
+        let yard = station::bank(x.into(), access.bank(x, floor, z).into(), z.into());
+        lower_ground(x, yard as f32, z).into()
     }, replace_road).map_err(str::to_owned)?;
     let dirt = crate::loose_surface::Surface::Dirt as u128;
     catalog.fill_crossing(&layout.banks, groups, dirt, false).map_err(str::to_owned)?;

@@ -1,3 +1,4 @@
+import { miataFitId } from "../miataBase.ts";
 import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D } from "three";
 import { mirrorParts } from "../cockpit/mirrorParts.ts";
 import { faces, matchesMirrorFace, mirrorFits, type MirrorFit } from "./mirrorFits.ts";
@@ -101,6 +102,8 @@ function maskedTrim(mesh: Mesh, source: MeshStandardMaterial, fit: MirrorFit, ba
 // before the mirror faces. Both exports retain the same vertices.
 const sierraFits: readonly MirrorFit[] = [
   ...mirrorParts.sierra,
+  // Separating the wheel removes 52 triangles after the centre pane.
+  { ...mirrorParts.sierra[0], count: 2451 },
   { ...mirrorParts.sierra[1], count: 18597, ranges: [[4506,4559],[6156,6199]] },
 ];
 
@@ -108,7 +111,7 @@ const sierraFits: readonly MirrorFit[] = [
 // Only a measured door can receive a mirror mask. The cockpit can also
 // present a pre-separated pane in its own independently aimed assembly.
 export function fitVehicleMirrors(root: Object3D, id: string) {
-  const model = id === "stage-supra-1998" ? "supra-1998" : id;
+  const model = id === "stage-supra-1998" ? "supra-1998" : miataFitId(id);
   const layouts: readonly MirrorFit[] | undefined = model === "sierra" ? sierraFits
     : model === "supra-1998" ? mirrorFits["stage-supra-1998"]
     : Object.hasOwn(mirrorFits, model) ? mirrorFits[model]

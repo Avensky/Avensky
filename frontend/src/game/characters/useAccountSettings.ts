@@ -38,7 +38,7 @@ export function useAccountSettings(accountSession?: RosterAccountSession) {
         const read = ++latestRead;
         setReading(!reader?.peek());
         setUnavailable("");
-        void (reader ? reader.read() : alphaSession()).then(value => {
+        void (reader ? reader.read() : alphaSession(owner)).then(value => {
           if (generation.current === token && latestRead === read) { setSession(value); setReading(false); }
         }).catch(error => {
           if (generation.current === token && latestRead === read) {
@@ -74,7 +74,7 @@ export function useAccountSettings(accountSession?: RosterAccountSession) {
       if (generation.current === token) { pending.current = false; setBusy(false); }
     }
   }
-  return { staging, session: staging ? session : undefined, reading, unavailable, busy, feedback, run, retry: () => retryRead.current?.(), clearFeedback: () => setFeedback(undefined) };
+  return { staging, owner, session: staging ? session : undefined, reading, unavailable, busy, feedback, run, retry: () => retryRead.current?.(), clearFeedback: () => setFeedback(undefined) };
 }
 export type AccountSettings = ReturnType<typeof useAccountSettings>;
 

@@ -69,6 +69,11 @@ pub struct PhysicsEntitySnapshot<'a> {
     /// Relative ball joint rotation, YXZ degrees. Only a coupled rig sends it.
     #[serde(skip_serializing_if="Option::is_none")]
     pub trailer: Option<[f32;3]>,
+    /// Parked box origin in world space, followed by a unit XYZW quaternion.
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub parked_semi: Option<[f32;7]>,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub semi_load: Option<&'static str>,
     #[serde(skip_serializing_if="Option::is_none")]
     pub trailer_owner: Option<&'a str>,
     #[serde(skip_serializing_if="Option::is_none")]
@@ -97,6 +102,8 @@ pub struct PhysicsEntitySnapshot<'a> {
     /// Stowed is zero. Absence means this model has no controllable equipment.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub work_pose: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) emergency: Option<crate::emergency_vehicle::Signal>,
     pub room_id: usize,
     pub team: &'a str,
 
@@ -209,7 +216,11 @@ pub struct VehicleConfigWithHud {
 }
 impl VehicleConfigPayload {
     pub fn new(player_id: &str, config: VehicleConfig) -> Self {
-        Self { player_id: player_id.to_string(), config: VehicleConfigWithHud { physics: config, hud: config.resources.hud() } }
+        let mut hud = config.resources.hud();
+        if crate::road_damage::suspension::supported(&config) {
+            hud.cluster_fields |= crate::road_damage::suspension::FRONT | crate::road_damage::suspension::REAR;
+        }
+        Self { player_id: player_id.to_string(), config: VehicleConfigWithHud { physics: config, hud } }
     }
 }
 
@@ -260,6 +271,7 @@ pub struct EntityState {
     pub last_input_tick: u64,
     pub(crate) awaiting_control_release: bool,
     pub(crate) work: Option<crate::world_sessions::work_equipment::Equipment>,
+    pub(crate) emergency: Option<crate::emergency_vehicle::Signal>,
 }
 // ============================================================================
 // Player Input
@@ -488,6 +500,7 @@ impl SharedGameState {
             last_input_tick: self.tick,
             awaiting_control_release: false,
             work: None,
+            emergency: None,
         };
         self.entities.insert(id.to_string(), ent);
     }
@@ -525,6 +538,8 @@ impl SharedGameState {
         if let Some(ent) = self.entities.get_mut(id) {
             let model = vehicle_id.trim().to_ascii_lowercase();
             ent.work = crate::world_sessions::work_equipment::Equipment::for_model(&model);
+            ent.emergency = (model == crate::emergency_vehicle::AMBULANCE_ID).then_some(
+                crate::emergency_vehicle::Signal { mode: Default::default(), changed_at_tick: self.tick });
             ent.vehicle_id = Some(model);
         } else {
             println!("⚠ set_vehicle_id called for unknown entity id={}", id);
@@ -738,13 +753,30 @@ impl SharedGameState {
                 paddle_stroke: (vehicle.config.propulsion == crate::vehicle_state::BoatPropulsion::Paddle)
                     .then(|| vehicle.small_craft.stroke(vehicle.steer)),
                 trailer_owner: physics.friend_cargo(ent.body_handle).and_then(|cargo| physics.body_to_player.get(&cargo)).map(String::as_str),
-                trailer: trailer.and_then(|rig| physics.bodies.get(rig.body)).map(|deck| {
+                parked_semi: physics.parked_semis.get(&ent.body_handle).map(|parked| {
+                    let van = &physics.bodies[parked.body];
+                    let p = van.translation();
+                    let q = van.rotation();
+                    [p.x, p.y, p.z, q.i, q.j, q.k, q.w]
+                }),
+                semi_load: physics.semi_loads.get(&ent.body_handle).map(|load| load.name()),
+                trailer: trailer.map(|rig| rig.body)
+                    .or_else(|| physics.semis.get(&ent.body_handle).copied())
+                    .and_then(|body| physics.bodies.get(body)).map(|deck| {
                     let relative = rot.inverse() * deck.rotation();
                     let m = relative.to_rotation_matrix();
                     let yaw = m[(0,2)].atan2(m[(2,2)]);
                     let pitch = (-m[(1,2)]).clamp(-1., 1.).asin();
                     let roll = m[(1,0)].atan2(m[(1,1)]);
-                    [yaw,pitch,roll].map(|v| (v.to_degrees()*100.).round()/100.)
+                    let mut angles = [yaw,pitch,roll].map(|v| (v.to_degrees()*100.).round()/100.);
+                    if physics.semis.contains_key(&ent.body_handle) {
+                        // Small solver overshoot or a combined swing must not cause
+                        // the receiving client to discard an entire world frame.
+                        for (v, limit) in angles.iter_mut().zip([65_f32, 18., 8.]) {
+                            *v = v.clamp(-limit, limit);
+                        }
+                    }
+                    angles
                 }),
                 barrage:physics.barrages.get(&ent.id),
                 guard:physics.guard_view(&ent.id), support:physics.support.view(&ent.id),
@@ -766,7 +798,11 @@ impl SharedGameState {
                 parking_brake: vehicle.cockpit.parking_fraction,
                 cabin_mask: vehicle.cockpit.cabin_snapshot(vehicle.powertrain.running,vehicle.powertrain.engine_requested),
                 cruise_target_kph: vehicle.cockpit.cruise_target_kph(),
-                cluster_mask: vehicle.cockpit.cluster_mask(vehicle.handbrake.max(vehicle.cockpit.drift.pressure)) | if vehicle.brake.max(vehicle.cockpit.drift.pitch) > 0.05 { 1 << 12 } else { 0 },
+                cluster_mask: vehicle.cockpit.cluster_mask(vehicle.handbrake.max(vehicle.cockpit.drift.pressure))
+                    | if vehicle.brake.max(vehicle.cockpit.drift.pitch) > 0.05 { 1 << 12 } else { 0 }
+                    | physics.vehicle_health.get(&ent.id).map_or(0, |h| {
+                        h.road_wear.suspension_flags(physics.wheels.get(&ent.body_handle).map_or(0, Vec::len))
+                    }),
                 collider: VehicleColliderShape {
                     nominal_wheel_center_y: vehicle.config.nominal_wheel_center_y(),
                     chassis_half_extents: vehicle.config.chassis_half_extents,
@@ -786,6 +822,11 @@ impl SharedGameState {
                 }),
                 bus_riders: self.bus_manifest(&ent.id),
                 work_pose: ent.work.as_ref().map(|tool| tool.pose()),
+                emergency: ent.emergency.map(|mut signal| {
+                    if physics.is_defeated(player_id) || vehicle.yard_custody || vehicle.carried_by.is_some()
+                        || !self.clients.contains_key(player_id) { signal.set(crate::emergency_vehicle::Mode::Off, self.tick); }
+                    signal
+                }),
                 room_id: ent.room_id,
                 team: ent.team.as_str(),
 
@@ -831,6 +872,60 @@ mod tests {
     use super::*;
 
     #[test]
+    fn emergency_signals_are_authoritative_and_visible_row_scoped() {
+        use crate::emergency_vehicle::{Mode, AMBULANCE_ID};
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        // The tall EMS chassis needs the clear supported red spawn. Reserve
+        // it first; the ordinary BRZ can use the opposing team spawn.
+        // Snapshots are sorted by entity ID, independent of join order.
+        for id in ["b", "a"] {
+            let (tx, _rx) = crate::outbox::channel();
+            let (frames, _fr) = watch::channel(None);
+            let (_, input) = watch::channel(None);
+            room.join(id, tx, frames, input, None, 10);
+            if id == "b" {
+                let config = crate::vehicle_setup::staging_fleet_config(AMBULANCE_ID).unwrap();
+                let body = room.physics.spawn_vehicle_with_config(id.into(), AMBULANCE_ID, "red", config).unwrap();
+                room.attach_spawned_vehicle(id, AMBULANCE_ID, body);
+            } else {
+                room.spawn(id, "brz").unwrap();
+            }
+        }
+        assert!(room.emergency_mode("a", 9, Mode::Wail).is_err());
+        assert!(crate::vehicle_setup::config_for_vehicle(AMBULANCE_ID).is_none());
+        room.game.tick = 60;
+        assert!(room.emergency_mode("b", 8, Mode::Wail).is_err());
+        assert!(room.emergency_mode("missing", 9, Mode::Wail).is_err());
+        room.emergency_mode("b", 9, Mode::Wail).unwrap();
+        room.game.tick = 72;
+        room.emergency_mode("b", 9, Mode::Wail).unwrap();
+        {
+            let mut snap = room.game.build_snapshot(&room.physics);
+            let expected = json!({"mode":"wail","changed_at_tick":60});
+            let legacy = serde_json::to_value(&snap).unwrap();
+            assert!(legacy["entities"][0].get("emergency").is_none());
+            assert_eq!(legacy["entities"][1]["emergency"], expected);
+            let compact = |s:&PhysicsSnapshot<'_>| serde_json::from_str::<serde_json::Value>(&crate::snapshot_wire::encode(9,s)).unwrap();
+            assert_eq!(compact(&snap)["data"][6]["emergency_signals"], json!([[1,expected]]));
+            snap.entities.remove(0);
+            assert_eq!(compact(&snap)["data"][6]["emergency_signals"], json!([[0,expected]]));
+            snap.entities.clear();
+            assert!(compact(&snap)["data"][6].get("emergency_signals").is_none());
+        }
+        room.emergency_mode("b", 9, Mode::Yelp).unwrap();
+        assert_eq!(room.game.entities["b"].emergency.unwrap().changed_at_tick,72);
+        room.physics.vehicles.get_mut("b").unwrap().yard_custody=true;
+        assert!(room.emergency_mode("b",9,Mode::Lights).is_err());
+        room.tick(0.);
+        assert_eq!(room.game.entities["b"].emergency.unwrap().mode, Mode::Off);
+        room.physics.vehicles.get_mut("b").unwrap().yard_custody=false;
+        room.emergency_mode("b",9,Mode::Lights).unwrap();
+        room.game.set_vehicle_id("b", "brz");
+        assert!(room.game.entities["b"].emergency.is_none());
+        assert!(room.emergency_mode("b",9,Mode::Wail).is_err());
+    }
+
+    #[test]
     fn work_pose_is_optional_and_uses_visible_rows_in_both_encodings() {
         let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
         for id in ["a", "b"] {
@@ -866,6 +961,58 @@ mod tests {
         assert_eq!(room.game.build_snapshot(&room.physics).entities[1].work_pose, Some(0));
         room.game.set_vehicle_id("b", "brz");
         assert!(compact(&room.game.build_snapshot(&room.physics))["data"][6].get("work_poses").is_none());
+    }
+
+    #[test]
+    fn semi_hitch_uses_visible_row_and_separate_compact_table() {
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        let (tx, _rx) = crate::outbox::channel();
+        let (frames, _fr) = watch::channel(None);
+        let (_, input) = watch::channel(None);
+        room.join("driver", tx, frames, input, None, 10);
+        room.spawn("driver", "sierra").unwrap();
+        let model = "stage-heavy-truck-01";
+        let config = crate::vehicle_setup::staging_fleet_config(model).unwrap();
+        room.physics.configure_vehicle_for_player("driver", config).unwrap();
+        room.game.set_vehicle_id("driver", model);
+        let h = room.physics.vehicles["driver"].body;
+        let deck = room.physics.semis[&h];
+        let rotation = room.physics.bodies[h].rotation()
+            * rapier3d::prelude::Rotation::from_axis_angle(&rapier3d::prelude::Vector::y_axis(), 22_f32.to_radians());
+        room.physics.bodies[deck].set_rotation(rotation, true);
+        let packet = |s: &PhysicsSnapshot<'_>| {
+            serde_json::from_str::<serde_json::Value>(&crate::snapshot_wire::encode(9,s)).unwrap()
+        };
+        let mut snap = room.game.build_snapshot(&room.physics);
+        assert_eq!(snap.entities[0].trailer, Some([22.,0.,0.]));
+        let json = packet(&snap);
+        assert_eq!(json["data"][6]["semi_hitches"], serde_json::json!([[0,[22.0,0.0,0.0]]]));
+        assert!(json["data"][6].get("trailers").is_none());
+        snap.entities.clear();
+        assert!(packet(&snap)["data"][6].get("semi_hitches").is_none());
+        drop(snap);
+        // A parked box and a handling load use the same visibility boundary
+        // as the tractor, and never masquerade as a Sierra transport.
+        let pose = *room.physics.bodies[h].position();
+        room.physics.align_semi(h, pose);
+        let v = room.physics.vehicles.get_mut("driver").unwrap();
+        v.cockpit.enabled = true;
+        v.cockpit.parking_fraction = 1.;
+        for wheel in room.physics.wheels.get_mut(&h).unwrap() { wheel.grounded = true; }
+        room.physics.semi_command("driver", "front").unwrap();
+        room.physics.semi_command("driver", "detach").unwrap();
+        let mut snap = room.game.build_snapshot(&room.physics);
+        let parked = snap.entities[0].parked_semi.unwrap();
+        assert_eq!(snap.entities[0].semi_load, Some("front"));
+        assert!(snap.entities[0].trailer.is_none());
+        let json = packet(&snap);
+        let meta = &json["data"][6];
+        assert_eq!(meta["semi_states"][0][0], 0);
+        assert_eq!(meta["semi_states"][0][1].as_array().unwrap().len(), parked.len());
+        assert_eq!(meta["semi_states"][0][2], "front");
+        assert!(meta.get("semi_hitches").is_none() && meta.get("trailers").is_none());
+        snap.entities.clear();
+        assert!(packet(&snap)["data"][6].get("semi_states").is_none());
     }
 
     #[test]
@@ -1275,6 +1422,9 @@ mod tests {
         assert!(config["config"].get("resources").is_none(), "server tuning is not a repeated HUD payload");
         let tank = serde_json::to_value(VehicleConfigPayload::new("driver", TANK)).unwrap();
         assert_eq!(tank["config"]["hud"]["telemetry_mask"], 127);
+        let suspension = u64::from(crate::road_damage::suspension::FRONT | crate::road_damage::suspension::REAR);
+        assert_eq!(config["config"]["hud"]["cluster_fields"].as_u64().unwrap() & suspension, suspension);
+        assert_eq!(tank["config"]["hud"]["cluster_fields"].as_u64().unwrap() & suspension, 0);
     }
 
     #[test]

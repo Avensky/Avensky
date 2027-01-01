@@ -3,14 +3,18 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 import { compileFunction } from "node:vm";
-import { PerspectiveCamera, Vector3 } from "three";
+import { BufferGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3 } from "three";
 import exit4 from "../../avenlab-server/src/world/palmExit4.json" with {type:"json"};
 import crossing from "../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import cycle from "../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
+import station from "../../avenlab-server/src/world/palmStation.json" with {type:"json"};
 import north from "../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
+import streets from "../../avenlab-server/src/world/palmStreets.json" with { type: "json" };
 import { westSection } from "../src/world/palmWestSurface.ts";
 import { palmVistas } from "../src/game/qa/palmVistas.ts";
+import trace from "../src/worldBuilder/roads/palmGridTrace.json" with {type:"json"};
 import { samplePalm } from "../src/world/palmAvenue.ts";
+import { createPalmSignalCycle } from "../src/world/palmSignalCycle.ts";
 import { sectorsNear } from "../src/world/regionalSurface.ts";
 import { onPalmDeck } from "../src/world/palmCrossing.ts";
 import { onPalmRainbow } from "../src/world/palmRainbow.ts";
@@ -23,7 +27,8 @@ import { onPalmStreet, palmStreetKeyAt } from "../src/world/palmWestSurface.ts";
 // Run the camera's pure readiness check with the real road tests. The
 // remaining TSX module requires React, WebGL and the private asset client.
 const source = readFileSync(new URL("../src/game/qa/PalmDriveView.tsx", import.meta.url), "utf8");
-const check = source.match(/^function staticView\([\s\S]*?^}/m)[0];
+const shared = readFileSync(new URL("../src/game/qa/palmViewScene.ts", import.meta.url), "utf8");
+const check = shared.match(/^export (function staticView\([\s\S]*?^})/m)[1];
 const deps = { palmVistas, sectorsNear, onPalmDeck, onPalmMain, onPalmWest, palmStreetKeyAt, exit4KeyAt };
 const staticView = compileFunction(stripTypeScriptTypes(check) + "\nreturn staticView;", Object.keys(deps))(...Object.values(deps));
 
@@ -162,6 +167,63 @@ test("The eastbound cameras frame the split, yield and full bike crossing at roa
   }
 });
 
+test("The seat check frames the full east bench, foot space and standing height",()=>{
+  const show=frame("benches"),{x,y,z}=station.lot.pavilions[0];
+  assert.deepEqual(palmVistas.benches.focus,palmVistas.palmcourt.focus);
+  for(const u of [-.75,.75]) {
+    for(const h of [0,.921]) for(const d of [-.339,.339]) show(x+9.3+u,y+h,z+4.9+d);
+    for(const h of [0,1.95]) show(x+9.3+u,y+h,z+4.9+.78);
+  }
+});
+
+test("Shared camera replaces and releases sector meshes without disposing stream-owned geometry",async t=>{
+  const fn=shared.match(/^export (async function openPalmView\([\s\S]*?^})/m)[1];
+  const scene=new Scene(),life=new AbortController(),manifest={},receipt={world_id:14,map_revision:"r"};
+  const tile=new BufferGeometry(),replacement=new BufferGeometry(),material=new MeshStandardMaterial();
+  let display,layers=[],released=0,disposed=0;
+  t.after(()=>{life.abort();tile.dispose();replacement.dispose();material.dispose();});
+  for(const g of [tile,replacement]) g.addEventListener("dispose",()=>disposed++);
+  const props=()=>({replace(){},summary:()=>"loaded"});
+  const context={Mesh,createPalmSignalCycle,stationCars:[],palmCrossings:new Set([manifest]),
+    createPalmStreetlights:props,createPalmSigns:props,createStationFleet:props,createPalmVegetation:props,
+    detailPalmMaterials:()=>()=>released++,
+    openRoadViewSurface:async(data,world,revision,signal,replace)=>{
+      assert.equal(data,receipt);
+      assert.equal(world,14);
+      assert.equal(revision,"r");
+      assert.equal(signal,life.signal);
+      display=replace;
+      return {manifest,matches:r=>r===receipt,layers:()=>[layers]};
+    }};
+  const open=compileFunction(stripTypeScriptTypes(fn)+"\nreturn openPalmView;",Object.keys(context))(...Object.values(context));
+  const {sync,loaded}=await open(scene,[material],life.signal,receipt,()=>{});
+  const set=geometry=>{
+    layers=geometry?[{geometry,layer:1}]:[];
+    display("palm-station",layers);
+    sync();
+  };
+  set(tile);
+  const first=scene.children[0];
+  assert.equal(first.geometry,tile);
+  assert.equal(first.material,material);
+  assert.ok(loaded.has("palm-station"));
+  sync();
+  assert.deepEqual(scene.children,[first]);
+  set(replacement);
+  assert.equal(first.parent,null);
+  assert.equal(scene.children[0].geometry,replacement);
+  set(null);
+  assert.equal(scene.children.length,0);
+  assert.equal(loaded.size,0);
+  set(tile);
+  life.abort();
+  sync();
+  assert.equal(released,1);
+  assert.equal(scene.children.length,0);
+  assert.equal(loaded.size,0);
+  assert.equal(disposed,0);
+});
+
 test("Every fixed Palm camera waits for its own road and signed sector, including after eviction", () => {
   for (const [mode,{focus:[x,z]}] of Object.entries(palmVistas)) {
     const manifest = { sectors: {
@@ -178,6 +240,17 @@ test("Every fixed Palm camera waits for its own road and signed sector, includin
     for(const [u,v] of [[x,z],[palmVistas[mode].eye[0],palmVistas[mode].eye[2]]]) {
       const owner=palmStreetKeyAt(u,v) ?? exit4KeyAt(u,v);
       if(owner) loaded.add(owner);
+    }
+    if(mode==="coronadoterminal") {
+      assert.equal(ready(),false,"wait for the long eastbound pocket");
+      loaded.add(palmStreetKeyAt(7315,15475));
+      loaded.add(palmStreetKeyAt(7364,15475));
+    }
+    if(mode==="hollistersaturn") {
+      assert.equal(ready(),false,"center block alone cannot show both intersections");
+      loaded.add(palmStreetKeyAt(...trace.saturn.at(-1)));
+      assert.equal(ready(),false,"wait for the ramp");
+      loaded.add(exit4KeyAt(...palmVistas.exit4.focus));
     }
     view.ready = (u,v) => [...roads.values()].some(onRoad => onRoad(u,v));
     assert.equal(ready(),true,mode);
@@ -215,7 +288,40 @@ test("Switching from the crossing to Main and Saturn cannot reuse the previous t
 });
 
 
+test("The Coronado aerial shows both ends of the avenue and both curbs",()=>{
+  const show=frame("hollistersaturn");
+  for(const [x,z] of [trace.saturn.at(-1),trace.exitCoronadoSB.at(-1)]) {
+    for (const dx of [-16,16])for(const dz of [-20,20])show(x+dx,12,z+dz);
+  }
+});
+
+test("Nestor and Green Bay look west across each turn pocket with both bike lanes in view",()=>{
+  const {rows}=streets.links.find(link=>link.name==="Imperial Beach / Coronado");
+  assert.ok(palmVistas.nestor.focus[0]>palmVistas.greenbay.focus[0]);
+  for(const mode of ["nestor","greenbay"]) {
+    const show=frame(mode);
+    const {eye,aim,focus:[x,z]}=palmVistas[mode];
+    assert.ok(eye[0]>aim[0] && aim[0]>=x && Math.abs(eye[2]-aim[2])<1);
+    const owner=palmStreetKeyAt(x,z);
+    assert.ok(owner);
+    for(const dx of [-35,-10,0,10,35]) {
+      const [s,c,h,w,fall]=samplePalm(rows,x+dx);
+      assert.equal(palmStreetKeyAt(s,c),owner,"the focus block must include both approaches");
+      for(const side of [-1,1]) {
+        show(s,h-fall*w,c+side*w);
+        if(mode==="greenbay" && Math.abs(dx)===10)show(s,h+8,c+side*(w+1));
+      }
+    }
+  }
+});
+
 test("The Exit 4 cameras frame the full west-facing ramp, overhead sign and three stop-line lanes",()=>{
+  const terminal=frame("coronadoterminal");
+  for(const [x,z] of [[7308,15475],[7417,15475],[7379,15440],[7379,15515]])terminal(x,11.6,z);
+  const divider=frame("i5divider");
+  for(const [z,x,y] of exit4.divider)if(z>15235 && z<15260) {
+    for(const d of [-4,0,4])divider(x+d,y+(d===0?1.02:0),z-d);
+  }
   const overview=frame("exit4west"),sign=frame("exit4sign"),turn=frame("exit4");
   for(const face of exit4.road)for(const point of face)overview(...point);
   for(const x of [7170.8,7178])for(const h of [9.8,13.06])sign(x,h,15094.85);

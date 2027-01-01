@@ -32,7 +32,7 @@ Let real text inputs handle typing, autofill, and password managers. While editi
 | Character creation | The angled Avensky Back control participates in the primary tab cycle. Show visual tiles and swatches, with one caption below Hairstyle, Eyes, and Eyeliner. Keep Continue/Create in a compact bottom-right action with a glyph and open space behind it. Choose the name on Personality. Appearance tabs use quiet emotes. Previewing a personality blends into its gestures and changes the wardrobe while preserving the player’s chosen face, hair, and colors. |
 | Profile | Keep the selected character gesturing in the same garage as the roster. Show touch feedback as soon as the player presses the tab, and show loading in the panel while Profile data is pending. Use the branded header for Back. Back closes the open settings row first and then returns to the screen that opened Profile. |
 
-When staging reports this account is active in another tab, focus **Reconnect** first. It retries the current account after the other tab closes. **Use another account** opens the existing public sign-in form without sending a logout. Explain that signing in changes the account for the browser profile. For simultaneous play, open the second account in a private window or a separate profile. Keep both actions reachable by touch, keyboard and controller.
+When staging reports this account is active in another tab, focus **Reconnect** first. A deliberate press moves play here and pauses the other tab. Only the same authenticated session may move. Opening a tab, regaining focus or reconnecting after network loss must never take over. **Use another account** opens the existing public sign-in form without sending a logout. Explain that signing in changes the account for the browser profile. For simultaneous play, open the second account in a private window or a separate profile. Keep both actions reachable by touch, keyboard and controller.
 
 Use the shared angled-header scale and theme tokens. Mirror the right-hand cuts, join adjacent tabs edge to edge, and highlight the tab face or accent edge. Keep icons inside the tab free of extra focus boxes. Use the main menu’s 65% row surface, one continuous border around chamfered edges, short labels, and a clear accent for selection. In a joined stack, cut the upper corners on the first bar and the lower corners on the last. Keep text and glyphs fully legible over the scene.
 
@@ -53,6 +53,16 @@ Center icons and letters within the painted face. Give touch controls at least 4
 Draw one continuous top edge across the joined right tabs and a single diagonal divider at each join, using the same theme accent as the left tab. The outer tab stays prominent. Focus and selection use the lower accent edge. Check the top line and dividers in two contrasting themes and compare the brand position with and without Back, including at a 35 px landscape header height.
 
 Display character names with an initial capital for each part, as in **Vesper Vega** or **O’Neil**. Preserve intentionally mixed spelling such as **McKay**. Use the shared formatter when rendering a character name. Keep the original text for editing, saving and the exact-name deletion prompt. Profile’s **Display name** is the account name and keeps its owner’s spelling. [Character name formatter](../frontend/src/game/characters/characterName.ts)
+
+## Mobile-first picture cards
+
+**Show, don’t tell.** This is a required pattern for layered menus at every screen size. A phone in portrait keeps the live subject above the choices. In landscape the subject stays on the left. The inspector scrolls independently. Desktop keeps the same layers.
+
+Every body kit, trim, vehicle variant and interchangeable part uses the roster’s profile-picture card. Start with a cached portrait. For individual parts, crop to the affected area or draw the actual difference on a consistent silhouette. For example, the Rally thumbnail shows four lamps and the Baja thumbnail shows the guard. One live model shows the result. Use a short caption, one useful badge if needed, an accessible name, a theme-colored selection and an installed check. All tap targets must measure at least 44 × 44 CSS pixels. Preserve readable labels at larger text sizes.
+
+A category opens a single grid and replaces the previous choices. Back, Escape and controller B restore the originating card and keep pending edits within Body kits. A tap previews compatible equipment. Apply and Discard finish the edit. Keep claims, paid purchases and Drive Out separate. Put errors and availability feedback where a player needs them. Keep dropdowns, text-only choices, instructions and settings forms out of the grid. Additional background or a second 3D model per tile makes the garage harder to see and costs memory.
+
+Use `KitGrid` and `KitCard` in the workshop. Native transaction buttons reuse `KitFace`. Update the shared navigation registry and exercise both phone orientations, controller focus and Back when adding a route.
 
 ## From character creation to garage customization
 

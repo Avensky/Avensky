@@ -67,7 +67,8 @@ export type PhysicsData = {
   // steeringValue: number
 };
 
-export type WheelId = "fl" | "fr" | "rl" | "rr";
+// Additional non-steering axles are numbered from the second pair, e.g. rl2.
+export type WheelId = "fl" | "fr" | "rl" | "rr" | `${"rl" | "rr"}${number}`;
 
 export interface WheelSnapshot {
   id: WheelId;
@@ -144,10 +145,14 @@ export interface PhysicsEntitySnapshot {
   paddle_crew?: import("../../net/smallCraftSnapshot").PaddleCrew;
   /** Server-confirmed equipment position, 0 (stowed) to 255 (fully deployed). */
   work_pose?: number;
+  emergency?: import("../../vehicles/emergency/emergencySnapshot").EmergencyReading;
   bus_riders?: import("../../net/busSnapshot").BusSeat[];
   sail_trim?: import("../../net/smallCraftSnapshot").SailTrim;
   /** Relative hitch yaw, pitch and roll in degrees, YXZ. Only on towing trucks. */
   trailer?: [number,number,number];
+  /** A disconnected cargo box has its own world origin and XYZW rotation. */
+  parked_semi?: [number,number,number,number,number,number,number];
+  semi_load?: "front" | "center" | "rear";
   /** The real vehicle on this deck is still rendered under its owner's entity ID. */
   trailer_owner?: string;
   barrage?: TankBarrage;

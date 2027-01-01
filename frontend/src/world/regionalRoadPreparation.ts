@@ -50,7 +50,7 @@ export function prepareRoad({ surface, paint, coastal, exit5a, crossing, west, r
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
   }
-  return finishPavement(layers, coastal, affected, !!crossing && affected);
+  return finishPavement(layers, coastal, affected, !!crossing && affected, rainbow);
 }
 
 export function packRoad(layers: PreparedRoad[]) {

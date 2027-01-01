@@ -5,6 +5,7 @@ import { removeLandCruiserMarks } from "./landCruiserMarks.ts";
 import { removeSierraMarks } from "./sierraCoreMarks.ts";
 import { removeCx30Marks } from "./cx30Marks.ts";
 import { finishSkyline } from "./skylineMarks.ts";
+import { fleetBadgeRole } from "./fleetBadges.ts";
 import { removeCamaroEmblem } from "./camaroEmblem.ts";
 import { Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { applyFleetSurface, sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
@@ -44,6 +45,7 @@ export function roadMark(model: string, mesh: Mesh) {
   const matches = ([name, v, i, node]: Draw) => source.name === name && vertices === v && indices === i &&
     (!node || node.test(mesh.name));
   if (overlays[model]?.some(matches)) return "overlay";
+  if (model === "supra-1998" && fleetBadgeRole("stage-supra-1998", mesh) === "badgeOverlay") return "overlay";
   if (hubs[model]?.some(matches)) return "hub";
   // The export shares wheel normals with the embossed tire lettering.
   // A rear outer sidewall also uses the brake slot. Never change the disc.
@@ -60,7 +62,7 @@ const fittedTrim = new Map<string, (mesh: Mesh) => (() => void) | undefined>([
 
 export function cleanRoadMarks(root: Object3D, model: string, wheels: readonly (Object3D | null)[] = []) {
   const fitTrim = fittedTrim.get(model);
-  if (!fitTrim && !Object.hasOwn(overlays, model) && !Object.hasOwn(hubs, model)) return;
+  if (!fitTrim && model !== "supra-1998" && !Object.hasOwn(overlays, model) && !Object.hasOwn(hubs, model)) return;
   const restore: (() => void)[] = [];
   const replacements = new Map<string, MeshStandardMaterial>();
   const visit = (mesh: Object3D) => {

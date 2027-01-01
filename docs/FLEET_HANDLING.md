@@ -2,18 +2,32 @@
 
 ## Factory and custom road setups
 
-In Performance → Suspension, compare tire and suspension settings against the server's factory chassis. The 1998 Supra uses Inspect 3D → Tires & suspension in the fleet. Rolling diameter is the physics contact diameter. Some cars have different front and rear tire artwork. Stock sag and clearance refer to the unmodified vehicle.
+In Performance → Suspension, compare tire and suspension settings against the server's factory chassis. Open Tires & suspension for a compatible fleet vehicle. Rolling diameter is the physics contact diameter. Some cars have different front and rear tire artwork. Stock sag and clearance refer to the unmodified vehicle.
 
 | Setting | Tires | Suspension |
 | --- | --- | --- |
 | Factory | Original grip, zero additional camber | Factory rates, height and travel |
 | Wet road | Rain compound, zero additional camber | Stock ride settings for full travel |
 | Dry sport | Track compound, zero additional camber | Sport springs and damping with each car's safe drop |
+| Rally set | All-terrain, neutral camber | 20 mm lift, softer springs and compression damping |
+| Baja set | All-terrain, neutral camber | 20 mm lift, factory spring rate and firmer compression damping |
 | Custom | Individual compound, supported camber and tire upgrades | Separate ride adjustments, kits and suspension upgrades |
 
 Presets apply when selected. Weather never silently replaces a saved choice. Wet and dry presets retain installed upgrade stages and visual offsets. These remain marked Custom until the settings match a preset. Factory clears tire and suspension stages, kit selection and saved chassis preview adjustments. It preserves unrelated upgrades, paint, rim and tread art, test surface and gearbox. The BRZ/FR-S and Camaro support per-axle camber. Other measured cars use zero additional camber.
 
-The server starts with the chosen vehicle's own chassis on a fresh practice or supported fleet spawn. A retained car keeps its current setup. Switch vehicles and return to refit. Competitive loadouts stay separate.
+A fresh practice or Free Drive departure uses the chosen vehicle's chassis and the installed running gear. A retained car keeps its current setup. Switch vehicles and return to refit. Competitive loadouts stay separate.
+
+### Loose ground in Free Drive
+
+The BRZ, FR-S and GT86 body choices use the same admitted BRZ chassis. Each admitted four-wheel road vehicle uses its own running gear on a fresh home departure. This includes all 14 regular chassis, the registered work vehicles and road pilots, the No. 27, the 1998 Supra and the ambulance. The server validates tire settings, suspension detents and applicable upgrades before checking clearance and support. Air and hydraulic modes require measured mounts. Exact retries and ordinary reconnects keep the live car intact. When Drive Out requests a different copy or tune for a retained car, leave Free Drive and depart again to install it. Fixed grids and matches keep their existing configuration. Power, gearing and nitrous upgrades stay outside regional admission.
+
+Conventional springs change sag while the mechanical stop remains fixed. A 20 mm lift adds 20 mm of compression travel even after editing damping or anti-roll. This gives the 86 family 75 mm, Sierra 115 mm and No. 27 175 mm of nominal compression travel. On equipped trail pickups each positive 10 mm step also requests 5 mm more extension and engages the landing damper. A raised No. 27 has 175 mm of bump and 135 mm of droop on Baja settings. The TRX, Colorado Z71 and Silverado Centennial keep their measured 125 mm downward limit relative to the factory body, leaving 105 mm below the loaded hub at full lift. Air and hydraulic kits retain their separate stroke limits.
+
+Factory A/T vehicles already have trail tread. All-terrain retains road grip and reduces rolling resistance on loose surfaces. Mud tires improve drive and lateral bite in mud at the expense of pavement and sand. Rain favors wet pavement and Track favors dry pavement. Each wheel uses the wetter of local rainfall and the water film for tread and width response, including clear-weather runoff. None of these choices unlocks a transfer case.
+
+**Tire tuning** adjusts physical width and sidewall by 5% per step and cold pressure by 10% per step, two steps either side of stock. These are relative game settings. The simulation holds outer diameter and hub positions constant. Width, flex and inflation influence loaded grip, rolling loss, soft-ground traction and rutting. The 20 PSI Trail override temporarily replaces cold pressure. It improves flotation up to the contact patch limit and costs road grip. Rutting already accounts for air-down separately. Selecting Fitted restores the saved pressure. Appearance edits only change mesh and artwork.
+
+Confirmed settings sync with the signed-in career and vehicle copy. A previously local tune remains usable until that copy has a server record. Edit the setup once to save it to the career. A timeout retries the original save up to twice before sending newer edits at the confirmed revision. Explicit denials are never retried automatically. Save revisions reject conflicting writes from another device.
 
 ## Checks
 
@@ -103,3 +117,45 @@ The detailed models use the factory wheel plane for body alignment. Wheel carrie
 Run the Sierra over the 30 mm joint at 45 MPH with the drainage pumps (705 lb), pallet (1,323 lb) and cable reel (1,676 lb). Use the game's freight centers and inertia. Record rear sag, minimum remaining travel and recovery relative to the loaded height. The cable reel exhausted travel on the original air setup. Progressive rear support engages past normal sag on the air kit. Repeat a single hop with each payload, verify rear contact throughout and check both leans, axle raises and the return to Level.
 
 Run the garage parts workflow for the native handling tests and garage save checks. Compare left and right turns, rain and storms on tagged pavement. Confirm device-local choices persist across a reload and a fresh practice spawn. Measure braking and cornering separately before tuning additional chassis. Keep the stock center and tire radius in the ray suspension model. Static camber is an approximation of the contact patch and wheel orientation.
+
+## Work vehicles in Free Drive
+
+The server and wheel renderer share `work-suspension.json`. These are gameplay estimates. They keep the fitted wheel centers, power and speed caps. The empty axle share and sag set each wheel's spring rate. The damping ratio controls compression and rebound before garage adjustments. Rear helpers engage progressively as the bed settles.
+
+| Vehicle | Front share | Sag / bump (mm) | Damping ratio | Test load (kg) |
+| --- | ---: | ---: | ---: | ---: |
+| City bus | 42% | 145 / 125 | 0.94 | 450 |
+| Refuse truck | 44.5% | 108 / 145 | 1.04 | 2,500 |
+| Dry van hauler | 39% | 132 / 150 | 0.96 | 3,500 |
+| Car transporter | 43% | 123 / 143 | 1.01 | 2,700 |
+| Bucket truck | 47.5% | 106 / 135 | 1.06 | 1,200 |
+| Box truck | 48.5% | 118 / 128 | 0.97 | 1,600 |
+| Van | 56.5% | 101 / 100 | 0.91 | 600 |
+
+The server adds 75 kg per online bus rider and rebuilds the mass when the manifest changes. Offline practice riders remain local. Existing freight job eligibility stays in place. The six other load cases use controlled ballast. The load center and length determine axle split and inertia. Damping and braking respond to supported mass. Run `regional_work_fleet` to check rear sag, unloading, stopping from 14 m/s and recovery over a 65 mm one-sided bump.
+
+## Wheel rotation through jumps
+
+Each road wheel keeps its own tread speed while clear of the ground. Coasting
+preserves that speed. Drive torque can spin up powered wheels, traction control
+limits excess speed, the pedal brakes both axles and the cable brakes the rear.
+These inputs produce no tire thrust in the air. On landing, any difference from
+the surface speed uses the longitudinal grip left after cornering, drive and
+braking. The 25–75 ms blend used by the landing damper also filters brief ray gaps.
+Run `bottomed_road_fleet_baja_airborne_controls` to compare a split dirt and
+pavement landing with traction control on and off.
+
+## Recovery flatbed
+
+The Sierra flatbed samples terrain at each of its four struts. Soft ground
+reduces spring and damping response around the loaded height. Its passive road
+tires keep their own grip settings. The trailer follows the driver's progressive
+rear cable and retained lever position. A drift assist after release stays on
+the truck. Full cable pressure can hold loaded trailer tires within available
+grip. Run `flatbed_response_test` for independent pads and brake pressure.
+
+## Baja No. 27
+
+The all-terrain setup with 20 mm lift uses 135 mm of droop and 175 mm of compression. Test the stock and raised truck with `bottomed_road_fleet_baja` and run `regional_work_fleet_baja` across both Donax jumps and back onto sand. The speed-limiter launches use a separate controlled landing surface. The installed Palm wheel-support run repeats the fitted route using the staged map.
+
+With the registered private derivative set in `AVENSKY_BAJA_DETAIL_GLB`, run `node --test frontend/tests/baja-wheels.test.mjs`. Check each millimetre of shock movement, sample tire intersections through steering and bank angles, and restore every corner to its loaded height. Review existing contacts separately from new mesh pairs beyond the original extension stop.

@@ -15,6 +15,7 @@ export const useVehicleBrowsePreview = create<{
   fleetIllustration: boolean;
   busPassengerStanding: boolean;
   fleetVehicle: StagingTestVehicle | null;
+  fleetSpec?: {name:string; length:number};
   fleetPhase: "card" | "loading" | "ready" | "failed";
 }>(() => ({ inspecting: false, customizing: false, inspectionView:"Exterior", catalogLeft:false, resetView: 0, detailFailure: null, visibleVehicle: null, fleetVehicle: null, fleetIllustration: false, fleetPhase: "card", busPassengerStanding: true }));
 
@@ -24,9 +25,12 @@ export function selectVehicleView(inspectionView: ReturnType<typeof useVehicleBr
   useVehicleBrowsePreview.setState(state => ({inspectionView, resetView:state.resetView + 1}));
 }
 
-export function settleFleetPreview(vehicle: StagingTestVehicle, phase: "ready" | "failed") {
+// Publish variant dimensions with the frame that actually reached the
+// turntable. A late download cannot relabel the next vehicle.
+export function settleFleetPreview(vehicle: StagingTestVehicle, phase: "ready" | "failed",
+  spec?: {name:string; length:number}) {
   useVehicleBrowsePreview.setState(state =>
-    state.fleetVehicle === vehicle && state.fleetPhase === "loading" ? { fleetPhase: phase } : state);
+    state.fleetVehicle === vehicle && state.fleetPhase === "loading" ? { fleetPhase: phase, fleetSpec: phase === "ready" ? spec : undefined } : state);
 }
 
 let owner: object | null = null;

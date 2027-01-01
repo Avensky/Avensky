@@ -1,3 +1,4 @@
+import { AMBULANCE_ID } from "../emergency/emergencyLenses.ts";
 import { plateFrame, trialPlateMounts } from "./trialPlateFit.ts";
 import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from "three";
 import { plateHolders, supportsLicensePlate } from "./plateFits.ts";
@@ -89,12 +90,32 @@ function customStyle(model: string, style: PlateStyle) {
   if (plate.plateText || plate.plateColor !== STOCK_PLATE.plateColor || plate.plateInk !== STOCK_PLATE.plateInk) return plate;
 }
 
+/** The private fitted ambulance carries two conformal, reviewed surfaces.
+ * No fallback to arbitrary bumper placement if an export loses either tag. */
+function fittedAmbulancePlates(root: Object3D) {
+  const sides=new Map<string,Mesh>();
+  let invalid=false;
+  root.traverse(node=>{
+    if(!(node instanceof Mesh) || Array.isArray(node.material))return;
+    const name=node.material.name;
+    if(!name.startsWith("AvenskyPlayerPlate:"))return;
+    const side=name.slice("AvenskyPlayerPlate:".length);
+    const {position,uv,normal}=node.geometry.attributes;
+    if(!["front","rear"].includes(side)||sides.has(side)||position?.count!==45||
+      uv?.count!==45||normal?.count!==45||node.geometry.index?.count!==192){invalid=true;return;}
+    sides.set(side,node);
+  });
+  return !invalid && sides.size===2 ? [...sides.values()] : undefined;
+}
+
 /** Keep all source geometry, UVs and material atlases intact. A mismatched
  * export or reduced-detail LOD receives no partial or floating override. */
 export function mountLicensePlate(root: Object3D, model: string, style?: PlateStyle,
   trialRoad = false, lighting: "road" | "garage" = "road") {
   const holders = plateHolders(model);
-  if (!style || (!holders.length && !trialRoad)) return;
+  const ambulance=model===AMBULANCE_ID;
+  const tagged=ambulance?fittedAmbulancePlates(root):undefined;
+  if (!style || (ambulance ? !tagged : !holders.length && !trialRoad)) return;
   const plate = customStyle(model, style);
   if (!plate) return;
   const mounts: { host: Mesh; face: Face }[] = [];
@@ -104,14 +125,15 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
         host.geometry.index?.count !== indices) return;
     for (const face of faces) mounts.push({ host, face });
   }
-  if (!holders.length) mounts.push(...trialPlateMounts(root, model));
-  if (!mounts.length) return;
+  if (!ambulance && !holders.length) mounts.push(...trialPlateMounts(root, model));
+  if (!tagged && !mounts.length) return;
   const ctx = globalThis.document?.createElement("canvas").getContext("2d");
   if (!ctx) return;
-  const wide = mounts[0].face.width > mounts[0].face.height * 3;
+  const wide = !tagged && mounts[0].face.width > mounts[0].face.height * 3;
   drawPlate(ctx, plate, wide);
   const map = new CanvasTexture(ctx.canvas);
   map.colorSpace = SRGBColorSpace;
+  if(tagged)map.flipY=false; // authored glTF UVs, not Three PlaneGeometry UVs
   map.anisotropy = 4;
   // The plate mounts after the garage's vehicle lighting pass. Give the
   // printed texture neutral fill even when the fixture probe is disabled.
@@ -119,6 +141,12 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
   const material = new MeshStandardMaterial({
     map, roughness: .43, metalness: .06, alphaTest: .5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: fill,
   });
+  if(tagged)material.userData.ambulanceRegistration=true;
+  const bindings=tagged?.map(mesh=>{
+    const original=mesh.material;
+    mesh.material=material;
+    return {mesh,original};
+  })??[];
   const meshes = mounts.map(({ host, face }) => {
     const geometry = faceGeometry(model, face);
     if (!supportsLicensePlate(model)) {
@@ -148,6 +176,7 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
       material.emissiveIntensity = intensity;
     },
     dispose() {
+      for(const {mesh,original} of bindings)if(mesh.material===material)mesh.material=original;
       for (const mesh of meshes) {
         mesh.removeFromParent();
         mesh.geometry.dispose();

@@ -23,7 +23,7 @@ export function fitLensCoordinates(geometry: BufferGeometry) {
   const faces = new Map<number, number[]>();
   for (let i = 0; i < index.length; i += 3) {
     const code = role.getX(index[i]);
-    if (code !== 1 && code !== 4 && code !== 5 && code !== 8 && code !== 9) continue;
+    if (code !== 1 && code !== 12 && code !== 13 && code !== 4 && code !== 5 && code !== 8 && code !== 9) continue;
     const id = root(index[i]);
     if (!faces.has(id)) faces.set(id, []);
     faces.get(id)!.push(index[i], index[i + 1], index[i + 2]);
@@ -39,7 +39,7 @@ export function fitLensCoordinates(geometry: BufferGeometry) {
     const cx = (left + right) / 2, cy = (bottom + top) / 2;
     const width = Math.max(.001, right - left), height = Math.max(.001, top - bottom);
     let sx = 1, sy = 1;
-    if (code === 1) {
+    if (code === 1 || code === 12) {
       // A round projector can sit behind a solid cover. An open bezel
       // (Skyline, Sierra) needs the ring to follow the aperture instead.
       const cross = (a: number, b: number) => (position.getX(a) - cx) * (position.getY(b) - cy)

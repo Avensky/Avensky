@@ -5,7 +5,7 @@ import {Group, Mesh, MeshStandardMaterial} from 'three';
 import {VEHICLE_MODEL_PATHS} from '../src/vehicles/tools/vehicleModelPaths.ts';
 import {VEHICLE_ASSETS} from '../src/vehicles/assetCatalog.ts';
 import {
-  ROAD_STUDIES, normalizeWheels, tireWidthLimit, initialWheels, editWheels, treadOf, offlinePair, wheelStudyAvailable,
+  ROAD_STUDIES, normalizeWheels, tireWidthLimit, initialWheels, editWheels, wheelModePatch, treadOf, offlinePair, wheelStudyAvailable,
 } from '../src/game/heroes/wheelStudio.ts';
 import './review-lamps.mjs';
 import {bindGarageRims} from '../src/game/preview/garageRims.ts';
@@ -56,6 +56,31 @@ test('linked changes preserve other fields and never mutate another axle',()=>{
   assert.equal(editWheels(c,'front',{rimWidth:Infinity}).front.rimWidth,100);
   assert.equal(editWheels(c,'rear',{face:'oops'}).rear.face,c.rear.face);
   assert.equal(editWheels(c,'both',{tireWidth:900}).rear.tireWidth,125);
+});
+
+test('standard and custom wheel mode toggles update the reversible preview draft',()=>{
+  const custom = wheelModePatch('brz', true, {wheels:null, rimStyle:'wire', rimColor:'#123456'});
+  assert.equal(custom.wheels.front.rim, 'wire');
+  assert.equal(custom.wheels.rear.rim, 'wire');
+  assert.equal(custom.wheels.front.face, '123456'.replace(/^/,'#'));
+  assert.equal(custom.wheels.rear.face, '#123456');
+
+  const restored = wheelModePatch('brz', false, custom);
+  assert.equal(restored.wheels, null);
+
+  const existing = initialWheels('camaro');
+  const retained = wheelModePatch('camaro', true, {wheels:existing, rimStyle:'mesh', rimColor:'#abcdef'});
+  assert.equal(retained.wheels, existing);
+  const safeDefault = wheelModePatch('brz', true, {wheels:null, rimStyle:'missing', rimColor:'not-a-color'});
+  assert.equal(safeDefault.wheels.front.rim, 'brz');
+  assert.equal(safeDefault.wheels.front.face, '#dce2e6');
+});
+
+
+test('wheel mode buttons stay inert when preview saving is unavailable',()=>{
+  const source = readFileSync(new URL('../src/game/heroes/WheelAppearance.tsx', import.meta.url), 'utf8');
+  assert.match(source, /aria-pressed=\{!custom\} disabled=\{!canSave\} onPress=\{\(\)=>preview\(wheelModePatch\(vehicle, false, current\)\)\}/);
+  assert.match(source, /aria-pressed=\{custom\} disabled=\{!canSave\} onPress=\{\(\)=>preview\(wheelModePatch\(vehicle, true, current\)\)\}/);
 });
 
 function named(name) {

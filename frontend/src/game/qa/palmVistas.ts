@@ -6,6 +6,12 @@ type Vista = {
   fov: number;
 };
 
+// Keep both approaches at the same scale. Aim short of the crossing so
+// the westbound pocket stays in the foreground while streaming the junction.
+function westboundPocket(street:string,x:number,y:number,z:number):Vista {
+  return {title:"Coronado Ave · west at "+street, eye:[x+41,y+46,z], aim:[x+12,y,z], focus:[x,z], fov:63};
+}
+
 // +X looks east, +Z looks south. Keep the lens inside or immediately
 // alongside the public right of way, with the stream centered on the subject.
 export const palmVistas = {
@@ -37,6 +43,7 @@ export const palmVistas = {
   station: { title:"Palm Avenue Station", eye:[7464,69,14729], aim:[7410,12.4,14636], focus:[7410.74,14661.51], fov:59 },
   parkride: { title:"Palm Station · park and ride", eye:[7460,121,14355], aim:[7455,12.4,14517], focus:[7456,14560], fov:40 },
   palmcourt: { title:"Palm Station · garden court", eye:[7431.6,14.23,14643.1], aim:[7435.1,14.47,14634.5], focus:[7436,14634], fov:57 },
+  benches: { title:"Palm Station · seat check", eye:[7447.45,14.03,14642.75], aim:[7445.04,13.47,14639.77], focus:[7436,14634], fov:39 },
   platforms: { title:"Palm Station · boarding platforms", eye:[7415.9,14.58,14634], aim:[7413.1,14.9,14609], focus:[7416,14609], fov:65 },
   palmlights: { title:"Palm Station at night", eye:[7423.54,21.5,14651.51], aim:[7411.84,12.45,14620.51], focus:[7416,14620.5], fov:28 },
   parking: { title:"Turn into station parking", eye:[7462,14.45,14655], aim:[7453,13.25,14617], focus:[7458,14633], fov:65 },
@@ -77,10 +84,26 @@ export const palmVistas = {
   rainbow: { title:"Rainbow bus pull-in", eye:[3961,12.7,14390], aim:[3932,4.3,14354], focus:[3929,14355], fov:54 },
   bikeway: { title:"Bayshore bike connection", eye:[4097,28,14034], aim:[4066,2.3,13987], focus:[4068,13980], fov:54 },
   seacoast: { title:"Beach sidewalk", eye:[3195,8,14653], aim:[3090,3.9,14649], focus:[3125,14650], fov:53 },
+  i5divider: { title:"I-5 · inside shoulders", eye:[7373,26,15282], aim:[7342,4.6,15252], focus:[7344,15252], fov:52 },
+  northlink: { title:"I-5 North · Coronado to Palm", eye:[7320,342,15225], aim:[7257,4,15146], focus:[7257,15146], fov:64 },
   exit4sign: { title:"I-5 South · Coronado Avenue sign", eye:[7156.06,5.5,15042.85], aim:[7174.4,7.05,15095], focus:[7174.4,15095], fov:48 },
   exit4: { title:"I-5 South · Exit 4 turns", eye:[7374.5,13.35,15426], aim:[7379,13,15472], focus:[7379.97,15459], fov:51 },
-  exit4west: { title:"Coronado Ave · west over Exit 4", eye:[7445,336,15128], aim:[7298,8,15240], focus:[7280,15260], fov:70 },
-  coronado: { title:"Coronado Avenue", eye:[6267,10.36,15419], aim:[6130,9,15422], focus:[6146,15425], fov:48 },
+  exit4west: { title:"Coronado Ave · west over Exit 4", eye:[7615,825,15260], aim:[7465,6,15260], focus:[7500,15425], fov:78 },
+  exit4north: { title:"I-5 North · Exit 4 to Outer Road", eye:[7861,286,15943], aim:[7740,6,15769], focus:[7770,15780], fov:67 },
+  hollisterwalk: { title:"Hollister · Crosswalks and freeway entrance", eye:[7390,82,15503], aim:[7387,11,15470], focus:[7380,15475], fov:47 },
+  outerapproach: { title:"Outer Road facing I-5 North", eye:[7709.775,15.8,15448], aim:[7708,10.85,15491], focus:[7707,15490], fov:47 },
+  outerhill: { title:"I-5 North · dirt crest above the loop", eye:[7659,10.45,15561], aim:[7659,12.1,15524], focus:[7659,15558], fov:53 },
+  outerbend: { title:"Outer Road to Palm", eye:[7655,161,15443], aim:[7554,9,15337], focus:[7554,15335], fov:62 },
+  coronadoover: { title:"Coronado Avenue over I-5", eye:[7565,209,15668], aim:[7549,7,15477], focus:[7553,15475], fov:54 },
+  coronadowest: { title:"West to the I-5 South return", eye:[7472,38,15449], aim:[7409,9,15455], focus:[7425,15473], fov:56 },
+  outerroad: { title:"Outer Road facing west", eye:[7811,79,15467], aim:[7690,9,15485], focus:[7716,15475], fov:55 },
+  coronadoterminal: { title:"Hollister St · Coronado Avenue lanes", eye:[7367,93,15483], aim:[7367,11.6,15475.615], focus:[7379.97,15475.615], fov:58 },
+  hollisterlights: { title:"Coronado at Hollister · night", eye:[7399,30,15468.5], aim:[7379,15,15475.6], focus:[7379.97,15475.615], fov:61 },
+  coronadosaturn: { title:"Saturn south to Coronado", eye:[6566.6,18.1,15438], aim:[6569,12.3,15476.2], focus:[6569.59,15471.48], fov:42 },
+  hollistersaturn: { title:"Coronado Ave · Hollister to Saturn", eye:[6975,310,15481], aim:[6975,9,15474], focus:[6975,15474], fov:84 },
+  nestor: westboundPocket("Nestor Way",7253.54,10.70,15474.17),
+  greenbay: westboundPocket("Green Bay St",6972.97,10.15,15474.90),
+  coronado: { title:"Coronado Avenue", eye:[6267,10.36,15434.5], aim:[6130,9,15422], focus:[6146,15425], fov:48 },
 } satisfies Record<string,Vista>;
 export type PalmVista = keyof typeof palmVistas;
 export const palmViews = Object.keys(palmVistas) as PalmVista[];

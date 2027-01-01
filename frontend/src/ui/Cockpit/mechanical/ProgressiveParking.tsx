@@ -13,7 +13,7 @@ import { usePreferencesStore } from "../../../store/preferences/index";
 import { requestParkingFraction, requestParkingStrength } from "./commands";
 import { ParkingDetents, ParkingLeverArtwork } from "./ParkingArtwork";
 import { parkingLeverPose } from "./geometry";
-import { PARKING_TAP_MS, parkingPressureAfterHold } from "./pressure";
+import { MOVING_TAP_MS, PARKING_TAP_MS, parkingPressureAfterHold } from "./pressure";
 
 type Pull = {
   pointer: number | null;
@@ -22,7 +22,8 @@ type Pull = {
   initial: number;
   y: number;
   drag: boolean;
-  moving: boolean;
+  momentary: boolean;
+  tapMs: number;
 };
 
 // A moving pull starts building pressure on contact. Keep that same clock
@@ -30,7 +31,7 @@ type Pull = {
 function heldPressure(held: Pull, elapsed: number) {
   return parkingPressureAfterHold(
     held.initial,
-    elapsed - (held.moving ? 0 : PARKING_TAP_MS),
+    elapsed - (held.momentary ? 0 : held.tapMs),
   );
 }
 
@@ -107,7 +108,7 @@ export function ProgressiveParking({
     const next = heldPressure(held, performance.now() - held.began);
     change(next);
     // Hand off to the retained cable before dropping the momentary source.
-    if (held.moving) useInputStore.getState().releaseInputSource("ebrake-pull");
+    if (held.momentary) useInputStore.getState().releaseInputSource("ebrake-pull");
     timer.current = next < 1 ? window.setTimeout(tick, 50) : null;
   };
   const driftPulse = (duration = 100) => {
@@ -125,7 +126,9 @@ export function ProgressiveParking({
     pulse.current = null;
     useInputStore.getState().releaseInputSource("ebrake-pull");
     setContact(true);
-    const moving = value.current === 0 && (useVehicleTelemetryStore.getState().data.speedKph ?? 0) > 5;
+    const moving = (useVehicleTelemetryStore.getState().data.speedKph ?? 0) > 5;
+    const momentary = moving && value.current === 0;
+    const tapMs = moving ? MOVING_TAP_MS : PARKING_TAP_MS;
     pull.current = {
       pointer,
       key,
@@ -133,18 +136,20 @@ export function ProgressiveParking({
       began: performance.now(),
       initial: value.current,
       drag: false,
-      moving,
+      momentary,
+      tapMs,
     };
-    if (moving) {
+    if (momentary) {
       useInputStore.getState().setAnalogFromSource("ebrake-pull", { handbrake: 1 });
     }
-    timer.current = window.setTimeout(tick, PARKING_TAP_MS + 50);
+    timer.current = window.setTimeout(tick, tapMs + 50);
   };
   const finish = (cancel = false) => {
     const held = pull.current;
     if (!held) return;
     const elapsed = performance.now() - held.began;
-    if (held.moving && elapsed <= PARKING_TAP_MS) {
+    const tap = elapsed <= held.tapMs;
+    if (held.momentary && tap) {
       const remaining = E_BRAKE_MIN_TAP_MS - elapsed;
       clear();
       // Keep a very short tap visible across the next input send.
@@ -153,9 +158,9 @@ export function ProgressiveParking({
     }
     let quickDrift = false;
     if (!cancel && !held.drag) {
-      quickDrift = elapsed <= PARKING_TAP_MS && held.initial === 0;
+      quickDrift = tap && held.initial === 0;
       // Finalize from elapsed time even if a busy frame delayed the timer.
-      change(elapsed <= PARKING_TAP_MS ? 0 : heldPressure(held, elapsed));
+      if (!quickDrift) change(tap ? 0 : heldPressure(held, elapsed));
     }
     clear();
     if (quickDrift) driftPulse();
@@ -191,7 +196,7 @@ export function ProgressiveParking({
         aria-label="Parking brake"
         aria-busy={pending}
         aria-pressed={drawn > 0 || momentary > 0}
-        aria-description="Tap while turning at speed to initiate a drift. Hold to build and keep rear brake pressure at any speed. Tap again to release."
+        aria-description="Tap while turning at speed to start a drift. Hold to build and keep rear brake pressure. Tap again to release."
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           if (e.button !== 0 || disabled || pull.current) return;
@@ -202,7 +207,7 @@ export function ProgressiveParking({
         }}
         onPointerMove={(e) => {
           const held = pull.current;
-          if (!held || held.moving || held.pointer !== e.pointerId) return;
+          if (!held || held.momentary || held.pointer !== e.pointerId) return;
           const delta = held.y - e.clientY;
           if (!held.drag && Math.abs(delta) < 8) return;
           held.drag = true;
@@ -261,11 +266,8 @@ export function ProgressiveParking({
           }
           // Click-only assistive activation pulses once; pointerup suppresses
           // its synthesized click so a physical quick pull cannot repeat.
-          const wasParked = value.current > 0;
-          change(0);
-          if (!wasParked) {
-            driftPulse();
-          }
+          if (value.current > 0) change(0);
+          else driftPulse();
         }}
       >
         <span className="parking-artwork">

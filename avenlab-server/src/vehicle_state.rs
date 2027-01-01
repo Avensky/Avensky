@@ -14,8 +14,15 @@ pub struct Pickup {
     pub helper_rate: f32,
     /// Independent wishbones instead of the Sierra rear beam.
     pub independent_rear: bool,
-    /// Optional high-speed compression circuit. Never set by player tuning.
+    /// Only the No. 27 has the Tacoma skid plate and raised overhangs.
+    pub(crate) baja_skid_plate: bool,
+    /// Optional high-speed compression circuit resolved from the factory fit.
     pub landing_damper: bool,
+    /// Furthest supported drop below the factory hub, in body space.
+    pub(crate) droop_limit: Option<f32>,
+    /// Extra reach from the tender spring (+) or a limiting strap (-).
+    pub(crate) droop_offset: f32,
+    pub(crate) work: Option<&'static crate::vehicle_setup::work_suspension::Profile>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -87,7 +94,10 @@ pub struct VehicleConfig {
     pub max_steer_angle: f32,    // radians
     pub ackermann: f32,          // 0..1 blend (0 = parallel, 1 = full ackermann)
 
-    pub wheels: usize,                  // number of wheels (for load distribution);
+    /// Count of physical supports. Coaxial dual tires share one strut.
+    pub wheels: usize,
+    #[serde(skip)]
+    pub(crate) axles: Option<&'static [crate::vehicle_setup::physical_axles::Axle]>,
     pub wheel_radius: f32,              // meters (for visual size + suspension geometry)
     // This solver uses rest + max as its zero-load/full-droop length and caps
     // compression at max. These names are retained for the network config.
@@ -132,9 +142,9 @@ pub struct Vehicle {
     pub tires: crate::soft_ground::Tires,
     pub trail: crate::trail_drive::TrailDrive,
     pub(crate) hydraulics: crate::hydraulics::Controller,
-    pub(crate) landing: [crate::vehicle_forces::Landing; 4],
+    pub(crate) landing: [crate::vehicle_forces::Landing; crate::vehicle_setup::physical_axles::MAX_WHEELS],
     pub(crate) brake_heat: crate::brake_heat::BrakeHeat,
-    pub(crate) parking_tires: [Option<crate::parking_tire::Anchor>; 4],
+    pub(crate) parking_tires: [Option<crate::parking_tire::Anchor>; crate::vehicle_setup::physical_axles::MAX_WHEELS],
     pub(crate) windup: crate::windup::Windup,
     pub(crate) carried_by: Option<RigidBodyHandle>,
     pub(crate) yard_custody: bool,
@@ -177,8 +187,8 @@ pub struct Vehicle {
     // ==========================================
     pub powertrain: Powertrain,
     pub cockpit: crate::cockpit::Cockpit,
-    pub rotors: [crate::aven_tire::rotation::Rotor; 4],
-    pub water_lift: [f32; 4],
+    pub rotors: [crate::aven_tire::rotation::Rotor; crate::vehicle_setup::physical_axles::MAX_WHEELS],
+    pub water_lift: [f32; crate::vehicle_setup::physical_axles::MAX_WHEELS],
     pub(crate) small_craft: crate::naval::small_craft::Controls,
 }
 
@@ -211,6 +221,15 @@ pub struct PhysicsWheelSnapshot {
 }
 
 impl VehicleConfig {
+    /// Keep the main spring's rate and static load even if full extension
+    /// changes. Blend out the offset over the last half of droop so there
+    /// is no load step as the tire leaves the surface.
+    pub(crate) fn spring_compression(&self, compression: f32) -> f32 {
+        let offset = self.pickup.map_or(0., |p| p.droop_offset);
+        if offset == 0. { return compression; }
+        compression - offset * (2. * compression / self.suspension_sag).clamp(0., 1.)
+    }
+
     pub(crate) fn wheeled_ground(&self) -> bool {
         self.motion == MotionClass::Ground && !self.tracked && self.wheels > 0
     }
@@ -261,6 +280,9 @@ impl VehicleConfig {
     pub fn delivery_mass(self, loaded: bool) -> MassProperties {
         let empty = self.mass_properties();
         if !loaded || self.pickup.is_none() { return empty; }
+        if self.pickup.is_some_and(|axle| axle.work.is_some()) {
+            return self.work_load_mass(crate::harbor_delivery::PALLET_KG);
+        }
         // A fixed, centered load near the rear axle. Adding mass properties
         // combines inertia about the new COM without changing the spring tune.
         let kg = crate::harbor_delivery::PALLET_KG;
@@ -273,6 +295,21 @@ impl VehicleConfig {
 
     pub fn nominal_chassis_y(&self, road_y: f32) -> f32 {
         self.geometry().nominal_chassis_y(road_y)
+    }
+
+    /// Same registration order for suspension, recovery and road admission.
+    pub(crate) fn support_mounts(&self) -> impl Iterator<Item = (f32, f32)> + '_ {
+        (0..self.wheels).map(move |i| {
+            let (half_track, z) = if let Some(axles) = self.axles {
+                let axle = &axles[i / 2];
+                (axle.half_track, axle.z)
+            } else if i < 2 {
+                (self.front_track_width * 0.5, self.front_axle_z)
+            } else {
+                (self.rear_track_width * 0.5, self.rear_axle_z)
+            };
+            (if i % 2 == 0 { -half_track } else { half_track }, z)
+        })
     }
 
     pub fn wheelbase(&self) -> f32 {
@@ -319,8 +356,12 @@ impl crate::physics::PhysicsWorld {
         if car.delivery_pallet == loaded { return; }
         car.delivery_pallet = loaded;
         if car.config.pickup.is_none() { return; }
-        if let Some(body) = self.bodies.get_mut(car.body) {
-            body.set_additional_mass_properties(car.config.delivery_mass(loaded), true);
+        let (handle, config) = (car.body, car.config);
+        if self.set_semi_load(handle, config, if loaded { crate::harbor_delivery::PALLET_KG } else { 0. }) {
+            return;
+        }
+        if let Some(body) = self.bodies.get_mut(handle) {
+            body.set_additional_mass_properties(config.delivery_mass(loaded), true);
             body.recompute_mass_properties_from_colliders(&self.colliders);
         }
     }

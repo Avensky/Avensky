@@ -1,13 +1,18 @@
 import { isElectraGlide } from "../../vehicles/electraFleet";
 import {useTrialPortraitKey} from "../../vehicles/cosmetics/useTrialPaint";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
-import { roadMetadata, workshopPortraits } from "../../vehicles/stagingTestVehicles";
+import { centennialId, coloradoId, lightbodyId, raptorCrewId, roadMetadata, usesPickupProfile, workshopPortraits } from "../../vehicles/stagingTestVehicles";
 import { usePatrolPortrait } from "../preview/patrolPortraitStore";
 import { useState } from "react";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 
 // Static type illustrations. The 3D inspection is the only place a trial model is requested.
 const profiles = {
+  valley: "M6 40V32Q8 28 16 27L33 25L48 14Q61 11 78 14L100 23L111 25L114 34L110 41H102 M80 41H39 M18 41H6 M39 25L50 16H60V25Z M64 16H76L94 25H64Z M38 26V39 M62 26V40 M55 29H59 M76 29H80 M8 31H19L16 34H8 M112 28H105L108 31H113 M42 37H77",
+  lightbody: "M8 40V26L35 25 46 13H62V26H113V40H101 M81 40H38 M18 40H8 M40 25L48 16H59V25Z M62 28V40 M39 28V40 M53 30H57 M40 43H61 M7 29H17V33H7 M108 28V35H113 M6 25V40 M3 28H7 M3 38H7 M65 26V13H69L80 26 M64 11H70V13H64Z M14 40L19 34H36L40 40 M79 40L85 34H98L103 40",
+  colorado: "M6 40V29L14 27 35 25 45 15H69L76 27H112V40H102 M80 40H39 M17 40H6 M39 27L47 18H56V27Z M59 18H67L72 27H59Z M57 28V40 M73 28V40 M44 31H48 M61 31H65 M41 43H77 M7 31H15 M108 30V35 M77 26L83 20 88 26 M45 12H68 M50 10V12 M61 10V12",
+  centennial: "M4 39V24L10 21H32L43 11H70L77 22H114V38H103 M79 39H40 M16 39H4 M36 23L45 14H55V23Z M58 14H68L73 23H58Z M56 25V38 M75 24V39 M41 43H78 M6 26H15V30H6 M4 34H14 M77 21L84 12H103L110 21 M88 20L94 14 100 20 M111 26V31",
+  raptorCrew: "M5 41V29L11 25 34 22 46 13H71L77 25H114V37L106 41H102 M80 41H39 M17 41H5 M39 25L47 16H56V25Z M59 16H69L73 25H59Z M57 27V41 M75 27V40 M5 29H17L14 33H6 M41 45H76 M40 30H45 M62 30H67 M16 40L21 33H35L40 41 M79 40L84 33H98L103 40 M106 28H113 M82 27H100",
   motorcycle: "M14 39Q19 30 32 31L44 36 57 35 65 25 76 24 87 33 M74 25 83 18 82 10 89 10 93 25 88 29 96 44 M81 20 74 17 69 17 M77 32 66 44H48L37 32 M17 31 18 23 38 23 44 26 53 26 50 30 37 30 M16 35H38V40H15Z M43 47H70L76 43 M86 33Q99 27 106 39",
   jet: "M6 43 39 39 64 26 79 26 87 12 92 12 91 30 111 34 109 40 78 41 50 53 41 53 55 42Z M25 41 34 35 45 36 M70 41 98 38",
   plane: "M6 38Q10 31 21 31H83L99 12H105L101 33 114 36 101 39Q96 44 72 44H20Q9 43 6 38Z M42 39 67 53H77L58 38 M43 31 62 21H72L59 31 M12 34H20L18 31 M26 36H75 M58 47h-9q-5 0-5-4h7",
@@ -31,6 +36,11 @@ const profiles = {
 
 function fleetProfile(craft: StagingTestVehicle): keyof typeof profiles {
   const id = craft.id;
+  if (id === "review-valley-32") return "valley";
+  if (id === lightbodyId) return "lightbody";
+  if (id === coloradoId) return "colorado";
+  if (id === centennialId) return "centennial";
+  if (id === raptorCrewId) return "raptorCrew";
   if (isElectraGlide(id)) return "motorcycle";
   switch (craft.motion) {
     case "helicopter": case "drone": return craft.motion;
@@ -60,6 +70,11 @@ export function FleetProfile({ craft }: { craft: StagingTestVehicle }) {
     {key === "motorcycle" && <><circle cx="27" cy="44" r="10"/><circle cx="96" cy="44" r="10"/>
       <circle cx="27" cy="44" r="5"/><circle cx="96" cy="44" r="5"/></>}
     {key === "forklift" && <><circle cx="67" cy="44" r="8"/><circle cx="92" cy="44" r="6"/></>}
+    {["colorado", "centennial", "raptorCrew", "lightbody", "valley"].includes(key) && [28,91].map(cx =>
+      <g key={cx}>
+        <circle cx={cx} cy="43" r={key === "centennial" ? 10 : 8} strokeWidth="2.5" />
+        <circle cx={cx} cy="43" r="4" />
+      </g>)}
     {["truck", "tipper", "van", "bus", "car"].includes(key) && <>
       <circle cx="28" cy="43" r="7"/><circle cx="91" cy="43" r="7"/>
       <circle cx="28" cy="43" r="2.5"/><circle cx="91" cy="43" r="2.5"/>
@@ -72,11 +87,11 @@ export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   const [failed, setFailed] = useState<string>();
   const key=useTrialPortraitKey(craft.id);
   const portrait=usePatrolPortrait(s=>s.keys[craft.id]===key?s.fleet[craft.id]:undefined);
-  if (!portrait && (failed === craft.id || isElectraGlide(craft.id))) return <FleetProfile craft={craft} />;
-  // The private atlas predates the six editions. Use the neutral profile
+  if (!portrait && (failed === craft.id || isElectraGlide(craft.id) || craft.id === "stage-silverado-ambulance")) return <FleetProfile craft={craft} />;
+  // The private atlas predates later editions. Use the neutral profile
   // until this player's finish has been rendered by the garage.
   const row = roadMetadata.get(craft.id);
-  if (!portrait && row?.make === "Avensky") return <FleetProfile craft={craft}/>;
+  if (!portrait && (row?.make === "Avensky" || usesPickupProfile(craft.id))) return <FleetProfile craft={craft}/>;
   const truck = workshopPortraits.indexOf(craft.id);
   const slot = truck >= 0 ? truck : row?.index;
   if (!portrait && slot !== undefined) {
