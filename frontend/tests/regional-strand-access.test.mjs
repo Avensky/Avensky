@@ -7,12 +7,13 @@ import { strandStops } from "../src/worldBuilder/roads/strandJunctions.ts";
 import { palmJunction } from "../src/worldBuilder/roads/approachPlan.ts";
 import { delawareAccess,splitAccess } from "../src/worldBuilder/roads/channelizedAccess.ts";
 import { californiaApproach } from "../src/worldBuilder/roads/californiaApproach.ts";
-import { samplePalm } from "../src/world/palmAvenue.ts";
+import { avenueBrush, palmLampSites, samplePalm } from "../src/world/palmAvenue.ts";
+import { californiaSignals } from "../src/world/californiaSignals.ts";
 import { elevation } from "../src/world/palmNorthGarden.ts";
 import { onPalmWest } from "../src/world/palmWest.ts";
 import { palmRainbow } from "../src/world/palmRainbow.ts";
-import { signalLenses } from "../src/world/palmSignalCycle.ts";
-import { strandSignalPlans } from "../src/world/strandSignals.ts";
+import { palmAspect, palmOffset, signalLenses } from "../src/world/palmSignalCycle.ts";
+import { strandSignalPlans, strandSignals } from "../src/world/strandSignals.ts";
 import { roadSigns } from "../src/world/roadSigns.ts";
 
 function covers([x,,z],triangles) {
@@ -93,15 +94,22 @@ test("Both Delaware turn guides keep four tires on grade around the island and c
   }
 });
 
-test("California arms project each vehicle head in lane order and skip the bike buffer",t=>{
-  const plans=strandSignalPlans(),stops=strandStops.filter(s=>s.control==="signal");
-  assert.equal(stops.length,8);
-  for(const [i,{centers,lanes,heading:[dx,dz]}] of stops.entries()) {
+const stops=strandStops.filter(s=>s.control==="signal");
+const north75=stops.find(s=>s.junction==="7th" && s.road==="75" && s.dir==="NB");
+
+test("California arms project the overhead heads in lane order and skip the bike buffer",t=>{
+  const plans=strandSignalPlans();
+  assert.equal(stops.length,12);
+  for(const [i,{junction,centers,lanes,heading:[dx,dz]}] of stops.entries()) {
+    if(junction==="Palm7th")continue;
     const {plan}=plans[i],{site:[x,,z],heads}=plan.masts[0];
-    assert.deepEqual(heads.map(h=>h.face),lanes.map(l=>l==="R"?"right":l==="L"?"left":"through"));
-    for(const [k,[a,,b]] of centers.entries()) {
+    const projected=stops[i]===north75?[0,2]:centers.map((_,j)=>j);
+    const overhead=heads.filter(h=>!h.low);
+    assert.deepEqual(overhead.map(h=>h.face),projected.map(j=>lanes[j]==="R"?"right":lanes[j]==="L"?"left":"through"));
+    for(const [k,j] of projected.entries()) {
+      const [a,,b]=centers[j];
       assert.ok((x-a)*dx+(z-b)*dz>6);
-      assert.ok(Math.abs((b-z)*dx-(a-x)*dz-heads[k].r)<.001);
+      assert.ok(Math.abs((b-z)*dx-(a-x)*dz-overhead[k].r)<.001);
     }
     assert.ok(!covers([x,0,z],rainbow.street),"pole in street "+i);
   }
@@ -111,7 +119,9 @@ test("California arms project each vehicle head in lane order and skip the bike 
   }
   const layers=palmRainbow();
   t.after(()=>layers.forEach(({geometry})=>geometry.dispose()));
-  assert.equal(roadSigns(layers).filter(s=>s.kind==="street").length,plans.length);
+  const lamps=plans.flatMap(p=>p.plan.masts).filter(m=>m.lamp);
+  assert.equal(roadSigns(layers).filter(s=>s.kind==="street").length,lamps.length);
+  assert.equal(roadSigns(layers).filter(s=>s.kind==="no-left-or-u").length,1);
   const lenses=layers.flatMap(({geometry})=>signalLenses(geometry));
   for(const site of [4301,4183.635,3948.55]) {
     const heads=plans.filter(p=>p.site===site).flatMap(p=>p.plan.masts.flatMap(m=>m.heads));
@@ -120,4 +130,94 @@ test("California arms project each vehicle head in lane order and skip the bike 
     assert.ok(at.every(l=>l.movement));
   }
   assert.throws(()=>californiaApproach({axis:[0,0],heading:"east",street:"",curb:[0,0,0],lanes:[]}),/bearing/);
+});
+
+test("SR-75 northbound at 7th has two circular heads, one low repeater and no left or U-turn",t=>{
+  assert.deepEqual(north75.lanes,["T","T","T","R"]);
+  assert.deepEqual(north75.forbidden,["left","u-turn"]);
+  const {site,plan}=strandSignalPlans()[stops.indexOf(north75)];
+  const [{site:[x,y,z],heads}]=plan.masts;
+  assert.equal(plan.masts.length,1);
+  assert.equal(heads.length,3);
+  assert.deepEqual(heads[2],{r:0,face:"through",low:true});
+  const g=avenueBrush();
+  californiaSignals(g,site,plan);
+  const layers=g.finish();
+  t.after(()=>layers.forEach(({geometry})=>geometry.dispose()));
+  const lenses=layers.flatMap(({geometry})=>signalLenses(geometry));
+  assert.equal(lenses.length,9);
+  assert.ok(lenses.every(l=>l.main && l.movement==="through" && l.x===4183.635));
+  assert.equal(palmLampSites(layers).length,1);
+  const [dx,dz]=north75.heading;
+  const signs=roadSigns(layers);
+  const blade=signs.find(s=>s.kind==="street" && s.color==="blue" && s.text==="7th St");
+  const turn=signs.find(s=>s.kind==="no-left-or-u");
+  function offset({position:[u,h,v],yaw}) {
+    assert.ok(h>y+5.5);
+    assert.ok(Math.sin(yaw)*dx+Math.cos(yaw)*dz<-.999);
+    return (v-z)*dx-(u-x)*dz;
+  }
+  assert.ok(offset(turn)>heads[0].r+.9 && offset(turn)<heads[1].r-.9);
+  assert.ok(offset(blade)>heads[1].r+1.7 && offset(blade)<-1.4);
+});
+
+test("Old Palm at 7th shares four low corner signals across two phases, separate from SR-75",t=>{
+  const plans=strandSignalPlans(),site=4183.65;
+  const sockets=new Set(),street=[...rainbow.street,...rainbow.deck.slice(rainbow.asphaltStart)];
+  for(const [i,{junction,road,heading:[dx,dz],left:[a,,b]}] of stops.entries()) {
+    if(junction!=="Palm7th")continue;
+    assert.equal(plans[i].site,site);
+    const {masts}=plans[i].plan;
+    assert.deepEqual(masts.map(m=>m.lamp),[false,road==="Palm"]);
+    for(const [k,m] of masts.entries()) {
+      const [x,y,z]=m.site;
+      sockets.add(String(m.site));
+      assert.equal(m.span,0);
+      assert.deepEqual(m.heads,[{r:0,face:"through",low:true}]);
+      assert.ok((x-a)*dx+(z-b)*dz>6);
+      assert.ok(((z-b)*dx-(x-a)*dz)*(k?1:-1)>0);
+      for(const u of [-.25,.25]) for(const v of [-.25,.25])
+        assert.ok(!covers([x+u,y,z+v],street),"base on roadway at "+m.site);
+    }
+  }
+  assert.equal(sockets.size,4);
+  // A near post can mask the opposite far signal as the road narrows.
+  // Check the view from each Palm lane at the middle of the queue.
+  const approaches=stops.filter(s=>s.junction==="Palm7th" && s.road==="Palm");
+  for(const approach of approaches) {
+    const far=plans[stops.indexOf(approach)].plan.masts;
+    const other=approaches.find(s=>s!==approach);
+    const near=plans[stops.indexOf(other)].plan.masts;
+    for(const [x,,z] of approach.centers) {
+      const eye=x-9*approach.heading[0];
+      for(const {site:[a,,b]} of far) for(const {site:[u,,v]} of near)
+        assert.ok(Math.abs(z+(b-z)*(u-eye)/(a-eye)-v)>.65,"signal sight line at "+approach.dir);
+    }
+  }
+  const g=avenueBrush(),bases=[],posts=[];
+  const post=g.post;
+  g.post=(layer,x,y,z,r,h)=>{
+    if(z>14630 && Math.abs(x-site)<10) {
+      if(r===.25)bases.push([x,z]);
+      if(r===.085)posts.push(h);
+    }
+    post(layer,x,y,z,r,h);
+  };
+  strandSignals(g);
+  const layers=g.finish();
+  t.after(()=>layers.forEach(({geometry})=>geometry.dispose()));
+  assert.equal(bases.length,4);
+  assert.equal(posts.filter(h=>h<4.1).length,2);
+  const lamps=palmLampSites(layers).filter(p=>p.z>14630 && Math.abs(p.x-site)<10);
+  assert.equal(lamps.length,2);
+  for(const {x,z} of lamps)assert.ok(roadSigns(layers).some(s=>s.text==="7th St" && s.color==="blue" &&
+    Math.hypot(s.position[0]-x,s.position[2]-z)<.3));
+  const lenses=layers.flatMap(({geometry})=>signalLenses(geometry)).filter(l=>l.x===site);
+  assert.equal(lenses.length,24);
+  assert.ok(lenses.every(l=>!l.movement));
+  for(const main of [true,false]) {
+    assert.equal(lenses.filter(l=>l.main===main).length,12);
+    assert.equal(palmAspect(site,main,palmOffset(site)+8),main?"green":"red");
+    assert.equal(palmAspect(site,main,palmOffset(site)+58),main?"red":"green");
+  }
 });

@@ -5,13 +5,30 @@ type Site=[number,number,number];
 export type Face="left"|"through"|"right";
 type Socket={heading:keyof typeof headings; street:string; curb:Site; axis?:number[]};
 type Lane={center:number;face:Face};
-export type CaliforniaApproach=Socket & ({lanes:(Lane|{center:Site;face:Face})[]} | {
+export type CaliforniaApproach=Socket & ({
+  lanes:(Lane|{center:Site;face:Face})[];
+  sharedThrough?:boolean;
+  noLeftOrU?:boolean;
+} | {
   median?:Site; repeater?:Site;
   left:number[]; through:number[]; right:boolean;
 });
 type Head={r:number;face:Face;low?:boolean};
 type Plate={r:number;arrows:[Face,Face]};
-type Mast={site:Site;steelBase?:boolean;lamp:boolean;span:number;heads:Head[];plates:Plate[]};
+type Mast={site:Site;steelBase?:boolean;lamp:boolean;span:number;heads:Head[];plates:Plate[];
+  noLeftOrU?:number;streetOffset?:number;mount?:"paired-post"|"existing-post"};
+
+// A compact intersection shares its four corner posts. Each approach sees
+// two low circular heads. The main street installs the supports and lamps,
+// while the cross street adds its own heads to those same supports.
+export function cornerApproach(heading:keyof typeof headings,street:string,
+    left:Site,right:Site,main:boolean):CaliforniaPlan {
+  return {heading,street,masts:[left,right].map((site,i)=>({
+    site,span:0,lamp:main && i===1,steelBase:true,
+    mount:main?"paired-post":"existing-post",
+    heads:[{r:0,face:"through",low:true}],plates:[],
+  }))};
+}
 
 // Coordinates are X on north/south streets and Z on east/west streets.
 // Pass the motor edges in driver order. A turn bay can be added without
@@ -49,6 +66,21 @@ export function californiaApproach(input:CaliforniaApproach) {
     // remains its own continuous concrete surface when fixtures unload.
     mast.steelBase=true;
     mast.heads=heads;
+    if(input.sharedThrough) {
+      // Span the whole through group with two circular indications. The
+      // low repeater faces the curb lane and shares their signal phase.
+      const through=heads.filter(h=>h.face==="through");
+      if(through.length<2 || heads.some((h,i)=>h.face!=="through" && (i!==heads.length-1 || h.face!=="right")))
+        throw Error("Shared circular heads require adjacent through lanes and an optional right exit");
+      const outer=through.at(-1)!;
+      mast.heads=[through[0],outer,{r:0,face:"through",low:true}];
+      if(outer.r < -4.5) mast.streetOffset=outer.r+2.25;
+    }
+    if(input.noLeftOrU) {
+      if(heads.some(h=>h.face==="left") || (mast.heads[1]?.r??0)-mast.span<2.4)
+        throw Error("Reserve clear arm space beside a through head for the turn restriction");
+      mast.noLeftOrU=mast.span+1.28;
+    }
     return {heading,street,...bearing,masts:[mast]};
   }
   const {median,repeater,left,through,right}=input;

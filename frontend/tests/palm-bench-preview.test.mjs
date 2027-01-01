@@ -102,6 +102,33 @@ test("Strand and Palm previews coexist with a busy player session and survive a 
   for(let i=0;i<4;i++)await act(async()=>nextStop().click());
   assert.equal(nextStop().disabled,true);
   assert.equal(strand().querySelector("h2").textContent,"Orange Avenue");
+  const inspect = () => act(async()=>strand().querySelector("header button").click());
+  const nextJunction = () => act(async()=>strand().querySelector('[aria-label="Next junction"]').click());
+  const approach = label => strand().querySelector(`.strand-lanes>button[aria-label^="${label},"]`);
+  await inspect();
+  await nextJunction();
+  assert.equal(strand().querySelector("h2").textContent,"Old Palm at 7th");
+  assert.equal(approach("7th SB").querySelectorAll("svg").length,2);
+  await nextJunction();
+  assert.equal(strand().querySelector("h2").textContent,"SR 75 at 7th");
+  assert.equal(approach("7th NB").querySelectorAll("svg").length,2);
+  assert.equal(strand().querySelectorAll(".strand-diagram svg>polygon").length,2);
+  for (const dir of ["NB","SB"]) {
+    assert.ok(approach("7th "+dir));
+    assert.equal(approach("SR 75 "+dir).querySelectorAll("svg").length,4);
+  }
+  const nb=approach("SR 75 NB"),sb=approach("SR 75 SB");
+  assert.match(nb.getAttribute("aria-label"),/4 lanes, through, through, through, right turn only\. No left turns or U-turns/);
+  assert.equal(nb.getAttribute("aria-pressed"),"true");
+  assert.match(strand().querySelector(".strand-lanes p").textContent,/No left turns or U-turns/);
+  await act(async()=>sb.click());
+  assert.match(sb.getAttribute("aria-label"),/4 lanes, through, through, through, exit right/);
+  assert.match(strand().querySelector(".strand-lanes p").textContent,/right exit/);
+  await nextJunction();
+  assert.equal(strand().querySelectorAll(".strand-diagram svg>polygon").length,2);
+  assert.match(approach("SR 75 NB").getAttribute("aria-label"),/4 lanes, left, through, through, right/);
+  await inspect();
+  assert.equal(strand().querySelector("h2").textContent,"Orange Avenue");
   assert.deepEqual(connections, [], "a direct Strand link must leave the active player alone");
   assert.equal(sessionStorage.length, 0);
   window.history.replaceState(null,"","#palm-benches");

@@ -33,10 +33,22 @@ Use `strandStops` in `worldBuilder/roads/strandJunctions.ts` to adjust a
 stop line. Specify travel direction, local surface and motor-lane edges
 from the driver's left to right. Leave a gap for bike space. Paint and
 signal heads use these same points and the approach bearing. The grid
-exports the positions with each estimate flag. The Old Palm junction
-controls, 7th lane assignments, opposite driveway and taper lengths still
-need field confirmation. The fit uses the existing one-way Old Palm
-branch east of 7th. The [city review, pp. J-28–29](https://files.ceqanet.lci.ca.gov/334184-2/attachment/is7yNAdagQ-7Kl0I8iR2uOiwxzKtDk4Mexqs2NNzen5-SWACEl5-Sx7t0UQvs9efWOb59JFIC3t_5rjs0#page=29)
+exports the positions, auxiliary lane type, turn restrictions and estimate flag.
+
+At **SR 75 and 7th**, use route directions. Each approach carries three
+through lanes. The fourth lane exits toward Old Palm southbound and turns
+right northbound. Northbound has no left turn or U-turn. Two overhead
+circular heads and one curb repeater serve that approach. Keep the turn
+restriction local so Rainbow retains its northbound left. Check the bike
+shoulder outside the turn lane and the transition to two through lanes
+on the way to Rainbow.
+
+At **Old Palm and 7th**, look for low signals on four shared corner
+posts. Each Palm approach has a streetlight on the right. The short
+link on 7th carries two lanes each way. The turn assignments marked
+as estimates, exact post positions, taper lengths and the opposite
+driveway at Rainbow still need field confirmation. The fit uses the
+existing one-way Old Palm branch east of 7th. The [city review, pp. J-28–29](https://files.ceqanet.lci.ca.gov/334184-2/attachment/is7yNAdagQ-7Kl0I8iR2uOiwxzKtDk4Mexqs2NNzen5-SWACEl5-Sx7t0UQvs9efWOb59JFIC3t_5rjs0#page=29)
 describes the two Rainbow lefts, eastbound right at 7th and separate
 Delaware access. Proposed reconstruction is excluded.
 
