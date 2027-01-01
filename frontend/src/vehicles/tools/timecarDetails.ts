@@ -1,6 +1,6 @@
 import {
   BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
-  type MeshStandardMaterial, type Texture,
+  MeshStandardMaterial, type Texture,
 } from "three";
 
 // The two net sheets cover finished tubes and controls. Two more passes
@@ -12,7 +12,7 @@ const slots = new Map<number, [string, number, number, number?, number?]>([
   [1, ["Base", 592, 1422, .72, .04]],
   [2, ["Coloured", 15957, 28500, .51, .19]],
   [3, ["EngineA", 26314, 50316, .43, .45]],
-  [4, ["Grille1ADetails", 2642, 6615, .47, .31]],
+  [4, ["Grille1ADetails", 2642, 6615, .42, .58]],
   [5, ["Grille2ADetails", 442, 1500, .38, .48]],
   [6, ["GrilleAlpha6A", 8, 18, .59, .17]],
   [7, ["GrilleAlpha7A", 227, 507]],
@@ -29,10 +29,109 @@ const slots = new Map<number, [string, number, number, number?, number?]>([
   [22, ["light_glass", 231, 723, .12, 0]],
   [23, ["red_glas", 144, 540, .18, 0]],
   [24, ["orange_glass", 104, 336, .17, 0]],
-  [25, ["Grille1ADetails", 2546, 6471, .46, .46]],
+  [25, ["Grille1ADetails", 2546, 6471]],
   [26, ["InteriorA", 8429, 20949]],
   [27, ["LightEmissiveA", 891, 2970]],
 ]);
+
+// The second atlas is a second drawing of the entire exhaust assembly.
+// Most faces are coincident, but a different triangulation across the
+// shrouds also crosses the backing. A depth bias cannot put these in order.
+// Match both siblings before retiring either layer on a revised export.
+function pairedExhaust(mesh: Mesh) {
+  return [4, 25].every(id => {
+    const part = mesh.parent?.children.find(child => child.name === "Mesh046_" + id);
+    const [, vertices, indices] = slots.get(id)!;
+    if (!(part instanceof Mesh) || !(part.material instanceof MeshStandardMaterial) ||
+        (!part.material.map && !part.material.userData.timecarDetail) || part.geometry.index?.count !== indices ||
+        part.material.name !== (id === 4 ? "Time:" : "map2:") + "BTTF_TimeMachine1_1985Grille1ADetails_Material1") return false;
+    const p = part.geometry.attributes.position;
+    return p?.count === vertices && Math.abs(p.getX(1900) + .4894) < .0001 &&
+      Math.abs(p.getY(1900) - .35058) < .0001 && Math.abs(p.getZ(1900) + 2.04476) < .0001;
+  });
+}
+
+// The thicker base mesh already contains the bevels, six baffles and two
+// splitters. Shade the folded sheets face by face. The old atlas normals
+// roll around tight folds and some even point through the opposite face.
+function exhaustSteel(material: MeshStandardMaterial) {
+  material.map = null;
+  material.normalMap = null;
+  material.flatShading = true;
+  material.color.set(0x84919b);
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + "|timecar-exhaust";
+  material.onBeforeCompile = function (shader, renderer) {
+    before.call(this, shader, renderer);
+    shader.vertexShader = "varying vec3 exhaustPoint;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\n exhaustPoint=position;");
+    shader.fragmentShader = "varying vec3 exhaustPoint;\n" + shader.fragmentShader.replace(
+      "#include <lights_physical_fragment>", `{
+        // Brush along the car. Filter the grain at distance. The heat tint,
+        // folded lip and soot all follow the raked mouth in local metres.
+        float x=abs(exhaustPoint.x), y=exhaustPoint.y, z=-exhaustPoint.z;
+        float depth=z+.236*y+.045*(x-.35);
+        float brush=(x+y)*3010.;
+        float lines=(.07*sin(brush)+.04*sin(brush*.619+z*24.))*
+          (1.-smoothstep(.65,3.,fwidth(brush)));
+        if (depth>1.50 && x>.17 && x<.51) {
+          float mouth=depth-2.20;
+          float heat=smoothstep(-.19,-.025,mouth);
+          float lip=1.-smoothstep(.003,.009,abs(mouth));
+          float baffle=smoothstep(.005,.014,mouth);
+          float cool=1.-smoothstep(.018,.092,abs(mouth+.078));
+          vec3 steel=mix(vec3(.17,.20,.235),vec3(.125,.135,.17),heat);
+          steel+=cool*vec3(.005,.018,.048);
+          steel=mix(steel,vec3(.39,.42,.44),.74*lip);
+          steel=mix(steel,vec3(.225,.245,.255),baffle);
+          // Recess the vane roots into shadow while leaving their lips bright.
+          float inside=smoothstep(.212,.235,x)*(1.-smoothstep(.464,.49,x));
+          float shade=mix(.32,1.,smoothstep(-.111,.012,mouth));
+          diffuseColor.rgb=steel*(1.+lines)*mix(1.,shade,inside);
+          roughnessFactor=.43+.06*heat-.16*lip-.09*baffle+lines*.45;
+          totalEmissiveRadiance+=diffuseColor.rgb*.065;
+        }
+      }
+      #include <lights_physical_fragment>
+      `);
+  };
+}
+
+// Close both hollow ducts behind the vanes with one recessed perforated
+// liner. The edges sit inside the folded walls, clear of the outer shell.
+function exhaustCores(shell: Mesh) {
+  const geometry = new BufferGeometry();
+  const points: number[] = [];
+  for (const side of [1, -1]) {
+    points.push(side * .20402, .218, -1.91, side * .4885, .218, -1.91,
+      side * .489, .491, -1.91, side * .20947, .484, -1.91);
+  }
+  geometry.setAttribute("position", new Float32BufferAttribute(points, 3));
+  geometry.setIndex([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7]);
+  geometry.computeVertexNormals();
+  const material = new MeshStandardMaterial({ color: 0x455362, roughness: .64, metalness: .36 });
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = "varying vec2 coreGrid;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\n coreGrid=position.xy*83.;");
+    shader.fragmentShader = "varying vec2 coreGrid;\n" + shader.fragmentShader.replace(
+      "#include <color_fragment>", `#include <color_fragment>
+      {
+        vec2 cell=coreGrid;
+        float blur=max(fwidth(cell.x),fwidth(cell.y));
+        cell.x+=.5*mod(floor(cell.y),2.);
+        float hole=1.-smoothstep(.22,.38,length(fract(cell)-.5));
+        diffuseColor.rgb*=mix(1.-.83*hole,.76,smoothstep(.14,.58,blur));
+      }`);
+  };
+  const cores = new Mesh(geometry, material);
+  cores.name = "timecar-exhaust-cores";
+  shell.add(cores);
+  return () => {
+    cores.removeFromParent();
+    geometry.dispose();
+    material.dispose();
+  };
+}
 
 // Keep the six blue sleeves on the actual tubes. Test UVs at vertices so
 // unrelated faces spanning the same part of the atlas keep their own map.
@@ -103,6 +202,7 @@ export function fitTimecarDetail(mesh: Mesh, source: MeshStandardMaterial) {
   const expected = lens ? name : (id >= 25 ? "map2:" : "Time:") + "BTTF_TimeMachine1_1985" + name + "_Material1";
   if (source.name !== expected || mesh.geometry.attributes.position?.count !== vertices ||
       mesh.geometry.index?.count !== indices || (id !== 1 && !lens && !source.map)) return;
+  if ((id === 4 || id === 25) && !pairedExhaust(mesh)) return;
   const copy = source.clone();
   copy.onBeforeCompile = source.onBeforeCompile;
   copy.customProgramCacheKey = source.customProgramCacheKey;
@@ -117,18 +217,8 @@ export function fitTimecarDetail(mesh: Mesh, source: MeshStandardMaterial) {
       copy.transmission = 0;
     }
     if (id === 1) copy.color.set(0x171a1c);
-    // The vent backing also wraps around the exposed corners beyond
-    // the weathered panels. Match the dark steel at those seams.
-    if (id === 4) copy.color.set(0x696b7a);
+    if (id === 4) exhaustSteel(copy);
     if (id === 16) conduitFinish(copy);
-    if (id === 25) {
-      // This secondary atlas carries the worn steel on the rear vents.
-      // Resolve coincident faces consistently above the plain backing.
-      copy.alphaTest = 0;
-      copy.polygonOffset = true;
-      copy.polygonOffsetFactor = -1;
-      copy.polygonOffsetUnits = -2;
-    }
     if (lens) {
       copy.color.set(id === 22 ? 0xdce8ef : id === 23 ? 0xa80d09 : 0xf68310);
       copy.opacity = id === 22 ? .16 : .63;
@@ -136,10 +226,11 @@ export function fitTimecarDetail(mesh: Mesh, source: MeshStandardMaterial) {
       copy.depthWrite = false;
     }
   }
-  const releaseReadouts = id === 26 && source.map ? dashboardReadouts(mesh, source.map) : undefined;
+  const releaseDetail = id === 4 ? exhaustCores(mesh)
+    : id === 26 && source.map ? dashboardReadouts(mesh, source.map) : undefined;
   mesh.material = copy;
   return () => {
-    releaseReadouts?.();
+    releaseDetail?.();
     if (mesh.material === copy) mesh.material = source;
     copy.dispose();
   };
