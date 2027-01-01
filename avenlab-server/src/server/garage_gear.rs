@@ -169,3 +169,42 @@ fn coast_garage_gear_round_trip_is_private_bounded_and_copy_specific() {
     request["setup"]["stages"]["turbo"] = json!(1);
     assert!(save(&restored,&request).is_err());
 }
+
+#[test]
+fn regional_work_fleet_valley_32_gear_requires_an_owned_active_copy() {
+    use crate::alpha::collection::{Kind, Order};
+    let id = crate::vehicle_setup::VALLEY_32;
+    let mut p = Progression::default();
+    let mut request = json!({"garage_copy":1, "revision":0, "setup":{
+        "setting":null, "ride":{"height":1,"spring":0,"compression":1,"rebound":0,"front":0,"rear":0},
+        "tires":{"compound":"all-terrain","front":0,"rear":0},
+        "stages":{"tires":0,"suspension":0}
+    }});
+    assert!(next_save(&p, id, &request, false).is_err());
+    p.cash = 32_000;
+    for number in 1..=2 {
+        let order = Order {
+            kind: Kind::Buy, vehicle: id.into(), number, avb: 16_000, veyrite: 0,
+            revision: p.garage_revision, cosmetics: p.cosmetics_revision,
+        };
+        assert!(p.garage_order(&order).unwrap());
+    }
+    let (key, saved) = next_save(&p, id, &request, false).unwrap();
+    assert_eq!(key, "review-valley-32#1");
+    p.garage_gear.insert(key, saved.clone());
+    let p: Progression = serde_json::from_value(json!(p)).unwrap();
+    assert_eq!(next_save(&p, id, &request, false).unwrap().1, saved);
+    assert!(p.view().get("garage_gear").is_none());
+    request["garage_copy"] = json!(2);
+    assert!(next_save(&p, id, &request, false).is_err());
+    request["garage_copy"] = json!(1);
+    request["setup"]["ride"]["height"] = json!(2);
+    assert!(next_save(&p, id, &request, false).is_err()); // stale revision
+    request["revision"] = saved["revision"].clone();
+    assert!(next_save(&p, id, &request, false).is_ok());
+    for field in ["engine_force", "wheel_radius", "beacon", "role"] {
+        let mut forged = request.clone();
+        forged["setup"][field] = json!(true);
+        assert!(next_save(&p, id, &forged, false).is_err());
+    }
+}

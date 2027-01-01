@@ -51,6 +51,7 @@ export function reserveFleetPortrait(id:string, slots:Set<string>) {
 const pickupSurfaces = new Map([
   [platinumId, { glass: 1, paint: ["F450_Body", "Tailgate_Shell"], lamps: [[120, 410]] }],
   [stockTrxId, { glass: 1, paint: ["TRX_Body", "TRX_Hood", "TRX_Tailgate"], lamps: [[359, 1721], [137, 379]] }],
+  ["review-valley-32", { glass: 1, paint: ["Valley_Paint"], lamps: [[100, 114]] }],
   [lightbodyId, { glass: 3, paint: ["LB85_Hood_Lightbody_Paint", "LB85_Tailgate_Lightbody_Paint",
     "LB85_Door_Left_Lightbody_Paint", "LB85_Door_Right_Lightbody_Paint", "LB85_Bumper_Lightbody_Paint",
     "LB85_Cab_Lightbody_Paint"], lamps: [[22, 24]] }],

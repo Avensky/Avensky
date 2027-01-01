@@ -44,8 +44,17 @@ function prepare(geometry: BufferGeometry, layer: number) {
   const faces = all.subarray(start, start + count);
   const colors = new Uint32Array(Math.floor(faces.length / 3));
   const [r, g, b] = surfaceColors[layer];
+  const waterTint = layer === 6 ? geometry.getAttribute("color") : undefined;
   for (let i = 0; i < colors.length; ++i) {
     const a = 3 * faces[3*i], d = 3 * faces[3*i+1], e = 3 * faces[3*i+2];
+    if (waterTint) {
+      // Each shoreline cell fades across the same linear color ramp
+      // as the live view. The software view stores sRGB pixels.
+      const tint = (channel:number) => Math.pow((waterTint.getComponent(a/3,channel) +
+        waterTint.getComponent(d/3,channel) + waterTint.getComponent(e/3,channel))/3, 1/2.2);
+      colors[i] = rgba(Math.round(r*tint(0)), Math.round(g*tint(1)), Math.round(b*tint(2)));
+      continue;
+    }
     const ux = coords[d]-coords[a], uy = coords[d+1]-coords[a+1], uz = coords[d+2]-coords[a+2];
     const vx = coords[e]-coords[a], vy = coords[e+1]-coords[a+1], vz = coords[e+2]-coords[a+2];
     const nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;

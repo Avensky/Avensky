@@ -15,7 +15,8 @@ export function paintBeach(g:ReturnType<typeof avenueBrush>,beach:number[][]) {
     g.quad(layer,point(a,z-w,dy),point(a,z+w,dy),point(b,v+w,dy),point(b,v-w,dy));
   }
   for(let i=1;i<beach.length;i++) {
-    const a=beach[i-1], b=beach[i];
+    const a=beach[i-1];
+    let b=beach[i];
     // North-facing curb, south-facing skirt. Neither becomes a wheel collider.
     if(a[0]>=4177.635 && b[0]<=4189.635) continue;
     g.quad(concrete,point(a,a[3],rise(a)),point(b,b[3],rise(b)),point(b,b[3],-.16),point(a,a[3],-.16));
@@ -28,14 +29,16 @@ export function paintBeach(g:ReturnType<typeof avenueBrush>,beach:number[][]) {
         point(v,v[4],rise(v)+.008),point(v,v[3],rise(v)+.008));
     }
 
-    // Carry the existing one-way beach turn stripes right up to 7th.
-    // Keep the full width of the junction open to the return movement.
+    // End both approaches at their stop bars, before the zebra markings.
     if(a[0]>=4189.635) {
-      stripe(yellow,a,b,a[2]+.47,b[2]+.47,.15,.046);
-      stripe(white,a,b,a[3]-.47,b[3]-.47,.15,.046);
+      if(b[0]<=4193) continue;
+      const start=a[0]<4193?samplePalm([a,b],4193):a;
+      stripe(yellow,start,b,start[2]+.47,b[2]+.47,.15,.046);
+      stripe(white,start,b,start[3]-.47,b[3]-.47,.15,.046);
       continue;
     }
-    if(b[0]>4177.635 || (a[0]>=3929.15 && b[0]<=3939.45)) continue;
+    if(a[0]>=4174 || (a[0]>=3929.15 && b[0]<=3939.45)) continue;
+    if(b[0]>4174)b=samplePalm([a,b],4174);
     for(const d of [-1,1]) {
       const k=d<0?2:3;
       // On undivided Old Palm use the centre as a two-way turn lane.

@@ -134,3 +134,94 @@ test("Road preparation relinquishes just the bike-side edge with the Rainbow ins
     assert.ok(pos(layers,4)?.count>120);
   }
 });
+
+test("Highway lane dashes keep their physical lengths on a steep Strand bend",()=>{
+  // Use the surveyed 2.9:1 tangent on the state beach curve. Z-oriented
+  // dashes at 3/10 grid metres grow to three times their length here.
+  const i=trace.findIndex(p=>p[1]>12277);
+  const [x0,z0]=trace[i-1],[x1,z1]=trace[i],slope=(x1-x0)/(z1-z0);
+  const x=(x0+x1)/2,z=(z0+z1)/2,scale=Math.hypot(1,slope);
+  const bounds=ribbon(x,z,slope,17.4,2,2,55);
+  const p=pos(finishPavement([bounds],true),3);
+  const intervals=[];
+  for(let j=0;j<p.count;j+=6) {
+    const offsetAt=(k)=>(p.getX(k)-x-(p.getZ(k)-z)*slope)/scale;
+    if(Math.abs(offsetAt(j)-3.75)>.09)continue;
+    const start=p.getZ(j),end=p.getZ(j+1);
+    if(start>=z0 && end<=z1)intervals.push([start,end]);
+  }
+  intervals.sort(([a],[b])=>a-b);
+  const dashes=[];
+  for(const [start,end] of intervals) {
+    if(dashes.length && Math.abs(start-dashes.at(-1)[1])<.001)dashes.at(-1)[1]=end;
+    else dashes.push([start,end]);
+  }
+  assert.ok(dashes.length>=4);
+  for(let j=1;j<dashes.length-1;j++) {
+    const [a,b]=dashes[j];
+    assert.ok(Math.abs((b-a)*scale-3.05)<.015);
+    assert.ok(Math.abs((dashes[j+1][0]-a)*scale-12.2)<.015);
+  }
+});
+
+test("The divided Strand places yellow at the median and a white dash between each pair of lanes",()=>{
+  const [cx,cz]=trace.find(([,z])=>z>13800),slope=.08,scale=Math.hypot(1,slope);
+  const roads=[-4,7].map(offset=>ribbon(cx+offset*scale,cz,slope,9.5));
+  const layers=finishPavement(roads,true),yellow=pos(layers,4),white=pos(layers,3);
+  for(const [paint,expected] of [[yellow,[-.65,3.65]],[white,[-7.35,-4,7,10.35]]]) {
+    const hits=new Set();
+    for(let i=0;i<paint.count;i+=6) {
+      if(Math.abs(paint.getZ(i)-cz)>14)continue;
+      const d=(offset(cx,cz,slope,paint,i)+offset(cx,cz,slope,paint,i+2))/2;
+      const target=expected.find(value=>Math.abs(d-value)<.015);
+      assert.ok(target!==undefined,"unexpected stripe at "+d);
+      hits.add(target);
+    }
+    assert.deepEqual([...hits].sort(),[...expected].sort());
+  }
+  // The higher parallel surface cannot establish a median for the lower one.
+  const upper=ribbon(cx+7*scale,cz,slope,9.5,10);
+  assert.equal(pos(finishPavement([ribbon(cx-4*scale,cz,slope,9.5),upper],true),4),undefined);
+});
+
+test("The solid highway markings share their vertices as the State Beach curve crosses 45 degrees",()=>{
+  // A 170 m arc on the surveyed curve, first sampled along the route and
+  // then cut into the horizontal Z slices used by the streaming worker.
+  const geometry=new BufferGeometry(),vertices=[],indices=[];
+  const start=12128,stop=12298;
+  const source=z=>{
+    const i=trace.findIndex((p,i)=>i && p[1]>=z), [x0,z0]=trace[i-1],[x1,z1]=trace[i];
+    return x0+(x1-x0)*(z-z0)/(z1-z0);
+  };
+  function center(z) {
+    let sum=0;
+    for(let d=-9;d<=9;d++)sum+=source(z+d);
+    return sum/19;
+  }
+  for(let z=start;z<=stop;z++) {
+    const x=center(z),scale=Math.hypot(1,(center(z+1)-center(z-1))/2);
+    const i=vertices.length/3;
+    vertices.push(x-8.7*scale,2,z,x+8.7*scale,2,z);
+    if(i)indices.push(i-2,i,i-1,i-1,i,i+1);
+  }
+  geometry.setAttribute("position",new Float32BufferAttribute(vertices,3));geometry.setIndex(indices);
+  const lines=pos(finishPavement([{layer:2,geometry}],true),4);
+  assert.ok(lines?.count>0);
+  const starts=new Map(),ends=new Map();
+  const key=(x,z)=>x+","+z;
+  for(let i=0;i<lines.count;i+=6) {
+    const z=lines.getZ(i);
+    if(z<start+8 || z>stop-8)continue;
+    for(const [positions,j] of [[starts,i],[ends,i+1]]) {
+      const side=Math.sign(lines.getX(j)-center(lines.getZ(j)));
+      const k=key(side,lines.getZ(j));
+      assert.ok(!positions.has(k),"duplicate median stripe while changing bearing");
+      positions.set(k,lines.getX(j));
+    }
+  }
+  for(let z=start+10;z<stop-10;z++) for(const side of [-1,1]) {
+    const k=key(side,z);
+    assert.ok(starts.has(k) && ends.has(k),"gap in median at "+z);
+    assert.equal(starts.get(k),ends.get(k),"crack at turn "+z);
+  }
+});

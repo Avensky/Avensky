@@ -2254,10 +2254,13 @@ impl PhysicsWorld {
 
         // In solo play, capture CCD velocity without allocating an attribution map.
         for (id, vehicle) in &self.vehicles {
-            if vehicle.config.road_hull.is_some() {
+            if vehicle.config.road_hull.is_some() || crate::road_damage::suspension::supported(&vehicle.config) {
                 if let (Some(health), Some(body)) = (self.vehicle_health.get_mut(id), self.bodies.get(vehicle.body)) {
                     health.road_wear.pre_step_velocity = *body.linvel();
                     health.road_wear.pre_step_spin = Some(*body.angvel());
+                    if let Some(deck) = self.semis.get(&vehicle.body).and_then(|h| self.bodies.get(*h)) {
+                        health.road_wear.pre_step_deck_velocity = *deck.linvel();
+                    }
                 }
             }
         }
@@ -2291,6 +2294,9 @@ impl PhysicsWorld {
             let Some(body) = self.bodies.get(*handle) else {continue};
             let Some(target) = self.vehicles.get(victim_id) else {continue};
             let mut road_hits = [0.0; 7];
+            let mut strikes = crate::road_damage::suspension::Strikes::default();
+            let can_bend = body.is_enabled() && !target.yard_custody && target.carried_by.is_none()
+                && health.spawn_protection_s <= 0. && crate::road_damage::suspension::supported(&target.config);
             let mut scrape = crate::rollover::Scrape::default();
             let overturn = body.is_enabled() && !target.yard_custody && target.carried_by.is_none()
                 && health.spawn_protection_s <= 0.0 && !crate::rollover::hooks(&target.config).is_empty()
@@ -2319,7 +2325,15 @@ impl PhysicsWorld {
                     let rail = self.has_impact_barriers && other_body.and_then(|h| self.bodies[h].user_data.checked_sub(1))
                         .and_then(|i| self.active_map.as_ref()?.authored_layout.as_ref()?.objects.get(i as usize))
                         .is_some_and(|o| matches!(o.piece.as_str(), "highway-guardrail" | "breakaway-glass") && o.destruction.as_ref().is_some_and(|d| d.enabled));
-                    let impulse = if rail { impulse * 0.2 } else { impulse };
+                    let barrier_factor = if rail { 0.2 } else { 1. };
+                    if can_bend && (impulse > 0. || pair.has_any_active_contact) {
+                        let shell = &self.colliders[*collider];
+                        let trailer = shell.parent() != Some(*handle);
+                        let before = if trailer { health.road_wear.pre_step_deck_velocity }
+                            else { health.road_wear.pre_step_velocity };
+                        strikes.observe(pair, *collider, shell, body, &target.config, trailer, before, barrier_factor);
+                    }
+                    let impulse = impulse * barrier_factor;
                     // A genuine incoming ally shove also softens an immediate wall
                     // impact. Mere side-by-side contact cannot grant protection.
                     if impulse > body.mass()*3.5 {
@@ -2351,7 +2365,8 @@ impl PhysicsWorld {
                     health.road_parts = parts;
                 }
             }
-            if impact_impulse > 0.0 && self.garage_protected(victim_id) { continue; }
+            let local_hit = can_bend && strikes.significant();
+            if (impact_impulse > 0.0 || local_hit) && self.garage_protected(victim_id) { continue; }
             let vehicle = self.vehicles.get_mut(victim_id).unwrap();
             // Only an intact frontal guard braces impact wear. Its HP pool is
             // spent below; a second impact after a break receives normal wear.
@@ -2363,6 +2378,10 @@ impl PhysicsWorld {
             let delta_v=(impact_impulse/struck_mass.max(1.0)).max(scrape.landing(rig_mass));
             let guarded_wear=frontal_shield&&self.guard_boosts.get(victim_id).is_some_and(|g|g.mobility_active());
             let dive=self.guard_boosts.get(victim_id).is_some_and(|g|g.dive_remaining>0.0);
+            if local_hit && !dive && !frontal_shield {
+                let wear = &mut self.vehicle_health.get_mut(victim_id).unwrap().road_wear;
+                strikes.apply(wear, scale);
+            }
             let damage = if dive {0.0} else {vehicle.powertrain.impact(if guarded_wear {crate::guard_boost::guarded_impact_delta_v(delta_v)}else{delta_v}, vehicle.config.resources, scale)};
             if frontal_shield {self.guard_impact_directions.insert(victim_id.clone(),impact_direction);}
             if damage > 0.0 {

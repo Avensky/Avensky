@@ -102,5 +102,18 @@
     "loadFront": 0.06,
     "loadHeight": 1.1,
     "loadLength": 1.2
+  },
+  "review-valley-32": {
+    "front": 0.54,
+    "sagMm": 96,
+    "bumpMm": 100,
+    "damping": 0.95,
+    "cgHeight": 0.61,
+    "frontBar": 20600,
+    "rearBar": 14100,
+    "helper": 0.90,
+    "loadFront": 0.31,
+    "loadHeight": 0.82,
+    "loadLength": 1.20
   }
 }
