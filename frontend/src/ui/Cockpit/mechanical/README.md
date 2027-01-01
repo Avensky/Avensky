@@ -7,7 +7,7 @@ Public entry: `index.ts`. `../MechanicalControls.tsx` and `../controlGeometry.ts
 | ProgressiveParking.tsx / ProgressiveParking | Shared pointer/key hold, drag, release and interruption lifetime; pressure grows only during a pull |
 | ParkingBrake.tsx / HandbrakeLever | Stable alias to the same component |
 | DriftBrakeLever.tsx / DriftBrakeLever | Driving alias for the same speed-aware lever |
-| pressure.ts / parkingPressureAfterHold, PARKING_PULL_MS, PARKING_TAP_MS | Pure time-to-pressure curve; 180 ms tap window, then 0–100% in 600 ms (780 ms total from a fresh hold) |
+| pressure.ts / parkingPressureAfterHold, PARKING_PULL_MS, PARKING_TAP_MS, MOVING_TAP_MS | Moving pulls reach full pressure in 600 ms. At parking speed a 180 ms tap window precedes the ramp |
 | geometry.ts / parkingLeverPose | Rest at −145°, full upright at −90°; full reach is largest |
 | geometry.ts / inNeutralLane, shiftKnobRoute | Selector drag lane and display-only animation route |
 | commands.ts / requestParkingFraction | Precise inputStore cable setter; no independent sender |
@@ -18,7 +18,7 @@ Public entry: `index.ts`. `../MechanicalControls.tsx` and `../controlGeometry.ts
 
 At more than 5 km/h with an unlatched lever, a pull uses the momentary
 `ebrake-pull` source immediately. Short touches last at least 60 ms so the
-sender can sample them. Holding longer than 180 ms latches the pressure
+sender can sample them. Holding longer than 200 ms latches the pressure
 reached on the 600 ms ramp, even through a stop. A tap releases the latch
 without a drift pulse. At low speed the ramp starts after the tap window
 and dragging adjusts pressure. Keyboard and controller B remain momentary.
