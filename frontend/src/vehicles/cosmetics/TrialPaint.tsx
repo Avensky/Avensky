@@ -16,7 +16,7 @@ import {useWindowTint} from "./useWindowTint";
 import {WINDOW_TONES,type WindowTone} from "../../game/preview/windowTones";
 import { finishes, type TrialStyle } from "./trialFinish";
 import { StreetActions, StreetControls } from "./StreetControls";
-import { valleyId, valleyKit } from "./pickupPatrol";
+import { valleyId, valleyKit, transportId, transportKit } from "./pickupPatrol";
 import { factoryStreet } from "./streetParts";
 import { hasPickupEditor } from "./pickupEquipment";
 import { useStreetEditor } from "./useStreetParts";
@@ -74,7 +74,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
   const [paintOpen,setPaintOpen]=useState(!hasPickupEditor(id));
   const {choice,change:savePaint,key,street}=useChoice(id,true);
   const a80 = id === "stage-supra-1998";
-  const tint = choice.color || (id===valleyId ? valleyKit.stock : a80 ? "#ea510e" : id === "review-civic-ek9-spoon" ? "#087b79" : "#286fdd");
+  const tint = choice.color || (id===transportId ? transportKit.stock : id===valleyId ? valleyKit.stock : a80 ? "#ea510e" : id === "review-civic-ek9-spoon" ? "#087b79" : "#286fdd");
   const {tone:savedTone,save:saveTone}=useWindowTint(id);
   const tone=street?.tone ?? savedTone;
   const look=street ?? {parts:factoryStreet.parts,paint:choice,tone};
@@ -133,7 +133,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
       <button type="button" className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
     </div>
   </details>
-  {(id === valleyId || id === lightbodyId || id === WRX_STI || id === "review-wrx-sti-spec-c" ||
+  {(id === transportId || id === valleyId || id === lightbodyId || id === WRX_STI || id === "review-wrx-sti-spec-c" ||
     id === "review-camry-xv70-hybrid" || id === "review-model-3-standard-source" || id === "review-model-3-realistic-graphics") &&
     <TrialLights key={JSON.stringify([id, owner, key])} id={id} color={tint}/>}
   {editor && <StreetActions editor={editor}/>}

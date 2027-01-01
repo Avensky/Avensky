@@ -140,7 +140,7 @@ test('only measured workshop vehicles join the released garage fleet and stay ou
   const fitted = availableGarageFleet();
   const ids = new Set(fitted.map(row=>row.id));
   assert.equal(availableFleet().length, 0);
-  assert.equal(fitted.length,11);
+  assert.equal(fitted.length,12);
   assert.deepEqual(previews.map(row=>row.id),['review-w09-wrecker','review-w09-trx-recovery']);
   for (const row of previews) {
     assert.equal(stagingTestVehicle(row.id),undefined);
@@ -154,7 +154,7 @@ test('only measured workshop vehicles join the released garage fleet and stay ou
     assert.ok(row.mass>0 && row.frontAxle>row.rearAxle);
   }
   const entries = [...vehicleDirectory([],fitted,ids),...previews];
-  assert.equal(new Set(entries.map(row=>row.id)).size,13);
+  assert.equal(new Set(entries.map(row=>row.id)).size,14);
   const filter={mode:'Class',group:'Work pickups',query:'work truck',access:'trial',anchor:0};
   const utility=workshopResults(entries,'trucks',filter);
   const ford = "review-cars3-ford-f-150-raptor";
@@ -168,8 +168,17 @@ test('only measured workshop vehicles join the released garage fleet and stay ou
     const search=workshopResults(entries,section,{...filter,group:"",query:"Valley 32"});
     assert.deepEqual(search.results.map(item=>item.id),[valley]);
   }
+  const transport = "review-tactical-44";
+  assert.equal(entries.filter(item=>item.id===transport).length,1);
+  assert.equal(entries.find(item=>item.id===transport).category,"trucks");
+  assert.equal(workshopMetadata.get(transport).kind,"Truck");
+  assert(!utility.results.some(item=>item.id===transport));
+  for (const [section,group] of [["trucks","Service"],["law","Patrol"]]) {
+    const search=workshopResults(entries,section,{...filter,group,query:"Sentinel 44"});
+    assert.deepEqual(search.results.map(item=>item.id),[transport]);
+  }
   for(const id of ids) {
-    if (id===valley) continue;
+    if (id===valley || id===transport) continue;
     const group = workshopResults(entries,'trucks',filter,id).results.map(row=>row.id);
     assert.ok(group.includes(id) && group.includes(ford));
   }
@@ -187,6 +196,7 @@ test("work pickup paint follows the measured shell through restoration and leave
   for (const { id } of workshopTrucks) {
     const root = new Group();
     const material = new MeshStandardMaterial({name: id === "review-cars3-2021-ram-1500-trx" ? "TRX_Paint" :
+      id === "review-tactical-44" ? "Tactical Paint" :
       id === "review-valley-32" ? "Paint" :
       id === "review-lightbody-85" ? "Lightbody Paint" :
       id === "review-silverado-centennial" ? "CEN_Paint" :

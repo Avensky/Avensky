@@ -1,4 +1,4 @@
-import { centennialPatrolId, coloradoPatrolId, crewPatrolId, f450PatrolId, trxPatrolId, valleyId } from "./pickupPatrol.ts";
+import { centennialPatrolId, coloradoPatrolId, crewPatrolId, f450PatrolId, trxPatrolId, transportId, valleyId } from "./pickupPatrol.ts";
 import { model3VisualId } from "../tools/model3Optics.ts";
 import { sierraPaint } from "../tools/sierraSurfaces.ts";
 import { Mesh, MeshStandardMaterial, type Object3D } from "three";
@@ -23,6 +23,7 @@ const shells:Record<string,RegExp>={
   "review-tacoma-trd-pro-2024":/^Deep Ocean Blue/,
   "review-lightbody-85":/^Lightbody Paint$/,
   [valleyId]:/^Paint$/,
+  [transportId]:/^Tactical Paint$/,
   [coloradoPatrolId]:/^Street_Paint$/,
   [centennialPatrolId]:/^CEN_Paint$/,
   [crewPatrolId]:/^Street_Paint$/,

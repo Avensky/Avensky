@@ -1,8 +1,8 @@
 use super::*;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
-use crate::vehicle_setup::{LIGHTBODY_85, VALLEY_32, staging_fleet_config, workshop_truck_config};
+use crate::vehicle_setup::{LIGHTBODY_85, TACTICAL_44, VALLEY_32, staging_fleet_config, workshop_truck_config};
 
-const CASES: [(&str, f32); 9] = [
+const CASES: [(&str, f32); 10] = [
     ("stage-city-bus", 450.), // six online rider slots
     ("stage-garbage-truck", 2500.),
     ("stage-heavy-truck-01", 3500.),
@@ -12,6 +12,7 @@ const CASES: [(&str, f32); 9] = [
     ("stage-van", 600.),
     (LIGHTBODY_85, crate::harbor_delivery::PALLET_KG),
     (VALLEY_32, 400.), // occupants and service gear
+    (TACTICAL_44, 1000.), // crew and equipment
 ];
 
 fn platform(id: &str, bump: bool) -> (PhysicsWorld, RigidBodyHandle) {
@@ -134,7 +135,7 @@ fn regional_work_fleet_axle_rates_and_ballast() {
             full > empty + 0.002 && (restored - empty).abs() < 0.002,
             "{id} rear sag {empty} {full} {restored}"
         );
-        let speed = if matches!(id, LIGHTBODY_85 | VALLEY_32) { 60. / 3.6 } else { 14. };
+        let speed = if matches!(id, LIGHTBODY_85 | VALLEY_32 | TACTICAL_44) { 60. / 3.6 } else { 14. };
         let unloaded = stop(&mut w, h, speed);
         let (mut w, h) = platform(id, false);
         settle(&mut w, h, id, kg);
@@ -308,7 +309,7 @@ fn regional_work_fleet_articulated_semi_corners_backs_and_recovers() {
 
 #[test]
 fn regional_work_fleet_valley_32_drives_both_axles_and_brakes_under_load() {
-    let (mut w, h) = platform(VALLEY_32, false);
+    let (w, h) = platform(VALLEY_32, false);
     let c = w.vehicles["driver"].config;
     assert_eq!((c.mass, c.max_speed, c.engine_force), (2180., 48., 9265.));
     assert_eq!(c.wheels, 4);
@@ -320,11 +321,29 @@ fn regional_work_fleet_valley_32_drives_both_axles_and_brakes_under_load() {
     assert!((c.wheelbase() - 2.860072).abs() < 1e-5);
     assert!((c.nominal_chassis_y(0.) - 0.983433).abs() < 1e-5);
     assert!(c.kingpin().is_none());
-    let empty = settle(&mut w, h, VALLEY_32, 0.);
-    let loaded = settle(&mut w, h, VALLEY_32, 400.);
+    check_loaded_awd(w, h, VALLEY_32, 400.);
+}
+
+#[test]
+fn regional_work_fleet_tactical_44_drives_both_axles_and_brakes_under_load() {
+    let (w, h) = platform(TACTICAL_44, false);
+    let c = w.vehicles["driver"].config;
+    assert_eq!((c.mass, c.max_speed, c.engine_force, c.brake_force), (6800., 34., 22100., 54400.));
+    assert_eq!(c.wheels, 4);
+    assert!(!c.pickup.unwrap().independent_rear);
+    assert!(c.kingpin().is_none());
+    assert!((c.wheelbase() - 4.28475).abs() < 1e-5);
+    assert!((c.nominal_chassis_y(0.) - 1.644555).abs() < 1e-5);
+    check_loaded_awd(w, h, TACTICAL_44, 1000.);
+}
+
+fn check_loaded_awd(mut w: PhysicsWorld, h: RigidBodyHandle, id: &str, kg: f32) {
+    let c = w.vehicles["driver"].config;
+    let empty = settle(&mut w, h, id, 0.);
+    let loaded = settle(&mut w, h, id, kg);
     let front = (w.wheels[&h][0].compression + w.wheels[&h][1].compression) * 0.5;
     assert!(loaded > front && front > empty);
-    let (damping, bias) = c.work_response(c.mass + 400.);
+    let (damping, bias) = c.work_response(c.mass + kg);
     assert!(damping[1] > damping[0] && bias < c.work_response(c.mass).1);
 
     // Exercise the transfer case through a real throttle launch. Unlike the
@@ -352,7 +371,7 @@ fn regional_work_fleet_valley_32_drives_both_axles_and_brakes_under_load() {
         if w.bodies[h].linvel().z.abs() < 0.3 { break; }
     }
     let distance = w.bodies[h].translation().z - at_brake;
-    println!("Valley 32 loaded launch {speed:.2} m/s, braking {distance:.2} m");
+    println!("{id} loaded launch {speed:.2} m/s, braking {distance:.2} m");
     assert!(w.bodies[h].linvel().z.abs() < 0.4);
     assert!(distance > 0. && distance < speed * speed / 8. + 1.);
     assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));

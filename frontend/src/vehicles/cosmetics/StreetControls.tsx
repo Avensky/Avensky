@@ -6,7 +6,7 @@ import { pickupEquipment, togglePickupProp } from "./pickupEquipment";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { crewEquipmentUrl } from "./crewEquipment";
 import { centennialPatrolId, crewPatrolId, f450PatrolId, fullPatrol, patrolSelected, patrolSlots,
-  pickupPatrol, policeStyle, togglePatrolPart, valleyId } from "./pickupPatrol";
+  pickupPatrol, policeStyle, togglePatrolPart, transportId, valleyId } from "./pickupPatrol";
 import { borderPatrolLabel, kitLayers, policeEquipmentLabel, streetKitLabel } from "../../game/heroes/vehicleMenuFlow";
 import { factoryStreet, streetPackage, streetRims, streetSlots, streetSlotsFor, type StreetLook } from "./streetParts";
 import type { useStreetEditor } from "./useStreetParts";
@@ -21,7 +21,7 @@ const rimColor = { factory:"#8292a3", polished:"#dfe4ed", bronze:"#b68158" };
 type Editor = NonNullable<ReturnType<typeof useStreetEditor>>;
 
 export function StreetControls({id,look,editor}:{id:string; look:StreetLook; editor:Editor}) {
-  if (id===valleyId) return <ValleyControls look={look} preview={editor.preview}/>;
+  if (id===valleyId || id===transportId) return <ValleyControls tactical={id===transportId} look={look} preview={editor.preview}/>;
   const kit = streetPackage(id);
   const patrol = pickupPatrol(id);
   const {parts,paint} = look;

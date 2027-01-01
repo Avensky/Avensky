@@ -167,5 +167,18 @@
     "url": "/models/staging-detail/trucks/valley-32.glb",
     "size": 4005264,
     "sha256": "2c30f8c6635655c43c8bfc223701c6350dbe0430abf6aebc597ffd117bb5cc85"
+  },
+  {
+    "id": "review-tactical-44",
+    "label": "Tactical Transport",
+    "kind": "Truck",
+    "dimensions": [
+      3.10112,
+      2.94911,
+      7.38386
+    ],
+    "url": "/models/staging-detail/trucks/tactical-44.glb",
+    "size": 2416532,
+    "sha256": "6ffaaef97569756d5cca89f0e52b75dafa63d2a82b92cf72f9c465efce878496"
   }
 ]

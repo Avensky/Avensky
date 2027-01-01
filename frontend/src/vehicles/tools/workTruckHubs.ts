@@ -1,6 +1,6 @@
 import workProfiles from "../../../../avenlab-server/src/assets/work-suspension.json" with { type: "json" };
 import workFleet from "../../../../avenlab-server/src/assets/regional-work-fleet.json" with { type: "json" };
-import { platinumId, raptorCrewId, workshopMetadata, type StagingTestVehicle } from "../stagingTestVehicles.ts";
+import { platinumId, raptorCrewId, tacticalId, workshopMetadata, type StagingTestVehicle } from "../stagingTestVehicles.ts";
 
 // The semi's rolling groups come from splitRoadWheels, not catalog nodes.
 const packedSemi = "stage-semi-truck-white-trailer";
@@ -31,7 +31,8 @@ export function hubSampleIndex(
 export function workHubHeight(parked: number, localY: number, originY: number, radius: number, id = "") {
   const travel = localY + originY - radius;
   if (!Number.isFinite(travel)) return parked;
-  // The SUV retains its own physical suspension. Limit only the visual liner travel.
+  // The SUV and armored transport retain their physical suspension. Limit only the visual liner travel.
+  if (id === tacticalId) return parked + Math.max(-.06, Math.min(.06, travel));
   if (id === "review-valley-32") return parked + Math.max(-.03, Math.min(.03, travel));
   // Match the F-450 and crew Raptor's longer measured bump travel on the server.
   if (id === platinumId || id === raptorCrewId) return parked + Math.max(-.125, Math.min(.155, travel));
