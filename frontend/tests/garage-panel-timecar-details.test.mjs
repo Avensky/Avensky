@@ -138,6 +138,33 @@ test("Timecar renders one exhaust shell with three folded baffles on either side
   assert.equal(overlay.material, extra);
 });
 
+// The garage strip lights respond to the vertical component of the reflected
+// view ray. Hold incidence fixed along each row to isolate changes in the
+// panel normals from perspective. Repeat across both halves of the orbit.
+function checkSteelReflections(skin, side) {
+  skin.updateWorldMatrix(true, false);
+  let previous;
+  for (let row = 0; row <= 20; row++) {
+    const y = -.18 + .01 * row;
+    const normals = Array.from({ length: 18 }, (_, i) => {
+      const origin = new Vector3(2 * side, y, -.18 + .04 * i);
+      const [hit] = new Raycaster(origin, new Vector3(-side, 0, 0)).intersectObject(skin);
+      assert.ok(hit?.normal, "missing gullwing skin");
+      const normal = hit.normal.transformDirection(skin.matrixWorld);
+      if (previous) assert.ok(normal.angleTo(previous[i]) < .06, "abrupt change across beltline");
+      return normal;
+    });
+    for (const yaw of [-1, -.55, 0, .55, 1]) {
+      const ray = new Vector3(-side * Math.cos(yaw), -.21, Math.sin(yaw)).normalize();
+      const band = normals.map(n => ray.clone().reflect(n).y);
+      assert.ok(Math.max(...band) - Math.min(...band) < .04, "wavy highlight on door " + side);
+    }
+    if (row === 0) assert.ok(normals.every(n => n.y < -.05), "lower skin slopes in");
+    if (row === 20) assert.ok(normals.every(n => n.y > .1), "upper skin slopes in");
+    previous = normals;
+  }
+}
+
 test("Timecar keeps its intake, conduits and console visible through steering and gullwing splits", async t => {
   const scene = await loadTimecar(t);
   if (!scene) return;
@@ -186,6 +213,7 @@ test("Timecar keeps its intake, conduits and console visible through steering an
     const side = i === 0 ? 1 : -1;
     assert.ok(pivot.position.y > .47 && Math.abs(pivot.position.x - side * .145) < .003);
     const skin = visible(pivot).find(m => m.material.name === slot(18).material.name);
+    checkSteelReflections(skin, side);
     const window = visible(pivot).find(m => m.material.name.includes("1985Window_"));
     assert.ok(window.geometry.index.count > 0);
     // Track the actual roof seam, not just the origin of the rotating group.
@@ -222,4 +250,99 @@ test("Timecar keeps its intake, conduits and console visible through steering an
   doors.dispose();
   releaseSteering();
   for (const [mesh, geometry] of originals) assert.ok(mesh.geometry === geometry, mesh.name);
+});
+
+test("Timecar smooths both steel door creases and rounds only the upper front fender shoulders", async t => {
+  const scene = await loadTimecar(t);
+  if (!scene) return;
+  const donor = scene.getObjectByName("Mesh046_18");
+  const body = donor.clone(false);
+  const source = donor.geometry;
+  const original = source.attributes.position;
+  const positions = original.array.slice(), indices = source.index.array.slice();
+  assert.equal(fitAdventureSurfaces("mini", body), undefined);
+  const release = fitAdventureSurfaces("timecar", body);
+  assert.ok(release);
+  const fitted = body.geometry;
+  const p = fitted.attributes.position;
+  assert.ok(fitted !== source && body.material !== donor.material);
+  assert.equal(p.count, 2019);
+  assert.deepEqual(fitted.index.array, indices);
+  assert.equal(fitted.attributes.uv.count, p.count);
+  assert.equal(fitAdventureSurfaces("timecar", body), undefined);
+  const before = i => new Vector3().fromBufferAttribute(original, i);
+  const after = i => new Vector3().fromBufferAttribute(p, i);
+  const averaged = fitted.clone();
+  averaged.computeVertexNormals();
+  t.after(() => averaged.dispose());
+  let changed = 0, maxChange = 0;
+  const counts = [0, 0], archError = [[0, 0], [0, 0]];
+  for (let i = 0; i < p.count; i++) {
+    const a = before(i), b = after(i), distance = a.distanceTo(b);
+    const radius = Math.hypot(a.y + .360, a.z - 1.271);
+    const opening = Math.abs(a.x) > .75 && a.z > .91 && a.z < 1.65 && radius <= .336;
+    // Outside the exterior sheet preserve the normal from the actual folds,
+    // even where a neighbouring vertex moved. This includes latch hardware.
+    if (a.z <= -.75 || a.z >= 1.66 || a.y >= .13 || opening || i >= 1702) {
+      const readNormal = g => new Vector3().fromBufferAttribute(g.attributes.normal, i);
+      assert.ok(readNormal(fitted).distanceTo(readNormal(averaged)) < 1e-5, "protected normal " + i);
+    }
+    // No changes to the rear arches/quarters, sill, roof, hood, or opening.
+    if (a.z <= -.75 || a.z >= 1.65 || a.y <= -.254 || a.y >= .18 || opening || [0, 797, 770].includes(i)) {
+      assert.equal(distance, 0, "protected vertex " + i);
+    }
+    if (distance > 1e-6) {
+      changed++;
+      maxChange = Math.max(maxChange, distance);
+      assert.ok(Math.abs(a.x) > .755);
+    }
+    if (Math.abs(a.x) > .75 && a.z > .91 && a.z < 1.65 && a.y > -.254 && radius > .342 && radius < .357) {
+      const side = a.x > 0 ? 0 : 1;
+      counts[side]++;
+      archError[side][0] += (radius - .350) ** 2;
+      archError[side][1] += (Math.hypot(b.y + .360, b.z - 1.271) - .350) ** 2;
+    }
+  }
+  assert.ok(changed > 90 && changed < 160);
+  assert.ok(maxChange > .010 && maxChange < .014);
+  for (const side of [0, 1]) {
+    assert.ok(counts[side] >= 10);
+    assert.ok(archError[side][1] < archError[side][0] * .8, "rounder outer shoulder " + side);
+  }
+  // No changed triangle can turn inside-out or collapse, including thin
+  // triangles at the door seam. Keep the entire original index partition.
+  const area = (point, i) => {
+    const a = point(indices[i]), b = point(indices[i + 1]), c = point(indices[i + 2]);
+    return b.sub(a).cross(c.sub(a));
+  };
+  for (let i = 0; i < indices.length; i += 3) {
+    if (![indices[i], indices[i + 1], indices[i + 2]].some(v => before(v).distanceTo(after(v)) > 1e-6)) continue;
+    const a = area(before, i), b = area(after, i);
+    assert.ok(a.dot(b) > .5 * a.length() * b.length(), "triangle orientation " + i / 3);
+    assert.ok(b.length() > .25 * a.length(), "triangle area " + i / 3);
+  }
+  // Measure the actual side profile by intersecting the indexed mesh, not
+  // the metallic shader. A second difference measures a sudden slope break.
+  const donorProbe = donor.clone(false);
+  const crossSection = (mesh, side, z) => {
+    const xs = [];
+    for (let y = -.16; y < .061; y += .01) {
+      const hit = new Raycaster(new Vector3(side * 2, y, z), new Vector3(-side, 0, 0)).intersectObject(mesh)[0];
+      assert.ok(hit, "missing side surface");
+      xs.push(hit.point.x * side);
+    }
+    return Math.max(...xs.slice(2).map((x, i) => Math.abs(x - 2 * xs[i + 1] + xs[i])));
+  };
+  for (const side of [-1, 1]) {
+    for (const z of [-.25, 0, .25, .5]) {
+      assert.ok(crossSection(body, side, z) < .65 * crossSection(donorProbe, side, z),
+        "door remains sharply creased at " + side + ", " + z);
+    }
+  }
+  assert.deepEqual(original.array, positions);
+  assert.deepEqual(source.index.array, indices);
+  assert.equal(source.hasAttribute("uv"), false);
+  release();
+  assert.equal(body.geometry, source);
+  assert.equal(body.material, donor.material);
 });
