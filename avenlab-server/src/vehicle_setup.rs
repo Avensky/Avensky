@@ -213,8 +213,9 @@ const COLORADO_Z71: &str = "review-colorado-z71";
 const SILVERADO_CENTENNIAL: &str = "review-silverado-centennial";
 const RAPTOR_CREW: &str = "review-f150-raptor-crew";
 pub(crate) const LIGHTBODY_85: &str = "review-lightbody-85";
+pub(crate) const VALLEY_32: &str = "review-valley-32";
 
-// Workshop pickups use regional garage departure and the Palm route. Keep
+// Workshop utility vehicles use regional garage departure and the Palm route. Keep
 // them out of STAGING_TEST_VEHICLES, which also authorizes editor and marina.
 static WORKSHOP_TRUCKS: std::sync::LazyLock<Vec<StagingTestVehicle>> =
     std::sync::LazyLock::new(|| {
@@ -396,6 +397,27 @@ fn fit_lightbody(c: &mut VehicleConfig) {
     c.resources.model.gear_ratios = [3.60, 2.09, 1.49, 1.12, 0.87, 0.69];
 }
 
+// Gameplay calibration for the service SUV. Use the automatic transfer case
+// and independent rear suspension regardless of the cosmetic equipment fitted.
+fn fit_valley_32(c: &mut VehicleConfig) {
+    // The front guard extends the shared shell from -2.373407 to +2.518 m.
+    // Keep the fitted hub stations fixed when the cosmetic guard is hidden.
+    c.chassis_com_offset[2] = 0.0722965;
+    c.engine_force = c.mass * 4.25;
+    c.all_terrain_tires = true;
+    c.differential = FORTUNER.differential;
+    // Leave room for the inside tire at full Ackermann lock.
+    c.max_steer_angle = 0.46;
+    c.suspension_rest_length = 0.135;
+    let axle = c.pickup.as_mut().expect("service SUV suspension");
+    axle.independent_rear = true;
+    axle.droop_limit = Some(0.116);
+    c.resources.model.redline_rpm = 5900.;
+    c.resources.model.max_rpm = 6400.;
+    c.resources.shift_seconds = 0.26;
+    c.resources.model.gear_ratios = [4.17, 2.34, 1.52, 1.14, 0.87, 0.69];
+}
+
 fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     // Dormant until a licensed release adds the exact Utility profile.
     // Never substitute the generic truck tune for this tall chassis.
@@ -510,8 +532,10 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     }
     config.max_steer_angle = if length > 8.0 { 0.43 } else { 0.56 };
     work_suspension::fit(id, &mut config);
-    if id == LIGHTBODY_85 {
-        fit_lightbody(&mut config);
+    match id {
+        LIGHTBODY_85 => fit_lightbody(&mut config),
+        VALLEY_32 => fit_valley_32(&mut config),
+        _ => {}
     }
     physical_axles::fit(id, &mut config);
     config.wheel_y = config.wheel_radius + config.suspension_rest_length
@@ -1119,6 +1143,7 @@ fn regional_work_fleet_workshop_trucks_only_use_the_palm_pickup_chassis() {
         assert!(c.center_of_mass_height < 0.5 * c.front_track_width.min(c.rear_track_width), "{id}");
         let (sag, bump) = match id {
             LIGHTBODY_85 => (0.105, 0.118),
+            VALLEY_32 => (0.096, 0.100),
             RAM_TRX | COLORADO_Z71 | SILVERADO_CENTENNIAL => (0.125, 0.125),
             _ => (0.125, 0.155),
         };
@@ -1135,6 +1160,7 @@ fn regional_work_fleet_workshop_trucks_only_use_the_palm_pickup_chassis() {
 #[test]
 fn regional_work_fleet_pickups_keep_their_own_hubs() {
     for (id, front, rear, front_track, rear_track, radius, shell_center) in [
+        (VALLEY_32, 1.485131, -1.374941, 1.554979, 1.554979, 0.379230, 0.0722965),
         (LIGHTBODY_85, 1.583289, -1.31446, 1.572, 1.572, 0.34845, 0.),
         (F450_PLATINUM, 2.16764, -2.02236, 1.798, 1.9, 0.449, 0.),
         (RAM_TRX, 1.8435, -1.8435, 1.8542, 1.8742, 0.452, -0.1228),
@@ -1159,7 +1185,7 @@ fn regional_work_fleet_lift_and_mud_tires_preserve_the_fitted_arch_limits() {
         "height": 2, "spring": -2, "compression": -1, "rebound": 1,
         "tire_setup": {"compound": "mud", "pressure": -1}
     });
-    for (id, limit) in [(LIGHTBODY_85, 0.118), (COLORADO_Z71, 0.125), (SILVERADO_CENTENNIAL, 0.125), (RAPTOR_CREW, 0.155)] {
+    for (id, limit) in [(VALLEY_32, 0.100), (LIGHTBODY_85, 0.118), (COLORADO_Z71, 0.125), (SILVERADO_CENTENNIAL, 0.125), (RAPTOR_CREW, 0.155)] {
         let base = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
         let fitted = crate::vehicle_tuning::regional_ride(base, Some(&ride)).unwrap();
         assert_eq!(fitted.tire_setup.fitted_compound(fitted.all_terrain_tires), "mud", "{id}");

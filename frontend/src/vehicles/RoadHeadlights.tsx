@@ -1,3 +1,4 @@
+import { valleyId } from "./valley/optics";
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { bindFocus } from './lightbody/runtime.mjs';
@@ -41,7 +42,7 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
       root.add(lamp,lamp.target);
       return lamp;
     });
-    const lens = model === "review-lightbody-85" ? bindFocus(lights) : undefined;
+    const lens = model === "review-lightbody-85" || model === valleyId ? bindFocus(lights) : undefined;
     return {root, lights, lens, offset:new Vector3(),
       setShadows(enabled: boolean) { for (const light of lights) light.castShadow = enabled; },
     };

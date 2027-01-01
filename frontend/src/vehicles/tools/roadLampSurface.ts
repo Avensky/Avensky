@@ -1,3 +1,4 @@
+import { valleyLensMaterial } from "../valley/optics.ts";
 import { charger70Optics } from "./charger70Lamps.ts";
 import { fitLensCoordinates } from "./fitLensCoordinates.ts";
 import { ae86BeamClear, ae86BeamOpen } from "./ae86Beam.ts";
@@ -34,6 +35,8 @@ export function fitTurnEdges(geometry: BufferGeometry) {
 }
 
 function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTexture) {
+  const mapped = profile instanceof BufferGeometry && valleyLensMaterial(profile);
+  if (mapped) return mapped;
   const ae86 = profile === lensProfiles.ae86;
   const charger = profile === lensProfiles.charger70;
   const brz = profile === lensProfiles.brz;
