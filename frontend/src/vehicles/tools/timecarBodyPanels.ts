@@ -31,15 +31,17 @@ function dressSteelNormals(geometry: BufferGeometry) {
       const rear = z < 0;
       const dy = y + (rear ? .336 : .360), dz = z - (rear ? -1.161 : 1.271);
       const r = Math.hypot(dy, dz), lip = rear ? .392 : .336;
-      // At the top of the rear arch the visible edge shares normals with
-      // the underside. Only the outer row projects past the inner return.
-      const outerCrest = rear && r <= lip && y > -.04 && Math.abs(x) > .883;
+      // The outer edges share normals with the underside. The front
+      // wheel lip tapers towards the nose, unlike the wider rear lip.
+      const outerCrest = r <= lip && (rear
+        ? y > -.04 && Math.abs(x) > .883
+        : y > -.21 && Math.abs(x) > .878 + .07 * y - .055 * dz);
       if (!outerCrest && (r <= lip || side * source.x < .55 || Math.abs(source.z) >= .60)) continue;
 
-      // Ease the flare into the broad sheet under the rear conduits.
+      // Ease each flare into the broad sheet across the top of the arch.
       // Follow the turn towards the window without blending the folded
       // normals back into the middle of the highlight.
-      const strength = rear ? .060 - .032 * smooth(-.04, .02, y) : .060;
+      const strength = .060 - .032 * (rear ? smooth(-.04, .02, y) : smooth(-.18, -.05, y));
       const roll = strength * (1 - smooth(lip, lip + .14, r)) / r;
       crown.y += roll * dy;
       if (rear) {
@@ -117,19 +119,32 @@ export function repairTimecarBodyPanels(geometry: BufferGeometry) {
   return true;
 }
 
-// Only the two cheeks beside the headlamps. The ledge under the lamps
-// shares vertices with these long faces and leaves a diagonal reflection.
-// Keep the distinct turns at the bezel, hood edge, bumper and side seam.
-export function dressTimecarHeadlampCorners(geometry: BufferGeometry) {
+// Correct the painted faces without rolling the normals from the lamp
+// recesses or the edges of the rubber strip across broad panels.
+export function dressTimecarBumpers(geometry: BufferGeometry) {
   const { position, normal } = geometry.attributes;
-  const cheek = new Vector3();
+  const face = new Vector3();
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
-    if (Math.abs(x) <= .72 || y <= -.122 || y >= .012 || z <= 1.90 || z >= 2.05) continue;
-    const side = Math.sign(x);
-    if (side * normal.getX(i) <= .65 || normal.getZ(i) <= 0) continue;
-    cheek.set(side, .30 + 1.40 * (y + .11), .16 + 1.85 * (z - 1.91)).normalize();
-    normal.setXYZ(i, cheek.x, cheek.y, cheek.z);
+    const side = Math.sign(x), width = Math.abs(x);
+    const outward = side * normal.getX(i), nz = normal.getZ(i);
+    if (z > 1.90 && z < 2.05 && width > .72 && y > -.122 && y < .012 && outward > .65 && nz > 0) {
+      // The two cheeks beside the headlamps.
+      face.set(side, .30 + 1.40 * (y + .11), .16 + 1.85 * (z - 1.91));
+    } else if (z < -1.87 && z > -2.025 && width > .65 && y > -.05 && y < .225 &&
+               outward > .57 && nz > -.75 && nz < .1) {
+      // Rear corners narrow towards the top of the tail lamps.
+      face.set(side, .264 + 1.72 * y, -.09 + 2.15 * (z + 1.88) - .4 * y);
+    } else if (z < -1.87 && z > -2 && width > .74 && y < -.15 && outward > .80 && nz < 0) {
+      face.set(side, -.295 + 1.4 * (y + .20), -.14 + .65 * (z + 1.88));
+    } else if (z < -2.017 && width < .76 && y > -.046 && y < .012 && nz < -.70) {
+      // Rear-facing bands above and below the rubber have opposite slopes.
+      face.set(.09 * x, .42 + 3 * (y + .022), -1);
+    } else if (z < -2.018 && width < .72 && y > -.214 && y < -.184 && nz < -.60) {
+      face.set(.09 * x, -.31 + 1.6 * (y + .20), -1);
+    } else continue;
+    face.normalize();
+    normal.setXYZ(i, face.x, face.y, face.z);
   }
   normal.needsUpdate = true;
 }
