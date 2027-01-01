@@ -169,8 +169,17 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
       await open(category, layer);
       const expected = layerCatalog.filter(item => slots.includes(standalone.has(item.id) ? "outer" : item.slot)).map(item => item.id);
       assert.deepEqual(tileIds().sort(), [...expected.filter(id => initial.has(id) || wearing.has(id)), ...slots.map(slot => "rook-empty:" + slot)].sort(), category);
+      const dailyOriginals = tileIds().filter(id => id.startsWith("dorian-original-"));
       await archive();
       assert.deepEqual(tileIds().sort(), expected.filter(id => !initial.has(id)).sort(), category + " archive");
+      if (category === "trousers" || category === "footwear") {
+        const slot = category === "trousers" ? "pants" : "shoes";
+        assert.deepEqual(dailyOriginals, ["dorian-original-06:" + slot]);
+        const archivedOriginals = tileIds().filter(id => id.startsWith("dorian-original-"));
+        assert.deepEqual([...dailyOriginals, ...archivedOriginals].sort(),
+          expected.filter(id => id.startsWith("dorian-original-")).sort(),
+          "every original donor ID remains visible across the current Everyday and Archive shelves");
+      }
     }
     await open("outfits");
     assert.deepEqual(tileIds().sort(), [...originalsCatalog.map(row => row.id), "night-run"].sort());
