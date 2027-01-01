@@ -1,4 +1,5 @@
 import { prepareUtilityAlloys } from "./utilityAlloyFinish.ts";
+import { prepareValleySurfaces } from "./valleyAppearance.ts";
 import { prepareLightbody } from "../lightbody/runtime.mjs";
 import { pickupOptics } from "./pickupRoadOptics.ts";
 import { fitStreetGrille } from "./streetGrille.ts";
@@ -236,6 +237,7 @@ const pandemShells = new Map<number, number>([...fixedGlass, [188, 348], [192, 3
 // A loaded trial owns its hierarchy, but in the world its materials may
 // still belong to the GLTF cache. Clone only the affected material slots.
 export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
+  if (id === "review-valley-32") return prepareValleySurfaces(roots[0]);
   if (id === "review-lightbody-85") return prepareLightbody(roots[0], roots.slice(1), WINDOW_TONES[DEFAULT_WINDOW_TONE]);
   id = model3VisualId(id, roots[0]);
   const releaseTrim: Array<() => void> = [];

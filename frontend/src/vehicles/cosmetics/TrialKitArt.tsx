@@ -15,7 +15,8 @@ export function KitThumb({children}:{children:ReactNode}) {
 
 // The current portrait can already include fitted hardware. Draw each alternative
 // independently so fitting a kit never changes the picture on the factory card.
-export function TrialProfile({body, fit, color, desert, cab}:{
+export function TrialProfile({body, fit, color, desert, cab, children}:{
+  children?: ReactNode;
   cab?:"crew"|"rack"|"canopy"; body:"pickup"|"sedan"|"suv"; fit:"factory"|"street"|"patrol"|"rally"; color:string; desert?:boolean;
 }) {
   const truck=body==="pickup", suv=body==="suv", street=fit==="street", rally=fit==="rally";
@@ -61,6 +62,7 @@ export function TrialProfile({body, fit, color, desert, cab}:{
         </g>
         {truck && <path d="M5 33V51H14" fill="none" stroke="#7e8993" strokeWidth="4"/>}
       </>}
+      {children}
     </g>
     {[32,121].map(x=><g key={x} transform={"translate("+x+" 50)"}>
       <circle r="13" fill="#0b1018" stroke="#617080"/>

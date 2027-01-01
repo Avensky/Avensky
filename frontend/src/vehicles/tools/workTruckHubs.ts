@@ -31,6 +31,8 @@ export function hubSampleIndex(
 export function workHubHeight(parked: number, localY: number, originY: number, radius: number, id = "") {
   const travel = localY + originY - radius;
   if (!Number.isFinite(travel)) return parked;
+  // The SUV retains its own physical suspension. Limit only the visual liner travel.
+  if (id === "review-valley-32") return parked + Math.max(-.03, Math.min(.03, travel));
   // Match the F-450 and crew Raptor's longer measured bump travel on the server.
   if (id === platinumId || id === raptorCrewId) return parked + Math.max(-.125, Math.min(.155, travel));
   // The Lightbody has its own compression stop and a 125 mm droop strap.

@@ -8,6 +8,7 @@ import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 
 // Static type illustrations. The 3D inspection is the only place a trial model is requested.
 const profiles = {
+  valley: "M6 40V32Q8 28 16 27L33 25L48 14Q61 11 78 14L100 23L111 25L114 34L110 41H102 M80 41H39 M18 41H6 M39 25L50 16H60V25Z M64 16H76L94 25H64Z M38 26V39 M62 26V40 M55 29H59 M76 29H80 M8 31H19L16 34H8 M112 28H105L108 31H113 M42 37H77",
   lightbody: "M8 40V26L35 25 46 13H62V26H113V40H101 M81 40H38 M18 40H8 M40 25L48 16H59V25Z M62 28V40 M39 28V40 M53 30H57 M40 43H61 M7 29H17V33H7 M108 28V35H113 M6 25V40 M3 28H7 M3 38H7 M65 26V13H69L80 26 M64 11H70V13H64Z M14 40L19 34H36L40 40 M79 40L85 34H98L103 40",
   colorado: "M6 40V29L14 27 35 25 45 15H69L76 27H112V40H102 M80 40H39 M17 40H6 M39 27L47 18H56V27Z M59 18H67L72 27H59Z M57 28V40 M73 28V40 M44 31H48 M61 31H65 M41 43H77 M7 31H15 M108 30V35 M77 26L83 20 88 26 M45 12H68 M50 10V12 M61 10V12",
   centennial: "M4 39V24L10 21H32L43 11H70L77 22H114V38H103 M79 39H40 M16 39H4 M36 23L45 14H55V23Z M58 14H68L73 23H58Z M56 25V38 M75 24V39 M41 43H78 M6 26H15V30H6 M4 34H14 M77 21L84 12H103L110 21 M88 20L94 14 100 20 M111 26V31",
@@ -35,6 +36,7 @@ const profiles = {
 
 function fleetProfile(craft: StagingTestVehicle): keyof typeof profiles {
   const id = craft.id;
+  if (id === "review-valley-32") return "valley";
   if (id === lightbodyId) return "lightbody";
   if (id === coloradoId) return "colorado";
   if (id === centennialId) return "centennial";
@@ -68,7 +70,7 @@ export function FleetProfile({ craft }: { craft: StagingTestVehicle }) {
     {key === "motorcycle" && <><circle cx="27" cy="44" r="10"/><circle cx="96" cy="44" r="10"/>
       <circle cx="27" cy="44" r="5"/><circle cx="96" cy="44" r="5"/></>}
     {key === "forklift" && <><circle cx="67" cy="44" r="8"/><circle cx="92" cy="44" r="6"/></>}
-    {["colorado", "centennial", "raptorCrew", "lightbody"].includes(key) && [28,91].map(cx =>
+    {["colorado", "centennial", "raptorCrew", "lightbody", "valley"].includes(key) && [28,91].map(cx =>
       <g key={cx}>
         <circle cx={cx} cy="43" r={key === "centennial" ? 10 : 8} strokeWidth="2.5" />
         <circle cx={cx} cy="43" r="4" />

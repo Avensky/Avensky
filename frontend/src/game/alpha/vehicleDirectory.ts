@@ -46,6 +46,7 @@ const fleet: Record<string, Description> = {
   "stage-city-bus": ["Bus & van", "Transit bus", "City Bus", "passenger"],
   "review-tacoma-single-cab": ["Pickups", "Pickup", undefined, "Toyota Tacoma Single Cab work truck palm parcel delivery Mexican GTR Black Cherry twin turbo V8"],
   "review-cars3-ford-f-150-raptor": ["Pickups", "Pickup", undefined, "Ford F150 Raptor single cab short bed work truck Mexican GTR Canyon Copper twin turbo V8"],
+  "review-valley-32": ["Crossovers", "SUV", undefined, "Valley 32 Service SUV AWD police Border Patrol guard lightbar Palm courier"],
   "review-lightbody-85": ["Pickups", "Pickup", undefined, "Lightbody 1985 single cab classic compact off-road work truck Palm courier"],
   "review-colorado-z71": ["Pickups", "Pickup", undefined, "Chevrolet Chevy Colorado Z71 crew cab off-road work truck Palm courier"],
   "review-silverado-centennial": ["Pickups", "Pickup", undefined, "2018 Chevrolet Chevy Silverado Centennial work truck Palm utility"],
@@ -101,6 +102,7 @@ export function heroClass(hero: Hero) {
 export function fleetClass(craft: StagingTestVehicle): Category {
   if (craft.motion === "boat") return "sea";
   if (craft.motion !== "ground") return "air";
+  if (craft.id === "review-valley-32") return "suvs";
   if (craft.fleetGroup === "police") return "special";
   return craft.fleetGroup === "car" ? "cars" : "trucks";
 }

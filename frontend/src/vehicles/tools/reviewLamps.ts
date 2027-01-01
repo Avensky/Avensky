@@ -1,3 +1,4 @@
+import { measureValleyLamps, valleyId } from "../valley/optics.ts";
 import { camryFront, camryRear } from "./camryLamps.ts";
 import { model3LampGroup } from "./model3Lamps.ts";
 import { wrxRearLamps } from "./wrxRearLamps.ts";
@@ -327,6 +328,7 @@ function fordStopCells(mesh: Mesh, matrix: Matrix4) {
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
   if (id === "review-bmw-m3-e46-gtr-2005") return measurePalomarLamps(root);
+  if (id === valleyId) return measureValleyLamps(root);
   if (hasPickupOptics(id)) return measurePickupOptics(id, root);
   if (isGrKit(id)) return measureGrKit(id, root);
   if (id === "review-supra-jza80-bomex" || id === "review-supra-jza80-versus") return measureSolanaLamps(id, root);
@@ -497,7 +499,7 @@ export function hasLampPlan(id: string, root: Object3D) {
     });
     return recognized;
   }
-  return id === "review-bmw-m3-e46-gtr-2005" || hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
+  return id === valleyId || id === "review-bmw-m3-e46-gtr-2005" || hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
 }
 
 // Return only aggregate counts to the signed-in staging comparison.
