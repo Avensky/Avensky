@@ -496,6 +496,17 @@ mod tests {
     }
 
     #[test]
+    fn regional_coronado_avenue_ninth_to_saturn() {
+        let guide = super::super::crossing::connector_guide("coronadoEast");
+        // Launch on the level 9th Street apron. Finish west of the Saturn
+        // stop bar so the BRZ must brake and settle on the uphill approach.
+        assert!((4520.0..=4529.0).contains(&guide[0][0]));
+        assert!((6550.0..6556.14).contains(&guide.last().unwrap()[0]));
+        assert!(guide.windows(2).all(|pair| pair[1][0] > pair[0][0]));
+        drive_fixture(&resample(&guide), Grid::Boulevard, "coronadoEast");
+    }
+
+    #[test]
     fn regional_palm_coronado_left_turns() {
         for (lane, crossing) in [("greenBayLeft", 6977.22), ("nestorLeft", 7253.54)] {
             let guide = super::super::crossing::connector_guide(lane);
@@ -617,6 +628,7 @@ mod tests {
     #[ignore = "Requires the verified private staging installation"]
     fn regional_palm_connector_drive_coronado_west() {
         connector("coronadoWest", Grid::Boulevard);
+        connector("coronadoEast", Grid::Boulevard);
         connector("coronadoApproach", Grid::Boulevard);
         // Retain both older starts. Then drive the ramp, right turn and
         // westbound approach through Saturn to 9th with no further spawn.

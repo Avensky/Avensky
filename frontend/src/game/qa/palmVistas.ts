@@ -77,7 +77,7 @@ export const palmVistas = {
   saturn: { title:"Saturn Boulevard", eye:[6565,5.7,14652], aim:[6502,1.8,14652], focus:[6516,14660], fov:44 },
   night: { title:"Saturn Boulevard at night", eye:[6462,4.19,14670.7], aim:[6545,3.26,14670.2], focus:[6520,14670], fov:55 },
   plaza: { title:"Saturn north to Southland", eye:[6509.2,3.33,14576], aim:[6518,2.75,14458], focus:[6514,14466], fov:53 },
-  donax: { title:"Saturn south to Donax", eye:[6515,4.25,14774], aim:[6539,4.4,14857], focus:[6541,14853], fov:52 },
+  donax: { title:"Saturn south to Donax", eye:[6548.28,4.49,14810.71], aim:[6574.25,4.4,14861.23], focus:[6574.25,14861.23], fov:52 },
   thirteenth: { title:"13th Street and Donax", eye:[5354,8.6,14764], aim:[5351,6.65,14828], focus:[5354,14820], fov:56 },
   pocket: { title:"11th Street · left-turn divider", eye:[4965,22,14639], aim:[4919,5.6,14652], focus:[4919,14652], fov:49 },
   median: { title:"Palm planted median", eye:[5496,7.9,14666.1], aim:[5577,3.4,14657], focus:[5560,14666], fov:55 },
@@ -103,7 +103,7 @@ export const palmVistas = {
   hollistersaturn: { title:"Coronado Ave · Hollister to Saturn", eye:[6975,310,15481], aim:[6975,9,15474], focus:[6975,15474], fov:84 },
   nestor: westboundPocket("Nestor Way",7253.54,10.70,15474.17),
   greenbay: westboundPocket("Green Bay St",6972.97,10.15,15474.90),
-  coronado: { title:"Coronado Avenue", eye:[6267,10.36,15434.5], aim:[6130,9,15422], focus:[6146,15425], fov:48 },
+  coronado: { title:"Coronado Avenue", eye:[6263.25,11.82,15469.77], aim:[6130,10.4,15468.99], focus:[6164.3,15471.12], fov:48 },
 } satisfies Record<string,Vista>;
 export type PalmVista = keyof typeof palmVistas;
 export const palmViews = Object.keys(palmVistas) as PalmVista[];

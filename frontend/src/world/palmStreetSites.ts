@@ -14,11 +14,11 @@ export function palmStreetSites() {
   const sequence = gardenSequence(131675);
   const {random} = sequence;
   const sites: Site[] = [];
-  function schedule(street: typeof plan.links[number], east: boolean) {
+  function schedule(street: typeof plan.links[number], east: boolean, run: { start?: number; index?: number; stop?: number } = {}) {
     const {name, rows, lanes, openings,centerLane}=street;
-    const first = rows[0][0], last = rows[rows.length-1][0];
+    const first = run.start ?? rows[0][0]+14, stop = run.stop ?? rows[rows.length-1][0]-11;
     let panel=1;
-    for (let i=0, s=first+14; s<last-11; s+=22+random()*9, i++) {
+    for (let i=run.index ?? 0, s=first; s<stop; s+=22+random()*9, i++) {
       const blocked=openings.some(([center,half]) => Math.abs(s-center)<half+9);
       // Consume a displaced fixture's draws so adding local curb cuts
       // cannot move lights and trees on the rest of the avenue.
@@ -58,19 +58,35 @@ export function palmStreetSites() {
       });
     }
   }
-  // Preserve the original survey's sequence at the two run boundaries.
-  // Extending Saturn or the south end of 18th must not move fixtures on
-  // the other cross streets or restart the boulevard at a different seed.
+  // Original sequence cursors after the Donax-to-IB runs. Lengthening a
+  // run for the new junction must not reshuffle any following streets.
+  const afterSouthRun: Record<string,number> = {
+    Thermal:681650871, "13th":1901807493, "11th":4274377924,
+    Florida:3172176913, "12th":4129784085, Georgia:1405175759, "18th":1687119795,
+  };
   for (const road of plan.roads) {
     schedule(road,false);
     if(road.name==="Saturn")sequence.reset(road.lanes===4?4064627826:2197409405);
     if(road.name==="13th" && road.rows[0][0]<14600)sequence.reset(1056705570);
+    const next=afterSouthRun[road.name];
+    if(next!==undefined && road.rows[road.rows.length-1][0]>15400)sequence.reset(next);
   }
   sequence.reset(781088612);
   for (const link of plan.links) {
     if(link.name==="Donax")sequence.reset(3618777586);
-    if(link.name==="Imperial Beach / Coronado")sequence.reset(19531);
+    if(link.name==="Imperial Beach / Coronado") {
+      sequence.reset(19531);
+      if(link.centerLane) {
+        schedule(link,true,{stop:link.centerLane.start});
+        // Preserve the first station, side and seed east of Saturn even
+        // when IB's cross-street openings change the spacing to the west.
+        sequence.reset(1523493254);
+        schedule(link,true,{start:6586.948658988802,index:76});
+        continue;
+      }
+    }
     schedule(link,true);
+    if(link.name==="Donax")sequence.reset(454109831);
   }
   return sites;
 }
