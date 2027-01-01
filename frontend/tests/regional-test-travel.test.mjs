@@ -206,3 +206,15 @@ test("The full map offers the fleet start, never requests a move while moving or
   assert.equal(button(),null);
   assert.equal(summon(),null);
 });
+
+test("I-5 bend points require both installed directions without renumbering existing markers",()=>{
+  const south={id:"i5-bend-south",label:"I-5 S · Toward Coronado Ave",x:7097.675,z:14844};
+  const north={id:"i5-bend-north",label:"I-5 N · Toward Palm Ave",x:7420.39,z:15325.924};
+  const read=(pair,palm_exit4=1)=>testTravelAccess("staging",{...data,native:{
+    ...data.native,...stationRelease,palm_north:1,palm_exit4,palm_bend_points:pair}},sites).sites;
+  const original=read(undefined);
+  assert.deepEqual(read([south,north]),[...original,south,north]);
+  for(const invalid of [[north,south],[south],[south,null],[south,{...north,z:15300}],[south,south]])
+    assert.deepEqual(read(invalid),original);
+  assert.deepEqual(read([south,north],0),original);
+});
