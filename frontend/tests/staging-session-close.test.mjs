@@ -25,7 +25,10 @@ test("terminal staging closes pause retries and leave the winning player's cooki
   for (const [key, value] of Object.entries({
     window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
     navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, CustomEvent: dom.window.CustomEvent,
-    WebSocket: Socket, fetch: () => new Promise(resolve => verifications.push(resolve)),
+    WebSocket: Socket,
+    fetch: (path, options) => new Promise(resolve => {
+      verifications.push(Object.assign(resolve, { path, headers: options.headers }));
+    }),
   })) {
     originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { value, writable: true, configurable: true });
@@ -125,6 +128,83 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     assert.notEqual(social.getState().view?.profile.id, "tab-b");
     assert.equal(formRequests.at(-1)[0], false);
     stayPaused();
+    await new Promise(resolve => setImmediate(resolve));
+
+    // Replay the same service interruption for each independent tab lease.
+    // The gateway may return an error page before either service is ready.
+    for (const [label, status] of [["a", 502], ["b", 503], ["c", 504]]) {
+      await t.test(`tab ${label} keeps its own account across HTTP ${status} and retries without takeover`, async () => {
+        const slot = label.repeat(32);
+        const profile = `tab-${label}`;
+        window.avenskyPortalNavigation.hasTabLease = candidate => candidate === slot;
+        window.sessionStorage.setItem("avensky.staging.tab-slot.v1", slot);
+        window.sessionStorage.setItem("avensky:staging-tab-profile-v1", profile);
+        const before = formRequests.length;
+        const admit = socket => {
+          assert.equal(socket.protocols, "avensky-tab-v1." + slot);
+          socket.protocol = socket.protocols;
+          socket.open();
+          socket.receive({ type: "welcome", player_id: profile, server_id: "stage", social_version: 1, staging_sign_in: true });
+          socket.receive({ type: "social_state", data: { profile: { id: profile, name: "Driver" },
+            limits: { max_active_worlds: 1 }, players: [], teammates: [], requests: [], groups: [], worlds: [], world_invites: [], maps: [] } });
+          assert.equal(social.getState().view?.profile.id, profile);
+        };
+        const lose = socket => {
+          socket.close(1006);
+          const verify = verifications.shift();
+          assert.equal(verify.path, "/__alpha/tab-session/verify");
+          assert.equal(verify.headers.get("X-Avensky-Tab-Slot"), slot);
+          return verify;
+        };
+        const retry = () => {
+          const count = sockets.length;
+          t.mock.timers.tick(999);
+          assert.equal(sockets.length, count, "respect the minimum reconnect delay");
+          t.mock.timers.tick(2002);
+          assert.equal(sockets.length, count + 1);
+          assert.equal(sockets.at(-1).url, first.url);
+          assert.equal(sockets.at(-1).protocols, "avensky-tab-v1." + slot);
+          return sockets.at(-1);
+        };
+
+        const initial = transport.connectRustServer();
+        admit(initial);
+        lose(initial)({ status });
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(formRequests.length, before, "an unavailable verifier cannot end the session");
+        assert.equal(social.getState().entryIssue, null);
+
+        // Two handshakes fail before either receives a welcome. Only the
+        // newest loss can still decide whether the tab needs to sign in.
+        const previous = lose(retry());
+        const current = lose(retry());
+        previous({ status: 401 });
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(formRequests.length, before, "a newer loss supersedes the previous probe");
+        assert.equal(social.getState().entryIssue, null);
+        assert.equal(window.sessionStorage.getItem("avensky.staging.tab-slot.v1"), slot);
+        current({ status: 204 });
+        await new Promise(resolve => setImmediate(resolve));
+        const recovered = retry();
+        admit(recovered);
+        const stale = lose(recovered);
+        const healthy = retry();
+        admit(healthy);
+        stale({ status: 401 });
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(formRequests.length, before, "a late response must not evict the recovered tab");
+        assert.equal(social.getState().view?.profile.id, profile);
+        assert.equal(window.sessionStorage.getItem("avensky.staging.tab-slot.v1"), slot);
+        assert.equal(window.sessionStorage.getItem("avensky:staging-tab-profile-v1"), profile);
+
+        lose(healthy)({ status: 401 });
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(social.getState().entryIssue?.kind, "session-expired");
+        assert.equal(formRequests.length, before + 1);
+        assert.equal(formRequests.at(-1)[0], false, "expiry is not an explicit sign-out");
+        stayPaused();
+      });
+    }
   } finally {
     transport?.disconnectRustServer();
     t.mock.timers.reset();
@@ -136,4 +216,3 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     }
   }
 });
-
