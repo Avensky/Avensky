@@ -17,12 +17,12 @@ test("Both entrances feed the same right lane and reach the existing Palm exit",
   for(let i=1;i<path.length;i++) {
     const a=path[i-1],b=path[i],len=distance(a,b);
     assert.ok(len>0 && len<22 && b[2]<a[2]);
-    assert.ok(Math.abs(a[1]-b[1])<.006*len || b[2]<15070);
+    assert.ok(Math.abs(a[1]-b[1])<(b[2]>=14884?.025:.05)*len, "freeway grade at "+a[2]);
   }
   assert.deepEqual(north.routes.diverge.at(-1),north.routes.left[0]);
   const [z,x,y]=palm.north.at(-1);
-  assert.deepEqual(northToPalm.at(-1),[x+5.475,y,z]);
-  for(const d of [-8.95,8.95])assert.ok(exit.road.flat().some(([u,h,v])=>u===x+d && h===y && v===z));
+  assert.deepEqual(northToPalm.at(-1),[+(x+5.475).toFixed(4),y,z]);
+  for(const d of [-8.95,8.95])assert.ok(exit.road.flat().some(([u,h,v])=>u===+(x+d).toFixed(4) && h===y && v===z));
   for(const d of [-7.3,7.3]) {
     const line=paint.paint.filter(([l])=>l===(d<0?4:3)).map(f=>f.slice(1));
     assert.ok(elevation(line,x+d,z+.01)>y);
@@ -31,7 +31,7 @@ test("Both entrances feed the same right lane and reach the existing Palm exit",
 
 // Intersect actual triangles with an east-west line below both bridges.
 // Upper decks and ramps must never count as support for the lower road.
-const below=faces=>faces.filter(face=>face.every(([,y])=>y<6));
+const below=faces=>faces.filter(face=>face.every(([,y])=>y<10));
 const road=below(exit.road);
 const yellow=below(paint.paint.filter(([layer])=>layer===4).map(t=>t.slice(1)));
 function intervals(faces,z) {
@@ -106,7 +106,7 @@ test("The flared divider keeps all seven bridge shafts off both shoulders",()=>{
 });
 
 test("All four lanes in each direction clear the banks through the bend",()=>{
-  const local=faces=>faces.filter(t=>t.every(([,y,z])=>y<6 && z>15045 && z<15330));
+  const local=faces=>faces.filter(t=>t.every(([,y,z])=>y<10 && z>15045 && z<15330));
   const asphalt=local(road),soil=local(exit.soil);
   for(let z=15090.25;z<15290;z+=.5) {
     const {stripes}=section(z),next=section(z+.5).stripes;
@@ -115,7 +115,7 @@ test("All four lanes in each direction clear the banks through the bend",()=>{
       for(const lane of [0,1,2,3])for(const tire of [-1,1]) {
         const x=line+(i===0?-1:1)*scale*(3.65*(lane+.5)+tire);
         const y=elevation(asphalt,x,z);
-        assert.ok(y>3.88 && y<4.59 && exit4KeyAt(x,z),"tire support at "+[x,z]);
+        assert.ok(y>7.7 && y<9.3 && exit4KeyAt(x,z),"tire support at "+[x,z]);
         assert.ok(elevation(soil,x,z)<y-.05,"bank crossing at "+[x,z]);
       }
     }

@@ -1,6 +1,7 @@
 import { prepareRegisteredAlloys } from "./factoryAlloyFinish.ts";
 import { isBrzFactoryRim } from "./brzRimFinish.ts";
 import { fitVehicleMirrors } from "./vehicleMirrors.ts";
+import { fitTimecarMolding } from "./timecarMolding.ts";
 import { fitAdventureSurfaces } from "./adventureSurfaces.ts";
 import { fitCx30Surfaces } from "./cx30Surfaces.ts";
 import { fitCharger70Surfaces } from "./charger70Surfaces.ts";
@@ -183,7 +184,7 @@ function redundantWindow(mesh: Mesh, model: string) {
   return false;
 }
 
-export function prepareVehicleVisual(scene: Group, model: string) {
+export function prepareVehicleVisual(scene: Group, model: string, options?: { deferTimecarMolding?: boolean }) {
   // Clone the complete scene, including wheel collections beside VEHICLE_ROOT.
   const root = cloneSkeleton(scene) as Group;
   fitFactoryWheels(root, model);
@@ -235,6 +236,8 @@ export function prepareVehicleVisual(scene: Group, model: string) {
   const releaseLenses=prepareLampLenses(root, model);
   const releaseSupra = model === "supra-1998" ? fitSupra98Surfaces(root) : undefined;
   const releaseAdventure = fitAdventureSurfaces(model, root);
+  // The workshop needs the original triangle ranges until it separates the doors.
+  const releaseMolding = model === "timecar" && !options?.deferTimecarMolding ? fitTimecarMolding(root) : undefined;
   const releaseCx30 = fitCx30Surfaces(model, root);
   const releaseCharger70 = fitCharger70Surfaces(model, root);
   const releaseMirrors = fitVehicleMirrors(root, model);
@@ -244,6 +247,7 @@ export function prepareVehicleVisual(scene: Group, model: string) {
     releaseMirrors?.();
     releaseCharger70?.();
     releaseCx30?.();
+    releaseMolding?.();
     releaseAdventure?.();
     releaseSupra?.();
     releaseLenses();

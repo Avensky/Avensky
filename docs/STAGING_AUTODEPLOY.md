@@ -113,10 +113,30 @@ garage, then fail when it first requested a lazy module such as
 `driveIntoOpenWorld`. Keeping old release directories on disk did not keep their
 URLs reachable through the `current` site.
 
-The staging build now runs `deploy/frontend/retain_assets.py` before packaging.
-It copies the original hashed frontend assets from up to **three actually
-published releases** into the new bundle. This includes sibling JS chunks, CSS
-and bundled dependencies at their original URLs. Each release carries an
+The staging build runs `deploy/frontend/retain_assets.py` before packaging.
+It reserves space for Social and Fleet Vehicle Preview in up to **eight
+published builds** before spending the rest on up to **three complete releases**.
+An open tab can still fetch these menus when its old world editor or model
+catalog would exceed the 512 MiB receiver limit. Under the same limits the
+planner also tries to include the garage, profile, game UI and world entry.
+For a mounted garage it first saves the lazy actions (including Drive),
+then the workshop. Those two groups can reuse the already loaded GameUI
+imports. The startup and driving renderers are separate groups so either
+one can exceed the remaining budget without displacing the garage menus.
+The log reports the groups retained for each commit. A Drive action alone
+does not guarantee a cold world renderer will be available for that tab.
+
+For each menu, Node parses the original Vite imports without running the code.
+The menu group includes both entry files when present, their static imports,
+styles, images and fonts. The running tab already has its own HTML entry and
+its static imports in the browser module map. A missing dependency or an
+over-budget group prevents partial menu selection. The planner verifies copied
+files again on disk and records menu-only commits separately in
+`retained_menus`. Check the build log for `Verified menu assets` and the old
+filenames, followed by the publisher's acknowledgement for that same build.
+This cannot clear an import failure the browser has already cached.
+
+Each release carries an
 original-only `frontend-assets.json` inventory; inherited chunks are excluded
 from that inventory so later builds do not renew an unlimited history. A
 publication receipt distinguishes a real deployment from a successful workflow
@@ -138,8 +158,13 @@ outside the release directory. Each inventory lists hashed URLs, byte counts and
 SHA-256 digests. The build first verifies the successful main run, unexpired
 artifact and publication receipt or legacy publish log. It then checks the
 inventory against the current bundle, already retained files and remaining
-receiver limits. Matching files need no copy. If the entire release cannot fit,
-the search continues with older candidates.
+receiver limits. Matching files need no copy. A recent release with a changed
+menu can qualify even if its entire inventory would exceed the budget.
+
+The `staging-chunks` artifact carries the same bundle metadata, page entry,
+inventory and hashed assets as the frontend archive. This saves downloading
+the radio library for each menu check. It uses the same archive and digest
+validation. Earlier publications use their full frontend archive.
 
 On a cache miss, an invalid inventory, a possible URL conflict or a need for
 additional files, the build reads the published archive and checks its actual
@@ -156,7 +181,7 @@ After three cached candidates, additional archive downloads wait for an
 actual need. Verified workflow order determines which inventories to keep
 because artifact IDs can arrive out of order. Any successful download stays
 in this job's temporary directory for reuse.
-Selection still runs newest first after the fresh snapshot passes validation.
+Each selection pass runs newest first after the fresh snapshot passes validation.
 
 On run [493](https://github.com/Avensky/Avensky/actions/runs/48473432894),
 history alone took 192 seconds for seven inventory hits and six archive reads.

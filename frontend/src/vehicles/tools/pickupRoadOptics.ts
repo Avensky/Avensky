@@ -1,3 +1,4 @@
+import { addFordRearLamps } from "./fordRearLamps.ts";
 import {Box3, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, SkinnedMesh, Vector3, type Object3D} from "three";
 
 // Per-side face counts are in negative-X, positive-X order. Match the fitted
@@ -125,6 +126,7 @@ export function measurePickupOptics(id:string, root:Object3D) {
   const sources=cover instanceof Mesh && cover.geometry.index?.count===1785 ? farRam : plan.sources;
   const xyz:number[]=[], roles:number[]=[], faces:number[]=[];
   let headlights=0, brakes=0;
+  let crewTail: Mesh | undefined;
   root.updateWorldMatrix(true,true);
   const local=root.matrixWorld.clone().invert();
   const point=new Vector3();
@@ -134,6 +136,7 @@ export function measurePickupOptics(id:string, root:Object3D) {
     const mesh=found[0];
     if (found.length!==1 || mesh.parent!==cab || mesh instanceof InstancedMesh || mesh instanceof SkinnedMesh ||
         Array.isArray(mesh.material) || !mesh.material.visible || mesh.material.name!==material) return;
+    if (sources===crew && name==="F150_Tail") crewTail=mesh;
     const g=mesh.geometry, p=g.getAttribute("position"), idx=g.index;
     if (p?.itemSize!==3 || p.count!==vertices || idx?.count!==indices ||
         g.drawRange.start || g.drawRange.count<indices) return;
@@ -183,6 +186,11 @@ export function measurePickupOptics(id:string, root:Object3D) {
     }
   }
   const geometry = new BufferGeometry();
+  if (crewTail) {
+    const extra = addFordRearLamps(root,local,crewTail,true,xyz,roles,faces);
+    brakes += extra.brakes;
+    geometry.userData.fordRearComplete = extra.complete;
+  }
   geometry.setAttribute("position",new BufferAttribute(new Float32Array(xyz),3));
   geometry.setAttribute("lensRole",new BufferAttribute(new Uint8Array(roles),1));
   geometry.setIndex(faces);

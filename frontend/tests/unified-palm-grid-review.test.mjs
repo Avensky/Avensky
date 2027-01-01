@@ -53,7 +53,17 @@ test("Palm grid carries Saturn lane suggestions south and protects local field c
     const first="saturn-palm-donax", second="saturn-donax-coronado", north="saturn-plaza-palm";
     assert.equal(input(1).value,first);
     assert.ok(panel.querySelectorAll("svg polyline").length>3);
-    assert.ok(panel.querySelectorAll("svg circle").length===2);
+    assert.equal(panel.querySelectorAll("svg circle[data-endpoint]").length,2);
+    assert.equal(panel.querySelectorAll("svg circle[data-traffic-circle]").length,1);
+    await press("Elm & 8th circle");
+    assert.equal(input(1).value,"shore-eighth-elm");
+    assert.ok(panel.querySelector('svg[aria-label^="LiDAR-derived"]'));
+    await press("MTS stops at 8th");
+    assert.equal(input(1).value,"ib-9th");
+    assert.match(panel.textContent,/MTS 933 · 8th St/);
+    assert.match(panel.textContent,/MTS 934 · 8th St/);
+    await choose(0,"Saturn Blvd");
+    await choose(1,first);
     const count=()=>[input(2).value,input(3).value,panel.querySelector("input").checked];
     await choose(1,north);
     assert.match(panel.textContent,/4 southbound and 2 northbound/);

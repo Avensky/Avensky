@@ -69,7 +69,15 @@ export function omitUnusedMiataCoordinates(parser: Layout, root: Object3D, relea
       doc.textures?.length !== 12 || doc.bufferViews?.length !== 28 || view?.byteStride !== 8 ||
       view.byteLength !== (packed ? 7956840 : 18014480) || doc.animations?.length || doc.skins?.length) return;
   const { geometries, primary, extra, bytes, safe } = miataCoordinates(root);
-  if (!safe || primary !== 147 || geometries.size !== 147 || extra !== 374 || bytes !== 15021552) return;
+  if (!safe || primary !== geometries.size) return;
+  const modified = primary === 147 && extra === 374 && bytes === 15021552;
+  // The Base keeps the donor buffers and nodes, with ten accessory mesh
+  // references detached. Reject partial removals and unrelated re-exports.
+  const base = primary === 137 && extra === 371 && bytes === 15020936 &&
+    [[11,5], [13,6], [21,13], [25,16], [30,20], [38,26], [39,27], [40,28], [41,29], [42,30]]
+      .every(([i, j]) => doc.meshes[j]?.name && doc.nodes[i]?.name === doc.meshes[j].name &&
+        doc.nodes[i].mesh === undefined);
+  if (!modified && !base) return;
   fitShiftBoot(doc, root);
   if (!stripUnused) return;
   for (const g of geometries) for (const key of Object.keys(g.attributes))

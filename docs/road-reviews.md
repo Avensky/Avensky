@@ -271,6 +271,28 @@ existing Palm intersection positions, adjusts survey offsets and preserves the i
 at each join. Six more streets cross Donax, including Emory, 10th, Florida, 12th, Georgia and 18th.
 Florence and 16th stop at Donax in the fitted grid. Do not infer through connections from partial traces.
 
+### IB Boulevard and Coronado Avenue grade check
+
+Drive east from 9th along Imperial Beach Boulevard and Coronado Avenue to
+the Saturn stop. Return west on the existing route. Check the descent
+east of 13th, the Thermal crossing, braking on the Saturn approach and
+both directions on Saturn between Donax and Coronado. The eastbound BRZ
+fixture starts on the 9th apron and stops before the Saturn crosswalk.
+It does not exercise the shore side of 9th.
+
+The road uses the relative rise of the LiDAR ground profile, anchored at
+the installed 3.09 m crown at 9th. The Saturn landing is 8.591 m higher.
+Intersection pads are level and the transitions are smoothed. The block
+interiors are estimates constrained by pavement, sidewalks and the shared
+coast and channel edges. Palm's bridge approach remains fixed. This pass
+does not establish absolute curb heights, bridge grades or lane counts.
+
+Check the reviewed input with `python3 scripts/gis/ib-road-profile.py /path/to/Street-controls.csv --check`.
+Run `node frontend/build-palm-blocks.mjs --check` for street geometry and
+`node scripts/gis/street-ground.mjs /path/to/collision.bin --check` for terrain.
+Run `node --test tests/regional-palm-ib-profile.test.mjs` from the frontend directory
+to check crossings, drive guides and shared edge controls.
+
 ### Saturn to the shore and back to Palm
 
 In the same grid choose **Review shore route**. Use **Next block** to go west from
@@ -1097,3 +1119,49 @@ offsets, heights and crossfalls to `gradedStreet` with the street section.
 Its `paths` method returns each directed lane on the grade with its 3D
 length. The standard editor pieces still use local coordinates. Check each
 site against the existing ground, structures and adjoining directions.
+
+## Imperial Beach ground between roads
+
+The existing mixed installation uses the original ground and street geometry.
+The additional `native.ib_ground = 1` capability is issued on the same verified
+room only after installing the extra ground. Older servers keep their original
+rendering. Dirt is never proof of pavement for admission, route planning or
+a jump. Water, wetland margins and the I-5 grade separations stay outside the
+dry infill areas. These bounds cover gaps within the Palm / Coronado
+Avenue / Seacoast study area. They do not represent all land west of I-5.
+
+Rebuild from the [USGS San Diego County D24 DEM](https://www.fisheries.noaa.gov/inport/item/80431)
+using the 12 unmodified 0.5 m GeoTIFFs under
+[CA_SanDiegoCo_2_D24](https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/CA_SanDiegoCo_D24/CA_SanDiegoCo_2_D24/TIFF/).
+Use the filenames matching the Bash expansion below in a dedicated tile
+directory. Use GDAL 3.10, Python 3.12, NumPy and SciPy. Keep the signed
+installation and the survey mosaic outside the repository.
+
+```bash
+gdalbuildvrt -q "$TILES/ib.vrt" "$TILES"/USGS_OPR_CA_SanDiegoCo_D24_11SMS{487..492}{604,605}.tif
+gdal_translate -q -of ENVI "$TILES/ib.vrt" "$TILES/ground.bin"
+python3 scripts/gis/ib-ground.py "$TILES/ground.bin" "$ROOM/normal/collision.bin" --check
+node --test frontend/tests/regional-street-ground.test.mjs
+cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_ib_ground
+```
+
+The generator verifies both input hashes. Omit `--check` to regenerate.
+The ground reference is NAVD88 minus 0.765 m for local mean sea level at
+[NOAA station 9410120](https://tidesandcurrents.noaa.gov/datums.html?id=9410120).
+The game fits this estimate to installed pavement and old terrain at seams.
+
+The fill stops on the Cerrissa side of the channel near Green Street.
+A 5 m lattice retains four quads in each 10 m native page, with a common
+southwest–northeast diagonal. More detail is retained along road traces
+than in block interiors. A 20 m Gaussian filter suppresses lot-scale bumps
+away from those traces. Grade changes are bounded to 10.5% per grid axis.
+Stored half-centimetre increments preserve the midpoints of old 10 m edges
+exactly. That encoding precision does not imply survey accuracy.
+
+For a staging drive check the receipt and use the existing Free Drive room.
+Cross the old western boundary at X 4485.635, Z 15020, the former southern
+edge at X 4370, Z 14735.387 and the coast blocks at X 2940–2990, Z 15020. Also drive east along Elm
+at Z 15014 from X 6740 to 6800 through the Raedel extension.
+Verify the four wheel contacts and the braking sweep in both directions.
+Do not report a live drive from generated terrain, render tests or a CI
+fixture alone.

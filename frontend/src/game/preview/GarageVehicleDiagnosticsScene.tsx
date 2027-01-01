@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef } from "react";
+import { bindGarageWink, createPopupWink } from "../../vehicles/tools/popupWink";
+import { fitAe86Wink } from "../../vehicles/tools/ae86Wink";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { AdditiveBlending, Group, SpotLight, Vector3, type InstancedMesh, type Mesh } from "three";
 import type { Ae86Lighting } from "../../vehicles/tools/ae86Lighting";
@@ -34,10 +36,24 @@ export function GarageVehicleDiagnosticsScene({ vehicle, popup, trunk, ae86Light
   useEffect(() => () => lens?.dispose(), [lens]);
   useEffect(() => () => { for (const lamp of beams.lamps) lamp.dispose(); }, [beams]);
 
-  useFrame(({ clock }) => {
+  const motion = useMemo(() => popup && createPopupWink(popup.open), [popup]);
+  const wink = useRef<ReturnType<typeof fitAe86Wink>>(undefined);
+  useLayoutEffect(() => {
+    if (!popup || !motion) return;
+    const rig = fitAe86Wink(popup.pivot);
+    if (!rig) return;
+    wink.current = rig;
+    const release = bindGarageWink(vehicle, side => { motion.wink(side); invalidate(); });
+    return () => { release(); wink.current = undefined; rig.dispose(); };
+  }, [vehicle, popup, motion, invalidate]);
+
+  useFrame(({ clock }, delta) => {
     if (test.nitrous || test.signal !== "off") invalidate();
     const elapsed = clock.elapsedTime;
     const lift = popup?.angle ?? trunk?.angle ?? 0;
+    if (motion?.step(delta, lift)) invalidate();
+    const leftLift = motion?.left ?? lift, rightLift = motion?.right ?? lift;
+    wink.current?.set(leftLift - lift, rightLift - lift);
     const active = test.lights !== "off";
     const high = test.lights === "high";
     if (lens && overlay.current) {
@@ -45,15 +61,16 @@ export function GarageVehicleDiagnosticsScene({ vehicle, popup, trunk, ae86Light
       const missing = ae86Lights?.updateFogs(mode === 1) ?? 0;
       const reversing = !!lens.reverse && test.reverse;
       overlay.current.count = mode || brake || left || right || reversing || lens.housings ? 1 : 0;
-      if (lens.write(0, mode, brake, left, right, lift, missing, reversing)) lens.upload();
+      if (lens.write(0, mode, brake, left, right, leftLift, missing, reversing, rightLift)) lens.upload();
     }
-    const clearance = popup ? ae86BeamPower(lift) : 1;
     for (const [index, at] of headlights.entries()) {
+      const angle = at[0] > 0 ? leftLift : rightLift;
+      const clearance = popup ? ae86BeamPower(angle) : 1;
       const beam = beams.lamps[index];
       setHeadlightOutput(beam, active ? (high ? 135 : 75) * clearance : 0);
       if (!test.markers && !active) continue;
       const point = drawPosition.current.fromArray(at);
-      if (popup) setAe86BeamOrigin(point, at, lift);
+      if (popup) setAe86BeamOrigin(point, at, angle);
       mountMarkers.current[index]?.position.copy(point);
       beam.position.copy(point);
       beam.target.position.set(point.x + Math.sign(point.x) * .18, point.y + (high ? .05 : -.32), point.z + 6);

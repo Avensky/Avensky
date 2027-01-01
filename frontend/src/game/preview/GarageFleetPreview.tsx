@@ -1,7 +1,10 @@
 import { isElectraGlide } from "../../vehicles/electraFleet";
 import { bindKickstand } from "../../vehicles/tools/electraKickstand";
 import { mountAmbulanceRoadLamps } from "../../vehicles/emergency/ambulanceRoadLamps";
-import { mountEmergencyLenses } from "../../vehicles/emergency/emergencyLenses";
+import { isEmsVan } from "../../vehicles/emergency/emergencyLenses";
+import { inspectionBeams } from "../../vehicles/ems/beams";
+import { reviewBeamMounts } from "../../vehicles/tools/reviewLamps";
+import { mountVehicleBeacons } from "../../vehicles/ems/optics";
 import { emergencyFrame } from "../../vehicles/emergency/emergencySignals";
 import { equipmentBounds } from "../../vehicles/tools/cargoEquipment";
 import { useEquipmentPreview } from "./useEquipmentPreview";
@@ -52,6 +55,7 @@ import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { prepareHarborRib } from "../../vehicles/harborRibModel";
 import { useGarageDiagnostics } from "./garageDiagnosticsStore";
 import { SERVICE_BRAKE_LAMP } from "../../vehicles/tools/roadLensData";
+import { fitFleetPopups } from "../../vehicles/tools/fleetPopups";
 import { prepareReviewLampDraw } from "../../vehicles/tools/reviewLampDraw";
 import { VehicleFlags } from "../../store/input/protocol/inputMasks";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces";
@@ -164,6 +168,8 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   // Keep the measured light overlay separate from the original showroom
   // meshes. Paint, inspection and disposal operate on the source alone.
   const lampMount = useRef<Group>(null);
+  const beamDraw = useRef<ReturnType<typeof inspectionBeams>>(undefined);
+  const popups = useRef<ReturnType<typeof fitFleetPopups>>(undefined);
   const lampDraw = useRef<ReturnType<typeof prepareReviewLampDraw>>(undefined);
   const test = useGarageDiagnostics(s => s.tests[vehicle.id]);
   const signal = test?.signal === "left" ? VehicleFlags.BLINKER_LEFT :
@@ -177,8 +183,14 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     if (!lights) return;
     lampDraw.current = lights;
     mount.add(lights.mesh);
+    const socket = isEmsVan(vehicle.id) && reviewBeamMounts.get(vehicle.id)?.[0];
+    const beams = socket ? inspectionBeams(vehicle.id, socket, display.bounds.min.y) : undefined;
+    beamDraw.current = beams;
+    if (beams) mount.add(beams.mesh);
     invalidate();
     return () => {
+      beamDraw.current = undefined;
+      beams?.dispose();
       lampDraw.current = undefined;
       mount.remove(lights.mesh);
       lights.dispose();
@@ -210,6 +222,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     const restoreBaja = display.trophy ? fitBajaCoilovers(display.model) : undefined;
     const restoreSurfaces = !illustrated && vehicle.motion === "ground"
       ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
+    popups.current = illustrated ? undefined : fitFleetPopups(vehicle.id, display.model, invalidate);
     const restoreAlloy = !illustrated ? garageAlloy(display.model,vehicle,road && road.kind!=="Motorcycle" ? cabin.current : undefined) : undefined;
     const red = !illustrated && vehicle.id === "review-w09-wrecker";
     const recovery = red || (!illustrated && vehicle.id === "review-w09-trx-recovery");
@@ -229,11 +242,13 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       bumper?.();
       paint?.();
       restoreAlloy?.();
+      popups.current?.dispose();
+      popups.current = undefined;
       restoreSurfaces?.();
       restoreBaja?.();
       restoreWheels?.();
     };
-  }, [display, hologram, illustrated, vehicle, road, cabin]);
+  }, [display, hologram, illustrated, vehicle, road, cabin, invalidate]);
   const details=useMemo(()=>{
     if((!road && !pickup && !display.archiveSupra) || vehicle.motion!=="ground")return;
     const views=vehicleDetailViews(display.bounds,display.bounds,vehicle.id);
@@ -254,7 +269,8 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     return views;
   },[display,road,pickup,vehicle]);
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
-  const wingChoice = useGr86WingMount(display.model, vehicle.id, inspecting && !illustrated && !hologram);
+  const wingChoice = useGr86WingMount(display.model, vehicle.id,
+    inspecting && !illustrated && !hologram && gr86WingSource(vehicle.id)?.url === vehicle.url);
   const passengerStanding = useVehicleBrowsePreview(s=>s.busPassengerStanding);
   const paintId = illustrated ? "" : vehicle.id;
   const portraitKey = useTrialPaint(display.model, paintId, undefined, undefined, true);
@@ -262,9 +278,10 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const rally = useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useLayoutEffect(() => {
     lampDraw.current?.update(mask, cluster, 0, test?.reverse);
+    beamDraw.current?.update(inspecting && Boolean(mask & VehicleFlags.HEADLIGHTS), Boolean(cluster & 8));
     rally.current?.setLights(Boolean(mask & VehicleFlags.HEADLIGHTS));
     invalidate();
-  }, [mask, cluster, test, rally, view, display, vehicle.id, illustrated, road, pickup, invalidate]);
+  }, [mask, cluster, test, rally, view, display, vehicle.id, illustrated, road, pickup, inspecting, invalidate]);
   useEffect(()=>{
     // A private add-on can finish after the base truck. Do not cache the
     // intermediate frame as the player's completed equipment selection.
@@ -313,15 +330,16 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     ambulanceRoad.current=lamps;
     return ()=>{lamps?.dispose();ambulanceRoad.current=undefined;};
   },[display,vehicle.id,illustrated]);
-  const emergency=useRef<ReturnType<typeof mountEmergencyLenses>>(undefined);
+  const emergency=useRef<ReturnType<typeof mountVehicleBeacons>>(undefined);
   useLayoutEffect(()=>{
     if(illustrated)return;
-    const lenses=mountEmergencyLenses(display.model,vehicle.id);
+    const lenses=mountVehicleBeacons(display.model,vehicle.id);
     emergency.current=lenses;
     if(lenses)invalidate();
     return ()=>{lenses?.dispose();emergency.current=undefined;};
   },[display,vehicle.id,illustrated,invalidate]);
   useFrame(({clock}, delta)=>{
+    if (popups.current?.step(delta, mask, cluster, 0, lampDraw.current?.popupPower)) invalidate();
     if (signal && view === "Exterior" && lampDraw.current) {
       lampDraw.current.update(mask, cluster, clock.elapsedTime, test?.reverse);
       invalidate();
@@ -331,7 +349,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     if(emergency.current){
       const now=clock.elapsedTime*1000;
       const steady=steadyPatrolLights();
-      const show=painted && inspecting && view==="Exterior";
+      const show=painted && inspecting && view==="Exterior" && (!isEmsVan(vehicle.id) || test?.beacons!==false);
       const frame=emergencyFrame(show?{mode:"lights",changedAtMs:0,receivedAtMs:now}:null,now,steady);
       if(emergency.current.update(frame) || (show && !steady))invalidate();
     }

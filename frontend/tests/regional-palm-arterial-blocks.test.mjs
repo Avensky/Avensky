@@ -90,10 +90,10 @@ for(const trail of [false,true])test("Arterial blocks retain Palm geometry and p
     for(const {geometry} of layers)geometry.dispose();
   }
   const original=baseline.summary(), instanced=replaced.summary();
-  // Whole-corridor baseline including both six-lane Saturn approaches.
-  assert.equal(original.triangles,trail?207133:207125);
-  assert.equal(instanced.triangles,trail?88229:88221);
-  assert.deepEqual([original.signs.length,original.lamps.length,original.plants.length],[105,522,1006]);
+  // Whole-corridor baseline including both Saturn approaches and the new IB grades.
+  assert.equal(original.triangles,trail?211490:211482);
+  assert.equal(instanced.triangles,trail?90675:90667);
+  assert.deepEqual([original.signs.length,original.lamps.length,original.plants.length],[105,531,1024]);
 
   const {blocks}=palmStreetBlocks(trail);
   assert.ok(blocks.size>1);

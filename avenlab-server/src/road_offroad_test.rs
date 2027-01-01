@@ -105,6 +105,10 @@ fn regional_work_fleet_trail_struts_keep_hub_limits_and_rate_through_damper_edit
             if id == crate::vehicle_setup::VALLEY_32 {
                 assert!((full_drop - 0.116).abs() < 1e-6, "{id}");
                 assert!((c.suspension_max_length - 0.216).abs() < 1e-6, "{id}");
+            } else if matches!(id, crate::vehicle_setup::VITO | crate::vehicle_setup::SHVAN) {
+                let total = if id == crate::vehicle_setup::VITO { 0.135 } else { 0.115 };
+                assert!((full_drop - 0.095).abs() < 1e-6, "{id}");
+                assert!((c.suspension_max_length - total).abs() < 1e-6, "{id}");
             } else if id == crate::vehicle_setup::S730 {
                 assert!((full_drop - 0.095).abs() < 1e-6, "{id}");
                 assert!((c.suspension_max_length - 0.145).abs() < 1e-6, "{id}");

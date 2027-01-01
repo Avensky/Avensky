@@ -10,11 +10,11 @@ fn sites() -> [(&'static str, &'static str, [f32; 4]); 11] {
         ("palm-east", "Palm Avenue · Looking east", [6888., 10.9, 14661.65, std::f32::consts::FRAC_PI_2]),
         ("palm-north-left", "I-5 N · Left to Palm West", palm::north_grid(true)),
         ("palm-north-straight", "I-5 N · Return to freeway", palm::north_grid(false)),
-        ("palm-underpass", "I-5 N · Under Palm", [7101.425, 2.58, 14726., std::f32::consts::PI + 0.17]),
+        ("palm-underpass", "I-5 N · Under Palm", [7101.425, 3.2539, 14726., std::f32::consts::PI + 0.17]),
         ("palm-west", "Palm Avenue · Looking west", [7220., 8.56, 14652., -std::f32::consts::FRAC_PI_2]),
         ("saturn-south", "Saturn Blvd · South to Donax", [6514.3725, 2.5026, 14774.6818, 0.35228]),
         ("palm-flyover", "Palm Avenue · I-5 N flyover", [6740., 6.45, 14673.15, 1.60141]),
-        ("palm-merge", "I-5 N · Merge to Main Street", [7097.132, 5.666, 14412., -3.00888]),
+        ("palm-merge", "I-5 N · Merge to Main Street", palm::merge_grid()),
     ]
 }
 
@@ -185,7 +185,7 @@ mod tests {
         assert!(saturn.2[3].cos() > 0.93 && flyover.2[3].sin() > 0.99 && merge.2[3].cos() < -0.99);
         assert!(left.2[0] < straight.2[0] && (left.2[2] - straight.2[2]).abs() < 0.01);
         assert!(left.2[3].cos() < -0.99 && straight.2[3].cos() < -0.99);
-        assert!(under.2[1] < 3. && under.2[3].cos() < -0.98);
+        assert!(under.2[3].cos() < -0.98);
         assert!(west.2[3].sin() < -0.99);
         assert_eq!(inside.2, palm::grid(true));
         assert_eq!(outside.2, palm::grid(false));
@@ -197,6 +197,19 @@ mod tests {
             let rows = receipt.as_array().unwrap();
             assert_eq!(rows.iter().filter(|r| r["id"] == id).count(), 1);
             assert!(rows.contains(&json!({"id":id, "label":label, "x":x, "z":z})));
+        }
+    }
+
+    #[test]
+    fn palm_underpass_and_merge_pins_hit_the_regraded_northbound_pavement() {
+        let (mut w, mut live) = crate::world::regional_mixed_room::tests::palm_fixture();
+        w.spawn_vehicle_for_player("a".into(), [0.; 3], "brz", "red").unwrap();
+        for id in ["palm-underpass", "palm-merge"] {
+            let (_, _, grid) = sites().into_iter().find(|s| s.0 == id).unwrap();
+            let pose = live.load_destination(&mut w, "a", grid).unwrap();
+            let (drop, _) = drop_pose(&w, "a", pose);
+            assert!((drop[1] - grid[1]).abs() < 0.005, "{id}");
+            assert_eq!(paved_wheels(&w, w.vehicles["a"].config, pose), 4);
         }
     }
 

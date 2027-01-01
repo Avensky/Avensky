@@ -8,7 +8,7 @@ import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { loadTrialPreview } from "./loadTrialPreview";
 import { findGr86Wing, gr86WingPins, isGr86WingId, mountGr86Wing, otherGr86Wing, type Gr86WingChoice, type Gr86WingId } from "../../vehicles/tools/gr86Wing";
 
-type Status = "ready" | "loading" | "applied" | "unavailable";
+type Status = "ready" | "loading" | "applied" | "failed" | "unavailable";
 type Preview = { id: Gr86WingId; choice: Gr86WingChoice; status: Status };
 export const useGr86WingPreview = create<{ preview: Preview | null }>(() => ({ preview: null }));
 
@@ -22,7 +22,12 @@ export function gr86WingSource(id: string) {
 
 export function chooseGr86Wing(id: Gr86WingId, choice: Gr86WingChoice) {
   const { preview } = useGr86WingPreview.getState();
-  if (preview?.id !== id || preview.choice === choice || (choice !== "factory" && preview.status === "unavailable") ||
+  if (preview?.id !== id || preview.status === "unavailable") return;
+  if (choice === "factory" && preview.status === "failed") {
+    useGr86WingPreview.setState({ preview: { id, choice, status: "ready" } });
+    return;
+  }
+  if (preview.choice === choice ||
       (choice !== "factory" && choice !== "removed" && choice !== otherGr86Wing(id))) return;
   useGr86WingPreview.setState({ preview: { id, choice, status: "loading" } });
 }
@@ -42,32 +47,36 @@ export function useGr86WingMount(root: Group, id: string, active: boolean) {
     };
   }, [root, id, active]);
   useLayoutEffect(() => {
-    if (!active || !isGr86WingId(id) || !gr86WingSource(id) || !findGr86Wing(root, id)) return;
+    if (!active || !isGr86WingId(id)) return;
+    const current = useGr86WingPreview.getState().preview;
+    if (current?.id !== id || current.choice !== choice || current.status === "unavailable") return;
     const controller = new AbortController();
     let release: (() => void) | undefined;
     let owned: Group | undefined;
     const status = (next: Status) => {
       const preview = useGr86WingPreview.getState().preview;
-      if (!controller.signal.aborted && preview?.id === id && preview.choice === choice)
-        useGr86WingPreview.setState({ preview: { id, choice, status: next } });
+      if (controller.signal.aborted || preview?.id !== id || preview.choice !== choice) return;
+      // A failed donor does not invalidate the verified host. Restoring the
+      // original choice also frees the donor and lets the same card retry.
+      useGr86WingPreview.setState({ preview: { id, choice: next === "failed" ? "factory" : choice, status: next } });
     };
     if (choice === "factory") {
-      status("ready");
+      if (current.status === "loading") status("ready");
     } else if (choice === "removed") {
       release = mountGr86Wing(root,id,choice);
       status(release ? "applied" : "unavailable");
     } else if (choice === otherGr86Wing(id)) {
       const row = gr86WingSource(choice);
-      if (!row) status("unavailable");
+      if (!row) status("failed");
       else {
         status("loading");
         void loadTrialPreview(row.url, controller.signal, gr86WingPins[choice]).then(donor => {
           if (controller.signal.aborted) { disposeVehicleAsset(donor); return; }
           owned = donor;
           release = mountGr86Wing(root,id,choice,donor);
-          status(release ? "applied" : "unavailable");
+          status(release ? "applied" : "failed");
           invalidate();
-        }, () => status("unavailable"));
+        }, () => status("failed"));
       }
     }
     invalidate();

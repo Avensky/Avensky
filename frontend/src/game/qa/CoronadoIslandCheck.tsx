@@ -201,6 +201,7 @@ export default function CoronadoIslandCheck() {
       <a href="#reviews" aria-label="Close island review">×</a></header>
     <nav className="ci-modes" aria-label="Island review">
       {modes.map(tab => <button key={tab} aria-pressed={mode === tab} onClick={() => openMode(tab)}>{tab}</button>)}
+      <a href="#coronado-streets">Street network</a>
     </nav>
     {hotel ? <div className="ci-elevation"><HotelDelElevation featureIndex={featureIndex}/></div> :
       <IslandMap mode={mode} route={route} stops={coast ? coronadoCoastStops : route.stops} index={index}

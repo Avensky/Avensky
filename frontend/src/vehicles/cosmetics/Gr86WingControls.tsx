@@ -47,14 +47,17 @@ export function Gr86WingControls({id}: {id: Gr86WingId}) {
   return <details className="work-print" name="trial-finish" onToggle={event => {
     if (!event.currentTarget.open) chooseGr86Wing(id, "factory");
   }}>
-    <summary className="kit-summary"><span className="vehicle-choice-art" aria-hidden="true"><RearAeroPicture build={id}/></span>Shared rear aero</summary>
-    <KitGrid label="GR86 rear aero preview" busy={loading}>
-      {cards.map(({choice,build,label,disabled})=><KitCard key={choice} label={label} picture={<RearAeroPicture build={build}/>}
-        data-gr86-wing-choice={choice} aria-pressed={applied === choice} disabled={disabled}
-        onPress={()=>chooseGr86Wing(id,choice)}/>)}
-    </KitGrid>
-    <small role="status">{loading ? "Loading compatible part…" :
-      preview?.status === "unavailable" ? "Fit unavailable; original retained." :
-      "Inspection only. Original restored when leaving."}</small>
+    <summary className="kit-summary" style={{minHeight:44}}><span className="vehicle-choice-art" aria-hidden="true"><RearAeroPicture build={id}/></span>Shared rear aero</summary>
+    <div>
+      <KitGrid label="GR86 rear aero preview" busy={loading}>
+        {cards.map(({choice,build,label,disabled})=><KitCard key={choice} label={label} picture={<RearAeroPicture build={build}/>}
+          data-gr86-wing-choice={choice} aria-pressed={applied === choice} disabled={disabled}
+          onPress={()=>chooseGr86Wing(id,choice)}/>)}
+      </KitGrid>
+      <small role="status">{loading ? "Loading compatible part…" :
+        preview?.status === "failed" ? "Original wing restored. Select the wing to try again." :
+        preview?.status === "unavailable" ? "Wing unavailable for this model." :
+        "Preview only. Closing restores the original wing."}</small>
+    </div>
   </details>;
 }

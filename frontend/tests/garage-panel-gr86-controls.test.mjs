@@ -69,6 +69,7 @@ test("GR86 shows distinct shared part cards, actual choice, pending state and fa
         await new Promise(resolve=>window.setTimeout(resolve,0));
       });
       assert.equal(document.querySelector(".kit-grid").dataset.controllerColumns,"2");
+      assert.equal(document.querySelector(".work-print > .kit-grid"),null,"the single-column editor wrapper must not replace the two-column D-pad grid");
       const art=choices().map(card=>{
         assert.ok(card.matches(".kit-card.vehicle-choice"));
         assert.ok(card.querySelector(".vehicle-choice-name").textContent);
@@ -94,10 +95,10 @@ test("GR86 shows distinct shared part cards, actual choice, pending state and fa
     });
     assert.equal(state.getState().preview.choice,"factory","closing the layer restores original");
     await mount(wide);
-    await click(rz);await set(wide,rz,"unavailable");
+    await click(rz);await set(wide,"factory","unavailable");
     assert.deepEqual(selected(),["factory"]);
     assert.equal(get(rz).getAttribute("aria-disabled"),"true");
-    await click("factory");assert.equal(state.getState().preview.choice,"factory");
+    await click("factory");assert.equal(state.getState().preview.status,"unavailable");
     await mount(pandem);
     assert.deepEqual(choices().map(n=>n.dataset.gr86WingChoice),["factory","removed"],"no unverified cross-fit");
     await key("removed");await set(pandem,"removed","applied");assert.deepEqual(selected(),["removed"]);
@@ -107,5 +108,88 @@ test("GR86 shows distinct shared part cards, actual choice, pending state and fa
     if(root)await act(async()=>root.unmount());
     window.close();
     for(const [key,desc] of saved){if(desc)Object.defineProperty(globalThis,key,desc);else delete globalThis[key];}
+  }
+});
+
+test("GR86 retries failed donors, keeps removal available and releases late loads on Back", async () => {
+  const {window} = new JSDOM("<main></main>", {pretendToBeVisual:true, url:"http://localhost"});
+  const saved = new Map();
+  let root;
+  try {
+    for (const [key,value] of Object.entries({window,document:window.document,navigator:window.navigator,
+      HTMLElement:window.HTMLElement,Event:window.Event,IS_REACT_ACT_ENVIRONMENT:true})) {
+      saved.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
+      Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});
+    }
+    const rz = "review-gr86-zn8-xeno-rz", wide = wing.otherGr86Wing(rz);
+    const roadMetadata = new Map(models.map(row => [row.id,row]));
+    const requests = [], events = [], host = {};
+    const invalidate = () => {};
+    // Exercise the real store and React effects with a deferred loader. The
+    // separate mesh suite verifies deck geometry and donor compatibility.
+    const preview = compile("game/preview/gr86WingPreview.ts", {
+      zustand:{create}, "@react-three/fiber":{useThree:()=>invalidate},
+      "../../assets/runtimeAssets":{assetAvailable:()=>true},
+      "../../vehicles/stagingTestVehicles":{roadMetadata},
+      "./disposeVehicleAsset":{disposeVehicleAsset:donor=>events.push("dispose "+donor.name)},
+      "./loadTrialPreview":{loadTrialPreview:(url,signal,digest)=>
+        new Promise((resolve,reject)=>requests.push({url,signal,digest,resolve,reject}))},
+      "../../vehicles/tools/gr86Wing":{...wing,findGr86Wing:model=>model===host,
+        mountGr86Wing:(model,id,choice,donor)=>{
+          assert.equal(model,host);
+          assert.equal(id,rz);
+          if (donor?.invalid) return;
+          const name = donor?.name ?? choice;
+          events.push("mount "+name);
+          return ()=>events.push("restore "+name);
+        }},
+    });
+    const {createRoot} = await import("react-dom/client");
+    root = createRoot(document.querySelector("main"));
+    const state = () => preview.useGr86WingPreview.getState().preview;
+    const choose = choice => act(async()=>preview.chooseGr86Wing(rz,choice));
+    function Inspection({active}) {
+      preview.useGr86WingMount(host,rz,active);
+      return null;
+    }
+    const inspect = active => act(async()=>root.render(createElement(Inspection,{active})));
+    await inspect(true);
+    assert.equal(state().status,"ready");
+    await choose(wide);
+    assert.equal(requests[0].url,roadMetadata.get(wide).url);
+    assert.equal(requests[0].digest,wing.gr86WingPins[wide]);
+    await act(async()=>requests[0].reject(Error("offline")));
+    assert.deepEqual(state(),{id:rz,choice:"factory",status:"failed"});
+    await choose(wide);
+    assert.equal(requests.length,2,"the same card can immediately retry");
+    await act(async()=>requests[1].resolve({name:"bad",invalid:true}));
+    assert.equal(state().choice,"factory");
+    assert.deepEqual(events,["dispose bad"]);
+    await choose("removed");
+    assert.equal(state().status,"applied");
+    assert.equal(requests.length,2);
+    await choose(wide);
+    await act(async()=>requests[2].resolve({name:"valid"}));
+    assert.equal(state().status,"applied");
+    await choose("factory");
+    assert.deepEqual(events,["dispose bad","mount removed","restore removed","mount valid","restore valid","dispose valid"]);
+    await choose(wide);
+    await inspect(false);
+    assert.equal(requests[3].signal.aborted,true);
+    await inspect(true);
+    await choose(wide);
+    await act(async()=>requests[3].resolve({name:"stale"}));
+    assert.equal(events.at(-1),"dispose stale");
+    assert.ok(!events.includes("mount stale"));
+    assert.equal(state().status,"loading");
+    await act(async()=>requests[4].resolve({name:"latest"}));
+    assert.equal(state().choice,wide);
+    await inspect(false);
+    assert.deepEqual(events.slice(-3),["mount latest","restore latest","dispose latest"]);
+    assert.equal(state(),null);
+  } finally {
+    if (root) await act(async()=>root.unmount());
+    window.close();
+    for (const [key,desc] of saved) {if(desc) Object.defineProperty(globalThis,key,desc); else delete globalThis[key];}
   }
 });

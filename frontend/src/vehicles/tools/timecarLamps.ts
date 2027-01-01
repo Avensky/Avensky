@@ -89,6 +89,17 @@ export function fitTimecarLamps(material: MeshStandardMaterial, trim: boolean) {
   material.customProgramCacheKey = () => key + (trim ? "|timecar-bezels" : "|timecar-reflectors");
   material.onBeforeCompile = function(shader, renderer) {
     before.call(this, shader, renderer);
+    // The outer ends of the black rear rub strip share normals with its
+    // top and bottom folds. Keep its centre, UVs and all lamp trim intact.
+    if (trim) shader.vertexShader = shader.vertexShader.replace("#include <beginnormal_vertex>", `
+      #include <beginnormal_vertex>
+      float rubberEnd=position.y<-.20 ? -1.87 : -1.88;
+      if (abs(position.x)>.75 && position.z<rubberEnd && position.z> -2.04 &&
+          position.y>-.225 && position.y<-.04) {
+        float turn=smoothstep(1.95,2.05,-position.z);
+        objectNormal=normalize(vec3(sign(position.x),1.6*(position.y+.12),-.17-.28*turn));
+      }
+    `);
     const varying = "varying vec3 tcPosition, tcFace;\n";
     shader.vertexShader = varying + shader.vertexShader.replace("#include <begin_vertex>", `
       #include <begin_vertex>

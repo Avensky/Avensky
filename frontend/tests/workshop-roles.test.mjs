@@ -28,6 +28,19 @@ test("Lightbody is one civilian chassis across Road and Utility, with no Law ent
   assert.deepEqual(ids("law",{query:"Lightbody"}),[]);
 });
 
+test("both EMS vans are independent rescue builds and leave the Silverado trial intact", async () => {
+  const { roadStance } = await import("../src/net/suspensionKits.ts");
+  for(const [id,query,engine,mm] of [["review-vito-ambulance","Vito","diesel",10],["review-shvan-92","Shvan","v8",5]]) {
+    assert.deepEqual(ids("trucks",{group:"Service",query}),[id]);
+    assert.deepEqual(ids("trucks",{mode:"Collection",group:"Emergency response",query}),[id]);
+    assert.ok(!ids("law",{query}).includes(id));
+    assert.equal(vehicleAudioProfile(id).family, engine);
+    for(const n of [-2,-1,0,1,2]) assert.equal(roadStance(n,id).front,n * (n < 0 ? mm : 10));
+  }
+  assert.deepEqual(ids("trucks",{group:"Service",query:"ambulance"}).sort(),
+    ["review-shvan-92","review-vito-ambulance","stage-silverado-ambulance"]);
+});
+
 test("the S730 road tractor stays in Freight and uses a heavy diesel",()=>{
   const id="review-s730-2016";
   assert.deepEqual(ids("trucks",{group:"Freight",query:"Scania S730"}),[id]);

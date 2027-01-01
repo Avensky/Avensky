@@ -1,3 +1,5 @@
+import {exit4Axis} from "../../world/palmExit4Sign.ts";
+
 type Vista = {
   title: string;
   eye: [number,number,number];
@@ -11,6 +13,8 @@ type Vista = {
 function westboundPocket(street:string,x:number,y:number,z:number):Vista {
   return {title:"Coronado Ave · west at "+street, eye:[x+41,y+46,z], aim:[x+12,y,z], focus:[x,z], fov:63};
 }
+
+const board=exit4Axis(), approach=exit4Axis(board.z-52.15);
 
 // +X looks east, +Z looks south. Keep the lens inside or immediately
 // alongside the public right of way, with the stream centered on the subject.
@@ -50,15 +54,15 @@ export const palmVistas = {
   gates: { title:"Westbound at the tracks", eye:[7448,14.32,14654.1], aim:[7405,14,14660], focus:[7410.74,14654], fov:58 },
   centerlane: { title:"Hollister to I-5 North", eye:[7370,14.21,14657.55], aim:[7262,7.95,14659.5], focus:[7304,14657], fov:53 },
   harris: { title:"Station access and Harris", eye:[7493,15.18,14654.2], aim:[7432,14.25,14660.5], focus:[7458,14661.51], fov:53 },
-  north: { title:"Stacked bridges", eye:[7101.425,4.47,14726], aim:[7085,7.4,14641], focus:[7088,14660], fov:42 },
+  north: { title:"Stacked bridges", eye:[7101.425,5.1439,14726], aim:[7085,7.4,14641], focus:[7088,14660], fov:42 },
   under: { title:"Main Street sign", eye:[7095,4.27,14693], aim:[7087,10,14651], focus:[7088,14660], fov:60 },
   seat: { title:"Palm bridge embankment", eye:[7091,4.8,14704], aim:[7111,6.5,14668], focus:[7101,14668], fov:55 },
   side: { title:"Ramp hillside", eye:[7082.7,4.32,14531], aim:[7107,7.1,14524], focus:[7081,14575], fov:61 },
   reverse: { title:"Looking back", eye:[7079.8,4.52,14531], aim:[7087,7.9,14631], focus:[7086,14632], fov:50 },
-  crest: { title:"On the I-5 North curve", eye:[6969,23.5,14690.75], aim:[7030,18.5,14674], focus:[6970,14691], fov:61 },
-  descent: { title:"Northbound descent", eye:[7106.31,12.05,14520], aim:[7093,5.65,14406], focus:[7106,14520], fov:53 },
-  merge: { title:"Palm return merge", eye:[7097.23,8.24,14432], aim:[7081,5.3,14310], focus:[7097,14432], fov:53 },
-  auxiliary: { title:"I-5 North merge", eye:[7079.67,6.55,14285], aim:[7061,5.92,14161], focus:[7079.67,14285], fov:52 },
+  crest: { title:"On the I-5 North curve", eye:[6969,19.945,14690.75], aim:[7030,20.2,14667.18], focus:[6970,14691], fov:61 },
+  descent: { title:"Northbound descent", eye:[7108.43,14.945,14520], aim:[7093,7.9,14406], focus:[7106,14520], fov:53 },
+  merge: { title:"Palm return merge", eye:[7097.23,9.79,14432], aim:[7081,6.63,14310], focus:[7097,14432], fov:53 },
+  auxiliary: { title:"I-5 North merge", eye:[7079.67,7.23,14285], aim:[7061,5.92,14161], focus:[7079.67,14285], fov:52 },
   main: { title:"Exit 5B to Main Street", eye:[6985.4,7.33,13586], aim:[6973,5.9,13456], focus:[6976,13505], fov:55 },
   loop: { title:"Palm West to I-5 South", eye:[6947,87,14688], aim:[7000,5,14603], focus:[7000,14604], fov:56 },
   bend: { title:"Southbound loop", eye:[6986,12.24,14641.4], aim:[6962,10.1,14624], focus:[6980,14609], fov:62 },
@@ -77,7 +81,7 @@ export const palmVistas = {
   saturn: { title:"Saturn Boulevard", eye:[6565,5.7,14652], aim:[6502,1.8,14652], focus:[6516,14660], fov:44 },
   night: { title:"Saturn Boulevard at night", eye:[6462,4.19,14670.7], aim:[6545,3.26,14670.2], focus:[6520,14670], fov:55 },
   plaza: { title:"Saturn north to Southland", eye:[6509.2,3.33,14576], aim:[6518,2.75,14458], focus:[6514,14466], fov:53 },
-  donax: { title:"Saturn south to Donax", eye:[6515,4.25,14774], aim:[6539,4.4,14857], focus:[6541,14853], fov:52 },
+  donax: { title:"Saturn south to Donax", eye:[6548.28,4.49,14810.71], aim:[6574.25,4.4,14861.23], focus:[6574.25,14861.23], fov:52 },
   thirteenth: { title:"13th Street and Donax", eye:[5354,8.6,14764], aim:[5351,6.65,14828], focus:[5354,14820], fov:56 },
   pocket: { title:"11th Street · left-turn divider", eye:[4965,22,14639], aim:[4919,5.6,14652], focus:[4919,14652], fov:49 },
   median: { title:"Palm planted median", eye:[5496,7.9,14666.1], aim:[5577,3.4,14657], focus:[5560,14666], fov:55 },
@@ -86,7 +90,9 @@ export const palmVistas = {
   seacoast: { title:"Beach sidewalk", eye:[3195,8,14653], aim:[3090,3.9,14649], focus:[3125,14650], fov:53 },
   i5divider: { title:"I-5 · inside shoulders", eye:[7373,26,15282], aim:[7342,4.6,15252], focus:[7344,15252], fov:52 },
   northlink: { title:"I-5 North · Coronado to Palm", eye:[7320,342,15225], aim:[7257,4,15146], focus:[7257,15146], fov:64 },
-  exit4sign: { title:"I-5 South · Coronado Avenue sign", eye:[7156.06,5.5,15042.85], aim:[7174.4,7.05,15095], focus:[7174.4,15095], fov:48 },
+  exit4sign: { title:"I-5 South · Coronado Avenue sign",
+    eye:[approach.x,approach.y+1.8,approach.z], aim:[board.x,board.y+4.4,board.z],
+    focus:[board.x,board.z], fov:48 },
   exit4: { title:"I-5 South · Exit 4 turns", eye:[7374.5,13.35,15426], aim:[7379,13,15472], focus:[7379.97,15459], fov:51 },
   exit4west: { title:"Coronado Ave · west over Exit 4", eye:[7615,825,15260], aim:[7465,6,15260], focus:[7500,15425], fov:78 },
   exit4north: { title:"I-5 North · Exit 4 to Outer Road", eye:[7861,286,15943], aim:[7740,6,15769], focus:[7770,15780], fov:67 },
@@ -103,7 +109,7 @@ export const palmVistas = {
   hollistersaturn: { title:"Coronado Ave · Hollister to Saturn", eye:[6975,310,15481], aim:[6975,9,15474], focus:[6975,15474], fov:84 },
   nestor: westboundPocket("Nestor Way",7253.54,10.70,15474.17),
   greenbay: westboundPocket("Green Bay St",6972.97,10.15,15474.90),
-  coronado: { title:"Coronado Avenue", eye:[6267,10.36,15434.5], aim:[6130,9,15422], focus:[6146,15425], fov:48 },
+  coronado: { title:"Coronado Avenue", eye:[6263.25,11.82,15469.77], aim:[6130,10.4,15468.99], focus:[6164.3,15471.12], fov:48 },
 } satisfies Record<string,Vista>;
 export type PalmVista = keyof typeof palmVistas;
 export const palmViews = Object.keys(palmVistas) as PalmVista[];

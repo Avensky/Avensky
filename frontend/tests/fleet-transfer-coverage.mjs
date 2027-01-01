@@ -22,27 +22,40 @@ test("driving model expansion verifies the transport, length and exact result", 
   await assert.rejects(expandFleetModel(compressed, { ...spec, sha256: pin.sha256 }), /checksum/);
 });
 
-function miataFixture() {
+function miataFixture(base = false, packed = true) {
   const release = "a".repeat(64);
-  const options = { path: "/__staging-assets/" + release + "/models/staging-driving/" };
+  const directory = packed ? "staging-driving/" : "staging-evaluation/vehicles/normalized/";
+  const options = { path: "/__staging-assets/" + release + "/models/" + directory };
   const materials = Array(50), bufferViews = Array(28), images = Array(12);
   materials[12] = { name: "RLA_miata_halo_L" };
   materials[21] = { name: "RLA_miata_brakelight" };
   materials[22] = { name: "RLA_miata_glass" };
   materials[32] = { name: "RLA_miata_highbeam_halo" };
-  bufferViews[1] = { byteStride: 8, byteLength: 7956840 };
+  bufferViews[1] = { byteStride: 8, byteLength: packed ? 7956840 : 18014480 };
   images[0] = { bufferView: 16 };
   const json = { meshes: Array(147), nodes: Array(202), materials, bufferViews, images,
     accessors: Array(1076), textures: Array(12) };
+  if (base) {
+    const detached = [5, 6, 13, 16, 20, 26, 27, 28, 29, 30];
+    [11, 13, 21, 25, 30, 38, 39, 40, 41, 42].forEach((node, n) => {
+      const name = "accessory-" + n;
+      json.nodes[node] = { name };
+      json.meshes[detached[n]] = { name };
+    });
+  }
   const root = new Group(), map = new Texture(), material = new MeshStandardMaterial({ map });
   const uv = count => new BufferAttribute(new Float32Array(2 * count), 2);
-  for (let i = 0; i < 147; i++) {
-    // Keep the audited total while reserving the boot's exact vertex count.
-    const n = !i ? 25654 : i === 53 ? 680 : 5000;
+  // Distribute the verified UV totals over the visible draws. Reserve
+  // 680 vertices for the boot and put the remaining pairs on draw zero.
+  const [count, sets, bytes] = base ? [137, 371, 15020936] : [147, 374, 15021552];
+  const first = bytes / 8 - (sets - 1) * 5000 + 3 * (5000 - 680);
+  const triples = sets - 1 - 2 * (count - 1);
+  for (let i = 0; i < count; i++) {
+    const n = !i ? first : i === 53 ? 680 : 5000;
     const g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(new Float32Array(3 * n), 3));
     g.setAttribute("uv", uv(n));
-    const extra = !i ? 1 : i <= 81 ? 3 : 2;
+    const extra = !i ? 1 : i <= triples ? 3 : 2;
     for (let j = 1; j <= extra; j++) g.setAttribute(j === 3 ? "texcoord_4" : "uv" + j, uv(n));
     root.add(new Mesh(g, material));
   }
@@ -70,8 +83,19 @@ test("secondary Miata coordinates stay in use on unknown releases, changed layou
   assert.equal(root.children[0].geometry.attributes.uv, first);
 });
 
-test("Miata shift boot uses the authored leather UVs in both passes without moving the other trim", () => {
-  const { root, run, release, json } = miataFixture();
+test("Miata Base keeps secondary coordinates for a changed accessory layout or map channel", () => {
+  const { root, run, release, json, map } = miataFixture(true);
+  json.nodes[42].mesh = 30;
+  run(release);
+  assert.equal(miataCoordinates(root).extra, 371);
+  delete json.nodes[42].mesh;
+  map.channel = 1;
+  run(release);
+  assert.equal(miataCoordinates(root).extra, 371);
+});
+
+function checkShiftBoot(base, packed) {
+  const { root, run, release, json } = miataFixture(base, packed);
   const boot = root.children[53], g = boot.geometry, sibling = root.children[97];
   const previous = sibling.geometry.attributes.uv;
   boot.name = "RLA_miata_shift_boot_M_RLA_miata_interior_leather_0";
@@ -99,11 +123,18 @@ test("Miata shift boot uses the authored leather UVs in both passes without movi
   run(release, false);
   assert.equal(g.attributes.uv, uv1);
   assert.equal(g.attributes.uv1, uv);
-  assert.equal(miataCoordinates(root).bytes, 15021552);
+  assert.equal(miataCoordinates(root).bytes, base ? 15020936 : 15021552);
   run(release);
   assert.equal(g.attributes.uv, uv1);
   assert.equal(g.attributes.tangent, tangent);
   assert.equal(sibling.geometry.attributes.uv, previous);
   assert.equal(normalMap.channel, 0);
   assert.equal(miataCoordinates(root).extra, 0);
-});
+}
+
+for (const base of [false, true]) for (const packed of [false, true]) {
+  const label = "Miata " + (base ? "Base" : "Modified") + (packed ? " driving" : " garage");
+  test(label + " uses the shift boot leather UVs in both passes without moving other trim", () => {
+    checkShiftBoot(base, packed);
+  });
+}

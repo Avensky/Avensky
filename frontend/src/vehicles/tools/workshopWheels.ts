@@ -41,6 +41,8 @@ function serviceWheels(root: Object3D, vehicle: Extract<StagingTestVehicle, { mo
 // The remaining workshop exports share an uncentered chassis and four neutral
 // sockets. Match the whole rig before detaching anything from the driving copy.
 export function workshopWheels(root: Object3D, vehicle: Extract<StagingTestVehicle, { motion: "ground" }>, steering: Group) {
+  if (vehicle.id === "review-vito-ambulance") return serviceWheels(root, vehicle, steering, ["tire","Plastic","Chrome_Matte"]);
+  if (vehicle.id === "review-shvan-92") return serviceWheels(root, vehicle, steering, ["rim","tire"]);
   // Both rear tires share one driven hub. Preserve the smaller rear casing.
   if (vehicle.id === "review-s730-2016") return serviceWheels(root, vehicle, steering, ["tire","rim","black"], .521049);
   if (vehicle.id === "review-valley-32") return serviceWheels(root, vehicle, steering, ["tire", "rim", "hub"]);

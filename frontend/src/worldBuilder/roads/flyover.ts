@@ -60,9 +60,14 @@ export function buildPalmFlyover(crossing:{flyover:Row[];north:Row[]},plan:{
   const {upper,controls,laneWidth,shoulder}=plan;
   const [x,y,z,w]=flyover[flyover.length-1];
   const [v,l,r,h]=upper[upper.length-1];
-  const [prev,,near]=flyover[flyover.length-2], [next,west,east]=upper[upper.length-2];
-  const span=flyoverSpan([[x,y,z,.077,x-prev,z-near],...controls,
-    [(l+r)/2,h,v,-.036,(west+east-l-r)/2,next-v]],2,laneWidth,shoulder);
+  const [prev,previousHeight,near]=flyover[flyover.length-2];
+  const [next,west,east,nextHeight]=upper[upper.length-2];
+  // Both tangents must follow the actual adjoining surfaces when the
+  // measured crest moves. A fixed grade creates a kick at each joint.
+  const approach=(y-previousHeight)/Math.hypot(x-prev,z-near);
+  const departure=(nextHeight-h)/Math.hypot((west+east-l-r)/2,next-v);
+  const span=flyoverSpan([[x,y,z,approach,x-prev,z-near],...controls,
+    [(l+r)/2,h,v,departure,(west+east-l-r)/2,next-v]],2,laneWidth,shoulder);
   for (const row of span) {
     const start=ease((row[0]-x)/20), end=ease((row[2]-v)/26);
     const dx=(r-l)/2+(row[3]*start-(r-l)/2)*end;

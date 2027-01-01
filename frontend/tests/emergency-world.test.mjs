@@ -38,3 +38,27 @@ test('two receivers share phase, stale snapshots, defeat, loss and despawn fail 
  assert.equal(worldEmergencyFrame({...view,entities:[{...entity,health:{defeated:true}}]},'driver',true,1020).mode,'off');
  assert.equal(worldEmergencyFrame({...view,entities:[{...entity,emergency:{...reading,mode:'lights'}}]},'driver',true,1020).siren,null);
 });
+
+test('Vito and Shvan emergency readings use the same clock and loss rules as the Silverado',()=>{
+  for (const id of ['review-vito-ambulance','review-shvan-92']) {
+    const packet=structuredClone(fixture.compact);
+    packet.data[0]=90; packet.data[1]=1.5;
+    packet.data[3][1][2]=id;
+    packet.data[6].emergency_signals=[[1,reading]];
+    const snap=decodeCompactSnapshot(packet).data;
+    snap.received_at_ms=1500;
+    const carrier=snap.entities[1];
+    assert.deepEqual(carrier.emergency,reading);
+    const frame=worldEmergencyFrame(snap,carrier.id,true,1500);
+    assert.equal(frame.siren,'wail');
+    assert.equal(frame.positive,1);
+    assert.equal(frame.negative,0);
+    const steady=worldEmergencyFrame(snap,carrier.id,true,1500,true);
+    assert.equal(steady.positive,steady.negative);
+    assert.ok(steady.positive>0);
+    assert.equal(worldEmergencyFrame(snap,carrier.id,true,3001).mode,'off');
+    assert.equal(worldEmergencyFrame(snap,carrier.id,false,1500).mode,'off');
+    packet.data[3][1][2]=id+'-other';
+    assert.equal(decodeCompactSnapshot(packet),null);
+  }
+});

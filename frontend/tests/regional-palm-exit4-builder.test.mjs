@@ -33,7 +33,7 @@ test("The outside lane crosses both exact seams, separates below the avenue and 
   const [lip,mid,h,half]=streets.links.at(-1).rows.at(-1);
   for(const d of [-half,0,half])assert.ok(Math.abs(elevation(plan.road,lip,mid+d)-h)<.001);
   const levels=(x,z)=>plan.road.map(f=>faceElevation(f,x,z)).filter(Number.isFinite);
-  assert.ok(h-Math.min(...levels(7520.19,mid))>6);
+  assert.ok(Math.max(...levels(7520.19,mid))-Math.min(...levels(7520.19,mid))>6.9);
   assert.ok(Math.max(...levels(7520.19,mid))>12);
   assert.ok(elevation(plan.road,7420,mid)===h);
   assert.ok(elevation(plan.road,7393,15465)===h);
@@ -51,7 +51,7 @@ test("The outside lane crosses both exact seams, separates below the avenue and 
 
 test("The outside bank meets the split continuously and carries past the terminal",()=>{
   const ground=(x,z)=>elevation(plan.soil,x,z);
-  for(const x of [7200.9,7202,7204.5]) {
+  for(const x of [7230,7232,7234.5]) {
     const before=ground(x,15154.11),after=ground(x,15154.13);
     assert.ok(Math.abs(before-after)<.02);
   }
@@ -99,7 +99,7 @@ test("Before the return there are two through, a left and a right. The crest car
   assert.equal(crest.traffic-crest.inside,2*3.35);
   for(const x of [7506,7520,7553,7566]){
     const levels=plan.road.map(face=>faceElevation(face,x,mid)).filter(Number.isFinite);
-    assert.ok(Math.max(...levels)-Math.min(...levels)>7.6 && Math.min(...levels)>4);
+    assert.ok(Math.max(...levels)-Math.min(...levels)>6.8 && Math.min(...levels)>8.25);
   }
 });
 

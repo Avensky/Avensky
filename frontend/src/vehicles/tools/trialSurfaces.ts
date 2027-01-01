@@ -1,3 +1,4 @@
+import { prepareAmbulanceSurfaces, shvanAmbulance, vitoAmbulance } from "../ems/surfaces.ts";
 import { prepareTacticalWheels } from "../tactical/wheels.ts";
 import { prepareUtilityAlloys } from "./utilityAlloyFinish.ts";
 import { prepareS730Surfaces } from "../s730/surfaces.ts";
@@ -239,6 +240,7 @@ const pandemShells = new Map<number, number>([...fixedGlass, [188, 348], [192, 3
 // A loaded trial owns its hierarchy, but in the world its materials may
 // still belong to the GLTF cache. Clone only the affected material slots.
 export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
+  if (id === vitoAmbulance || id === shvanAmbulance) return prepareAmbulanceSurfaces(id, ...roots);
   if (id === "review-tactical-44") {
     const restore = prepareValleySurfaces(roots[0], true);
     const wheels = prepareTacticalWheels(...roots);

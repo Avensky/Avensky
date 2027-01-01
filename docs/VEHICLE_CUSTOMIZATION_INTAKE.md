@@ -1,6 +1,6 @@
 # Vehicle customization intake
 
-Each vehicle needs a revision-specific review. Keep the original assembly available and expose only the features supported by that asset. An unsupported option must never block the rest of the vehicle. Keep licensed files, file hashes tied to private paths and measurement records in the private asset register.
+Each vehicle needs a revision-specific review. Keep the original assembly available and expose only the features supported by that asset. An unsupported option may remain unavailable during staging tests. Required features must be working before alpha approval. Keep licensed files, file hashes tied to private paths and measurement records in the private asset register.
 
 ## Register the model
 
@@ -84,3 +84,52 @@ The surface report samples triangle interiors through the bound texture coordina
 Separate lamp lenses from body paint and remove baked beam cards. Check off, running, headlight, brake, reverse and indicator states against the actual lamp geometry at both detail levels. Check clearance through steering, suspension travel and full wheel rotation, including dual rear wheels and stationary calipers. Test attachments against doors, bed, hood and the driver view. Record unsupported states separately. Repeat the checks after every fit revision.
 
 Before release follow the existing private asset and ownership checks. Verify the exact staging revision, garage fit, stock restoration and home departure in the normal San Diego–Baja world. A static sweep or isolated render does not establish driving readiness.
+
+## Vehicle alpha checklist
+
+**Staging is open for testing.** Run the normal checks and stage authorized changes even while quality findings remain open. Keep existing licensing, private storage, safety, entitlement and publication checks. Intake does not grant access, publish a vehicle, change a saved car or authorize a purchase.
+
+**Alpha is a separate decision for each selectable build.** Every refresh starts on hold. A catalog match, a clean import, lights in a screenshot or a passing staging deployment cannot clear that hold. Review stock, every supported option and both close and driving detail. Repeat after changes. Hidden donors supply parts. Review them on their host. Different builds on the same card or with the same model file need distinct evidence.
+
+The [executable criteria](../scripts/assets/vehicle_standards.py) are copied into the private intake output under `quality.criteria`. Review all of the following areas.
+
+| Area | Acceptance work |
+| --- | --- |
+| Lighting | Inspect actual housings, lenses, reflectors and emitters. Check every position from front, sides and rear at dusk, night and daylight. Isolate off, running, low, high, tail, stop, center stop, reverse, turn, hazard, marker and plate lighting. Test combined states, aim, road spill, reflections and light leaks. For service equipment verify every roof, grille, side and rear bank with siren on and off. |
+| Textures and body | Inspect sampled maps, UV coverage, seams, normals, transparency, fenders, trim and glass. Check calibrated color, metal, roughness, normal and scale conventions against the fleet library. Swap compatible material sets across two hosts and restore them without affecting paint masks, lights, another copy or distant views. Adapt incompatible UVs before accepting a swap. |
+| Tires and rims | Require actual tread, sidewall, rubber response, separate rim and hub geometry, lugs and appropriate brake assemblies. Check dual wheels, true rotation, steering lock, travel, loaded contact, clearance, independent rim and tire changes, and restoration. |
+| Cabin and removable parts | Inspect seats, dashboard, instruments, doors, visibility and moving controls. Remove, replace and refit the steering wheel and seats. Check column, rails, exposed mounts, hands and pose alignment. Lock occupied mounts. Prevent driving with required controls removed. Verify save, reload and stock reset. |
+| Identity | Remove or redesign real branding on garage cards, thumbnails, exterior, cabin, hubs, glass, accessories, donor skins and emblems. Normalize player plates with the shared plate formatter and fitted holders, including the eight-character limit, wide mounts, saved registration and lighting. Remove duplicate or baked plates. |
+| Passengers | Use the real playable characters, reachable seating and handholds. Test boarding, seated travel, gripping where standing is supported, full occupancy, simultaneous clients, braking, turns, disconnects and exits. Ambulances also require a usable secured cot with loading clearance, patient position, attendant seat, grab rails, storage and real medical props. Catalog hits and preview props remain leads until fitted and tested. |
+| Operation | Verify actual workload, moving props, collision and repair, matched performance budgets, acquisition, separate owned copies, staging departure and return, and remote behavior on desktop and a physical phone. Retain class-specific checks for aircraft, watercraft, motorcycles, tracked machines and equipment. |
+
+### Running the decision
+
+Use the checkout for the published revision. Install the frontend dependencies and use Node 24 and Python 3.12. Unpack the matching `staging-published` receipt in a private directory with `published.json`, `bundle.json` and `asset-release.json`. Use fresh bridge inventories. Keep outputs outside the repository and choose a new filename for each run.
+
+```sh
+umask 077
+node frontend/scripts/vehicle-quality-catalog.mjs --release ../published/asset-release.json --output ../garage.json
+python3 scripts/assets/vehicle_intake.py --pc-props ../pc-props.json --onedrive ../onedrive.json --previous ../register.json --catalog ../garage.json --publication ../published --reviews ../reviews --output ../staging-review.json
+python3 scripts/assets/vehicle_intake.py --pc-props ../pc-props.json --onedrive ../onedrive.json --previous ../staging-review.json --catalog ../garage.json --publication ../published --reviews ../reviews --target alpha --vehicle review-vito-ambulance --output ../alpha-review.json
+```
+
+The source-only refresh above remains available before a model has a garage ID. It cannot establish alpha readiness. The catalog export uses the actual workshop entries, including preview-only cards. Keep the full register for subsequent scans. Repeat `--vehicle` for a group or omit it for the entire visible catalog. Never extrapolate a selected result to the full garage.
+
+For each build, copy the exact `build` object from its `quality.vehicles` entry to a private `reviews/<vehicle-id>/review.json`. Beside that object add `checks`, keyed by every ID under `remaining`. Each check needs its own review. The following illustrates a single entry inside `checks`.
+
+```json
+{
+  "optics": {
+    "result": "pass",
+    "reviewer": "reviewer's name",
+    "observation": "Each fitted lens was compared with the off state in the garage and on the road.",
+    "file": "lighting-report.json",
+    "sha256": "replace with the lowercase SHA-256 of the private report"
+  }
+}
+```
+
+Paths are relative to that vehicle's review folder. Include the actual results, captures, tested configurations and device details in the evidence. A reviewer judges the quality and completeness of the work. The command checks build identity, current criteria, source changes, positive review entries and file digests. It cannot judge photorealism from a digest. There is no blanket approval or per-review waiver. Fix a wrong classification in the catalog or profile and add a regression test.
+
+The staging command writes the outstanding checks and returns success for unfinished quality work. An alpha run writes the same report and exits with status 1 if any selected build remains on hold. Invalid inputs are errors in both modes. Only a successful alpha run for the requested builds with no blockers qualifies them for the vehicle quality pass. Preserve the report with the private release evidence. This command does not deploy or alter production.

@@ -1,3 +1,6 @@
+import { addFordRearLamps } from "./fordRearLamps.ts";
+import { isEmsVan } from "../emergency/emergencyLenses.ts";
+import { measureEmsLamps, hasEmsBeacons } from "../ems/optics.ts";
 import { tacticalId } from "../stagingTestVehicles.ts";
 import { measureTacticalLamps } from "../tactical/optics.ts";
 import { measureS730Lamps, s730BeamMounts } from "../s730/optics.ts";
@@ -33,6 +36,8 @@ export const reviewBeamMounts = new Map<string, number[][]>([
   ["review-supra-jza80-bomex", [[-.532, .603, 2.036], [.532, .603, 2.036]]],
   ["review-supra-jza80-versus", [[-.534, .608, 2.049], [.534, .608, 2.049]]],
   ["review-s730-2016", s730BeamMounts],
+  ["review-vito-ambulance", [[-.650,.769,2.553],[.650,.769,2.553]]],
+  ["review-shvan-92", [[-.663,.961,2.476],[.663,.961,2.476]]],
   ["stage-supra-1998", [[-.430, .463, 1.711], [.444, .463, 1.711]]],
   // The Model 3 projectors sit behind the outer cover at z=1.985 m.
   ["review-model-3-standard-source", [[-.586, .649, 1.995], [.587, .649, 1.995]]],
@@ -332,6 +337,7 @@ function fordStopCells(mesh: Mesh, matrix: Matrix4) {
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
   if (id === "review-bmw-m3-e46-gtr-2005") return measurePalomarLamps(root);
+  if (isEmsVan(id)) return measureEmsLamps(id,root);
   if (id === "review-s730-2016") return measureS730Lamps(root);
   if (id === tacticalId) return measureTacticalLamps(root);
   if (id === valleyId) return measureValleyLamps(root);
@@ -373,6 +379,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
   const skipRallyStops = id === "review-wrx-sti-spec-c" && rallyStops.some(missing);
 
   const xyz: number[] = [], roles: number[] = [], indices: number[] = [];
+  const miataReverse: number[] = [];
   const sedanTail = camryRear(id, root, local);
   let headlights = 0, brakes = sedanTail?.brakes ?? 0;
   for (const part of plan) {
@@ -411,9 +418,23 @@ export function measureReviewLamps(id: string, root: Object3D) {
       }
       remap.push(welded.get(key)!);
     }
-    // The Miata rear atlas also contains the neutral center and amber
-    // turn chamber. Keep the amber island independent of the annulus.
     const annulus = part === miataLeft || part === miataRight;
+    // Only the clear center fan is a reversing lamp. The next 52 faces
+    // bevel into the red ring and the outer amber chamber starts at 324.
+    if (annulus && index) {
+      box.makeEmpty();
+      const fan: number[] = [];
+      for (let n = 0; n < 26; n++) {
+        const i = 90 + 3 * n, next = 43 + (n + 1) % 26;
+        if (index.getX(i) !== 42 || index.getX(i + 1) !== 43 + n || index.getX(i + 2) !== next) break;
+        const rim = remap[43 + n];
+        box.expandByPoint(point.fromArray(xyz, rim * 3));
+        fan.push(remap[42], rim, remap[next]);
+      }
+      if (fan.length === 78 && box.containsPoint(point.fromArray(xyz, remap[42] * 3)) && matches(box, part === miataLeft
+        ? [.369, .435, .573, .640, -1.876, -1.857]
+        : [-.442, -.376, .573, .640, -1.876, -1.857])) miataReverse.push(...fan);
+    }
     // The Trueno atlas holds trim, turn, red and reverse sections in order.
     const trueno = part === truenoBrakes;
     const count = index?.count ?? remap.length;
@@ -471,6 +492,21 @@ export function measureReviewLamps(id: string, root: Object3D) {
     else brakes += used;
   }
   const geometry = new BufferGeometry();
+  // Require both fans and reject any weld into the primary circuits.
+  if (miataReverse.length === 2 * 78) {
+    const clear = new Set(miataReverse);
+    if (clear.size === 2 * 27 && !indices.some(v => clear.has(v))) {
+      for (const v of clear) roles[v] = 11;
+      indices.push(...miataReverse);
+      geometry.userData.reverseLamps = true;
+    }
+  }
+  if (plan.includes(fordTail)) {
+    const extra = addFordRearLamps(root, local, found.get(fordTail)![0], false, xyz, roles, indices);
+    brakes += extra.brakes;
+    geometry.userData.reverseLamps = extra.backup;
+    geometry.userData.fordRearComplete = extra.complete;
+  }
   const electric = id === "review-model-3-standard-source" || id === "review-model-3-realistic-graphics";
   const rear = electric ? model3LampGroup(id, root, local, "rear") : sedanTail ?? wrxRearLamps(id, root, local);
   const front = electric ? model3LampGroup(id, root, local, "front") : camryFront(id, root, local);
@@ -505,7 +541,7 @@ export function hasLampPlan(id: string, root: Object3D) {
     });
     return recognized;
   }
-  return id === "review-s730-2016" || id === tacticalId || id === valleyId || id === "review-bmw-m3-e46-gtr-2005" || hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
+  return isEmsVan(id) || id === "review-s730-2016" || id === tacticalId || id === valleyId || id === "review-bmw-m3-e46-gtr-2005" || hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
 }
 
 // Return only aggregate counts to the signed-in staging comparison.
@@ -516,7 +552,8 @@ export function auditReviewLamps(id: string, root: Object3D) {
   const { geometry, headlights, brakes } = measured;
   // Preserve the ordinary road lamps on a partially damaged rig, while
   // making an incomplete transport roof visible in the fleet audit.
-  const ok = id !== tacticalId || geometry.userData.tacticalRoof === true;
+  const ok = isEmsVan(id) ? hasEmsBeacons(root,id) :
+    geometry.userData.fordRearComplete !== false && (id !== tacticalId || geometry.userData.tacticalRoof === true);
   geometry.dispose();
   return { ok, headlights, brakes };
 }
