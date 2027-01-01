@@ -221,3 +221,8 @@ The clock runs from the first forward crossing to the second. The runout
 allows the BRZ to stop. Inspect tire contact, travel and load along with the
 Voltaire and Famosa samples. A stopped or interrupted run is incomplete.
 A grid lap does not verify the drive from the garage to the circuit.
+
+### Interrupted manual handoff
+
+Leaving gameplay before the garage reveal releases the manual driving controls.
+Run `npm --prefix frontend run test:garage-exit` for the consolidated CI suite.
