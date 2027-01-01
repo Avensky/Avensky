@@ -43,3 +43,18 @@
 .cs-cays-export{font-size:12px;padding:3px 15px 8px}.cs-cays-export summary{cursor:pointer;font-weight:650}.cs-cays-export label{display:inline-flex;align-items:center;gap:6px;margin:7px 7px 4px 0}.cs-cays-export input{width:6em;font:inherit;padding:5px}.cs-cays-export button{font-size:12px}
 
 .cs-inspector input[type=range]{display:block;width:100%;margin:.65rem 0 1rem;accent-color:#08694e}.cs-inspector output{font-variant-numeric:tabular-nums}
+
+.cs-crossings .cs-layout{max-width:1320px}
+.cs-crossings .cs-checkpoints{padding:12px 15px;margin:0}
+.cs-crossings .cs-map-pane svg{background:#1c302c;height:clamp(320px,65vh,810px)}
+.cs-crossings .cs-cays-layers b{margin-left:auto;font-size:12px}
+.cs-crossings .cs-kicker{margin-top:0}
+.cs-crossings .cs-inspector>p:not(.cs-kicker){font-size:14px}
+.cs-crossings .cs-inspector svg{display:block;width:100%;margin-bottom:8px}
+.cs-crossings .cs-inspector output{font-size:16px;color:#175a46}
+@media(max-width:760px){
+  .cs-crossings .cs-map-pane svg{height:auto;min-height:0}
+  .cs-crossings .cs-checkpoints{gap:4px;padding:8px;justify-content:center}
+  .cs-crossings .cs-checkpoints button{font-size:11px;padding:4px 6px}
+  .cs-crossings header button{flex-shrink:0;font-size:12px}
+}

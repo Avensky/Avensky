@@ -27,17 +27,18 @@ def tile_surface(rows, u, v):
     )
 
 
-def bake(repo, cache, room):
+def bake(repo, cache, room, *, extension=False):
     folder = repo / "scripts/gis"
     sys.path.insert(0, str(folder.resolve()))
     spec = importlib.util.spec_from_file_location("cays_dem", folder / "coronado-street-grades.py")
     grade = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(grade)
     meta = json.loads((repo / "frontend/src/worldBuilder/roads/coronadoStreetGrades.json").read_bytes())["source"]
-    aerial = json.loads(Path(__file__).with_name("cays-bay-ground-imagery.json").read_bytes())
+    filename = "cays-crossing-ground-imagery.json" if extension else "cays-bay-ground-imagery.json"
+    aerial = json.loads(Path(__file__).with_name(filename).read_bytes())
     cells = [tuple(row["key"]) for row in aerial["footprints"]]
-    if len(cells) != 8 or len(set(cells)) != len(cells):
-        raise ValueError("Expected the eight individually reviewed land cells.")
+    if len(cells) != (12 if extension else 8) or len(set(cells)) != len(cells):
+        raise ValueError("Unexpected reviewed land cell inventory.")
     native = importlib.import_module("cays-native-grade-check")
     origin = np.array(grade.ORIGIN)
     bounds = (np.array(cells) - origin) * [1., -1.]
@@ -51,7 +52,16 @@ def bake(repo, cache, room):
             for x, y in meta["structureReviewPointsEPSG6340"].values()
         )
         if distance <= meta["structureReviewRadiusM"]:
-            raise ValueError("Ground verification intersects a protected structure.")
+            # The bay-side path is close to the inventory point but east of
+            # the entire measured west bridge. Never grant a corridor-wide
+            # exemption to the structure exclusion radius.
+            if not extension or (e, n) != (487100, 3609710):
+                raise ValueError("Ground verification intersects a protected structure.")
+            crossing = repo / "avenlab-server/src/world/caysBayCrossings.json"
+            deck = json.loads(crossing.read_bytes())["westDeck"]
+            if (deck["bridge"] != "57 0332L" or deck["points"] < 1500
+                    or e - origin[0] - deck["boundsXZ"][2] < 40):
+                raise ValueError("Insufficient clearance to the observed Cays deck")
         xy = np.column_stack([e - origin[0] + u.ravel(), origin[1] - n + v.ravel()])
         height, sources = grade.tile_samples(*xy.T, cache, False, meta["tilesSha256"])
         if not np.isfinite(height).all():
@@ -79,7 +89,7 @@ def bake(repo, cache, room):
             "vertical": "USGS San Diego County D24 0.5 m NAVD88, local Y = NAVD88 - 2 m",
             "demTilesSha256": pins,
             "photo": "USDA NAIP 2022, CDFW natural-color ImageServer; complete 10 m terrestrial footprint review",
-            "aerialReview": "cays-bay-ground-imagery.json", "collisionSha256": native.COLLISION_PIN,
+            "aerialReview": filename, "collisionSha256": native.COLLISION_PIN,
             "permittedUse": "Ordinary ground only; does not establish traffic lane or shoulder use.",
         },
     }
@@ -90,6 +100,7 @@ if __name__ == "__main__":
     for name in ("cache", "room", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--extension", action="store_true", help="Bake the additional surveyed Cays approach tiles")
     args = parser.parse_args()
-    data = bake(args.repo, args.cache, args.room)
+    data = bake(args.repo, args.cache, args.room, extension=args.extension)
     args.output.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False) + "\n")

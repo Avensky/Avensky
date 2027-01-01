@@ -5,7 +5,7 @@ use crate::world::regional_mixed_room::{footprint, race_window};
 struct BayRepair {
     version: u8,
     rows: Vec<[f32; 9]>,
-    guides: BayGuides,
+    runouts: BayGuides,
 }
 
 #[derive(serde::Deserialize)]
@@ -14,23 +14,38 @@ struct BayGuides {
     outer: Vec<[f32; 3]>,
 }
 
+fn fitted_guide(repair: &BayRepair, column: usize, tails: &[[f32; 3]]) -> Vec<[f32; 3]> {
+    let mut guide = tails[..4].to_vec();
+    guide.extend(repair.rows.iter().map(|r| [
+        (r[column] + r[column+2]) * 0.5,
+        (r[column+1] + r[column+3]) * 0.5,
+        r[0],
+    ]));
+    guide.extend_from_slice(&tails[4..]);
+    guide
+}
+
 fn check_bay_lane(lane: &str) {
     let dir = std::path::PathBuf::from(std::env::var("AVENLAB_PALM_TEST_DIR").unwrap());
-    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/world/caysBayRepair.json");
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/world/caysBayCrossings.json");
     let repair: BayRepair = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
-    assert_eq!(repair.version, 1);
-    assert!(repair.rows.len() >= 3 && repair.rows.iter().flatten().all(|v| v.is_finite()));
+    assert_eq!(repair.version, 2);
+    assert_eq!(repair.rows.len(), 712);
+    assert!(repair.rows.iter().flatten().all(|v| v.is_finite()));
     assert!(repair.rows.windows(2).all(|r| r[0][0] > r[1][0]));
     let south = repair.rows.first().unwrap()[0];
     let north = repair.rows.last().unwrap()[0];
-    assert!(south > 9421. && north < 9421., "The correction must cross the surveyed bay-side failure");
-    assert_eq!(repair.guides.inner.len(), repair.guides.outer.len());
-    for (inner, outer) in repair.guides.inner.iter().zip(&repair.guides.outer) {
+    assert!(south > 10744. && north < 9421., "Both crossings and the Cays overlap must be exercised");
+    assert_eq!(repair.runouts.inner.len(), 10);
+    assert_eq!(repair.runouts.outer.len(), 10);
+    let inner_guide = fitted_guide(&repair, 1, &repair.runouts.inner);
+    let outer_guide = fitted_guide(&repair, 3, &repair.runouts.outer);
+    for (inner, outer) in inner_guide.iter().zip(&outer_guide) {
         assert!(inner.iter().chain(outer).all(|v| v.is_finite()));
         assert!((inner[2] - outer[2]).abs() < 0.05 && outer[0] > inner[0] + 1.5,
             "Each northbound lane needs its own registered guide");
     }
-    let guide = if lane == "inner" { repair.guides.inner } else { repair.guides.outer };
+    let guide = if lane == "inner" { inner_guide } else { outer_guide };
     let column = if lane == "inner" { 1 } else { 3 };
     for row in &repair.rows {
         let pair = guide.windows(2).find(|p| p[0][2] >= row[0] && row[0] >= p[1][2])
@@ -50,7 +65,7 @@ fn check_bay_lane(lane: &str) {
     let path = resample(&guide);
     let (mut world, mut room) = open(&dir, POINT_LOMA_MANIFEST).unwrap();
     assert!(room.race);
-    let installed = room.installation()["cays_bay_repair"] == 1;
+    let installed = room.installation()["cays_bay_repair"] == 2;
     let state = if installed { "candidate" } else { "baseline" };
     let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
     let mut supported = [0; 3];
@@ -104,9 +119,9 @@ fn check_bay_lane(lane: &str) {
         path.len(), supported[0], supported[1], supported[2]);
     println!("CaysBay braking state={state} lane={lane} mph=55 before={}/{} inside={}/{} after={}/{} budget_holds={budget_holds}",
         highway[0], tested[0], highway[1], tested[1], highway[2], tested[2]);
-    if !installed { return; }
+    assert!(installed, "The complete Cays crossing surface must be active");
     assert_eq!(supported.iter().sum::<usize>(), path.len(), "Every stationary pose needs four native tire contacts");
-    assert!(supported.iter().all(|n| *n > 10) && distance > 28.);
+    assert!(supported.iter().all(|n| *n > 10) && distance > 1450.);
     world.set_combat_allowed(false);
     let handle = room.spawn_staging_grid(&mut world, "pilot", "brz", "red", super::super::super::guide_grid(&path))
         .expect("Normal staging-grid admission on existing roadway");

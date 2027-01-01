@@ -69,11 +69,16 @@ impl Panel {
 }
 
 fn remainder(panels: &[Panel], face: Face) -> Option<Vec<Face>> {
+    // Stations run north in decreasing Z. Only examine the short interval
+    // overlapping this triangle, even when the full strip spans many pages.
+    let north = face.iter().map(|p| f64::from(p[2])).fold(f64::INFINITY, f64::min);
+    let south = face.iter().map(|p| f64::from(p[2])).fold(f64::NEG_INFINITY, f64::max);
+    let begin = panels.partition_point(|p| p.north >= south);
+    let end = panels.partition_point(|p| p.south > north);
+    if begin >= end { return None; }
     let mut pieces = vec![face.map(|p| p.map(f64::from)).to_vec()];
     let mut changed = false;
-    for panel in panels {
-        if face.iter().all(|p| f64::from(p[2]) >= panel.south)
-            || face.iter().all(|p| f64::from(p[2]) <= panel.north) { continue; }
+    for panel in &panels[begin..end] {
         let mut next = Vec::new();
         for polygon in pieces {
             if let Some(mut outside) = panel.subtract(&polygon) {
@@ -107,8 +112,14 @@ struct Verge {
 }
 
 fn install_verge(catalog: &mut Catalog, groups: InteractionGroups) -> Result<()> {
-    let verge: Verge = serde_json::from_str(include_str!("../caysBayGround.json"))
+    let mut verge: Verge = serde_json::from_str(include_str!("../caysBayGround.json"))
         .map_err(|e| format!("invalid Cays roadside terrain: {e}"))?;
+    let approaches: Verge = serde_json::from_str(include_str!("../caysBayApproaches.json"))
+        .map_err(|e| format!("invalid Cays approach terrain: {e}"))?;
+    if approaches.version != 1 || approaches.tiles.is_empty() {
+        return Err("invalid Cays approach survey".into());
+    }
+    verge.tiles.extend(approaches.tiles);
     let [ox, oz] = catalog.frame();
     if verge.version != 1 || verge.tiles.is_empty() || verge.tiles.len() > 64 {
         return Err("invalid Cays roadside tile count".into());
@@ -120,7 +131,7 @@ fn install_verge(catalog: &mut Catalog, groups: InteractionGroups) -> Result<()>
         let x = f64::from(east) - ox;
         let z = -f64::from(north) - oz;
         if east % 10 != 0 || north % 10 != 0 || !seen.insert(tile.key)
-            || !(2020.0..=2230.0).contains(&x) || !(9170.0..=9500.0).contains(&z)
+            || !(2020.0..=2560.0).contains(&x) || !(9170.0..=10810.0).contains(&z)
             || !tile.rows.iter().flatten().all(|v| v.is_finite() && (0.5..=15.).contains(v)) {
             return Err("invalid Cays roadside terrain cell".into());
         }
@@ -136,15 +147,18 @@ fn install_verge(catalog: &mut Catalog, groups: InteractionGroups) -> Result<()>
 }
 
 pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Result<()> {
-    let data: Repair = serde_json::from_str(include_str!("../caysBayRepair.json"))
+    let data: Repair = serde_json::from_str(include_str!("../caysBayCrossings.json"))
         .map_err(|e| format!("invalid Cays road survey: {e}"))?;
-    if data.version != 1 || !(2..=512).contains(&data.rows.len()) {
+    if data.version != 2 || data.rows.len() != 712
+        || data.rows[0][0] != 10798. || data.rows.last().unwrap()[0] != 9376. {
         return Err("invalid Cays cross-section count".into());
     }
     let mut bounds = [f32::MAX,f32::MIN,f32::MAX,f32::MIN];
     for r in &data.rows {
-        if !r.iter().all(|v| v.is_finite()) || !(9280.0..=9490.0).contains(&r[0])
-            || !(2100.0..=2230.0).contains(&r[1]) || r[7] > 2230.
+        if !r.iter().all(|v| v.is_finite()) || !(9376.0..=10798.0).contains(&r[0])
+            || !(2135.0..=2545.0).contains(&r[1]) || r[7] > 2545.
+            || (r[3] - (2192. + 0.28*(r[0]-9502.))).abs() > 20.
+            || !(6.5..=8.5).contains(&(r[5]-r[1]))
             || !(r[1] < r[3] && r[3] < r[5] && r[5] <= r[7])
             || [2,4,6,8].iter().any(|&i| !(-1.0..=10.0).contains(&r[i])) {
             return Err("Cays road outside measured window".into());
@@ -158,7 +172,7 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
     let mut pavement = Vec::new();
     for pair in data.rows.windows(2) {
         let (a,b) = (&pair[0], &pair[1]);
-        if !(0.01..=12.).contains(&(a[0]-b[0])) { return Err("Cays stations out of sequence".into()); }
+        if a[0]-b[0] != 2. { return Err("Cays stations out of sequence".into()); }
         let heights = [a,b].into_iter().flat_map(|r| [r[2],r[4],r[6],r[8]]);
         panels.push(Panel {
             south:a[0], north:b[0], west:[a[1],b[1]], east:[a[7],b[7]],

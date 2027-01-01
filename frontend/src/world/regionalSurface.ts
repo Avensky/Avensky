@@ -23,6 +23,7 @@ const pointLoma = {
 // Keep the native overlay out of untrusted, decoded manifest fields. A
 // receipt is required even if a cached sector also exists in an older room.
 export const caysBayInstallations = new WeakSet<SurfaceManifest>();
+export const caysCrossingInstallations = new WeakSet<SurfaceManifest>();
 export const streetGroundInstallations = new WeakSet<SurfaceManifest>();
 export const ibGroundInstallations = new WeakSet<SurfaceManifest>();
 export const palmExit4Installations = new WeakSet<SurfaceManifest>();
@@ -38,7 +39,8 @@ export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<
     && native.source === "regional_mixed" && manifest.map_revision === pointLoma.revision
     && manifest.manifest_sha256 === pointLoma.manifest && native.manifest_sha256 === pointLoma.manifest
     && manifest.collision_sha256 === pointLoma.collision && native.collision_sha256 === pointLoma.collision;
-  const caysBay = active && native?.cays_bay_repair === 1;
+  const caysExtended = active && native?.cays_bay_repair === 2;
+  const caysBay = caysExtended || (active && native?.cays_bay_repair === 1);
   const ground = active && native?.street_ground === 1;
   const ibGround = ground && native?.ib_ground === 1;
   const crossing = active && native?.palm_crossing === 1 && native.palm_avenue === 2 && native.palm_north === 1
@@ -48,7 +50,8 @@ export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<
   const exit4 = west && native?.palm_exit4 === 1;
   const rainbow = west && native?.palm_rainbow === 1;
   const trail = west && native?.baja_trail === 1;
-  if (caysBayInstallations.has(manifest) === caysBay && streetGroundInstallations.has(manifest) === ground &&
+  if (caysCrossingInstallations.has(manifest) === caysExtended &&
+      caysBayInstallations.has(manifest) === caysBay && streetGroundInstallations.has(manifest) === ground &&
       ibGroundInstallations.has(manifest) === ibGround &&
       palmInstallations.has(manifest) === active && palmCrossings.has(manifest) === crossing &&
       palmWestInstallations.has(manifest) === west && palmExit4Installations.has(manifest) === exit4 &&
@@ -58,6 +61,7 @@ export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<
   if (active) palmInstallations.add(selected);
   if (ground) streetGroundInstallations.add(selected);
   if (caysBay) caysBayInstallations.add(selected);
+  if (caysExtended) caysCrossingInstallations.add(selected);
   if (ibGround) ibGroundInstallations.add(selected);
   if (crossing) palmCrossings.add(selected);
   if (station) palmStationInstallations.add(selected);

@@ -69,7 +69,10 @@ function GradeProfile({road}: {road:Road}) {
 
 export default function CoronadoStreetsCheck() {
   const [id,select] = useState(()=>new URLSearchParams(location.search).get("checkpoint")==="cays"?423354204:first.id), [street,setStreet] = useState(""), [wide,setWide] = useState(false);
-  const [repair,setRepair]=useState(()=>new URLSearchParams(location.search).get("checkpoint")==="cays-bay");
+  const [repair,setRepair]=useState(()=>{
+    const key=new URLSearchParams(location.search).get("checkpoint")??(location.protocol==="file:"?"cays-crossings":"");
+    return ["cays-crossings","cays-bay","cays-underpass"].includes(key)?key:"";
+  });
   const node=nodes.get(id)!, local=nodeRoads(node);
   const cays=id===423354204 || id===5349401;
   const photo=cays && !wide && network.caysPassage;
@@ -109,7 +112,7 @@ export default function CoronadoStreetsCheck() {
     }
     setWide(true);
   }
-  if(repair)return <CaysBayRepairReview back={()=>{pick(423354204);setRepair(false);}}/>;
+  if(repair)return <CaysBayRepairReview initial={repair} back={()=>{pick(423354204);setRepair("");}}/>;
   return <main className="cs-review" aria-label="Coronado street review">
     <header><div><p>World Editor / Road survey</p><h1>Coronado streets</h1></div>
       {location.protocol !== "file:" && <a href="#coronado-island">Orange Avenue review</a>}</header>
@@ -142,7 +145,9 @@ export default function CoronadoStreetsCheck() {
         {label:"7th",id:network.approaches.find(a=>a.junction==="7th" && a.road==="75" && a.direction==="NB")?.node},
         {label:"Rainbow",id:network.approaches.find(a=>a.junction==="Rainbow" && a.road==="75" && a.direction==="NB")?.node},
         {label:"Cays",id:423354204},{label:"Orange & 4th",id:first.id}
-      ].map(stop=>stop.id && <button key={stop.label} aria-pressed={id===stop.id} onClick={()=>{setStreet("");pick(stop.id!);}}>{stop.label}</button>)}<button onClick={()=>setRepair(true)}>Bay Road repair</button></nav>
+      ].map(stop=>stop.id && <button key={stop.label} aria-pressed={id===stop.id} onClick={()=>{setStreet("");pick(stop.id!);}}>{stop.label}</button>)}
+        <button onClick={()=>setRepair("cays-crossings")}>Strand crossings</button>
+        <button onClick={()=>setRepair("cays-bay")}>Bay Road repair</button></nav>
       <label>Find a street<select value={street} onChange={e=>focusStreet(e.target.value)}><option value="">All streets</option>
         {streetNames.map(name=><option key={name}>{name}</option>)}</select></label>
       {options.length>0 && <label>Junction on {street}<select value={options.some(n=>n.id===id)?id:""} onChange={e=>pick(Number(e.target.value))}>
@@ -152,11 +157,11 @@ export default function CoronadoStreetsCheck() {
         {cays && network.caysPassage ? <><dt>Northbound through lanes</dt><dd>2</dd></> : <><dt>Reviewed movements</dt><dd>{paths.length}</dd></>}</dl>
       {cays && <aside className="cs-hold"><strong>Northbound handoff at the Cays</strong>
         <p>{network.caysPassage && network.routes.ninthToOrange
-          ? "The aerial trace follows two through lanes across the overlap. The northbound route from 9th to Orange uses this measured passage. Lane alignment beyond its two ends still needs a survey."
+          ? "The route from 9th to Orange follows the median-side lane through the Cays and past the pedestrian underpass. Open Strand crossings to inspect both lanes and their elevations."
           : "The northbound carriageway needs a verified lane trace to connect the two source records."}</p>
         <button onClick={()=>pick(id===423354204?5349401:423354204)}>Inspect the other end</button></aside>}
-      {cays && <details className="cs-installed"><summary>Installed Free Drive surface</summary>
-        <p>At one-metre intervals, the tagged pavement covered the lane center at these sample points.</p>
+      {cays && <details className="cs-installed"><summary>Original Free Drive surface</summary>
+        <p>Before the repair, pavement reached these lane centers at the following one-metre samples.</p>
         <dl>{([["Median-side lane",installedCays.profiles.innerLane.center],["Bay-side lane",installedCays.profiles.outerLane.center]] as const)
           .map(([label,record])=><div key={label}><dt>{label}</dt><dd>{record.road} / {record.probes}</dd></div>)}</dl>
         <small>Frozen room {installedCays.normalManifestSha256.slice(0,8)} · Other samples encountered terrain or an opening.</small>

@@ -57,11 +57,10 @@ those triangles against the same D24 raster gave maximum differences of
 0.041 m in the median-side lane and 0.053 m in the bay-side lane.
 These differences measure agreement with that raster.
 
-The installed normal-room surface has tagged road beneath 210 of 421
+Before either correction, the normal room had tagged road beneath 210 of 421
 median-side center samples and 5 of 421 bay-side center samples in this
 window. Those are single-point ground queries. The native check separately
-probes all four wheel positions before driving the BRZ. The export keeps the
-two adjoining pavement transitions open until their geometry can be matched.
+probes all four wheel positions before driving the BRZ. The original test window and ground samples remain available for comparison.
 
 A follow-up northbound attachment search covered roughly 2 km around Silver
 Strand State Beach. Outside the three mapped structure zones, none of 1,587
@@ -71,8 +70,7 @@ The first repair checkpoint is at 32.631045, -117.139798, about 148 m north of
 Coronado Bay Road and beyond the pedestrian underpass. Across 41 consecutive
 stations the installed surface fell 0.98–2.31 m short of the photographed
 bay-side pavement edge (median 1.45 m). Farther north the median-side lane had over 550 m of
-continuous support while the bay-side lane still lacked support. Carry the
-bay-side edge and shoulder through the next repair before attaching the road.
+continuous support while the bay-side lane still lacked support. Version 2 below extends both lanes through these gaps.
 
 The review photo is a cropped, WebP-compressed copy of the **USDA National
 Agriculture Imagery Program 2022**, served by the California Department of Fish
@@ -85,9 +83,9 @@ in the offline review so that moving the station cursor needs no requests.
 At SR 75/7th, the southbound auxiliary exit leads toward Old Palm. The
 northbound auxiliary is a right turn.
 
-### Northbound repair north of Coronado Bay Road
+### First northbound repair north of Coronado Bay Road (v1)
 
-The normal Free Drive road at the checkpoint above now uses the same measured
+The original Free Drive repair at the checkpoint above used the same measured
 cross-sections for vehicle contact and for both regional cameras. Two lighter
 concrete lanes meet a dark paved shoulder. The corrected alignment tapers
 inboard at its ends to meet the existing asphalt, by 1.98 m in local X at the
@@ -97,9 +95,9 @@ does not resolve the individual dash lengths or the edge-line colors.
 
 The horizontal survey contains 350 rows in three spans, measuring 724 m along
 the northbound roadway. Caltrans structures 57 0332L and 57 0333 interrupt
-the survey. They remain distinct gaps in the surface generator. The physical
-repair is confined to 73.8 m of the northernmost span, and the native replay
-continues past both ends. At this location the 2024 D24 ground tile provides
+the survey. Version 1 left these gaps unfilled. Its 73.8 m patch in the northernmost
+span remains available to clients with a v1 installation receipt. Version 2
+below replaces this patch in the normal room. At this location the 2024 D24 ground tile provides
 NAVD88 elevation. The installed road provides both end ties and the matching
 height at the median edge. Surface Y is NAVD88 minus 2 m in this room.
 
@@ -132,3 +130,56 @@ land as a traffic lane. Rebuild them with the same authorized local inputs:
 python3 scripts/gis/cays-bay-ground.py "$DEM_CACHE" "$NORMAL_ROOM" /tmp/cays-ground.json --repo .
 cmp /tmp/cays-ground.json avenlab-server/src/world/caysBayGround.json
 ```
+
+### Northbound Cays crossing and pedestrian underpass (v2)
+
+The normal Free Drive surface uses one 1,477.4 m strip, including the
+previous Bay Road patch, with 712 cross-sections at 2 m intervals in local Z.
+Each row gives Z followed by X,Y pairs for the median edge, center stripe,
+bay-side lane edge and shoulder edge. The native collision mesh, both regional
+cameras and the northbound pilot use the same controls. The importer exports
+the installed strip under `caysCrossings`. With an explicit NAVD88 datum it
+also exports both lane guides in that frame under `caysCrossingGuides`.
+The earlier `caysPassage` remains an independent 419 m aerial cross-check.
+
+The baker fits concrete edges to the 2022 NAIP imagery. Across occlusions it
+uses adjacent widths. Heights are smoothed medians of nearby 2024 USGS 3DEP
+D24 returns within 12 cm of a local ground estimate. Filter residuals describe
+fit to this cloud, not survey accuracy. World Y is NAVD88 minus 2 m. Edge
+heights blend with the installed surface. The two end tapers move 2.38 m
+and 3.28 m inboard in X over 54 and 50 m of Z, respectively. The estimated
+2.55 m apron narrows to 20 cm at the joins. Paint spacing is conventional.
+
+At 57 0332L, 3,819 class 17 returns describe the west bridge deck. Its
+34.38 m measured span is a separate profile for southbound work. No part
+of that profile raises the eastern through lanes. At 57 0333, the point
+cloud supports the roadway and both outdoor pedestrian approaches. Their
+alignment estimates the crossing station. The interior and vertical clearance
+cannot be inferred from those samples. No pedestrian tunnel mesh is installed.
+
+Use the same NAIP cache as above plus `naip22.png` from the URL in
+`caysNorthSurvey.json`. Cache the four [USGS San Diego D24 point-cloud tiles](https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/CA_SanDiegoCo_D24/CA_SanDiegoCo_2_D24/LAZ/)
+listed in `cays-crossings.py` in that directory with their original names.
+The baker checks the image and LAZ hashes. It needs NumPy, SciPy, Pillow,
+laspy with lazrs and the pinned normal room. Ground sampling also needs GDAL.
+Run from the repository root. Keep the room and raw inputs outside the tree.
+
+```sh
+node frontend/build-coronado-streets.mjs /tmp/coronado-network.json --navd88-at-zero 2
+python3 scripts/gis/cays-crossings.py /tmp/coronado-network.json "$NAIP_CACHE" "$NORMAL_ROOM" /tmp/cays-crossings.json
+cmp /tmp/cays-crossings.json avenlab-server/src/world/caysBayCrossings.json
+python3 scripts/gis/cays-bay-ground.py "$DEM_CACHE" "$NORMAL_ROOM" /tmp/cays-approaches.json --extension
+cmp /tmp/cays-approaches.json avenlab-server/src/world/caysBayApproaches.json
+node --test frontend/tests/cays-*.test.mjs frontend/tests/regional-strand*.test.mjs
+```
+
+The extra 12 dry-land cells cover the two braking envelopes. Their aerial
+footprints are in `cays-crossing-ground-imagery.json`. The one near the Cays
+structure must remain at least 40 m east of the observed bridge. Terrain
+is independent of the two concrete lanes.
+
+The two additional review images are WebP conversions of the USDA NAIP 2022
+exports from CDFW (same attribution and license above). They use EPSG:6340
+and the same bilinear settings with two pixels per metre. The Cays image
+covers X 2252–2428 and Z 10004–10168. The pedestrian crossing image covers
+X 2108–2280 and Z 9418–9582.

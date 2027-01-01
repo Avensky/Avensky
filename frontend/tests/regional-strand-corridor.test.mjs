@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildStrandCorridor } from "../src/worldBuilder/roads/strandCorridor.ts";
+import { caysCrossings, crossingLaneAt } from "../src/worldBuilder/roads/caysCrossings.ts";
 import { strandEntry } from "../src/worldBuilder/roads/strandEntry.ts";
 import north from "../src/worldBuilder/roads/strandNorth.json" with {type:"json"};
 import south from "../src/worldBuilder/roads/strandTrace.json" with {type:"json"};
@@ -42,12 +43,15 @@ test("Public northbound trace meets the Palm survey and keeps the Cays drive on 
     const [a,b]=points[i-1],[c,d]=points[i];
     return a+(c-a)*(z-b)/(d-b);
   }
-  assert.ok(Math.abs(x-atZ(north))<1);
+  // The aerial fit is east of the TIGER hint. The bridge is on the other carriageway.
+  assert.deepEqual([x,y,z],crossingLaneAt(z,"inner"));
+  assert.ok(x-atZ(north)>5.5 && x-atZ(north)<6.5);
+  assert.ok(x>caysCrossings.westDeck.boundsXZ[2]+30);
   assert.ok(x-atZ(south)>65 && x-atZ(south)<80);
-  assert.ok(y>2 && y<4);
+  assert.ok(y>3.1 && y<3.25);
 });
 
-test("The Cays merge keeps both BRZ wheel tracks inside the steering band",()=>{
+test("The Cays merge keeps both BRZ wheel tracks inside the measured lane",()=>{
   const merge=sections[2].guide.filter(p=>p[2]>=9650 && p[2]<=9730);
   let previous,checked=0;
   for(let i=1;i<merge.length;i++) {
@@ -56,13 +60,10 @@ test("The Cays merge keeps both BRZ wheel tracks inside the steering band",()=>{
     if(previous!==undefined) assert.ok(Math.abs(heading-previous)<.04,"abrupt change of heading");
     previous=heading;
     if(z<9684 || z>9696) continue;
-    // Compare to the public carriageway trace. Project the stock 1.78 m
-    // rear track onto this constant-Z section, including the road angle.
-    const j=north.findIndex(p=>p[1]<=z);
-    const [u,v]=north[j-1],[s,t]=north[j];
-    const center=u+(s-u)*(z-v)/(t-v)-x;
-    const half=.89/Math.cos(heading);
-    assert.ok(center-half>9.5 && center+half<12,"wheel track left the Cays guide band");
+    // Project the 1.78 m rear track plus 70 cm of clearance on each side.
+    const [,west,,divider]=caysCrossings.rows.find(r=>r[0]===z);
+    const half=(.89+.70)/Math.cos(heading);
+    assert.ok(x-half>west && x+half<divider,"wheel track left the median-side lane");
     checked++;
   }
   assert.equal(checked,4);

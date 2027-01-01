@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { buildCoronadoStreetNetwork, makeGradeGuides, streetGrid } from "./src/worldBuilder/roads/coronadoStreetNetwork.ts";
+import { caysCrossings, crossingGuides } from "./src/worldBuilder/roads/caysCrossings.ts";
 import { buildCaysRepairAlignment } from "./src/worldBuilder/roads/caysRepairAlignment.ts";
 import { buildCaysNorthPavement } from "./src/worldBuilder/roads/caysNorthPavement.ts";
 import { buildReviewedSections } from "./src/worldBuilder/roads/coronadoStreetSections.ts";
@@ -14,9 +15,11 @@ if (args.length===1 && args[0]==="--help") {
       (args.length===4 && args[3]!=="--inventoried-sections") || (args.length===5 && args[3]!=="--sections"))throw Error(usage);
   const network=buildCoronadoStreetNetwork();
   const output={...network, caysBaySurvey:buildCaysRepairAlignment(streetGrid)};
+  if(network.caysPassage)output.caysCrossings=caysCrossings;
   if(args.length>1) {
     output.navd88AtZero=Number(args[2]);
     output.gradeGuides=makeGradeGuides(network.roads,output.navd88AtZero);
+    if(network.caysPassage)output.caysCrossingGuides=crossingGuides(output.navd88AtZero);
   }
   if(args.length>=4) {
     const sections=args.length===4 ? network.sectionCandidates : JSON.parse(readFileSync(args[4],"utf8"));
