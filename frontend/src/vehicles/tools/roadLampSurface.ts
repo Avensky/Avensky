@@ -48,6 +48,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
     uniforms:{...(backup ? {reversePower:{value:0}} : {}),hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
     defines: { ...(backup ? { REVERSE_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry ? { MEASURED_COVER:1 } : {}),
+      ...(profile instanceof BufferGeometry && profile.userData.tacticalLamps ? { TACTICAL_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.camryLamps ? { CAMRY_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.model3Lamps ? { MODEL3_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.moldedLenses ? { MOLDED_LENSES:1 } : {}),
@@ -314,6 +315,33 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           // One role per triangle. Perspective interpolation can land a few
           // ulps off the integer even on an otherwise uniform face.
           float role=floor(optic.z+.5);
+          #ifdef TACTICAL_LAMPS
+            // The projected coordinates follow each cutout, positive outboard.
+            // A second reflector comes on inboard of the low beam on high.
+            vec2 cell=optic.xy;
+            if (role==1.) {
+              vec2 q=cell*vec2(2.12,1.);
+              float low=length(q-vec2(.96,0.));
+              float high=length(q+vec2(.96,0.));
+              float radius=optic.w>1.5 ? min(low,high) : low;
+              float core=1.-smoothstep(.18,.78,radius);
+              float ring=1.-smoothstep(.04,.15,abs(radius-.76));
+              lit.rgb=mix(vec3(.65,.81,1.),vec3(1.,.98,.90),core);
+              lit.a=min(1.,.94*core+.72*ring+.18*(1.-smoothstep(.7,1.,radius)));
+            } else if (role==4. || role==11.) {
+              float radius=length(cell);
+              float core=1.-smoothstep(.24,.91,radius);
+              lit.rgb+=vec3(.13,.06,.02)*core*step(.8,lit.a);
+              lit.a*=(.8+.2*core)*(1.-smoothstep(.84,1.,radius));
+            } else {
+              float pitch=cell.x*3.;
+              float detail=1.-smoothstep(.17,.55,fwidth(pitch));
+              lit.a*=.9-.1*detail*cos(6.2831853*pitch);
+            }
+            gl_FragColor=lit;
+            #include <colorspace_fragment>
+            return;
+          #endif
           #ifdef TIMECAR_OPTICS
             // Rectangular fluted glass and incandescent reflectors. Use
             // each pane's own centre and let fine ribs fade at distance.
@@ -527,7 +555,9 @@ export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry
   }
   const material = surfaceMaterial(profile, mask);
   if (material.defines.MEASURED_COVER) geometry.setAttribute("turnEdge", fitTurnEdges(geometry));
-  if (material.defines.FITTED_LENSES) geometry.setAttribute("lensLocal", fitLensCoordinates(geometry));
+  if (material.defines.FITTED_LENSES && !material.defines.TACTICAL_LAMPS) {
+    geometry.setAttribute("lensLocal", fitLensCoordinates(geometry));
+  }
   if (trunkPivot && (profile === lensProfiles.brz || profile === lensProfiles.camaro)) {
     material.uniforms.hinge.value.copy(trunkPivot);
   }

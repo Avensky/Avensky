@@ -16,6 +16,12 @@ export const coloradoPatrolId = "review-colorado-z71";
 export const centennialPatrolId = "review-silverado-centennial";
 export const crewPatrolId = "review-f150-raptor-crew";
 
+export const transportId = "review-tactical-44";
+export const transportKit = {
+  unit:"44", label:"Sentinel 44", stock:"#586269",
+  paint:{color:"#f4f6f2",finish:"Satin"}, policePaint:{color:"#1e2934",finish:"Matte"},
+} as const;
+
 export const valleyId = "review-valley-32";
 export const valleyKit = {
   unit:"32", label:"Valley 32", stock:"#2a3d49",
@@ -30,9 +36,9 @@ export function validPickupPatrol(value:unknown,id?:string):value is PickupPatro
   let count:number=patrolSlots.length;
   for (const [slot,flag] of Object.entries(policeStyle)) {
     if (!Object.hasOwn(parts,flag)) continue;
-    // Only the Crew Cab replaces its guard. The SUV shares one guard and
-    // lets the player change the side graphics and bar colors independently.
-    const compatible=(id===crewPatrolId && slot!=="graphics") || (id===valleyId && slot!=="guard");
+    // Only the Crew Cab replaces its guard. The SUV and transport share one guard style and
+    // let the player change the side graphics and bar colors independently.
+    const compatible=(id===crewPatrolId && slot!=="graphics") || ((id===valleyId || id===transportId) && slot!=="guard");
     if (!compatible || !parts[slot] || parts[flag]!==true) return false;
     count++;
   }
@@ -55,6 +61,7 @@ export function togglePatrolPart(parts:PickupPatrol,slot:Slot,police=false) {
 type PatrolPackage = { unit:string; label:string; paint:TrialStyle; stock?:string };
 const packages = new Map<string,PatrolPackage>([
   [valleyId, valleyKit],
+  [transportId, transportKit],
   [coloradoPatrolId, { unit:"71", label:"Canyon 71", stock:"#d46d3d", paint:{ color:"#ede3ca", finish:"Satin" } }],
   [centennialPatrolId, { unit:"18", label:"Summit 18", stock:"#6087a6", paint:{ color:"#eff3ee", finish:"Gloss" } }],
   [crewPatrolId, { unit:"62", label:"Ridge 62", stock:"#567c7f", paint:{ color:"#d4e0d8", finish:"Metallic" } }],

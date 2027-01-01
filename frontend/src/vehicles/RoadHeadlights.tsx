@@ -12,7 +12,7 @@ import { supra98Ground } from './tools/factoryWheelFit';
 import { stagingModelScale } from './stagingModelScale';
 import { fittedBeamHeight, fittedBeamMounts, subscribeLampFit } from './tools/completeRoadLamps';
 import { reviewBeamMounts } from './tools/reviewLamps';
-import { stagingTestVehicle } from './stagingTestVehicles';
+import { stagingTestVehicle, tacticalId } from './stagingTestVehicles';
 import { ae86BeamPower, setAe86BeamOrigin } from './tools/ae86Beam';
 import { lensProfiles, placeModel } from './tools/roadLamps';
 import { useRenderSettingsStore } from '../store/presentation/renderSettingsStore';
@@ -42,7 +42,7 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
       root.add(lamp,lamp.target);
       return lamp;
     });
-    const lens = model === "review-lightbody-85" || model === valleyId ? bindFocus(lights) : undefined;
+    const lens = model === "review-lightbody-85" || model === valleyId || model === tacticalId ? bindFocus(lights) : undefined;
     return {root, lights, lens, offset:new Vector3(),
       setShadows(enabled: boolean) { for (const light of lights) light.castShadow = enabled; },
     };

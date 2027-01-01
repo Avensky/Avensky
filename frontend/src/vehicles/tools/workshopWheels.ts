@@ -10,12 +10,13 @@ function piece(parent: Object3D, material: string) {
   return part;
 }
 
-// All three wheel surfaces are authored around a single neutral socket.
+// The SUV and transport each have three wheel surfaces around a neutral socket.
 // Match by physical side, since the source labels +X as its left wheel.
-function valleyWheels(root: Object3D, vehicle: Extract<StagingTestVehicle, { motion: "ground" }>, steering: Group) {
+function serviceWheels(root: Object3D, vehicle: Extract<StagingTestVehicle, { motion: "ground" }>, steering: Group,
+    surfaces: string[]) {
   const corners = ["FL", "FR", "BL", "BR"].map(tag => {
     const hub = root.getObjectByName("Wheel_" + tag);
-    if (hub?.parent !== root || !["tire", "rim", "hub"].every(name => piece(hub, name))) return;
+    if (hub?.parent !== root || !surfaces.every(name => piece(hub, name))) return;
     const steers = tag.startsWith("F");
     const track = steers ? vehicle.frontTrack : vehicle.rearTrack;
     const nominal = new Vector3((tag.endsWith("L") ? 1 : -1) * track / 2, vehicle.wheelRadius,
@@ -37,10 +38,11 @@ function valleyWheels(root: Object3D, vehicle: Extract<StagingTestVehicle, { mot
   });
 }
 
-// These three workshop exports share an uncentered chassis and four neutral
+// The remaining workshop exports share an uncentered chassis and four neutral
 // sockets. Match the whole rig before detaching anything from the driving copy.
 export function workshopWheels(root: Object3D, vehicle: Extract<StagingTestVehicle, { motion: "ground" }>, steering: Group) {
-  if (vehicle.id === "review-valley-32") return valleyWheels(root, vehicle, steering);
+  if (vehicle.id === "review-valley-32") return serviceWheels(root, vehicle, steering, ["tire", "rim", "hub"]);
+  if (vehicle.id === "review-tactical-44") return serviceWheels(root, vehicle, steering, ["rubber", "alloy", "Hub hardware"]);
   const lightbody = vehicle.id === "review-lightbody-85";
   const corners = ["Front", "Rear"].flatMap(axle => ["Right", "Left"].map(side => {
     const tag = axle + "_" + side;
