@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import { caysBaySurface, trimCaysBayLayers, onCaysBay } from "../src/world/caysBaySurface.ts";
-import { bindPalmInstallation, caysBayInstallations } from "../src/world/regionalSurface.ts";
+import { bindPalmInstallation, caysBayInstallations, caysCrossingInstallations, ibEighthInstallations } from "../src/world/regionalSurface.ts";
+import { caysCrossings, crossingGuides, crossingLaneAt } from "../src/worldBuilder/roads/caysCrossings.ts";
 import repair from "../../avenlab-server/src/world/caysBayRepair.json" with {type:"json"};
 
 const rows=repair.rows, r=rows[Math.floor(rows.length/2)];
@@ -60,5 +61,65 @@ test("repair follows the signed normal installation across receipt refreshes",()
   assert.equal(bindPalmInstallation(bound,{native}),bound);
   for(const change of [{halted:true},{cays_bay_repair:0},{collision_sha256:"0".repeat(64)}]){
     assert.ok(!caysBayInstallations.has(bindPalmInstallation(bound,{native:{...native,...change}})));
+  }
+});
+
+test("v2 follows both through lanes across the crossing and underpass, keeping deck heights separate",()=>{
+  const {rows,source,westDeck,pedestrian}=caysCrossings, guides=crossingGuides(2);
+  assert.equal(rows.length,712);
+  assert.ok(source.lengthM>1477 && source.lengthM<1478);
+  assert.throws(()=>crossingGuides(NaN));
+  assert.equal(crossingLaneAt(rows[0][0]+1,"inner"),undefined);
+  assert.equal(crossingLaneAt(rows.at(-1)[0]-1,"outer"),undefined);
+  const concrete=caysBaySurface(true).find(l=>l.layer===7).geometry;
+  assert.equal(concrete.getAttribute("position").count,(rows.length-1)*12);
+  for(const [i,row] of rows.entries()){
+    if(i)assert.equal(rows[i-1][0]-row[0],2);
+    for(const [lane,column] of [["inner",1],["outer",3]]){
+      const [x,y,z]=guides[lane][i];
+      assert.equal(x,(row[column]+row[column+2])/2);
+      assert.equal(y,(row[column+1]+row[column+3])/2);
+      assert.equal(z,row[0]);
+      assert.ok(onCaysBay(x,z,true));
+      if(i && i%43===0)assert.ok(covers(concrete,x,z));
+      if(i)assert.ok(Math.abs(y-guides[lane][i-1][1])<.022);
+    }
+    assert.ok(!onCaysBay(row[1]-.05,row[0],true) && !onCaysBay(row[7]+.05,row[0],true));
+  }
+  assert.ok(westDeck.points>3800 && westDeck.lengthM>34 && westDeck.lengthM<35);
+  for(const [x,z,h] of westDeck.centerNavd88) {
+    const [east,y]=crossingLaneAt(z,"inner");
+    assert.ok(east-x>38 && !onCaysBay(x,z,true));
+    assert.ok(h>9.5 && h<9.7 && y+2<5.5 && y+2>5);
+  }
+  const [,y]=crossingLaneAt(pedestrian.nearestZ,"outer");
+  assert.ok(y+2>5.5 && y+2<5.8);
+  assert.deepEqual(pedestrian.approaches.map(r=>r[2]),[2.43,2.07]);
+  const [x,height,z]=guides.outer[360];
+  for(const dy of [-3.5,0,4.3]){
+    const geo=triGeometry([[x-14,height+dy,z-9],[x+14,height+dy,z-9],[x,height+dy,z+13]]);
+    trimCaysBayLayers([{layer:2,geometry:geo}],true);
+    assert.equal(covers(geo,x,z),dy!==0);
+  }
+});
+
+test("both client revisions require a matching native receipt and select exactly one road",()=>{
+  const {normalManifestSha256:manifest_sha256,collisionSha256:collision_sha256}=caysCrossings.source;
+  let bound={version:1,map_revision:"60cf963c1bfc50b45c19c9d8dadf60392f7368ac81520fa9ee47d3c4ea159f87",manifest_sha256,collision_sha256};
+  const receipt={source:"regional_mixed",halted:false,exit_5a:true,manifest_sha256,collision_sha256};
+  for(const version of [1,2,2,1,0,2,3]){
+    const native={...receipt,cays_bay_repair:version,street_ground:1,ib_ground:1,ib_eighth:1};
+    bound=bindPalmInstallation(bound,{native});
+    assert.equal(caysBayInstallations.has(bound),version===1||version===2);
+    assert.equal(caysCrossingInstallations.has(bound),version===2);
+    assert.ok(ibEighthInstallations.has(bound));
+    const withoutEighth=bindPalmInstallation(bound,{native:{...native,ib_eighth:0}});
+    assert.ok(!ibEighthInstallations.has(withoutEighth));
+    assert.equal(caysCrossingInstallations.has(withoutEighth),version===2);
+    assert.equal(bindPalmInstallation(bound,{native}),bound);
+    for (const change of [{halted:true},{manifest_sha256:"0".repeat(64)},{collision_sha256:"0".repeat(64)}]){
+      const invalid=bindPalmInstallation(bound,{native:{...native,...change}});
+      assert.ok(!caysBayInstallations.has(invalid)&&!caysCrossingInstallations.has(invalid));
+    }
   }
 });

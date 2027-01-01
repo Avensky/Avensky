@@ -101,12 +101,17 @@ Delaware access. Proposed reconstruction is excluded.
 Both through lanes at Delaware follow SR 75. The two lefts feed
 Old Palm. The 12.62 km test takes the inside through lane and uses the eastern
 carriageway at Coronado Cays. It ends where the northbound Strand survey meets
-Orange. Lane positions and grades are estimates. The separate I-5 to IB study
+Orange. Outside the surveyed windows, lane positions and grades remain estimates.
+The separate I-5 to IB study
 below runs in the other direction and retains its open issues.
 
 Rebuild the northbound reference with the county archive linked below.
-The two TIGER chains overlap south of the Cays. A single interpolated span
-joins the guides there. The inventory job checks this against the public data.
+Two TIGER chains overlap south of the Cays. The driver follows the measured
+median-side lane there and blends onto the adjoining guides over 36 m.
+The [Strand crossings review](https://staging.avensky.com/?ib-loop-check&checkpoint=cays-crossings#coronado-streets)
+shows the separate west deck, the pedestrian underpass approaches and the
+Bay Road join. The slider moves a cross-section over each aerial photo.
+Check the same views offline with `node frontend/build-coronado-review.mjs review.html`.
 
 ```sh
 python3 scripts/gis/logan-census.py tl_2025_06073_edges.zip --strand-north > strandNorth.json
@@ -126,8 +131,10 @@ verify a continuous drive.
 
 The live markings follow measured asphalt. Check the cycle buffer taper at
 7th and bus stop bypass at Rainbow. The bay-side path needs a clear strip
-of dry ground. Leave unverified road widths, missing ground and the Cays
-crossing clear.
+of dry ground. Keep uncertain widths and unreviewed terrain out of the installed strip.
+The native Cays tests require tire support and a 55 mph braking window at
+every sample, including both joins. They drive both lanes at the pilot's
+normal test speed and park on the original pavement.
 
 Northbound, select **Highway after Rainbow** to inspect the taper exit. Two
 lanes per direction continue along the measured asphalt. Each set of dashes

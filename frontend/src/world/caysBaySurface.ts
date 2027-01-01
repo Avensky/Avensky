@@ -2,27 +2,48 @@ import { BufferGeometry, Float32BufferAttribute } from "three";
 import verge from "../../../avenlab-server/src/world/caysBayGround.json" with {type:"json"};
 import repair from "../../../avenlab-server/src/world/caysBayRepair.json" with { type: "json" };
 
+import crossings from "../../../avenlab-server/src/world/caysBayCrossings.json" with { type: "json" };
+import approaches from "../../../avenlab-server/src/world/caysBayApproaches.json" with { type: "json" };
+
 type Point = [number,number,number];
 type Layer = {layer:number; geometry:BufferGeometry};
-const rows = repair.rows;
-const xMin = Math.min(...rows.map(r=>r[1])), xMax = Math.max(...rows.map(r=>r[7]));
-const zMax = rows[0][0], zMin = rows.at(-1)![0];
 
-export function nearCaysBay(x:number,z:number,margin=0) {
+function footprint(rows:number[][]) {
+  const panels = rows.slice(1).map((b,i)=>{
+    const a = rows[i];
+    const heights = [a[2],a[4],a[6],a[8],b[2],b[4],b[6],b[8]];
+    return {a,b,low:Math.min(...heights)-.65,high:Math.max(...heights)+.65};
+  });
+  return {
+    xMin:Math.min(...rows.map(r=>r[1])), xMax:Math.max(...rows.map(r=>r[7])),
+    zMax:rows[0][0], zMin:rows.at(-1)![0], panels,
+  };
+}
+
+const bay = footprint(repair.rows);
+const strand = footprint(crossings.rows);
+type Panel = (typeof strand.panels)[number];
+
+// Keep the previous packet renderable until its game connection changes.
+export function nearCaysBay(x:number,z:number,margin=0,extended=false) {
+  const {xMin,xMax,zMin,zMax}=extended ? strand : bay;
   return x>=xMin-margin && x<=xMax+margin && z>=zMin-margin && z<=zMax+margin;
 }
 
-const panels = rows.slice(1).map((b,i)=>{
-  const a = rows[i];
-  const heights = [a[2],a[4],a[6],a[8],b[2],b[4],b[6],b[8]];
-  return {a,b,low:Math.min(...heights)-.65,high:Math.max(...heights)+.65};
-});
-type Panel = (typeof panels)[number];
+function firstPanel(panels:Panel[], south:number) {
+  let lo=0, hi=panels.length;
+  while(lo<hi) {
+    const mid=(lo+hi)>>>1;
+    if(panels[mid].b[0]>=south)lo=mid+1;
+    else hi=mid;
+  }
+  return lo;
+}
 
-export function onCaysBay(x:number,z:number) {
-  if(!nearCaysBay(x,z))return false;
-  const panel=panels.find(({a,b})=>a[0]>=z && z>=b[0]);
-  if(!panel)return false;
+export function onCaysBay(x:number,z:number,extended=false) {
+  if(!nearCaysBay(x,z,0,extended))return false;
+  const {panels}=extended ? strand : bay;
+  const panel=panels[Math.min(firstPanel(panels,z),panels.length-1)];
   const {a,b}=panel,t=(a[0]-z)/(a[0]-b[0]);
   return x>=a[1]+t*(b[1]-a[1]) && x<=a[7]+t*(b[7]-a[7]);
 }
@@ -67,12 +88,13 @@ function subtract(panel:Panel,polygon:Point[]):Point[][]|undefined {
   return outside;
 }
 
-export function trimCaysBayLayers(layers:Layer[]) {
+export function trimCaysBayLayers(layers:Layer[], extended=false) {
+  const {xMin,xMax,panels}=extended ? strand : bay;
   for(const {geometry,layer} of layers) {
     if(layer>4)continue;
     if(!geometry.boundingSphere)geometry.computeBoundingSphere();
     const s=geometry.boundingSphere!;
-    if(!nearCaysBay(s.center.x,s.center.z,s.radius))continue;
+    if(!nearCaysBay(s.center.x,s.center.z,s.radius,extended))continue;
     const position=geometry.getAttribute("position"),idx=geometry.getIndex();
     const count=idx?.count ?? position.count;
     const vertices=Array.from({length:position.count},(_,i):Point=>[position.getX(i),position.getY(i),position.getZ(i)]);
@@ -89,8 +111,12 @@ export function trimCaysBayLayers(layers:Layer[]) {
       const face=[0,1,2].map(k=>vertices[idx?idx.getX(i+k):i+k]);
       let pieces=[face];
       if(!face.every(p=>p[0]<xMin) && !face.every(p=>p[0]>xMax)) {
-        for(const panel of panels){
-          if(face.every(p=>p[2]>=panel.a[0]) || face.every(p=>p[2]<=panel.b[0]))continue;
+        const north=Math.min(face[0][2],face[1][2],face[2][2]);
+        const south=Math.max(face[0][2],face[1][2],face[2][2]);
+        for(let j=firstPanel(panels,south);j<panels.length && panels[j].a[0]>north;j++){
+          const panel=panels[j];
+          if(face.every(p=>p[0]<Math.min(panel.a[1],panel.b[1])) ||
+             face.every(p=>p[0]>Math.max(panel.a[7],panel.b[7])))continue;
           pieces=pieces.flatMap(poly=>{
             const remaining=subtract(panel,poly);
             if(remaining===undefined)return [poly];
@@ -114,11 +140,12 @@ export function trimCaysBayLayers(layers:Layer[]) {
   }
 }
 
-function roadsideGround():Layer[] {
+function roadsideGround(extended:boolean):Layer[] {
   const vertices:number[]=[];
   // The normal packet uses local east and south, in metres from this UTM tie.
   const [ox,northing]=[484724.3651178514,3619815.3866035114];
-  for(const {key,rows:heights} of verge.tiles) {
+  const tiles=extended ? [...verge.tiles,...approaches.tiles] : verge.tiles;
+  for(const {key,rows:heights} of tiles) {
     const point=(r:number,c:number):Point=>[key[0]-ox+5*c,heights[r][c],northing-key[1]+5*r];
     for(let r=0;r<2;r++)for(let c=0;c<2;c++) {
       const nw=point(r,c),sw=point(r+1,c),ne=point(r,c+1),se=point(r+1,c+1);
@@ -130,11 +157,12 @@ function roadsideGround():Layer[] {
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   const layers=[{layer:1,geometry}];
-  trimCaysBayLayers(layers);
+  trimCaysBayLayers(layers,extended);
   return layers;
 }
 
-export function caysBaySurface():Layer[] {
+export function caysBaySurface(extended=false):Layer[] {
+  const {panels}=extended ? strand : bay;
   const surfaces:number[][]=[[],[],[]];
   const paint:number[]=[];
   function strip(dest:number[],a:Point,b:Point,c:Point,d:Point) {
@@ -156,7 +184,9 @@ export function caysBaySurface():Layer[] {
       };
       strip(paint,edge(start,-width/2),edge(start,width/2),edge(end,-width/2),edge(end,width/2));
     }
-    mark(5,0,length,.13);
+    // Interrupt the solid outside line across the photographed road mouths.
+    const mouth=extended && ((a[0]<=10086 && b[0]>=10060) || (a[0]<=9580 && b[0]>=9540));
+    if(!mouth)mark(5,0,length,.13);
     for(let s=0;s<length-1e-7;){
       const phase=(station+s)%12;
       const end=Math.min(length,s+(phase<3?3-phase:12-phase));
@@ -165,7 +195,7 @@ export function caysBaySurface():Layer[] {
     }
     station+=length;
   }
-  const result=roadsideGround();
+  const result=roadsideGround(extended);
   function add(layer:number,xyz:number[]) {
     if(!xyz.length)return;
     const geometry=new BufferGeometry();

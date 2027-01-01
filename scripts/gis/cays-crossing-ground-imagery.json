@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "file": "area10100.png",
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?f=image&bbox=487040.36512%2C3609415.38660%2C487202.36512%2C3609715.38660&bboxSR=6340&imageSR=6340&size=324%2C600&format=png&interpolation=RSP_BilinearInterpolation&adjustAspectRatio=false",
+      "sha256": "8b12290fb60226cf0ff3c3fba9c8b7c277c2cae4b6ab81868da42d73794a764f",
+      "x0": 2316.0,
+      "z0": 10100,
+      "width": 324,
+      "height": 600
+    },
+    {
+      "file": "area10400.png",
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?f=image&bbox=487121.36512%2C3609115.38660%2C487286.36512%2C3609415.38660&bboxSR=6340&imageSR=6340&size=330%2C600&format=png&interpolation=RSP_BilinearInterpolation&adjustAspectRatio=false",
+      "sha256": "ed59b8fe161d242f3097ebea65ab50550de5e02064e62a1338dbb4b1382274f8",
+      "x0": 2397.0,
+      "z0": 10400,
+      "width": 330,
+      "height": 600
+    },
+    {
+      "file": "area10700.png",
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?f=image&bbox=487205.36512%2C3608815.38660%2C487352.36512%2C3609115.38660&bboxSR=6340&imageSR=6340&size=294%2C600&format=png&interpolation=RSP_BilinearInterpolation&adjustAspectRatio=false",
+      "sha256": "ad3ef9dd3a509203418acdd63829fef32d8ca2be4dc255c702a1a862e4c638fb",
+      "x0": 2481.0,
+      "z0": 10700,
+      "width": 294,
+      "height": 600
+    },
+    {
+      "file": "area9350.png",
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?f=image&bbox=486823.36512%2C3610165.38660%2C487002.36512%2C3610465.38660&bboxSR=6340&imageSR=6340&size=358%2C600&format=png&interpolation=RSP_BilinearInterpolation&adjustAspectRatio=false",
+      "sha256": "d2918301f8dd1bb0f547ceba5d0e75817b31ec7351005cc87253629cce2c047a",
+      "x0": 2099.0,
+      "z0": 9350,
+      "width": 358,
+      "height": 600
+    },
+    {
+      "file": "area9650.png",
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?f=image&bbox=486921.36512%2C3609865.38660%2C487084.36512%2C3610165.38660&bboxSR=6340&imageSR=6340&size=326%2C600&format=png&interpolation=RSP_BilinearInterpolation&adjustAspectRatio=false",
+      "sha256": "a1892d5c11bf7e04ead5a3079f772117b57a4e091c5d4626a115cdde38dfc8f2",
+      "x0": 2197.0,
+      "z0": 9650,
+      "width": 326,
+      "height": 600
+    },
+    {
+      "file": "area9800.png",
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?f=image&bbox=486967.36512%2C3609715.38660%2C487121.36512%2C3610015.38660&bboxSR=6340&imageSR=6340&size=308%2C600&format=png&interpolation=RSP_BilinearInterpolation&adjustAspectRatio=false",
+      "sha256": "ef8c6f39253c590d7860dd0ed4970d5613182ad7ddd963ce383adf97388cdb95",
+      "x0": 2243.0,
+      "z0": 9800,
+      "width": 308,
+      "height": 600
+    }
+  ],
+  "footprints": [
+    {
+      "key": [
+        487260,
+        3609070
+      ],
+      "sourceFiles": [
+        "area10700.png"
+      ]
+    },
+    {
+      "key": [
+        487250,
+        3609120
+      ],
+      "sourceFiles": [
+        "area10400.png",
+        "area10700.png"
+      ]
+    },
+    {
+      "key": [
+        487180,
+        3609420
+      ],
+      "sourceFiles": [
+        "area10100.png",
+        "area10400.png"
+      ]
+    },
+    {
+      "key": [
+        487170,
+        3609460
+      ],
+      "sourceFiles": [
+        "area10100.png"
+      ]
+    },
+    {
+      "key": [
+        487100,
+        3609710
+      ],
+      "sourceFiles": [
+        "area10100.png"
+      ]
+    },
+    {
+      "key": [
+        487080,
+        3609780
+      ],
+      "sourceFiles": [
+        "area9800.png"
+      ]
+    },
+    {
+      "key": [
+        487020,
+        3609990
+      ],
+      "sourceFiles": [
+        "area9650.png",
+        "area9800.png"
+      ]
+    },
+    {
+      "key": [
+        487000,
+        3610060
+      ],
+      "sourceFiles": [
+        "area9650.png"
+      ]
+    },
+    {
+      "key": [
+        486980,
+        3610130
+      ],
+      "sourceFiles": [
+        "area9650.png"
+      ]
+    },
+    {
+      "key": [
+        486960,
+        3610200
+      ],
+      "sourceFiles": [
+        "area9350.png"
+      ]
+    },
+    {
+      "key": [
+        486940,
+        3610270
+      ],
+      "sourceFiles": [
+        "area9350.png"
+      ]
+    },
+    {
+      "key": [
+        486900,
+        3610390
+      ],
+      "sourceFiles": [
+        "area9350.png"
+      ]
+    }
+  ],
+  "review": "USDA 2022 California NAIP aerial imagery at native 0.6 m, resampled on a 0.5 m grid. Entire 10 m cells reviewed in EPSG:6340; key is northwest corner."
+}

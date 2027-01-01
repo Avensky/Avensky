@@ -1,3 +1,4 @@
+import { crossingLaneAt, caysCrossings } from "./caysCrossings.ts";
 import { strandEntry } from "./strandEntry.ts";
 import shared from "./strandTrace.json" with {type:"json"};
 import north from "./strandNorth.json" with {type:"json"};
@@ -5,21 +6,13 @@ import north from "./strandNorth.json" with {type:"json"};
 type Point=[number,number,number];
 type Section={name:string; guide:Point[]; startM:number; lengthM:number};
 
-// Use the shared reference along undivided highway and the eastern TIGER
+// Outside the surveyed Cays, use the shared highway reference and eastern TIGER
 // carriageway at the splits. X offsets are steering hints in native metres,
 // never additional pavement, new collision, or a change of elevation datum.
 const silverStrand=[
   [11820,-9],[11875,-7],[11960,-6.5],[12040,-7.5],[12130,-9],[12210,-9],
   [12280,-3.5],[12325,-2],[12395,-2],[12455,-3.7],[12498,-1.7],
   [12570,-2],[12612,-3.8],[12620,-4.8],[12660,-8.1],[12710,-7.45],
-];
-const cays=[
-  // Keep the right wheel track inside the joined pavement at the Cays
-  // merge. Three controls carry the offset through the bend before the
-  // normal steering filter rounds the approach and departure.
-  [9610,-10.15],[9655,-9.6],[9684,-10.95],[9693,-11.1],[9702,-9.8],[9720,-8],
-  [9780,-9],[9840,-5],[9960,-6],[10040,-5.6],[10083,-1],[10120,0],
-  [10400,0],[10470,-1],[10520,-1.9],[10540,-.44],[10570,-1.4],[10650,-4.5],
 ];
 const orange=[
   [4030.68,0],[4040,-3.2],[4060,-2],[4090,-7.2],[4096,-7.5],[4120,-3.9],
@@ -66,7 +59,7 @@ function sample(points:number[][],z:number) {
 const center=shared.map(([x,z])=>[z,x]);
 const east=north.map(([x,z])=>[z,x]).reverse();
 function through(z:number) {
-  for(const series of [orange,cays,silverStrand]) {
+  for(const series of [orange,silverStrand]) {
     if(z>=series[0][0] && z<=series.at(-1)![0])return sample(east,z)+sample(series,z);
   }
   const slope=(sample(center,z+10)-sample(center,z-10))/20;
@@ -86,7 +79,26 @@ function northGuide(start:Point) {
     });
   }
   const guide=[start];
-  for(let i=4;i<last;i+=4)guide.push([line[i],sample(grade,top-i),top-i]);
+  // Use the installed median-side lane all the way through the Cays.
+  // Match the adjoining steering hints over 36 m outside each end.
+  const rows=caysCrossings.rows;
+  for(let i=4;i<last;i+=4) {
+    const z=top-i, measured=crossingLaneAt(z,"inner");
+    if(measured) {
+      guide.push(measured);
+      continue;
+    }
+    const endZ=z>rows[0][0] ? rows[0][0] : rows.at(-1)![0];
+    const gap=Math.abs(z-endZ);
+    let x=line[i], y=sample(grade,z);
+    if(gap<36) {
+      const [tipX,tipY]=crossingLaneAt(endZ,"inner")!;
+      const t=gap/36, weight=1-t*t*(3-2*t);
+      x+=weight*(tipX-line[top-endZ]);
+      y+=weight*(tipY-sample(grade,endZ));
+    }
+    guide.push([x,y,z]);
+  }
   guide.push([east[0][1],sample(grade,end),end]);
   return guide;
 }

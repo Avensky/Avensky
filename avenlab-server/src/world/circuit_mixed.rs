@@ -463,6 +463,10 @@ impl Catalog {
                 && !inside(4480., 6680., 14200., 15530.)
                 && !CORONADO_BOUNDS.into_iter().any(|([w,e,n,s],_)| inside(w,e,n,s))
                 && !inside(2100., 2230., 9280., 9490.) // Coronado Bay Road northbound repair
+                && !(inside(2135., 2545., 9376., 10798.) && input.iter().all(|&[x,y,z]| {
+                    // Eastern through lanes only, clear of the west Cays overpass.
+                    (x - (2192. + 0.28*(z-9502.))).abs() <= 27. && (-1.0..=10.).contains(&y)
+                }))
                 && !inside(6880., 7100., 13200., 14110.)
             {
                 return Err("deck bounds");
