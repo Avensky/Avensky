@@ -20,8 +20,14 @@ for(const site of beds) {
 function supportsRoad(rows:Rows,x:number,z:number) {
   for(const d of [-5,0,5]) {
     const bands=rows.get(Math.round(z)+d);
-    if(!bands?.some(b=>!b.overlap && b.hi-b.lo>=12 && b.hi-b.lo<=46 &&
-        x>=b.lo-1 && x<=b.hi+1))return false;
+    const road=bands?.find(b=>!b.overlap && b.hi-b.lo>=12 && b.hi-b.lo<=46 &&
+        x>=b.lo-1 && x<=b.hi+1);
+    if(!bands || !road)return false;
+    const level=(road.left+road.right)/2;
+    // Hold the whole section at stacked approaches, even when the upper
+    // deck stops short of an individual root. Check both carriageways.
+    if(bands.some(b=>b!==road && b.hi>=x-38 && b.lo<=x+38 &&
+      (b.overlap || Math.abs((b.left+b.right)/2-level)>2.5)))return false;
   }
   return true;
 }

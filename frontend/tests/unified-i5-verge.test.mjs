@@ -25,6 +25,9 @@ test("I-5 low beds stay on installed ground and skip missing cuts, raised ramps 
     layers.forEach(l=>l.geometry.dispose());
     return plants;
   };
+  const upper=slab(cx+26,cz,h+8,9,22);
+  t.after(()=>upper.dispose());
+  assert.deepEqual(sample(rows(road,upper),[earth]),[]);
   const a=sample(rows(road),[earth]);
   assert.ok(a.some(p=>p.x===x && p.z===z && Math.abs(p.y-h)<.001));
   assert.deepEqual(sample(rows(road),[earth,earth],cx+64),a);
@@ -45,7 +48,7 @@ test("Every dry I-5 pocket has a unique root and resolves to the approved low pl
     roots.add([x,z].join("/"));
     assert.ok(Math.hypot(x-cx,z-cz)>18 && h>.5);
     const earth=slab(x,z,h,1,1);
-    const bands=new Map([-5,0,5].map(d=>[Math.round(cz)+d,[{lo:cx-9,hi:cx+9}]]));
+    const bands=new Map([-5,0,5].map(d=>[Math.round(cz)+d,[{lo:cx-9,hi:cx+9,left:h,right:h}]]));
     const layers=i5Verge([],cx,cz,bands,[earth]);
     const found=plantPlacements(layers).filter(p=>p.x===x && p.z===z);
     assert.equal(found.length,1);
