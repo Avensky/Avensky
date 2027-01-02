@@ -217,6 +217,72 @@ fn physical_axles_unloaded_tires_do_not_drive_the_body_or_rearm_sport() {
     }
 }
 
+#[test]
+fn physical_axles_water_film_drains_through_rebound_and_a_gap() {
+    let (mut w, h, pads) = rig("review-tacoma-baja", 4);
+    // At 10 m/s the wet wheel should drain even if the weather changes.
+    w.vehicles.get_mut("driver").unwrap().water_lift[2] = 0.30;
+    let mut previous = 0.30;
+    for (drop, up, hit) in [(0., 6., true), (3., 0., false), (0., 0., true)] {
+        let mut p = *w.colliders[pads[2]].translation();
+        p.y = FLOOR - 0.25 - drop;
+        w.colliders[pads[2]].set_translation(p);
+        w.query_pipeline.update(&w.colliders);
+        rebound_step(&mut w, h, up, 0.);
+        let wheel = &w.wheels[&h][2];
+        assert_eq!(wheel.grounded, hit);
+        assert_eq!(wheel.normal_force >= 50., hit && up == 0.);
+        let film = w.vehicles["driver"].water_lift;
+        let expected = crate::weather::pavement::lift(previous, 0., 0., 1., SIMULATION_DT / 2.);
+        assert!((film[2] - expected).abs() < 1e-6);
+        assert_eq!([film[0], film[1], film[3]], [0.; 3]);
+        previous = film[2];
+    }
+}
+
+#[test]
+fn physical_axles_auto_4wd_bridges_a_single_firm_sample_on_a_loaded_mount() {
+    use crate::loose_surface::Surface::{Dirt, Firm};
+    use crate::trail_drive::{Lock, Range, TrailDrive};
+
+    let (mut w, h, pads) = rig("review-tacoma-baja", 4);
+    w.query_pipeline.update(&w.colliders);
+    let driven = |w: &mut PhysicsWorld, surface, up| {
+        w.colliders[pads[3]].user_data = surface as u128;
+        rebound_step(w, h, up, 0.);
+        w.wheels[&h].iter().filter(|wheel| wheel.drive).count()
+    };
+    assert_eq!(driven(&mut w, Firm, 0.), 2);
+    for _ in 0..12 {
+        assert_eq!(driven(&mut w, Dirt, 0.), 4);
+        assert_eq!(driven(&mut w, Firm, 0.), 4);
+    }
+    assert_eq!(driven(&mut w, Firm, 0.), 2);
+    assert_eq!(driven(&mut w, Dirt, 0.), 4);
+    assert_eq!(driven(&mut w, Dirt, 6.), 2);
+    assert_eq!(driven(&mut w, Firm, 0.), 2);
+
+    // Explicit ranges override the previous Auto sample in either direction.
+    assert_eq!(driven(&mut w, Dirt, 0.), 4);
+    for (range, expected) in [(Range::Rear, 2), (Range::High, 4), (Range::Low, 4)] {
+        w.bodies[h].set_linvel(Vector::zeros(), true);
+        w.trail_drive(
+            "driver",
+            Some(TrailDrive {
+                range,
+                lock: Lock::Off,
+            }),
+        )
+        .unwrap();
+        assert_eq!(driven(&mut w, Firm, 0.), expected);
+        assert_eq!(driven(&mut w, Dirt, 0.), expected);
+    }
+    w.bodies[h].set_linvel(Vector::zeros(), true);
+    w.trail_drive("driver", Some(TrailDrive::default()))
+        .unwrap();
+    assert_eq!(driven(&mut w, Firm, 0.), 2);
+}
+
 mod drive {
     use super::super::axle_forces;
     use crate::aven_tire::{

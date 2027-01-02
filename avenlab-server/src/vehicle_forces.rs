@@ -429,6 +429,10 @@ impl PhysicsWorld {
                     || pickup_suspension::baja_reaches(wheel, body_ro, hit.hit_point, hit.ground_normal));
                 let Some((support, mut contact)) = measured else {
                     vehicle.landing[index].terrain.airborne(dt);
+                    // A gap in the road does not instantly dry a wet tire.
+                    if previous_lift[index] > 0. {
+                        vehicle.water_lift[index] = crate::weather::pavement::lift(previous_lift[index], 0., 0., 1., dt);
+                    }
                     if vehicle.config.pickup.is_some_and(|p| p.landing_damper) {
                         vehicle.landing[index].airborne(dt);
                     }
@@ -629,15 +633,6 @@ impl PhysicsWorld {
                 contact.set_resolved_load(
                     loads[index], fz_ref, vehicle.config.load_sensitivity,
                 );
-                // Match the versioned tire solver's inclusive 50 N cutoff.
-                // Keep wheel.grounded and compression for suspension geometry.
-                // The tire patch alone tells both axle solvers and TRAC whether
-                // this mount can transmit force on this substep.
-                tire_loaded[index] = contact.grounded && contact.normal_force >= 50.;
-                if road_vehicle && !tire_loaded[index] {
-                    contact.grounded = false;
-                    continue;
-                }
                 let surface = surfaces[index];
                 let mut road_rain = 0.;
                 let mut depth = 0.;
@@ -668,6 +663,15 @@ impl PhysicsWorld {
                 }
                 if !exposed && previous_lift[index] > 0. {
                     vehicle.water_lift[index] = crate::weather::pavement::lift(previous_lift[index],0.,0.,1.,dt);
+                }
+                // Match the versioned tire solver's inclusive 50 N cutoff.
+                // Keep wheel.grounded and compression for suspension geometry.
+                // The tire patch alone tells both axle solvers and TRAC whether
+                // this mount can transmit force on this substep.
+                tire_loaded[index] = contact.grounded && contact.normal_force >= 50.;
+                if road_vehicle && !tire_loaded[index] {
+                    contact.grounded = false;
+                    continue;
                 }
                 if (aired || setup != crate::vehicle_tuning::TireSetup::STOCK) && matches!(surface, Surface::Firm) {
                     let (long, lat) = setup.contact_grip(contact.wheel.is_front(), road_rain, depth,
@@ -735,10 +739,15 @@ impl PhysicsWorld {
             // selection, traction control, wheel telemetry and torque division.
             let mut differential = vehicle.config.differential;
             if matches!(differential, Differential::AllWheel { .. }) {
-                let trail = contacts.iter().zip(&suspension_contacts).any(|(p, &(i, _))| {
-                    !vehicle.config.trailer_mount(i) && p.grounded && p.normal_force >= 100.
-                        && !matches!(surfaces[i], Surface::Firm)
-                });
+                let auto = vehicle.trail.range == crate::trail_drive::Range::Auto;
+                let mut trail = false;
+                // Advance every mount even after a loose tire engages the case.
+                // No trailer, airborne tire or manual range can retain a request.
+                for (i, mount) in vehicle.landing[..wheels.len()].iter_mut().enumerate() {
+                    let supported = auto && tire_loaded[i] && loads[i] >= 100.
+                        && !vehicle.config.trailer_mount(i);
+                    trail |= mount.auto_trail(supported.then_some(surfaces[i]), dt);
+                }
                 // Share climbing torque across both axles on steep pavement.
                 // Keep the case engaged across small grade fluctuations.
                 let engaged = wheels.iter().any(|w| w.drive && w.steer);
