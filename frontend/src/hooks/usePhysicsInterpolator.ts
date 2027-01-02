@@ -248,6 +248,7 @@ export class PhysicsInterpolationBuffer {
       ...(a.pose.work_pose !== undefined && b.pose.work_pose !== undefined
         ? { work_pose: a.pose.work_pose + (b.pose.work_pose - a.pose.work_pose) * t } : {}),
       ...(a.pose.work_pose === 255 && b.pose.work_pose === 255 &&
+          (a.pose.fork_transfer?.[2] === "moving") === (b.pose.fork_transfer?.[2] === "moving") &&
           a.pose.bed_load !== undefined && b.pose.bed_load !== undefined
         ? { bed_load: a.pose.bed_load + (b.pose.bed_load - a.pose.bed_load) * t } : {}),
       ...(a.pose.paddle_stroke && b.pose.paddle_stroke ? { paddle_stroke: blendStroke(a.pose.paddle_stroke, b.pose.paddle_stroke, t) } : {}),

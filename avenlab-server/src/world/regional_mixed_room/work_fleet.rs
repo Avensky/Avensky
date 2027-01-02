@@ -25,7 +25,8 @@ fn work_vehicle(model: &str) -> bool {
 pub(super) const BAJA: &str = "review-tacoma-baja";
 
 pub(crate) fn palm_vehicle(model: &str) -> bool {
-    model == BAJA || model == "stage-supra-1998" || model == crate::emergency_vehicle::AMBULANCE_ID
+    model == crate::physics::construction::FORKLIFT
+        || model == BAJA || model == "stage-supra-1998" || model == crate::emergency_vehicle::AMBULANCE_ID
         || work_vehicle(model) || road_pilot(model) || electra_glide::ids().any(|id| id == model)
 }
 
@@ -480,7 +481,7 @@ mod tests {
             .unwrap();
         let [x, y, z] = bay.position;
         let home = ([x, y - 0.003, z, bay.yaw.to_radians()], "family_garage");
-        for model in [BAJA, "stage-supra-1998"].into_iter().chain(MODELS.iter().map(String::as_str)).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {
+        for model in [BAJA, "stage-supra-1998", crate::physics::construction::FORKLIFT].into_iter().chain(MODELS.iter().map(String::as_str)).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {
             let (h, origin) = room
                 .spawn_garage_vehicle(&mut w, "driver", model, "red", Some(home))
                 .unwrap_or_else(|e| panic!("{model} garage: {e}"));
@@ -578,8 +579,10 @@ mod tests {
             footprint(&crate::vehicle_setup::config_for_vehicle("brz").unwrap()),
             3.05
         );
+        let lift = crate::physics::construction::FORKLIFT;
+        assert!(!work_vehicle(lift) && !road_pilot(lift));
+        assert!(palm_vehicle_config(lift).unwrap().wheeled_ground());
         for rejected in [
-            "stage-forklift",
             "stage-tatra-815",
             "stage-zbl-excavator",
             "stage-semi-truck-white-trailer",

@@ -1542,6 +1542,7 @@ impl PhysicsWorld {
                 carried_by: None,
                 delivery_pallet: false,
                 bed_load: Default::default(),
+                forks: None,
                 freight: None,
                 rideshare: None,
                 ram:crate::ram::RamState::default(),team:team.into(),
@@ -1795,6 +1796,7 @@ impl PhysicsWorld {
         vehicle.windup = Default::default();
         vehicle.freight = None; // Replacing a chassis ends its work ticket.
         vehicle.bed_load = Default::default();
+        vehicle.forks = None;
         vehicle.rideshare = None;
         if previous.pickup.is_some() != config.pickup.is_some() { vehicle.brake_heat = Default::default(); }
         vehicle.config = config;

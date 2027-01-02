@@ -315,7 +315,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (equipment.carriage || equipment.boom) {
       const control = useMotionView.getState().snapshot?.construction?.equipment;
       const state = control?.vehicle === vehicle.id && (!control.player || control.player === entityId) ? control : undefined;
-      if (equipment.carriage) equipment.carriage.position.setY(MathUtils.damp(equipment.carriage.position.y, state?.lift ?? 0, 24, delta));
+      if (equipment.carriage && !pose.fork_transfer) equipment.carriage.position.setY(MathUtils.damp(equipment.carriage.position.y, state?.lift ?? 0, 24, delta));
       const pivot = equipment.pivot;
       if (pivot) pivot.rotation.set(0, MathUtils.damp(pivot.rotation.y, state?.swing ?? 0, 24, delta), 0);
       const load = equipment.load;

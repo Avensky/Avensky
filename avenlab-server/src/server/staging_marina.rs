@@ -144,6 +144,7 @@ impl Server {
             .filter(|id| Some(*id) == connection.world_id)
             .ok_or("Join your fleet world before choosing a craft.")?;
         let requested = request["vehicle"].as_str().ok_or("Choose a fleet craft.")?;
+        let forklift = requested == crate::physics::construction::FORKLIFT;
         let (regional, work, claim, copy) = {
             let data = self.data.lock().await;
             let world = data.worlds.get(&world_id).ok_or("Fleet world closed.")?;
@@ -171,7 +172,7 @@ impl Server {
                 return Err("Choose a stock Free Drive vehicle from your signed-in Garage.".into());
             }
             if work && requested != crate::emergency_vehicle::AMBULANCE_ID
-                && (requested == "stage-supra-1998" || request.get("suspension").is_some())
+                && (forklift || requested == "stage-supra-1998" || request.get("suspension").is_some())
             {
                 let driver = data.profile(&actor)?;
                 if (self.player_accounts_enabled() || driver.account.is_some()) && !self.full_garage(player, driver)
@@ -223,8 +224,9 @@ impl Server {
         }
         let runway = if regional && config.wheeled_ground() {
             // Existing road_transfer_pose validates support, occupancy and coast hazards.
-            // Machines that need a shared work site belong at the marina.
-            if crate::physics::construction::is_construction_vehicle(requested)
+            // Only a signed garage departure can take the industrial lift to
+            // Free Drive. Its dedicated handoff never installs a marina site.
+            if (crate::physics::construction::is_construction_vehicle(requested) && !(work && forklift))
                 || request.get("runway_id").is_some() {
                 return Err("Choose a road vehicle without a runway or use the marina work site.".into());
             }
@@ -284,7 +286,10 @@ impl Server {
             let room = &mut *room;
             let (handle, origin) = room.mixed_live.as_mut().ok_or("Free Drive is unavailable.")?
                 .spawn_fitted_garage_vehicle(&mut room.physics, player, requested, team.as_str(), home, config)?;
-            if let Some(car) = room.physics.vehicles.get_mut(player) { car.tires.garage_copy = copy; }
+            if let Some(car) = room.physics.vehicles.get_mut(player) {
+                car.tires.garage_copy = copy;
+                if forklift { car.forks = Some(Default::default()); }
+            }
             reply["garage_origin"] = json!(origin);
             handle
         } else {

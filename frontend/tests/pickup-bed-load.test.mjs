@@ -11,8 +11,8 @@ import { freightModel } from "../src/world/freightModel.ts";
 function view(root, id="pilot") {
   const work = worldWorkEquipment(root,pickup,id);
   return {
-    update(bed_load,work_pose=255,bare=false,distance=4) {
-      work.update({ id, vehicle_id:pickup, work_pose, bed_load,
+    update(bed_load,work_pose=255,bare=false,distance=4,fork_transfer) {
+      work.update({ id, vehicle_id:pickup, work_pose, bed_load, fork_transfer,
         player_mask:bare ? PlayerFlags.OPEN_BED : 0 }, distance**2, 0, false);
     },
     pumps:()=>root.getObjectByName("CEN_PumpPallet"),
@@ -114,6 +114,15 @@ test("real pump pallet clears both bed configurations throughout loading and clo
     assert.equal(root.getObjectByName("CEN_Camper").visible,!bare);
     assert.ok(sweep.min.z < -3.4 && sweep.max.z > -1.34);
     assert.deepEqual(contacts(sweep),[]);
+    const assisted = new Box3();
+    for (let load=1;load<255;load++) {
+      work.update(load,255,bare,4,[255,true,"moving"]);
+      assert.equal(work.straps().visible,false);
+      assisted.union(new Box3().setFromObject(work.pumps(),true));
+    }
+    assert.ok(assisted.min.z < -4.0 && assisted.max.z > -1.34);
+    assert.deepEqual(contacts(assisted),[], "fork-to-bed sweep");
+    work.update(255,255,bare);
     const stock=sweep.clone();
     stock.max.y+=.10;
     assert.equal(contacts(stock).includes("CEN_HatchGlass"),!bare);
@@ -133,4 +142,32 @@ test("real pump pallet clears both bed configurations throughout loading and clo
   }
   work.reset();
   release();
+});
+
+test("one pallet crosses between matching sockets, then travels down with the carriage",()=>{
+  const root=new Group(), bed=new Group(), lift=new Group(), forks=new Group();
+  bed.name="CEN_Bed"; root.add(bed);
+  forks.name="ForkCarriage"; lift.add(forks); lift.position.set(.10,0,-5.01);
+  const truck=view(root), driver=worldWorkEquipment(lift,"stage-forklift","operator");
+  const set=(byte,loaded,signal,load)=>{
+    const fork_transfer=[byte,loaded,signal];
+    driver.update({id:"operator",vehicle_id:"stage-forklift",fork_transfer},1,0);
+    truck.update(load,255,false,4,fork_transfer);
+    root.updateMatrixWorld(true);
+    lift.updateMatrixWorld(true);
+    const pump=lift.getObjectByName("ForkPumpPallet");
+    assert.equal(Number(!!pump)+Number(!!truck.pumps()),1);
+    return new Box3().setFromObject(pump??truck.pumps(),true);
+  };
+  const high=set(255,true,"to_bed",0);
+  assert.equal(forks.position.y,1.105);
+  assert.ok(!lift.getObjectByName("CEN_TieDowns"));
+  assert.ok(high.min.distanceTo(set(255,true,"moving",1).min)<.001);
+  set(255,false,"release",255);
+  set(255,false,"moving",80);
+  const low=set(23,true,"release",0);
+  assert.ok(high.min.y-low.min.y>1);
+  driver.update({id:"operator",vehicle_id:"stage-forklift"},1,0);
+  assert.equal(lift.getObjectByName("ForkPumpPallet"),undefined);
+  truck.reset(); driver.reset();
 });

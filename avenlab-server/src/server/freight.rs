@@ -325,6 +325,10 @@ pub(crate) fn refresh_mass(world: &mut crate::physics::PhysicsWorld, player: &st
         load.center[1] += 1.105 - 1.499435;
         load.center[2] = v.config.rear_axle_z;
         mass += load.mass();
+    } else if let Some(forks) = v.forks.filter(|forks| forks.loaded) {
+        let mut load = PUMP_PALLET;
+        load.center = forks.center(load.center[1]);
+        mass += load.mass();
     }
     let body = &mut world.bodies[v.body];
     body.set_additional_mass_properties(mass, true);

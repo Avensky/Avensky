@@ -1,3 +1,4 @@
+import { forkliftId } from "../net/workSnapshot.ts";
 import { centennialPatrolId } from "./cosmetics/pickupPatrol.ts";
 import { cockpitStatus } from "../store/input/protocol/cockpitMasks.ts";
 import type { PhysicsEntitySnapshot } from "../store/session/networkStore";
@@ -6,25 +7,35 @@ import { equipmentBindings } from "./construction.ts";
 
 // The server repeats these checks against the live physics body.
 export function workControls(me?: PhysicsEntitySnapshot | null) {
-  if (!me || me.parked_semi || me.work_pose === undefined || !supportsParkedEquipment(me.vehicle_id) || me.health?.defeated) return;
-  const pose = me.work_pose;
+  if (!me || me.parked_semi || me.health?.defeated) return;
+  const id = me.vehicle_id;
+  const fork = me.fork_transfer;
+  if (id !== forkliftId && !supportsParkedEquipment(id)) return;
+  const pose = id === forkliftId ? fork?.[0] : me.work_pose;
+  if (pose === undefined) return;
   const parked = cockpitStatus(me.cockpit_mask ?? null).parkingActive;
   const stopped = Math.abs(me.speed) < .5;
-  if (!pose && !stopped) return;
+  if ((!pose || id === forkliftId) && !stopped) return;
   const [x,,z] = me.rotation;
   const stable = stopped && 1 - 2*(x*x + z*z) >= .9 &&
     (me.wheels?.filter(w => w.grounded).length ?? 0) >= 4;
   const load = me.vehicle_id === centennialPatrolId ? me.bed_load : undefined;
-  const transferring = load !== undefined && load > 0 && load < 255;
-  return { id: me.vehicle_id, pose, parked, stable, load, transferring };
+  const signal = fork?.[2];
+  const assisted = signal === "moving";
+  const paired = assisted || signal === "to_forks" || signal === "to_bed";
+  const transferring = assisted || (load !== undefined && load > 0 && load < 255);
+  const solo = load !== undefined && pose === 255 && !paired && !fork?.[1] && signal !== "release";
+  return { id, pose, parked, stable, load, transferring, fork, paired, solo };
 }
 
 export function workBinding(me: PhysicsEntitySnapshot | null, code: string) {
-  if (code !== "KeyI" && code !== "KeyK" && code !== "KeyO") return;
+  if (code !== "KeyI" && code !== "KeyK" && code !== "KeyO" && code !== "KeyJ") return;
   const controls = workControls(me);
   if (!controls?.parked || (!controls.stable && code !== "KeyK")) return;
-  if (code === "KeyO") {
-    if (controls.load === undefined || controls.pose !== 255) return;
+  if (code === "KeyJ") {
+    if (controls.id !== centennialPatrolId || !controls.paired || controls.pose !== 255) return;
+  } else if (code === "KeyO") {
+    if (controls.id === forkliftId ? !controls.paired : !controls.solo) return;
   } else if (controls.transferring) return;
   // When there is nothing to retract, K keeps its normal headlight action.
   if (code === "KeyK" && controls.pose === 0) return;

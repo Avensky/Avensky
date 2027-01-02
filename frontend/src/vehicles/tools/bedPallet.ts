@@ -26,24 +26,28 @@ function buildPallet() {
 let shared: ReturnType<typeof buildPallet> | undefined;
 
 // The hardware is shared, but each truck owns its two transforms and latch.
-export function mountBedPallet(root: Object3D) {
-  const bed = root.getObjectByName("CEN_Bed");
+export function mountBedPallet(root: Object3D, forks = false) {
+  const bed = forks ? root : root.getObjectByName("CEN_Bed");
   if (!bed) return;
   const kit = shared ??= buildPallet();
   kit.users++;
   const pumps = new Mesh(kit.pumps, kit.material), straps = new Mesh(kit.straps, kit.material);
-  pumps.name = "CEN_PumpPallet";
+  pumps.name = forks ? "ForkPumpPallet" : "CEN_PumpPallet";
   straps.name = "CEN_TieDowns";
-  for (const mesh of [pumps, straps]) {
+  for (const mesh of forks ? [pumps] : [pumps, straps]) {
     mesh.castShadow = mesh.receiveShadow = true;
     bed.add(mesh);
   }
   return {
-    set(byte: number) {
+    set(byte: number, assisted = false) {
+      if (forks) {
+        pumps.position.set(-.10, forkHeight(byte), 1.47 + 1.48);
+        return;
+      }
       // The low runners clear the ribs by 1 mm. Seat over the rear axle
       // before tightening, and unfasten before sliding out onto the gate.
       const slide = MathUtils.smoothstep(byte, 0, 214);
-      pumps.position.set(0, 1.105, axle + 1.48 - 1.134*(1-slide));
+      pumps.position.set(0, 1.105, axle + 1.48 - (assisted ? 1.73 : 1.134)*(1-slide));
       straps.visible = byte === 255;
     },
     dispose() {
@@ -56,4 +60,8 @@ export function mountBedPallet(root: Object3D) {
       }
     },
   };
+}
+
+export function forkHeight(byte: number) {
+  return byte * 1.105 / 255;
 }

@@ -170,6 +170,10 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(garageTrialWorld(view,"stage-tatra-815"),undefined, "regional garage cannot switch the player to a separate marina");
     await assert.rejects(launchGarageFleet("stage-tatra-815",()=>true),/unavailable/);
     assert.equal(garageTrialWorld({...view,regional_world_id:null},"stage-tatra-815"),marina);
+    assert.equal(garageTrialWorld(view,"stage-forklift"),main);
+    assert.equal(garageTrialWorld({...view,regional_world_id:null},"stage-forklift"),marina);
+    assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_garage_fleet:false}]},"stage-forklift"),undefined);
+    assert.equal(garageTrialWorld(view,"stage-zbl-excavator"),undefined);
     for (const motorcycle of [sheriffElectra, cityElectra, touringElectra]) {
       assert.equal(garageTrialWorld(view,motorcycle),main);
       assert.equal(garageTrialWorld({...view,regional_world_id:null},motorcycle),undefined);
