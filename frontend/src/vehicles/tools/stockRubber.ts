@@ -55,6 +55,12 @@ function slot(id: string, mesh: Mesh, name: string) {
   const v = mesh.geometry.attributes.position?.count;
   const n = mesh.geometry.index?.count;
   const part = mesh.name;
+  // Spec C remains addressable by review links. The two annuli belong
+  // to different primitives, with the rim and caliper on separate slots.
+  if (id === "review-wrx-sti-spec-c") {
+    if (/^x0_tyre_[fb][lr]_1$/.test(part) && name === "mat_11" && v === 160 && n === 540) return "face";
+    if (/^x0_tyre_[fb][lr]_2$/.test(part) && name === "mat_12" && v === 123 && n === 480) return "strip";
+  }
   if (id === "stage-silverado-ambulance" && /^wheel_[lr][bf]$/.test(mesh.parent?.name ?? "")) {
     if (/^Material_5[13]$/.test(name) && v === 104 && n === 312) return "dual-strip";
     if (/^Material_5[57]$/.test(name) && v === 52 && n === 156) return "strip";
