@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Box3, PerspectiveCamera, Vector3 } from "three";
-import { detailZoom, vehicleDetailViews, upgradeDetail } from "../src/game/preview/vehicleDetailViews.ts";
+import { detailZoom, rimInspectionNear, vehicleDetailViews, upgradeDetail } from "../src/game/preview/vehicleDetailViews.ts";
 import { upgradeGroups } from "../src/game/heroes/upgradeGroups.ts";
 import { gateGarageFloorCapture } from "../src/game/preview/garageFloorEffects.ts";
 
@@ -84,4 +84,32 @@ test("the floor reports a deferred capture after a rapid edit and clears it afte
   floor.onBeforeRender();
   assert.equal(draws, 2);
   assert.equal(pending.at(-1), 0);
+});
+
+test("locked rim inspection clears the foreground and preserves the full wheel at garage scale", () => {
+  for (const [width, height, length, tire] of [
+    [.74, 1.15, 2.04, .62], [1.8, 1.3, 4.2, .64], [2.06, 1.99, 6.03, .86], [2.5, 3.9, 11, 1.1],
+  ]) {
+    const body = new Box3(new Vector3(-width/2, 0, -length/2), new Vector3(width/2, height, length/2));
+    const support = new Box3(new Vector3(-width*.46, 0, -length*.42), new Vector3(width*.46, tire, length*.42));
+    const { wheel } = vehicleDetailViews(body, support);
+    for (const scale of [.58, 1, 1.32]) {
+      const camera = new PerspectiveCamera(41, 16/9);
+      const target = wheel.at.clone().multiplyScalar(scale);
+      camera.position.copy(wheel.eye).multiplyScalar(scale);
+      camera.lookAt(target);
+      camera.near = rimInspectionNear(.015, camera.position.distanceTo(target));
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      const foreground = camera.position.clone().lerp(target, .55);
+      assert.ok(foreground.project(camera).z < -1);
+      for (const offset of [-.1, 0, .32]) for (let i=0; i<32; i++) {
+        const a = i*Math.PI/16;
+        const sample = new Vector3(wheel.at.x + offset*tire, (.5 + .5*Math.cos(a))*tire,
+          wheel.at.z + .5*Math.sin(a)*tire).multiplyScalar(scale).project(camera);
+        assert.ok(sample.z > -1 && sample.z < 1, "sidewall, outer lip and hub must remain in view");
+      }
+    }
+  }
+  assert.equal(rimInspectionNear(.015, .01), .015);
 });

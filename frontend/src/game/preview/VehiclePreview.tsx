@@ -1,5 +1,5 @@
 import { GARAGE_PARKING } from "./garageServiceLayout";
-import { detailZoom, type vehicleDetailViews } from "./vehicleDetailViews";
+import { detailZoom, rimInspectionNear, type vehicleDetailViews } from "./vehicleDetailViews";
 import { PORTRAIT_FOV, wardrobeEyeLine, wardrobePortraitDistance } from "./portraitFraming";
 import { blendGarageOrbit, orbitGarageCamera } from "./garageOrbitAngles";
 import { inspectionNear, vehicleEye, vehicleEyeCeiling, vehicleAimHeight, vehicleOpening, bayFrame, copyGarageView, showroomZoom } from "./workshopFraming";
@@ -601,7 +601,9 @@ export function VehiclePreview({
     // The pivot leaves the bay center on the way to a detail shot. Measure
     // depth along the current view so the near plane cannot cut the car.
     let cameraNear = aim.held ? aim.heldNear : lensNear;
-    if (!aim.held && bayShot && !inspectionCut) {
+    if (!aim.held && inspectionCut && inspectionView === "Rims") {
+      cameraNear = rimInspectionNear(lensNear, camera.position.distanceTo(pivot));
+    } else if (!aim.held && bayShot && !inspectionCut) {
       const toEye = aim.eye.subVectors(camera.position, bayCenter);
       toEye.y -= vehicleAimHeight;
       cameraNear = inspectionNear(lensNear, toEye.dot(aim.nextEye.setFromMatrixColumn(lookAt, 2)));

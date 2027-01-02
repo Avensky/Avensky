@@ -102,6 +102,13 @@ export function vehicleDetailViews(bounds: Box3, support: Box3, model?:string, h
   };
 }
 
+// In the locked rim view the driver can stand between the lens and the
+// wheel. Leave the last 30% of the sightline for the tire, arch and brakes.
+// Use the actual eye after room bounds and display scaling have been applied.
+export function rimInspectionNear(near: number, distance: number) {
+  return Math.max(near, distance * .7);
+}
+
 export function detailZoom(shot: Shot, fov: number, canvasHeight: number, width: number, height: number) {
   const projected = 2 * Math.tan(fov * Math.PI / 360) * shot.eye.distanceTo(shot.at);
   return projected / canvasHeight * Math.min(width / shot.span, height / shot.rise);
