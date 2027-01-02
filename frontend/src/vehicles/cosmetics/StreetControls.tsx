@@ -41,16 +41,16 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
     <div>
       <KitGrid label={kitLayers.trail}>
         {equipment.map(({slot,title})=>{
-          const stowed=parts.openBed && (slot==="rack" || slot==="spare");
-          const needsRack=slot==="spare" && parts.removed?.includes("rack");
-          function select() {
-            if (!stowed) return update({removed:togglePickupProp(parts.removed,slot)});
+          if (parts.openBed && (slot==="rack" || slot==="spare")) {
             const removed=parts.removed?.filter(item=>item!=="rack" && item!==slot);
-            update({openBed:undefined,removed:removed?.length ? removed : undefined});
+            return <KitCard key={slot} data-pickup-prop={slot} label={title} badge="+ Shell"
+              picture={<PickupPropArt slot={slot}/>} aria-pressed={false}
+              onPress={()=>update({openBed:undefined,removed:removed?.length ? removed : undefined})}/>;
           }
-          return <KitCard key={slot} data-pickup-prop={slot} label={title} badge={stowed ? "+ Shell" : needsRack ? "+ Rack" : undefined}
-            picture={<PickupPropArt slot={slot}/>} aria-pressed={!stowed && !needsRack && !parts.removed?.includes(slot)}
-            onPress={select}/>;
+          const needsRack=slot==="spare" && parts.removed?.includes("rack");
+          return <KitCard key={slot} data-pickup-prop={slot} label={title} badge={needsRack ? "+ Rack" : undefined}
+            picture={<PickupPropArt slot={slot}/>} aria-pressed={!needsRack && !parts.removed?.includes(slot)}
+            onPress={()=>update({removed:togglePickupProp(parts.removed,slot)})}/>;
         })}
       </KitGrid>
     </div>

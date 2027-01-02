@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from "react";
 import { GameButton } from "../../components/GameButton";
 import { KitCard, KitGrid } from "../../game/heroes/KitCard";
-import { pickupBedLabel } from "../../game/heroes/vehicleMenuFlow";
+import { kitLayers } from "../../game/heroes/vehicleMenuFlow";
 import { useWorkEquipment } from "../../game/heroes/workEquipmentStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { KitThumb, TrialProfile } from "./TrialKitArt";
@@ -20,9 +20,9 @@ export function PickupBedControls({ id, color, open, select }: Props) {
     <TrialProfile body="pickup" cab={bare ? "crew" : "canopy"} fit="factory" color={color}/>;
   const stops = command?.stops.filter(stop => !open || stop.at === 0 || stop.at === 1);
   return <details name="trial-finish" className="work-print street-kit" data-bed-options>
-    <summary data-controller-row style={{minHeight:44}}><KitThumb>{picture(open)}</KitThumb>{pickupBedLabel}</summary>
+    <summary data-controller-row style={{minHeight:44}}><KitThumb>{picture(open)}</KitThumb>{kitLayers.bed}</summary>
     <div>
-      <KitGrid label={pickupBedLabel}>
+      <KitGrid label={kitLayers.bed}>
         <KitCard data-bed="camper" label="Camper shell" picture={picture(false)}
           aria-pressed={!open} onPress={()=>select(false)}/>
         <KitCard data-bed="open" label="Open bed" picture={picture(true)} badge="Stow rack"

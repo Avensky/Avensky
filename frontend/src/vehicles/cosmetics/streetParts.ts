@@ -1,5 +1,5 @@
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES, type WindowTone } from "../../game/preview/windowTones.ts";
-import { centennialPatrolId, pickupPatrol, validPickupPatrol, type PickupPatrol } from "./pickupPatrol.ts";
+import { pickupPatrol, validPickupPatrol, type PickupPatrol } from "./pickupPatrol.ts";
 import { validRemovedProps, type PickupProp } from "./pickupEquipment.ts";
 import { finishes, type TrialStyle } from "./trialFinish.ts";
 
@@ -45,19 +45,21 @@ export function streetPackage(id:string) {
 export function parseStreetLook(raw:string | null, id?:string):StreetLook | undefined {
   if (!raw) return;
   try {
-    const {parts,paint,tone} = JSON.parse(raw);
+    const {parts:saved,paint,tone} = JSON.parse(raw);
+    // Validate the optional body configuration separately from the universal slots.
+    const {openBed,...parts} = saved;
+    if (openBed !== undefined && (id !== "review-silverado-centennial" || openBed !== true)) return;
     // Existing per-copy saves have no patrol block. Only accept a complete block when present.
     const patrol = parts.patrol;
     if (patrol !== undefined && (!validPickupPatrol(patrol,id) || (id && !pickupPatrol(id)))) return;
-    if (parts.openBed !== undefined && (id !== centennialPatrolId || parts.openBed !== true)) return;
     if (parts.removed !== undefined && !validRemovedProps(id,parts.removed)) return;
-    if (Object.keys(parts).length !== streetSlots.length + 1 + Number(!!patrol) + Number(!!parts.removed) + Number(!!parts.openBed) ||
+    if (Object.keys(parts).length !== streetSlots.length + 1 + Number(!!patrol) + Number(!!parts.removed) ||
         !streetSlots.every(slot => typeof parts[slot] === "boolean") || !streetRims.includes(parts.rims) ||
         typeof paint.color !== "string" || !/^(?:#[0-9a-f]{6})?$/i.test(paint.color) ||
         typeof paint.finish !== "string" || !Object.hasOwn(finishes,paint.finish) ||
         typeof tone !== "string" || !Object.hasOwn(WINDOW_TONES,tone)) return;
     // A copied single-cab look must never switch on its performance or rim settings.
     if (id && !streetPickup(id) && (parts.rims!=="factory" || streetSlots.some(key=>parts[key]))) return;
-    return {parts,paint:{color:paint.color,finish:paint.finish},tone:tone as WindowTone};
+    return {parts:saved,paint:{color:paint.color,finish:paint.finish},tone:tone as WindowTone};
   } catch { return; }
 }

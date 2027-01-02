@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
-import { Box3, Group, Raycaster, Vector3 } from "three";
+import { Box3, Group, Raycaster, Triangle, Vector3 } from "three";
 import { cargoEquipment, equipmentBounds } from "../src/vehicles/tools/cargoEquipment.ts";
 import { mountCentennialBed } from "../src/vehicles/tools/centennialBed.ts";
 import { supportsWorkEquipment } from "../src/vehicles/tools/workVehicles.ts";
@@ -98,8 +98,28 @@ test("loaded Silverado exposes a lined bed and clear panes on one copy", {skip: 
     assert.ok(box.min.y>bumper.max.y && box.min.z>=-3.46);
   }
   assert.equal(hits([.27,1.3,-4],[0,0,1])[0].object,node("BedLiner"));
+  // Sweep a 1.10 × 1.60 × .80 m test box straight in from behind, just above
+  // the ribs. Check actual triangles, since the shell's bounds enclose the bed.
+  const swept = new Box3(new Vector3(-.55,1.085,-5.1),new Vector3(.55,1.885,-1.09));
+  const face = new Triangle();
+  function checkLoad() {
+    root.updateMatrixWorld(true);
+    root.traverseVisible(mesh=>{
+      if (!mesh.isMesh || !swept.intersectsBox(new Box3().setFromObject(mesh,true))) return;
+      const {attributes:{position},index}=mesh.geometry;
+      const point=(v,i)=>v.fromBufferAttribute(position,index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld);
+      for (let i=0;i<(index?.count ?? position.count);i+=3) {
+        point(face.a,i);
+        point(face.b,i+1);
+        point(face.c,i+2);
+        assert.ok(!swept.intersectsTriangle(face),mesh.name+" obstructs bed loading");
+      }
+    });
+  }
+  checkLoad();
   const show=hidePickupProps(root,id,["rack"]);
   node("Camper").visible=false;
+  checkLoad();
   const fit=crewFits.get(id);
   assert.deepEqual(crewMounts(root,fit,fullPatrol).roof,fit.roof);
   assert.equal(hits([-2,1.8,-1.55],[1,0,0]).length,0);
