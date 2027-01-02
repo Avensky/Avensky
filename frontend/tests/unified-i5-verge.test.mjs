@@ -77,7 +77,13 @@ test("I-5 ground cover checks each clump and streams once across overlapping pag
   assert.equal(clumps.length,2);
   assert.ok(clumps.every(p=>p.height<.51 && Math.abs(p.y-h)<.001));
   const blocked=rows();
-  blocked.set(Math.round(z),[{lo:x-5.8,hi:x-5.3,left:h+8,right:h+8}]);
+  const deck={lo:x-5.8,hi:x-5.3,left:h+8,right:h+8};
+  // An upper deck on the cross section excludes the entire bed.
+  const stacked=rows();
+  stacked.set(Math.round(cz)+5,[...road,deck]);
+  assert.equal(plantPlacements(sample(stacked)).length,0);
+  // Outside those three rows the same deck only clips the outward clump.
+  blocked.set(Math.round(z)+2,[deck]);
   const kept=plantPlacements(sample(blocked));
   assert.equal(kept.length,2);
   assert.ok(kept.every(p=>p.x===x));
