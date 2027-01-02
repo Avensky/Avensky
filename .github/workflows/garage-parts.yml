@@ -201,6 +201,8 @@ jobs:
       - name: Check the vehicle flowchart against the menu registry
         run: node frontend/scripts/vehicle-menu-flow.mjs
       - run: npm --prefix frontend ci --prefer-offline
+      - name: Inventory gameplay owners across client and server
+        run: node frontend/scripts/garage-ownership.mjs --audit
       - name: Verify navigation, previews, saves and open world departures
         working-directory: frontend
         run: |
