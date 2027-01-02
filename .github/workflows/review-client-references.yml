@@ -1,0 +1,16 @@
+name: Review client source references
+on:
+  pull_request:
+    paths:
+      - frontend/scripts/project-inventory.mjs
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - run: node frontend/scripts/project-inventory.mjs
