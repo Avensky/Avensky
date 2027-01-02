@@ -1,3 +1,4 @@
+import { shelbyPreviews } from "../../vehicles/shelbyPreviews";
 import truckPreviews from "../../../scripts/staging-truck-previews.json" with { type: "json" };
 import {localFleetFile} from "../heroes/normalizedFleet";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -13,12 +14,16 @@ let loader: GLTFLoader | undefined;
 let previousDecode: Promise<void> = Promise.resolve();
 
 export async function loadTrialPreview(path: string, signal: AbortSignal, verifyDigest?: string) {
+  const shelby = shelbyPreviews.find(row => row.url === path);
+  if (shelby && verifyDigest && verifyDigest !== shelby.sha256) throw Error("Release checksum mismatch");
+  verifyDigest ??= shelby?.sha256;
   verifyDigest ??= truckPreviews.find(row => row.url === path)?.sha256;
   const file=verifyDigest ? undefined : localFleetFile(path);
   const url=file?"":assetUrl(path);
   const response=file??await fetch(url,{signal});
   if(!file && "ok" in response && !response.ok) throw Error("Vehicle preview request failed");
   const bytes=await response.arrayBuffer();
+  if (shelby && bytes.byteLength !== shelby.size) throw Error("Release size mismatch");
   if (verifyDigest) {
     const hash=await crypto.subtle.digest("SHA-256",bytes);
     if(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("")!==verifyDigest)throw Error("Release checksum mismatch");

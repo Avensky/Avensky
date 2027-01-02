@@ -1,0 +1,28 @@
+[
+  {
+    "id": "review-shelby-gt500-2013",
+    "label": "Ford Shelby GT500 · 2013 · Stock",
+    "kind": "Car",
+    "dimensions": [
+      2.029,
+      1.4416,
+      4.77682
+    ],
+    "url": "/models/staging-detail/cars/shelby-gt500-2013.glb",
+    "size": 3549468,
+    "sha256": "0fd2c2335a559839b417b8015f930e398c3b442892106038df43263b12d2913f"
+  },
+  {
+    "id": "review-shelby-gt500-patrol-2013",
+    "label": "Ford Shelby GT500 · 2013 · Patrol",
+    "kind": "Car",
+    "dimensions": [
+      2.03585,
+      1.53396,
+      4.97434
+    ],
+    "url": "/models/staging-detail/cars/shelby-gt500-patrol-2013.glb",
+    "size": 5157936,
+    "sha256": "55ec5cf4b54c8a660daed53e202dddb11c023445318f9f812457497064f31c2d"
+  }
+]

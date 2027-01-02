@@ -42,6 +42,8 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
   supra: ["Toyota", "Japanese icons", "Track day"],
   skyline34: ["Nissan", "Japanese icons", "Track day", "Classics"],
   ae86: ["Toyota", "Japanese icons", "Classics"],
+  "review-shelby-gt500-2013": ["Ford", "American muscle"],
+  "review-shelby-gt500-patrol-2013": ["Ford", "American muscle"],
   camaro: ["Chevrolet", "American muscle", "Track day"],
   charger70: ["Dodge", "American muscle", "Classics"],
   "stage-supra-1998": ["Toyota", "Japanese icons", "Track day", "Classics"],

@@ -965,7 +965,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
       }}>
       {fleetStudioTab==="paint"?<>
       {familyBuilds&&(conversion||!finishAvailable)&&<details className="work-print" name="trial-finish">
-       <summary className="kit-summary"><span className="vehicle-choice-art" aria-hidden="true"><FleetPortrait craft={trial}/></span>Body kits</summary><div className="look-menu" data-editor={conversion?"kits":undefined}>{familyBuilds}</div>
+       <summary data-controller-row className="kit-summary"><span className="vehicle-choice-art" aria-hidden="true"><FleetPortrait craft={trial}/></span>Body kits</summary><div className="look-menu" data-editor={conversion?"kits":undefined}>{familyBuilds}</div>
       </details>}
       {collectionOptions&&<details className="work-print" name="trial-finish">
        <summary className="kit-summary"><span className="vehicle-choice-art" aria-hidden="true"><FleetPortrait craft={trial}/></span>My cars</summary>
