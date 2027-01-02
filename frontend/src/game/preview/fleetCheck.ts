@@ -1,3 +1,4 @@
+import { miataFamilyTile } from "./miataPortrait.ts";
 import { auditReviewLamps } from "../../vehicles/tools/reviewLamps.ts";
 import { bajaDetail, isTrophyTruck, trophyFit } from "../../vehicles/tacomaBaja.ts";
 import { checkTruenoCabin } from "./checkTruenoCabin.ts";
@@ -38,8 +39,12 @@ export function reserveFleetPortrait(id:string, slots:Set<string>) {
   const row = pickup ?? roadMetadata.get(id);
   if (!row) throw Error("Missing model metadata");
   if (usesPickupProfile(id) && pickup?.index === -1) return row;
-  const slot = (pickup ? "pickup" : "road") + row.index;
-  if (!Number.isInteger(row.index) || row.index < 0 || row.index >= (pickup ? workshopPortraits.length : 42))
+  // A verified reference keeps its own model and reserves no second
+  // physical cell. Still reject repeated Base requests in the same pass.
+  const family = miataFamilyTile(id);
+  const index = family ?? row.index;
+  const slot = family !== undefined ? "family:" + id : (pickup ? "pickup" : "road") + index;
+  if (!Number.isInteger(index) || index < 0 || index >= (pickup ? workshopPortraits.length : 42))
     throw Error("Missing portrait slot");
   if (slots.has(slot)) throw Error("Duplicate portrait slot");
   slots.add(slot);
