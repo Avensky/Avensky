@@ -14,6 +14,7 @@ import { useHubStore } from "../hub/hubStore";
 import { useHubQuestStore } from "../hub/hubQuestStore";
 import { useUriStore } from "../hub/uriPrologueStore";
 import { inSpanish, scheduledProgram } from "../../store/radio/schedule";
+import { isFullCollection } from "../../store/radio/lineup";
 import { REVIEW_ID } from "../../store/radio/review";
 import { requestSong, dedicationKind, type Dedication } from "../../store/radio/dedications";
 import "./dialogueSubtitle.css";
@@ -22,7 +23,7 @@ export function RadioDjCaptions() {
   const station = useRadioStore(s => s.stationId);
   const owner = useSocialStore(s => s.view?.profile.id);
   const slot = useSocialStore(s => s.view?.profile.active_character_id);
-  if (!station || station === REVIEW_ID) return null;
+  if (!station || station === REVIEW_ID || isFullCollection(station)) return null;
   const career = owner && slot ? lifeKey(owner, slot) : "";
   return <StationShow key={station + career} station={station} career={career} />;
 }

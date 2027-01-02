@@ -8,6 +8,9 @@ on:
       - frontend/scripts/prepare-radio.mjs
       - frontend/scripts/check-radio-playback.mjs
       - frontend/src/store/radio/**
+      - frontend/src/ui/Cockpit/Radio*.tsx
+      - frontend/src/ui/Cockpit/panels/HudControlPages.tsx
+      - frontend/src/game/dialogue/RadioDjCaptions.tsx
       - frontend/tests/radio-*.test.mjs
       - frontend/tests/helpers/radioAudio.mjs
       - frontend/src/assets/assetPaths.ts
@@ -47,6 +50,7 @@ jobs:
           node frontend/scripts/prepare-radio.mjs
           for batch in {0..5}; do python3 scripts/assets/radio_tracks.py check "$batch"; done
       - run: npm --prefix frontend ci --prefer-offline
+      - run: npm --prefix frontend run typecheck
       - name: Test tuning, playback controls, previews and transitions
         working-directory: frontend
         run: node --test --test-concurrency=1 tests/radio-*.test.mjs

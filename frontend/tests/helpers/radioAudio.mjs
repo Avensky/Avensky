@@ -6,7 +6,7 @@ export function radioAudio(created, currentTime = 0) {
       this.src = src;
       this.paused = true;
       this.currentTime = currentTime;
-      created(this);
+      created?.(this);
     }
     async play() { this.paused = false; this.onplay?.(); }
     pause() { this.paused = true; this.onpause?.(); }
