@@ -95,7 +95,7 @@ export function plantRecorder(batches: Map<number, number[]>) {
     const spans = byColor.get(color);
     if (spans) tags.set(geometry, spans.map(span => ({ ...span })));
   }
-  return { draw, tag, bind, capture };
+  return { draw, tag, bind, capture, hasSites: () => sites.length > 0 };
 }
 
 export function plantPlacements(layers: Iterable<Layer>): PlantPlacement[] {

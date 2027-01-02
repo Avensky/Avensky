@@ -48,7 +48,7 @@ export function gardenBrush(seed: number, compact = false) {
     }
   }
   function tri(color: number, a: Point, b: Point, c: Point) {
-    if (instances && plants.capture(a,b,c)) return;
+    if (plants.capture(a,b,c)) return;
     let data = batches.get(color);
     if (!data) batches.set(color, data = []);
     data.push(...a, ...b, ...c);
@@ -177,8 +177,7 @@ export function gardenBrush(seed: number, compact = false) {
   }
 
   function finish(anchor?: BufferGeometry): Layer[] {
-    plants.bind(anchor);
-    return [...batches].map(([layer, vertices]) => {
+    const layers = [...batches].map(([layer, vertices]) => {
       const geometry = new BufferGeometry();
       geometry.setAttribute("position",new Float32BufferAttribute(vertices,3));
       geometry.computeVertexNormals();
@@ -186,6 +185,13 @@ export function gardenBrush(seed: number, compact = false) {
       plants.tag(layer, geometry);
       return { layer, geometry };
     });
+    if (!anchor && !layers.length && plants.hasSites()) {
+      const geometry = new BufferGeometry();
+      geometry.setAttribute("position", new Float32BufferAttribute([], 3));
+      layers.push({ layer: leaf, geometry });
+    }
+    plants.bind(anchor ?? layers[0]?.geometry);
+    return layers;
   }
   return {
     tri, quad, random, mound, finish, replay,
@@ -194,8 +200,10 @@ export function gardenBrush(seed: number, compact = false) {
     // of other plants also use mound() and must stay outside the swap.
     scrub: (p: Point, r: number, height: number) =>
       plants.draw("bush", p, () => mound(p,r,height,leaf,lime), instances),
-    palm: (p: Point, h: number) => plants.draw("palm", p, () => palm(p,h), instances),
-    tree: (p: Point, h: number) => plants.draw("tree", p, () => tree(p,h), instances),
+    // Retire the faceted palm and broadleaf meshes. Measure their original
+    // crowns to preserve placement and random sequence, even on legacy pages.
+    palm: (p: Point, h: number) => plants.draw("palm", p, () => palm(p,h), true),
+    tree: (p: Point, h: number) => plants.draw("tree", p, () => tree(p,h), true),
     bush: (p: Point, r: number, bloom: boolean) =>
       plants.draw(bloom ? "flower" : "bush", p, () => bush(p,r,bloom), instances),
     agave: (p: Point, r: number) => plants.draw("agave", p, () => agave(p,r), instances)
