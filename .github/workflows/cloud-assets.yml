@@ -39,7 +39,12 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
-      - run: npm --prefix frontend run build -- --mode staging
+      - name: Keep previously downloaded radio files out of staging
+        run: |
+          mkdir -p frontend/public/audio/radio
+          touch frontend/public/audio/radio/local-cache.mp3
+          npm --prefix frontend run build -- --mode staging
+          test ! -e frontend/dist-staging/audio/radio
         env:
           VITE_DEPLOY_ENV: staging
           VITE_RUST_WS_URL: wss://api-staging.avensky.com/ws/
