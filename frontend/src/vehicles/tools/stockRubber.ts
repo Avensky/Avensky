@@ -73,7 +73,7 @@ function slot(id: string, mesh: Mesh, name: string) {
   if (id === "stage-semi-truck-white-trailer" && name === "TR2x_027_tire" && v === 17728 && n === 12960) return "dual";
   if (/tyre|tire|pneu|sidewall|tread|^rubber$|^hdunlop$/i.test(name)) return "tire";
   if (/^(charger70|timecar|review-land-cruiser-lc300-vxr|review-supra-jza80-(bomex|varis|versus))$/.test(id)
-    && /wheel[13]a?_material|^wheel1a$|^wheel$/i.test(name)) return "mixed";
+    && /wheel[13]a?_material|^wheel1a$|^wheel$/i.test(name)) return id === "timecar" ? "timecar" : "mixed";
   if (/^Wheel[FB][LR]/i.test(part) && (
     id === "stage-van" && name === "Van01" && v === 159 && n === 504 ||
     id === "stage-heavy-truck-01" && (name === "BigTruck0102" && v === 169 && n === 528 ||
@@ -96,12 +96,12 @@ float rubberU = atan(rubberPos.z, rubberPos.y + 1e-7) * 0.159154943 + .5;
 float tireMask = smoothstep(rubberScale.z, rubberScale.z+.015, rubberR);
 float tx = (rubberPos.x - sign(rubberPos.x)*rubberLayout.x)/(1.-rubberLayout.x);
 float shoulder = smoothstep(.80, .97, abs(tx));
-float side = max(shoulder, 1. - smoothstep(.94,.987,rubberR));
-if (rubberLayout.y > 0.) side = 0.;
-if (rubberLayout.y < 0.) side = 1.;
+float rubberSide = max(shoulder, 1. - smoothstep(.94,.987,rubberR));
+if (rubberLayout.y > 0.) rubberSide = 0.;
+if (rubberLayout.y < 0.) rubberSide = 1.;
 vec2 treadUV = vec2(clamp(.5 + tx * (rubberLayout.y > 0. ? .5 : .595), .002, .998), rubberU * rubberScale.x);
 vec2 wallUV = vec2(rubberU * rubberScale.y, clamp((rubberR-rubberScale.z)/(.985-rubberScale.z),.002,.998));
-vec3 compound = mix(texture2D(treadColor,treadUV).rgb, texture2D(wallColor,wallUV).rgb, side);
+vec3 compound = mix(texture2D(treadColor,treadUV).rgb, texture2D(wallColor,wallUV).rgb, rubberSide);
 diffuseColor.rgb = mix(diffuseColor.rgb, compound * rubberColor, tireMask);
 `;
 const relief = `
@@ -115,7 +115,7 @@ vec2 treadN = texture2D(treadNormal,treadUV).xy * 2. - 1.;
 vec2 wallN = texture2D(wallNormal,wallUV).xy * 2. - 1.;
 vec3 treadBump = across*treadN.x + arc*treadN.y;
 vec3 wallBump = arc*wallN.x - across*sign(tx)*wallN.y;
-normal = normalize(normal + tireMask * mix(treadBump,wallBump,side));
+normal = normalize(normal + tireMask * mix(treadBump,wallBump,rubberSide));
 `;
 
 function coat(source: MeshStandardMaterial, fit: Fit, maps: Maps, kind: NonNullable<ReturnType<typeof slot>>) {
@@ -125,8 +125,8 @@ function coat(source: MeshStandardMaterial, fit: Fit, maps: Maps, kind: NonNulla
   const {road,sidewall} = maps;
   const offset = kind === "dual" ? .51 : kind === "scania" ? .54 : kind === "dual-strip" ? .555 : 0;
   const surfaceOnly = kind.endsWith("strip") ? 1 : kind === "face" ? -1 : 0;
-  const bead = kind === "mixed" || fit.bead < .32 ? .83 : Math.max(.32,fit.bead - .02);
-  material.customProgramCacheKey = () => key + "|projected-rubber-1";
+  const bead = kind === "mixed" || kind === "timecar" || fit.bead < .32 ? .83 : Math.max(.32,fit.bead - .02);
+  material.customProgramCacheKey = () => key + "|projected-rubber-2|" + kind;
   material.onBeforeCompile = function(shader, renderer) {
     prior.call(this,shader,renderer);
     Object.assign(shader.uniforms, {
@@ -149,12 +149,22 @@ function coat(source: MeshStandardMaterial, fit: Fit, maps: Maps, kind: NonNulla
         arcRubber = mat3(instanceMatrix)*arcRubber;
       #endif
       rubberArc = mat3(modelViewMatrix)*arcRubber;`);
-    shader.fragmentShader = header + fragment + shader.fragmentShader
-      .replace("#include <color_fragment>", "#include <color_fragment>\n"+surface)
-      .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, mix(texture2D(treadRough,treadUV).g,texture2D(wallRough,wallUV).g,side), tireMask);
-        metalnessFactor *= 1. - tireMask;`)
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n"+relief);
+    const finish = `
+      roughnessFactor = mix(roughnessFactor, mix(texture2D(treadRough,treadUV).g,texture2D(wallRough,wallUV).g,rubberSide), tireMask);
+      metalnessFactor *= 1. - tireMask;`;
+    const fs = header + fragment + shader.fragmentShader;
+    // The time machine reconstructs the entire alloy/tire atlas immediately
+    // before lighting. Apply rubber after that pass so its tread stays visible.
+    shader.fragmentShader = kind === "timecar"
+      ? fs.replace("#include <lights_physical_fragment>", `{
+          ${surface}
+          ${finish}
+          ${relief}
+        }
+        #include <lights_physical_fragment>`)
+      : fs.replace("#include <color_fragment>", "#include <color_fragment>\n"+surface)
+        .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\n"+finish)
+        .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n"+relief);
   };
   coated.add(material);
   return material;

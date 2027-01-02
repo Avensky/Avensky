@@ -29,6 +29,11 @@ import { vehiclePortraitCamera, vehiclePortraitForwardYaw, VEHICLE_PORTRAIT } fr
 import { disposeVehicleAsset } from '../src/game/preview/disposeVehicleAsset.ts';
 
 const renderer = new WebGLRenderer({alpha:true, antialias:true, preserveDrawingBuffer:true});
+// A valid frame and nonzero triangle count can still hide a failed wheel
+// shader. Abort this bake before a partial vehicle reaches the manifest.
+renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
+  throw Error([gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].join('\n'));
+};
 renderer.setSize(VEHICLE_PORTRAIT.width, VEHICLE_PORTRAIT.height);
 renderer.toneMapping = ACESFilmicToneMapping;
 const scene = new Scene();

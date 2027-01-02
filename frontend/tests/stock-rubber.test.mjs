@@ -199,3 +199,20 @@ test("stock and alloy shader hooks compose over Three's standard material withou
   assert.equal(source.customProgramCacheKey(), donorKey);
   assert.equal(compile(source, renderer).uniforms.rubberOrigin, undefined);
 });
+
+test("the time machine atlas rebuilds its metal before the final rubber pass", () => {
+  const donor = stock("Time_Wheel1A_Material1");
+  donor.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <lights_physical_fragment>",
+      "vec2 side = vec2(0.);\ndiffuseColor.rgb = vec3(.5);\n#include <lights_physical_fragment>");
+  };
+  const node = new Mesh(tire(),donor);
+  const release = applyStockRubber(node,"timecar");
+  const {fragmentShader} = compile(node.material);
+  const atlas = fragmentShader.indexOf("diffuseColor.rgb = vec3(.5)");
+  const rubber = fragmentShader.lastIndexOf("diffuseColor.rgb = mix(");
+  assert.ok(atlas > 0 && rubber > atlas && rubber < fragmentShader.indexOf("#include <lights_physical_fragment>"));
+  assert.doesNotMatch(fragmentShader, /float side\s*=/);
+  release();
+  assert.equal(node.material,donor);
+});
