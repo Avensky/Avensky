@@ -201,7 +201,37 @@ function fan(poly){
     faces.push(area<0?[a,b,c]:[a,c,b]);
   }
 }
+// A later clipped strip can end partway along an earlier edge. Split
+// that edge at the same point before rounding so both faces share the
+// exact same millimetre boundary, including at the curved returns.
+function stitch(poly,points){
+  const ring=[];
+  for(const [i,u] of poly.entries()){
+    const v=poly[(i+1)%poly.length];
+    const along=p=>(p[0]-u[0])**2+(p[1]-u[1])**2;
+    ring.push(u,...points.filter(p=>Math.abs(cross(u,v,p))<1e-9 &&
+      (p[0]-u[0])*(p[0]-v[0])+(p[1]-u[1])*(p[1]-v[1]) < -1e-8)
+      .sort((a,b)=>along(a)-along(b)));
+  }
+  // Peel the widest ears first to avoid long, thin triangles.
+  const unique=[...new Map(ring.map(p=>[vertex(p),p])).values()];
+  while(unique.length>=3){
+    let best=-1,score=0;
+    for(const [i,b] of unique.entries()){
+      const a=unique.at(i-1),c=unique[(i+1)%unique.length];
+      const area=Math.abs(cross(a,b,c));
+      // Never bridge over a remaining vertex on the new diagonal.
+      if(unique.length>3 && unique.some(p=>p!==a&&p!==b&&p!==c&&Math.abs(cross(a,c,p))<1e-8))continue;
+      const quality=area/Math.max(1e-9,(a[0]-c[0])**2+(a[1]-c[1])**2);
+      if(quality>score){score=quality;best=i;}
+    }
+    if(best<0)return;
+    emit([unique.at(best-1),unique[best],unique[(best+1)%unique.length]]);
+    unique.splice(best,1);
+  }
+}
 function pave(tri,near){
+  const pieces=[];
   let remaining=[tri];
   for(const {ring} of near){
     const next=[];
@@ -213,11 +243,12 @@ function pave(tri,near){
         if(rest.length>=3)scraps.push(rest);
         inside=keep;
       }
-      if(inside.length>=3){emit(inside);next.push(...scraps);}
+      if(inside.length>=3){pieces.push(inside);next.push(...scraps);}
       else next.push(poly);
     }
     remaining=next;
   }
+  return pieces;
 }
 for(const p of [...ib.patches,legacy.patches[1]]){
   const {step,rows}=p;
@@ -232,9 +263,36 @@ for(const p of [...ib.patches,legacy.patches[1]]){
       const at=(a,b)=>[x+a*step,z+b*step,rows[j+b][i+a]/(step===5?ib.unitsPerMetre:100)];
       const nw=at(0,0),ne=at(1,0),sw=at(0,1),se=at(1,1);
       if([nw,ne,sw,se].some(v=>v[2]<0))continue;
-      pave([nw,sw,ne],near);
-      pave([ne,sw,se],near);
+      const pieces=[...pave([nw,sw,ne],near),...pave([ne,sw,se],near)];
+      if(near.some(r=>r.name==="corner")){
+        // Both halves need the same breakpoints on the ground diagonal.
+        const points=pieces.flat();
+        for(const poly of pieces)stitch(poly,points);
+      }else pieces.forEach(emit);
     }
+  }
+}
+// Probe inside, centre and outer wheel paths after conversion to engine
+// precision. A missing face or a second asphalt owner is a generation error.
+const buckets=new Map();
+const flat=vertices.map(([x,,z])=>[Math.fround(x/1000),Math.fround(z/1000)]);
+const cell=v=>Math.floor(v/10);
+for(const face of faces){
+  const tri=face.map(i=>flat[i]);
+  const xs=tri.map(p=>cell(p[0])),zs=tri.map(p=>cell(p[1]));
+  for(let i=Math.min(...xs);i<=Math.max(...xs);i++)for(let j=Math.min(...zs);j<=Math.max(...zs);j++){
+    const id=i+10000*j;
+    if(!buckets.has(id))buckets.set(id,[]);
+    buckets.get(id).push(tri);
+  }
+}
+for(const [x,z,sx,sz] of turns)for(let i=0;i<=48;i++){
+  const c=Math.cos(i*Math.PI/96),s=Math.sin(i*Math.PI/96);
+  for(const r of [6.4,6.55,7.35,8.15])for(const a of [-1.32,0,1.32]){
+    const p=[x+sx*(9.15-r*c+a*s),z+sz*(9.15-r*s-a*c)];
+    const near=buckets.get(cell(p[0])+10000*cell(p[1]))??[];
+    const hits=near.filter(t=>t.every((v,j)=>cross(v,t[(j+1)%3],p)<=0));
+    if(hits.length!==1)throw Error("Check corner pavement at "+p);
   }
 }
 // A dry 10 m page boundary between Third and Fourth. The west and
