@@ -144,7 +144,7 @@ def reduce(parts,ratio,error,simplify):
     return [np.concatenate(chunks) for chunks in merged]
 
 def write(path,parts,model,ratio,error,simplify):
-    doc={"asset":{"version":"2.0","generator":"AvenLab vehicle LOD bake"},"scene":0,"scenes":[{"nodes":[]}],"nodes":[],"meshes":[],"materials":[],"buffers":[],"bufferViews":[],"accessors":[],"extensionsRequired":["KHR_draco_mesh_compression"],"extensionsUsed":["KHR_draco_mesh_compression"]}
+    doc={"asset":{"version":"2.0","generator":"Avensky vehicle LOD bake"},"scene":0,"scenes":[{"nodes":[]}],"nodes":[],"meshes":[],"materials":[],"buffers":[],"bufferViews":[],"accessors":[],"extensionsRequired":["KHR_draco_mesh_compression"],"extensionsUsed":["KHR_draco_mesh_compression"]}
     binary=bytearray();triangles=0
     foot=min(p[:,1].min() for group in parts.values() for p,_,_,_ in group)
     def acc(kind,t,n,**kwargs):

@@ -1,7 +1,7 @@
 # Cameras and active effects
 
-Cameras.tsx chooses driving/inspection view. RotatingCamera.tsx and VehicleRotatingCamera.ts support preview camera behavior. Retired comment-only engine/skid/audio examples were removed; active effects live under frontend/src.
+`Cameras.tsx` selects the driving and inspection views. `RotatingCamera.tsx` controls automatic rotation and resumes after manual orbit input.
 
 ## How to edit
 
-Camera defaults/preferences are in store/presentation and store/preferences. Keep frame callbacks off when their scene is unmounted. Edit input routing to enter/leave inspection, not a separate overlay flag.
+Camera defaults and preferences live in `store/presentation` and `store/preferences`. Route inspection changes through the shared input controls. Keep frame callbacks off when their scene is unmounted.

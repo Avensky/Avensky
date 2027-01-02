@@ -1,0 +1,15 @@
+[
+  {
+    "id": "review-hummer-h1",
+    "label": "Hummer H1",
+    "kind": "SUV",
+    "dimensions": [
+      2.565,
+      2.02147,
+      4.9479
+    ],
+    "url": "/models/staging-detail/cars/hummer-h1.glb",
+    "sha256": "22f2b4e9cc2c6baf902671afa35f43ed8519cebdb6524a7d6cf1549964f63ca2",
+    "size": 8814644
+  }
+]

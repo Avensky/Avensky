@@ -1,5 +1,4 @@
-// Optional confirmed telltales from the game simulation. Application flags,
-// never invented vehicle-specific CAN identifiers or unimplemented fault models.
+// Each bit represents a dashboard indicator confirmed by the game server.
 export const ClusterFlags = {
   TIRE_PRESSURE_LOW: 1 << 0,
   DOOR_OPEN: 1 << 1,

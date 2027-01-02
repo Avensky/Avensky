@@ -39,7 +39,12 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
-      - run: npm --prefix frontend run build -- --mode staging
+      - name: Keep previously downloaded radio files out of staging
+        run: |
+          mkdir -p frontend/public/audio/radio
+          touch frontend/public/audio/radio/local-cache.mp3
+          npm --prefix frontend run build -- --mode staging
+          test ! -e frontend/dist-staging/audio/radio
         env:
           VITE_DEPLOY_ENV: staging
           VITE_RUST_WS_URL: wss://api-staging.avensky.com/ws/
@@ -53,11 +58,9 @@ jobs:
           test -s frontend/dist-staging/images/traction-control.svg
           test -s frontend/dist-staging/images/logo.svg
           test -s frontend/dist-staging/images/logo.png
-          test -s frontend/dist-staging/images/purple-sunflare.webp
           test -s frontend/dist-staging/favicon.ico
           test -z "$(find frontend/dist-staging -type f -iname '*.glb' -print -quit)"
-          test -s frontend/dist-staging/images/purple-sunflare-loop.mp4
-          test -z "$(find frontend/dist-staging -type f \( -iname '*.mp4' -o -iname '*.webm' \) ! -path 'frontend/dist-staging/images/purple-sunflare-loop.mp4' -print -quit)"
+          test -z "$(find frontend/dist-staging -type f \( -iname '*.mp4' -o -iname '*.webm' \) -print -quit)"
       - name: Check the built fleet diagnostic against its sealed staging manifest
         run: |
           test -s frontend/dist-staging/fleet-delivery.html
@@ -125,7 +128,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
-      - run: node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/rook-model-paths.test.mjs
+      - run: node --test frontend/tests/game-boundary.test.mjs frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/rook-model-paths.test.mjs
       - name: Check registered vehicle paths and the browser catalog
         run: node --test frontend/tests/vehicle-asset-catalog.test.mjs frontend/tests/vehicle-catalog-mirror.test.mjs frontend/tests/aircraft-transfer.test.mjs frontend/tests/world-item-inspection-catalog.test.mjs frontend/tests/world-item-inspection-ui.test.mjs
       - run: node --test frontend/tests/vehicle-wheel-studio.test.mjs frontend/tests/garage-vehicle-paint.test.mjs frontend/tests/fleet-material-library.test.mjs
@@ -137,6 +140,20 @@ jobs:
         run: |
           node --test scripts/ci/development-scope.test.mjs
           node scripts/ci/development-scope.mjs >> "$GITHUB_OUTPUT"
+      - name: Check garage entry, menus and driver controls
+        working-directory: frontend
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
+            package.json package-lock.json src/components src/controls src/game/{menus,modes,stats} src/game/GameUI.tsx \
+            src/game/characters/AccountSettings.tsx src/store/{menus,presentation} \
+            tests/{menu-interactions,menu-routing,alpha-ui,compact-prematch-preview,startup-menu,garage-profile-panel,debug-menu,physical-controls,match-presentation,scoreboard,pose-pack-import}.test.mjs; then
+            echo "Menu and input files are unchanged."
+          else
+            node --test --test-concurrency=1 tests/menu-interactions.test.mjs tests/menu-routing.test.mjs tests/alpha-ui.test.mjs \
+              tests/compact-prematch-preview.test.mjs tests/startup-menu.test.mjs tests/garage-profile-panel.test.mjs \
+              tests/debug-menu.test.mjs tests/physical-controls.test.mjs tests/pose-pack-import.test.mjs \
+              tests/match-presentation.test.mjs tests/scoreboard.test.mjs
+          fi
       # Vite test servers restart on wardrobe catalog updates. Run suite files sequentially
       # to avoid overlapping dependency scanners and intermittent CI-only failures.
       - if: steps.scope.outputs.characters != 'false'

@@ -1011,12 +1011,12 @@ test("duplicate staging tab offers a manual account switch without signing out t
   }
 });
 
-test("the Avensky icons, authored garage entry and game loading media ship with the frontend", async () => {
+test("Avensky ships its icons and enters the live garage without a menu video", async () => {
   const read=path=>readFile(new URL("../"+path,import.meta.url));
   const { garageBackdrop, GARAGE_MODEL_PATH }=await import("../src/theme/garageEntry.ts");
-  const [html, svg, png, ico, garage, flare, loop]=await Promise.all([
+  const [html, svg, png, ico, garage]=await Promise.all([
     read("index.html"),read("public/images/logo.svg"),read("public/images/logo.png"),
-    read("public/favicon.ico"),read("public" + GARAGE_MODEL_PATH),read("public/images/purple-sunflare.webp"),read("public/images/purple-sunflare-loop.mp4"),
+    read("public/favicon.ico"),read("public" + GARAGE_MODEL_PATH),
   ]);
   assert.match(html.toString(),/<title>Avensky<\/title>/);
   assert.match(html.toString(),/name="description" content="Avensky is a browser-based game engine/);
@@ -1029,9 +1029,5 @@ test("the Avensky icons, authored garage entry and game loading media ship with 
   assert.match(garageBackdrop(), /data-live-garage/);
   assert.doesNotMatch(garageBackdrop(), /picture|img|video|webp/);
   assert.ok(garage.toString("ascii",0,4) === "glTF" || garage.toString("utf8",0,42).startsWith("version https://git-lfs"));
-  assert.equal(flare.toString("ascii",8,12),"WEBP");
-  assert.ok(flare.length < 15_000);
-  assert.equal(loop.toString("ascii",4,8),"ftyp");
-  assert.ok(loop.length < 800_000);
-  assert.ok(loop.indexOf("moov") < loop.indexOf("mdat"), "the video can start while it downloads");
+  assert.doesNotMatch(html.toString(), /<video\b/i);
 });

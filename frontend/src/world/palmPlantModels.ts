@@ -6,13 +6,14 @@ import { leafMotion } from "../worldBuilder/scene/leafMotion.ts";
 import type { GardenSpecies, PlantModel, PlantModelId } from "./palmVegetation.ts";
 import { checkedBytes } from "./regionalSurface.ts";
 import catalog from "../../scripts/staging-palm-gardens.json" with { type: "json" };
+import meadow from "../../scripts/staging-swamp-forest.json" with { type: "json" };
 import scenery from "../../scripts/staging-world-models.json" with { type: "json" };
 
 const sycamore = scenery.find(row => row.lod===0 &&
   row.url==="/models/staging-evaluation/world/trees/sycamore/sycamore/lod0.glb");
 const gardens: GardenSpecies[] = ["helios","datePalm","oleander","rose","laurel"];
 
-export async function loadPlantModels(signal: AbortSignal, install: (id: PlantModelId, model: PlantModel) => void) {
+export async function loadPlantModels(signal: AbortSignal, install: (id: PlantModelId, model: PlantModel) => void, meadowOnly=false) {
   if (signal.aborted) return;
   const resources: {dispose(): void}[] = [];
   signal.addEventListener("abort", () => resources.splice(0).forEach(r => r.dispose()), { once: true });
@@ -76,6 +77,17 @@ export async function loadPlantModels(signal: AbortSignal, install: (id: PlantMo
     }
     if(masked!==(id==="sycamore" ? 2 : 1)) return;
     publish(id, { parts, updateTime(seconds) { time.value=seconds; } });
+  }
+
+  // These small masked clumps share the garden instance and atlas path.
+  // Stream one file at a time only after an eligible I-5 bed is resident.
+  if(meadowOnly) {
+    for(const id of ["GrassDetail04","GrassBigDetail01","ChamomileFlowersDetail02"] as const) {
+      if(signal.aborted)return;
+      const row=meadow.find(r=>r.url==="/models/nature/swamp-forest/"+id+".glb");
+      if(row)await loadPrivate(id,row).catch(()=>{});
+    }
+    return;
   }
 
   // Missing or invalid private artwork cannot replace a different species.

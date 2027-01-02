@@ -1,5 +1,8 @@
 export const ASSET_ROUTE = "/__staging-assets";
 
+// The installed staging gateway already serves byte ranges for binary assets.
+export const radioAssetPath = (file: string) => `/models/radio/${file}.bin`;
+
 const assetExtension = /\.(?:glb|png|jpe?g|webp|avif|ktx2|bin)$/i;
 
 export function isStreamedAsset(path: string) {

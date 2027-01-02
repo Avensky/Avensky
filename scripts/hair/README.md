@@ -66,7 +66,7 @@ The unit tests need Pillow/NumPy but no installed Blender. The material validato
 
 ### Repository boundary
 
-Do not copy automotive research, CAN-bus tooling, soft-body solvers or experimental datasets from AvenLab into Avensky. Do not publish paid assets merely because their authoring settings were updated.
+Keep private research, experimental datasets and licensed source files outside the game repository. Changing authoring settings does not grant redistribution rights.
 
 ## Native curve fitting on Vesper
 
