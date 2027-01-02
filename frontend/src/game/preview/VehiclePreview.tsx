@@ -1,3 +1,4 @@
+import { hasBayVehicle } from "./bayVehicle";
 import { usePageVisible } from "./pageVisibility";
 import { GARAGE_PARKING } from "./garageServiceLayout";
 import { detailZoom, rimInspectionNear, type vehicleDetailViews } from "./vehicleDetailViews";
@@ -153,7 +154,7 @@ export function VehiclePreview({
   // Focus, filters and pagination change the card only. Back may keep a
   // painted inspection of this same car, never start one for the next card.
   const requested = !browsing || fullInspection || (vehicleId != null &&
-    (reviewModel === vehicleId || detailedVehicle === vehicleId));
+    (reviewModel === vehicleId || detailedVehicle === vehicleId || hasBayVehicle(vehicleId)));
   const showModel = stageVisible && !characterOnly && !fleetVehicle && requested;
   const deferredVehicle = useDeferredValue(showModel ? vehicleId : undefined);
   const displayedVehicleId = showModel ? (workshop ? vehicleId : deferredVehicle) : undefined;
