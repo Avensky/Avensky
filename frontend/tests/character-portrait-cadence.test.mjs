@@ -151,6 +151,9 @@ test('portraits create one background job for each quiet, visible main-menu requ
       const pending = [], initialTimers = timers.size;
       try {
         for (let i = 0; i < 24; ++i) pending.push(schedulePortraitWork(() => assert.fail('premature portrait')));
+        assert.equal(timers.size, initialTimers + 1, 'one quiet timer for the whole grid');
+        advance(900);
+        assert.equal(idle.size, 1, 'one idle callback for the whole grid');
         assert.equal(counts.size, 9);
         assert.ok([...counts.values()].every(n => n === 1));
         for (const stop of pending.splice(0, 23)) stop();
@@ -165,6 +168,29 @@ test('portraits create one background job for each quiet, visible main-menu requ
       }
     });
 
+    await t.test('an overlay pauses and resumes mounted wardrobe tiles without another intersection event', async () => {
+      const { schedulePortraitWork } = await vite.ssrLoadModule('/src/game/characters/portraitScheduling.ts');
+      await screen('heroes');
+      let starts = 0, stops = 0;
+      const release = schedulePortraitWork(() => { starts++; return () => stops++; }, 'catalog');
+      try {
+        await screen('heroes', 'settings');
+        await step(1100);
+        assert.equal(starts, 0);
+        await screen('heroes');
+        await step(900);
+        assert.equal(starts, 1);
+        await screen('heroes', 'settings');
+        assert.equal(stops, 1);
+        await screen('heroes');
+        await step(899);
+        assert.equal(starts, 1);
+        await step(1);
+        assert.equal(starts, 2);
+      } finally { release(); }
+      assert.equal(stops, 2);
+    });
+    const mainIdleStart = idleOptions.length;
     await screen('world_builder');
     await render(choice);
     await step(900);
@@ -184,7 +210,7 @@ test('portraits create one background job for each quiet, visible main-menu requ
     await act(async () => advance(1));
     assert.ok(idle.size > 0, 'work is scheduled only after a quiet period');
     assert.equal(workers.length, 0, 'a settled request still waits for the browser idle callback');
-    assert.ok(idleOptions.every(options => options?.timeout === undefined), 'main-menu portrait work always waits for idle time');
+    assert.ok(idleOptions.slice(mainIdleStart).every(options => options?.timeout === undefined), 'main-menu portrait work always waits for idle time');
     await screen('mode_select');
     await step(900);
     assert.equal(workers.length, 0, 'navigation cancels already queued idle work');

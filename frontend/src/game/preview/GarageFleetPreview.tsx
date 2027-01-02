@@ -81,7 +81,7 @@ async function loadInspection(vehicle: StagingTestVehicle, signal: AbortSignal) 
   return loadTrialPreview(vehicle.url, signal);
 }
 
-export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle }) {
+export function GarageFleetPreview({ vehicle, active = true }: { vehicle: StagingTestVehicle; active?: boolean }) {
   const illustrated = useVehicleBrowsePreview(state => state.fleetIllustration);
   const [loaded, setLoaded] = useState<{vehicle:StagingTestVehicle;illustrated:boolean;scene:Group}>();
   useEffect(() => {
@@ -116,7 +116,9 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
     };
   }, [vehicle, illustrated]);
   // Never publish a previous selection's geometry under the incoming vehicle ID.
-  return loaded?.vehicle===vehicle && loaded.illustrated===illustrated ? <TrialDisplay vehicle={vehicle} scene={loaded.scene} illustrated={illustrated} /> : null;
+  // A covered inspection keeps only the decoded source. Release frame callbacks,
+  // subscriptions and capture retries until the display is visible again.
+  return active && loaded?.vehicle===vehicle && loaded.illustrated===illustrated ? <TrialDisplay vehicle={vehicle} scene={loaded.scene} illustrated={illustrated} /> : null;
 }
 
 function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVehicle; scene: Group; illustrated: boolean }) {

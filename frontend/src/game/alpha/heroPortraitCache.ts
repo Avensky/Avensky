@@ -1,3 +1,4 @@
+import { pageVisible } from "../preview/pageVisibility";
 import { createPortraitSubscriptions } from "../preview/portraitSubscriptions";
 import { plateOverrides } from "../../vehicles/cosmetics/plateStyle";
 import { panelOverrides } from "../../vehicles/cosmetics/panelPaint";
@@ -93,7 +94,7 @@ export const subscribeStyledPortrait = updates.subscribe;
 export const getStyledPortrait = createPortraitCache(async (model, appearance, tone, signal) => {
   // A job queued in the menu may reach the front only after deployment. Do not
   // start its loader/WebGL work in a live world; rejection evicts it for retry.
-  if (isDrivingScreen(useUIStore.getState().screen)) throw Error("Styled portraits are generated in menus, not during gameplay.");
+  if (!pageVisible() || isDrivingScreen(useUIStore.getState().screen)) throw Error("Styled portraits are generated in menus, not during gameplay.");
   if (typeof WebGLRenderingContext === "undefined") throw Error("WebGL unavailable");
   const { bakeHeroPortrait } = await import("../preview/bakeHeroPortrait");
   signal.throwIfAborted();

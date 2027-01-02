@@ -13,7 +13,7 @@ flowchart TD
   Cards -->|Favorites or page| Results
   Cards --> Refine["Refine"]
   Refine -->|Search or choose a picture| Results
-  Cards -->|Focus or tap| Preview["Preview selected vehicle"]
+  Cards -->|Focus or tap| Preview["Static vehicle portrait"]
   Preview -->|A · Customize| Studio["Available parts and builds"]
   Studio --> Visual["Visual"]
   Studio --> Performance["Performance"]
@@ -74,6 +74,8 @@ The secondary focus cycle is **catalog → zoom → tools → world**. It wraps 
 | Open in Garage | Opens the garage from a review link. The garage checks ownership. |
 | Drive Out | Requests admission to the active world for this vehicle. |
 <!-- vehicle-flow:end -->
+
+Focus, filtering and paging use a static portrait. Activate the selected card or Customize to request 3D. Direct vehicle review links also request their named model. Back cancels an unfinished fleet inspection. A finished hero may remain visible until the selection changes. Hiding the interface for a clear view keeps the scene visible.
 
 ## Navigation rules
 

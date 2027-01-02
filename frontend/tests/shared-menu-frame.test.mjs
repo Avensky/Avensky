@@ -266,6 +266,10 @@ test('Career, Settings and Worlds/Social share themed controller chrome without 
     await act(async () => root.render(h(MenuInputDeviceContext.Provider, {value:'keyboard'}, h(SelectionFooter, props))));
     assert.equal(live, 0);
     assert(document.querySelector('[data-keyboard-key=Esc]'));
+    const {SecondaryTabRow} = await load('components/menus/SecondaryTabRow.tsx');
+    await act(async () => root.render(h(SecondaryTabRow, null, 'Preview')));
+    assert.equal(live, 1, 'both trigger glyphs share input');
+    assert.equal(document.querySelectorAll('[data-controller-key]').length, 2);
     await act(async () => root.render(h(MenuShortcuts, props)));
     assert.equal(live, 1);
     await act(async () => root.render(null));

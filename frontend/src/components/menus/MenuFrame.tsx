@@ -1,6 +1,6 @@
 import {forwardRef,type ComponentPropsWithoutRef,type ReactNode} from 'react';
 import {MenuShortcuts,type BackShortcutAction} from '../controller';
-import {MenuInputDeviceContext,useMenuInputDevice} from '../controller/useMenuInputDevice';
+import {MenuInputDeviceContext,MenuInputGroup,useMenuInputDevice} from '../controller/useMenuInputDevice';
 import {ProgressBadge} from '../../game/alpha/ProgressBadge';
 import {CharacterHeaderProfile,type CharacterHeaderProfileProps} from '../../game/characters/CharacterHeaderProfile';
 import type {MatchTeam} from '../../theme/matchTeamTheme';
@@ -13,7 +13,7 @@ import './sceneTabHeader.css';
 /** Shared full-screen shell. Content and navigation stay with each screen;
  * this frame owns the app-theme, safe areas and compact controller chrome. */
 export const MenuFrame=forwardRef<HTMLElement,ComponentPropsWithoutRef<'section'>>(function MenuFrame({className='',children,...props},ref){
- return <section {...props} ref={ref} className={`menu-frame ${className}`}>{children}</section>;
+ return <MenuInputGroup><section {...props} ref={ref} className={`menu-frame ${className}`}>{children}</section></MenuInputGroup>;
 });
 export function MenuBackButton({label,children,className='',...props}:ComponentPropsWithoutRef<'button'>&{label:string}){
  return <button type="button" className={`menu-back-button ${className}`} aria-label={label} title={label} {...props}>

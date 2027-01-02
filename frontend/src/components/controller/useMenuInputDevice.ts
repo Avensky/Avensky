@@ -1,4 +1,4 @@
-import { createContext, useContext, useSyncExternalStore } from "react";
+import { createContext, createElement, useContext, useSyncExternalStore, type ReactNode } from "react";
 import { activeMenuDevice } from "../../controls/activeMenuDevice";
 import type { MenuInputDevice } from "../../controls/inputDevice";
 import { resolveMenuInputDevice } from "../../controls/inputDevice";
@@ -28,4 +28,10 @@ export function useMenuInputDevice() {
     followActivity ? activeMenuDevice.getInitialState : inactive,
   );
   return inherited ?? activity ?? resolveMenuInputDevice(choice);
+}
+
+/** Resolve input once for an entire group of tabs and their hints. */
+export function MenuInputGroup({ children }: { children: ReactNode }) {
+  const value = useMenuInputDevice();
+  return createElement(MenuInputDeviceContext.Provider, { value }, children);
 }
