@@ -1,3 +1,4 @@
+import { useSocialStore } from "../../store/social/socialStore";
 import { create } from "zustand";
 
 type Session = { owner: string; token: object; presented: boolean; activity: string };
@@ -21,4 +22,12 @@ export function endGarageDevice(token: object, returnedToRoom: boolean) {
 }
 export function finishGarageDeviceReturn(owner: string) {
   useGarageDeviceSession.setState(state => state.returning === owner ? { returning: null } : state);
+}
+
+/** The same career owns the menu actor, the bay display and device gestures. */
+export function useGarageOwner() {
+  return useSocialStore(({ view }) => {
+    const profile = view?.profile;
+    return profile ? JSON.stringify([profile.id, profile.active_character_id]) : "local";
+  });
 }

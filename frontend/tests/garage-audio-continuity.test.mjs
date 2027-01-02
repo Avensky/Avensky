@@ -98,17 +98,21 @@ test("only the live world owns recorded engines and shared clip decoding", { tim
       assert.equal(fixture.runtime.sources.length, 0);
     });
 
-    await t.test("each confirmed identity owns at most one engine and mute releases it", async () => {
+    await t.test("one engine mix per identity survives repeated updates and releases on mute", async () => {
       reset();
       const state = projectVehicleSound(freshSnapshot().entities[0]);
       const update = (owner, settings = DEFAULT_VEHICLE_AUDIO) => updateRecordedVehicleEngine(owner, state, settings);
       for (const owner of [identity, { ...identity, characterId: "another" }, { ...identity, roomId: 19 }]) {
+        const previous = fixture.runtime.sources.slice();
         update(owner);
+        assert.ok(previous.every(source => source.stops === 1), "the previous engine released every layer once");
         await settle();
-        assert.ok(update(owner));
-        update(owner);
-        const active = fixture.runtime.sources.filter(source => source.loop && !source.stops);
-        assert.equal(active.length, 1);
+        const feed = update(owner);
+        assert.ok(feed);
+        const layers = fixture.runtime.sources.filter(source => source.loop && !source.stops);
+        assert.equal(layers.length, 3, "one recorded idle, mid and high mix");
+        for (let i = 0; i < 5; i++) assert.equal(update(owner), feed);
+        assert.deepEqual(fixture.runtime.sources.filter(source => source.loop && !source.stops), layers);
       }
       update(identity, { ...DEFAULT_VEHICLE_AUDIO, engines: 0 });
       assert.ok(fixture.runtime.sources.every(source => source.stops > 0));

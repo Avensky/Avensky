@@ -5,7 +5,7 @@ import { applyRegionalLand, validRegionalAdmission } from "./regionalLand";
 import { validSmallCraftFields } from "./smallCraftSnapshot";
 import { validBusFields } from "./busSnapshot";
 import { receiveGround } from "../world/softGround";
-import { ridePayload } from "./rideSetup";
+import { sendVehicleSpawn } from "./vehicleSpawn";
 import { installGarageSpecs } from "./garageSpecs";
 import { resolveRustWebSocketUrl, STAGING_PORTAL_ORIGIN, STAGING_PORTAL_SOCKET } from "./deploymentEnvironment";
 import { returnToStagingSignIn } from "./stagingAccount";
@@ -152,7 +152,7 @@ function resumeDeployment(){
    failRecovery('Your previous match deployment is no longer available.');return;
   }
   intent.step="requested";
-  socket.send(JSON.stringify({type:"spawn_request",map:intent.map,vehicle:intent.vehicle, ...ridePayload(intent.vehicle)}));
+  sendVehicleSpawn(socket, { map: intent.map, vehicle: intent.vehicle });
  }
  if((intent.step==="retained"||intent.step==="requested")&&net.getMe()?.vehicle_id===intent.vehicle){
   forgetRecovery();

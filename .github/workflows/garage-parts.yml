@@ -5,6 +5,8 @@ on:
       - "avenlab-server/src/hub/boarding.rs"
       - "avenlab-server/src/server/parking/continuity.rs"
       - "avenlab-server/src/social/world_resume.rs"
+      - "frontend/src/net/vehicleSpawn.ts"
+      - "frontend/src/net/fleetSelection.ts"
       - "frontend/scripts/garage-*.mjs"
       - "frontend/scripts/benchmark-*.mjs"
       - "frontend/scripts/audit-wheel-clearance.mjs"
@@ -205,7 +207,7 @@ jobs:
         run: node frontend/scripts/garage-ownership.mjs --audit
       - name: Exercise garage cleanup, cancellation and input ownership
         working-directory: frontend
-        run: node --test --test-concurrency=1 tests/garage-drive-controls.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-boarding-shutter.test.mjs tests/garage-audio-continuity.test.mjs tests/radio-range.test.mjs tests/game-boundary.test.mjs tests/menu-routing.test.mjs tests/pose-pack-import.test.mjs
+        run: node --test --test-concurrency=1 tests/scene-ambience.test.mjs tests/garage-drive-controls.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-boarding-shutter.test.mjs tests/garage-audio-continuity.test.mjs tests/radio-range.test.mjs tests/game-boundary.test.mjs tests/menu-routing.test.mjs tests/pose-pack-import.test.mjs
       - name: Verify navigation, previews, saves and open world departures
         working-directory: frontend
         run: |

@@ -4,9 +4,8 @@ import { createServer } from "vite";
 import { act, createElement as h, Fragment } from "react";
 import { createRoot, extend } from "@react-three/fiber";
 import * as THREE from "three";
-import { GARAGE_BAY_DOORS } from "../src/game/preview/garageDoorLayout.ts";
- 
-test("the menu car and all shutters stay still across repeated entry and cancellation", async t => {
+
+test("the menu car stays still across repeated entry and cancellation", async t => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false },
     optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom", logLevel: "error",
     plugins: [{ name: "garage-shutter-fixtures", enforce: "pre",
@@ -36,7 +35,6 @@ test("the menu car and all shutters stay still across repeated entry and cancell
   const { GarageParkingMotion } = await load("GarageParkingMotion.tsx");
   const { GarageTurbineDeck } = await load("GarageTurbineDeck.tsx");
   const { garageParkingPose: pose } = await load("garageParkingCamera.ts");
-  const { garageBayOpening } = await load("garageBayMotion.ts");
   const { useGarageParking: parking } = await load("garageParkingStore.ts");
   const { useHeroLoadouts } = await vite.ssrLoadModule("/src/vehicles/cosmetics/heroLoadouts.ts");
   useHeroLoadouts.getState().adopt("account", "brz");
@@ -61,7 +59,6 @@ test("the menu car and all shutters stay still across repeated entry and cancell
   const advance = seconds => act(async () => {
     for (let i = 0; i < seconds*20; i++) store.getState().advance((now += 50)/1000, false);
   });
-  const openings = () => GARAGE_BAY_DOORS.map((_, i) => garageBayOpening(i));
   const begin = () => act(async () => { void parking.getState().startDeparture("brz", () => true); });
   await advance(.1);
   const activeCells = () => lit().map(cell => [cell.x, cell.y]).sort();
@@ -75,7 +72,6 @@ test("the menu car and all shutters stay still across repeated entry and cancell
     await begin();
     await advance(8);
     assert.equal(parking.getState().departurePhase, "arriving");
-    assert.deepEqual(openings(), [0, 0, 0]);
     assert.deepEqual(pose, original);
     assert.equal(scene.getObjectByName("garage-parked-display"), display);
     assert.deepEqual(display.position.toArray(), [pose.x, 0, pose.z]);

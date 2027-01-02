@@ -34,7 +34,6 @@ export function SceneAmbience() {
       const mix = sceneAmbienceMix({
         screen: ui.screen, loading: ui.isModeLoading || ui.overlay === "team_lineup",
         holdingGarage: ui.screen === "sandbox" && parking.committingDeparture,
-        outside: false, shutterOpen: false,
         harborWorld: useWorldStore.getState().map?.map_id === "harbor_gate",
       });
       player.update({ garage: mix.garage * settings.ambience, harbor: mix.harbor * settings.ambience });

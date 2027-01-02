@@ -104,10 +104,6 @@ test("third person persists across workshops and runs on command", () => {
   assert.equal(actor.running, false);
   assert.equal(actor.z, before);
 });
-  actor.enterRoom(walls);
-  assert.ok(Math.abs(actor.z - (car.z - pickup.width/2 - .65)) < 1e-6);
-  assert.equal(nearbyGarageAction(actor, garageWalkLandmarks(GARAGE_WORKSHOP), car, pickup), "enter_world");
-});
 
 test("the projector follows the tool chest and the rotated car remains accessible from every side", () => {
   const car = { x: 0, z: 1, yaw: Math.PI / 2 };

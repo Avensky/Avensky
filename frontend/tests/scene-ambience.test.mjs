@@ -4,16 +4,14 @@ import { createSceneAmbience, sceneAmbienceMix } from "../src/audio/sceneAmbienc
 import { DEFAULT_VEHICLE_AUDIO, sanitizeVehicleAudio } from "../src/audio/audioSettings.ts";
 
 const garageRoute = {
-  screen: "main", loading: false, holdingGarage: false, outside: false, shutterOpen: false, harborWorld: false,
+  screen: "main", loading: false, holdingGarage: false, harborWorld: false,
 };
 const mix = patch => sceneAmbienceMix({ ...garageRoute, ...patch });
-const exterior = mix({ outside: true });
+const exterior = mix({ screen: "sandbox", harborWorld: true });
 
-test("garage ambience carries through the shutter and fades to the same Harbor mix at world paint", () => {
+test("garage ambience gives way to the same Harbor mix at world paint", () => {
   assert.deepEqual(mix({}), { garage: 1, harbor: 0 });
   assert.deepEqual(mix({ screen: "welcome" }), mix({}));
-  const doorway = mix({ shutterOpen: true });
-  assert.ok(doorway.garage > 0 && doorway.garage < 1 && doorway.harbor > 0 && doorway.harbor < 1);
   assert.deepEqual(exterior, { garage: 0, harbor: 1 });
   assert.deepEqual(mix({ screen: "sandbox", loading: true, holdingGarage: true }), exterior);
   assert.deepEqual(mix({ screen: "sandbox", harborWorld: true }), exterior);
@@ -69,7 +67,7 @@ test("the recorded Harbor layer stays alive across arrival and replaces the fall
   let ready;
   const mixer = createSceneAmbience(audio, () => new Promise(resolve => { ready = resolve; }));
   mixer.update(mix({}));
-  mixer.update(mix({ shutterOpen: true }));
+  mixer.update(mix({ screen: "sandbox", holdingGarage: true }));
   assert.equal(audio.sources.length, 2, "one garage bed and one generated shoreline");
   const recording = {};
   ready(recording);

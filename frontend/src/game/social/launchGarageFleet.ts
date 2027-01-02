@@ -1,11 +1,7 @@
 import { isElectraGlide } from "../../vehicles/electraFleet";
-import { fleetSuspension } from "../../net/rideSetup";
-import { fleetBottleSelection } from "../heroes/cabinLayout";
-import { requestSocial } from "../../net/socialClient";
+import { selectFleetVehicle } from "../../net/fleetSelection";
+import { enterVehicleWorld } from "../alpha/sessionActions";
 import { useAlphaStore } from "../../store/alpha/alphaStore";
-import { useUIStore } from "../../store/menus/uiStore";
-import { useGameStore } from "../../store/presentation/gameStore";
-import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
 import { useSocialStore, type SocialView } from "../../store/social/socialStore";
 import { roadMetadata, workshopMetadata } from "../../vehicles/stagingTestVehicles";
 import { bajaDetail } from "../../vehicles/tacomaBaja";
@@ -23,9 +19,7 @@ import { availableGarageFleet } from "./stagingFleet";
 
 export function enterStagingFleet(map: string) {
   useAlphaStore.getState().chooseMode("sandbox");
-  useGameStore.setState({ camera: "DEFAULT" });
-  useRenderSettingsStore.getState().startSandbox(map);
-  useUIStore.getState().setScreen("sandbox");
+  enterVehicleWorld(map);
 }
 
 // Only a server that supports normal home departures can accept this command.
@@ -86,11 +80,9 @@ export async function launchGarageFleet(id: string, current: () => boolean, hand
       if (!active()) return false;
       checkRoom();
     }
-    const launched = await requestSocial("staging_fleet_select", {
-      world_id: world.id, vehicle: id,
-      ...(regional ? { garage_start: handoff?.resume ? "continue" : "home", garage_departure: lease.ticket } : fleetBottleSelection(id)),
-      ...((regional || id === "stage-supra-1998") && fleetSuspension(id)),
-    }, timeout);
+    const launched = await selectFleetVehicle(world.id, id, regional
+      ? { route: "garage", ticket: lease.ticket, resume: handoff?.resume }
+      : { route: "marina" }, timeout);
     if (!active()) return false;
     if (launched.world_id !== world.id || launched.vehicle !== id)
       throw new Error("The server did not confirm your selected vehicle.");

@@ -10,7 +10,7 @@ import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import { garageRoomEditorCamera } from "./garageRoomEditorCamera";
 import { roomWalker, WalkContext, type GarageWalker } from "./garageWalkInput";
 import { GarageDeviceCue } from "../characters/garageDeviceCue";
-import { finishGarageDeviceReturn, useGarageDeviceSession } from "./garageDeviceSession";
+import { finishGarageDeviceReturn, useGarageDeviceSession, useGarageOwner } from "./garageDeviceSession";
 import { useGarageWalk } from "./useGarageWalk";
 import { garageMenuCamera } from "./garageMenuCamera";
 import { GarageParkingMotion } from "./GarageParkingMotion";
@@ -130,10 +130,7 @@ function RosterActor({ choice, mode, creatorFrame, creatorEmotes, shot, walker }
 export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes, homeVisit = false }: Omit<GarageCharacterSelection, "choice"> & { choice?: CharacterChoice; homeVisit?: boolean }) {
   const arriving = useGarageParking(s => mode === "main" && !!s.departurePhase);
   const shared = useSocialStore(s => mode === "main" && Boolean(physicalGarage(s.view)));
-  const parkingKey = useSocialStore(s => {
-    const profile = s.view?.profile;
-    return profile ? JSON.stringify([profile.id, profile.active_character_id]) : "local";
-  });
+  const parkingKey = useGarageOwner();
   const walker = useMemo(() => mode === "main" && !shared && !arriving ? roomWalker(parkingKey) : undefined,
     [mode, parkingKey, shared, arriving]);
   const roomEditorOpen = useGarageEditor(s => mode === "main" && s.page === "room");

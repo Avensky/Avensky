@@ -9,6 +9,7 @@ import { withGarageAdmission, type GarageHandoff } from "../social/garageAdmissi
 import { privateRegionalStaging, stagingRoadViewRequested } from "../preview/garageBudget";
 import { installedSnapshot, preloadGarageDestination } from "./preloadGarageDestination";
 import { deploySelectedHero } from "./sessionActions";
+
 /** Only the server may place the player. A frozen menu frame covers admission. */
 export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boolean, handoff?: GarageHandoff) {
   const hero = HEROES.find(item => item.id === heroId);
@@ -49,7 +50,7 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
     if (roadView) target.roadView = true;
     handoff?.commit(target);
     return await deploySelectedHero({
-      worldId: world.id, map: world.map, current: inDestination, ticket: lease?.ticket, timeoutMs: admissionMs,
+      signal, worldId: world.id, map: world.map, current: inDestination, ticket: lease?.ticket, timeoutMs: admissionMs,
       // Reduced motion controls the garage handoff, not the player's driving view.
       driverView: !physical,
       resume: handoff?.resume,

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { selectFleetVehicle } from "../../net/fleetSelection";
 import { requestSocial } from "../../net/socialClient";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useInputStore } from "../../store/input/inputStore";
@@ -44,15 +45,16 @@ export function JobsBoard({ field, selectField, dispatch, rideShare, harbor }: {
     panel.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus({ preventScroll: true });
   }, []);
 
-  async function command(action: "haul_accept" | "haul_cancel" | "staging_fleet_select", fields: Record<string, string>) {
+  async function command(action: "haul_accept" | "haul_cancel" | "machine", fields: Record<string, string>) {
     if (!marina || inFlight.current) return;
     const world = marina.id;
     inFlight.current = true;
     setPending(true);
     setError("");
     try {
-      await requestSocial(action, { ...fields, world_id: world });
-      if (action === "staging_fleet_select" &&
+      if (action === "machine") await selectFleetVehicle(world, fields.vehicle, { route: "work" });
+      else await requestSocial(action, { ...fields, world_id: world });
+      if (action === "machine" &&
           currentStagingMarina(useSocialStore.getState().view)?.id === world &&
           useUIStore.getState().overlay === "phone") {
         useInputStore.getState().releaseControls();
@@ -96,7 +98,7 @@ export function JobsBoard({ field, selectField, dispatch, rideShare, harbor }: {
         {marina && <div className="jobs-order-actions">
           <button type="button" disabled={pending} onClick={() => onMachine
             ? useUIStore.getState().closeOverlay()
-            : void command("staging_fleet_select", { vehicle: EXCAVATOR })}>
+            : void command("machine", { vehicle: EXCAVATOR })}>
             {onMachine ? "Return to work" : "Start at the excavator"}
           </button>
           <button type="button" disabled={pending || (onMachine && haul?.paymentPending)}

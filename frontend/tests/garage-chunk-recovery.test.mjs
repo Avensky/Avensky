@@ -158,7 +158,7 @@ test("Enter World reports a failed chunk at the station and reloads without star
   f.preserved();
   await f.mount("MainMenu");
   assert.equal(document.querySelector('[data-station-anchor="enter_world"] [role="button"]').getAttribute("aria-label"), "Reload game");
-  assert.equal(document.querySelector(".garage-menu-continue").getAttribute("aria-label"), "Continue", "the footer also activates focused header tabs");
+  assert.equal(document.querySelector(".garage-menu-continue"), null, "only the focused station owns the reload action");
   await act(async () => f.ui.getState().activateActiveMenuSelection());
   assert.equal(f.reloads(), 1);
   assert.deepEqual(f.fixture.calls, []);

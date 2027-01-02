@@ -159,6 +159,33 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     return { socket, drive, nextRequest, transitions, entryCameras };
   }
 
+  await t.test("sandbox, garage and recovery share one spawn packet and release listeners", async t => {
+    const { requestVehicleSpawn, sendVehicleSpawn } = await load("net/vehicleSpawn");
+    const { getEventListeners } = await import("node:events");
+    const { socket } = start(t, { favorite: "brz" });
+    const before = () => ["message", "close"].map(name => getEventListeners(socket, name).length);
+    const listeners = before();
+    const request = { map: hub.map, vehicle: "brz", mode: "sandbox" };
+    const abort = new AbortController();
+    const first = requestVehicleSpawn(socket, request, playerId, abort.signal);
+    await assert.rejects(requestVehicleSpawn(socket, request, playerId), /already in progress/);
+    assert.equal(socket.sent.length, 1);
+    const cancelled = assert.rejects(first, { name: "AbortError" });
+    abort.abort();
+    await cancelled;
+    assert.deepEqual(before(), listeners);
+    const second = requestVehicleSpawn(socket, request, playerId);
+    socket.receive({ ...validSpawn("brz"), player_id: "other" });
+    socket.receive({ ...validSpawn("brz"), map: staleMap });
+    assert.notDeepEqual(before(), listeners);
+    socket.receive(validSpawn("brz"));
+    assert.equal((await second).walking, false);
+    assert.deepEqual(before(), listeners);
+    sendVehicleSpawn(socket, { map: hub.map, vehicle: "brz" });
+    assert.deepEqual(socket.sent.at(-1), { type: "spawn_request", map: hub.map, vehicle: "brz" });
+    assert.deepEqual(before(), listeners);
+  });
+
   await t.test("work vehicles, police bikes and Baja launches wait for the correct main room and never transfer to another world", async t => {
     const {nextRequest, socket} = start(t);
     const {launchGarageFleet, garageTrialWorld} = await load("game/social/launchGarageFleet");
