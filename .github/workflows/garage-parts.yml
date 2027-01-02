@@ -214,7 +214,9 @@ jobs:
         run: node --test --test-concurrency=1 tests/vehicle-portrait-camera.test.mjs tests/vehicle-portrait-ui.test.mjs tests/roster-portraits.test.mjs
       - name: Verify physical garage exit and walking
         working-directory: frontend
-        run: node --test --test-concurrency=1 tests/garage-parking-drive.test.mjs
+        run: |
+          node --test --test-concurrency=1 tests/garage-parking-drive.test.mjs tests/world-garage-resume.test.mjs
+          node --test --test-name-pattern="world transitions" tests/hub-vehicle-transition.test.mjs
   verify-parts:
     runs-on: ubuntu-latest
     timeout-minutes: 10

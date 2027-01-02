@@ -1,5 +1,8 @@
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
+import { physicalGarage } from "../social/openWorld";
+import { confirmedResume } from "../preview/worldGarageResume";
+import { MAIN_MENU_ITEMS } from "../menus/menuItems";
 import { GarageCredentialFields } from "./GarageCredentialFields";
 import { GarageOrbitSurface } from "../preview/GarageOrbitSurface";
 import { GameButton } from "../../components/GameButton";
@@ -450,9 +453,18 @@ export function WelcomeScreen({ onGarageCharacter }: {
     if ("character_id" in fields && activeSlot.id !== fields.character_id)
       throw new Error("The server did not confirm the selected character.");
     if (useSocialStore.getState().view?.profile.id !== owner) throw new Error("Your profile is reconnecting. Try again.");
-    useSocialStore.getState().acknowledgeCharacter(savedProfile);
+    const world = physicalGarage({ ...useSocialStore.getState().view!, profile: savedProfile });
+    const location = world && confirmedResume(confirmed.world_resume, world.id, world.map);
+    useSocialStore.getState().acknowledgeCharacter(savedProfile, location);
     if (action === "character_select") {
-      useUIStore.getState().setScreen("main");
+      const view = useSocialStore.getState().view;
+      if (view?.profile.active_character_id !== activeSlot.id) return;
+      const ui = useUIStore.getState();
+      ui.setScreen("main");
+      if (physicalGarage(view)) {
+        ui.setActiveMenuIndex(MAIN_MENU_ITEMS.findIndex(item => item.id === "enter_world"));
+        ui.activateActiveMenuSelection({ continueTrip: true });
+      }
     } else {
       markNewGarageStory(owner, activeSlot.id);
       if (!savePointBuild(owner, activeSlot.id, activeSlot.level, dialogueBuild))

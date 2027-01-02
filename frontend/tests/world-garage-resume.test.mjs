@@ -28,6 +28,12 @@ test("saved location must belong to the authenticated current world",() =>{
     assert.equal(confirmedResume({...saved,position:[Infinity,0,0]},7,saved.world_map),null);
     assert.equal(confirmedResume({...saved,revision:-1},7,saved.world_map),null);
     assert.equal(confirmedResume({...saved,district_id:"../../foo"},7,saved.world_map),null);
+    const trip={vehicle:"brz",copy:2,parked:[8,1,12,0]};
+    const onFoot={...saved,kind:"street",garage_id:null,trip};
+    assert.ok(validWorldResume(onFoot));
+    assert.ok(validWorldResume({...onFoot,trip:{...trip,parked:null}}));
+    for(const invalid of [null,{...trip,copy:-1},{...trip,parked:[8,1,NaN,0]},{...trip,vehicle:"../brz"}])
+      assert.equal(validWorldResume({...onFoot,trip:invalid}),false);
     const site={id:"highland-race-start",world_id:7,district_id:"highland",
       position:[10,1,10],radius_m:15,installed:true,requires_world_visit:true};
     const rider={world_id:7,position:[12,1,12],on_foot_or_parked:true};

@@ -115,7 +115,7 @@ impl Server {
             let data = self.data.lock().await;
             let profile = data.profile(&actor)?;
             if profile.active_character.as_deref() == Some(requested) {
-                return Ok(json!({ "profile": profile.player_view(true) }));
+                return Ok(json!({ "profile": profile.player_view(true), "world_resume": data.world_resume_for(profile) }));
             }
         }
         let in_world = self.connections.lock().await.get(player).is_some_and(|client| client.world_id.is_some());
@@ -203,7 +203,10 @@ impl Server {
             profile.active_character = Some(requested.to_owned());
         }
         profile.progression.cosmetics_revision = revision;
-        let response = json!({ "profile": profile.player_view(true) });
+        let mut response = json!({ "profile": profile.player_view(true) });
+        if action == "character_select" {
+            response["world_resume"] = json!(data.world_resume_for(data.profile(&actor)?));
+        }
         if action == "character_delete" {
             data.relationships.remove(requested);
             data.authored.residences.retain(|_, titles| {

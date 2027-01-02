@@ -11,7 +11,7 @@ import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { benchAction } from "./hubBenches";
 import { canServiceHood } from "./hoodService";
-import { interactInHub, jumpInHub, releaseHubMove, serviceHood, setHubClimb, setHubMove, toggleHubRun, useHubPaceStore } from "./hubControls";
+import { cancelBoarding, nearbyBoarding, interactInHub, jumpInHub, releaseHubMove, serviceHood, setHubClimb, setHubMove, toggleHubRun, useHubPaceStore } from "./hubControls";
 import { useHubStore } from "./hubStore";
 import { greetingChoice, greetingNames, greetingPeer } from "./hubGreetings";
 import { NearbySpeech } from "./NearbySpeech";
@@ -71,7 +71,7 @@ function MoveStick() {
   useEffect(() => () => releaseHubMove("touch"), []);
   return <div className="hub-move-stick" role="group" aria-label="Move stick. Up and down move forward and backward; left and right turn. Use Run to change pace."
     onPointerDown={event => {
-      if (pointer.current !== null || hubTransitionLocked()) return;
+      if (pointer.current !== null || (hubTransitionLocked() && !cancelBoarding())) return;
       event.preventDefault();
       pointer.current = event.pointerId;
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -115,13 +115,16 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const bench = useHubStore(s => walking ? benchAction(s, player, map) : undefined);
   const seated = bench === "bench:stand";
   const target = useHubStore(s => bench ? null : s.selected ?? s.nearby);
-  const peer = useHubStore(s => walking ? greetingPeer(s, player) : undefined);
+  const block = useHubStore(s => walking ? nearbyBoarding(s, player) : undefined);
+  const peer = useHubStore(s => walking && !block ? greetingPeer(s, player) : undefined);
   const ownOffer = useHubStore(s => s.actors[player]?.greeting?.kind);
   const incoming = useHubStore(s => peer && s.actors[peer]?.greeting?.peer === player ? s.actors[peer]?.greeting?.kind : undefined);
   const paired = useHubStore(s => !!s.actors[player]?.partner);
   const pending = useHubStore(s => s.pending !== null);
   const locked = useHubTransitionStore(() => hubTransitionLocked(player));
   const preparing = useHubTransitionStore(s => s.preparing?.actorId === player);
+  const boarding = useHubTransitionStore(s => Boolean(s.boarding[player] ||
+    (s.awaiting?.actorId === player && s.awaiting.kind === "enter")));
   const runMode = useHubPaceStore(s => s.runMode), runHeld = useHubPaceStore(s => s.held);
   const quest = useBoundHubQuest();
   const questPending = useHubQuestStore(s => s.pending);
@@ -130,9 +133,9 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const touch = device === "touch";
   const contextual = walking && target?.kind === "quest" ? target.id === URI_ANCHOR && uri ? uriAction(uri, handedKeys) : quest ? questAction(quest, target.id, uri?.stage === "meet") : null : null;
   const helping = walking && target?.kind === "vehicle" && target.id !== player && target.rollover;
-  const label = seated ? "Stand up" : bench ? "Sit on bench" : helping ? "Help flip car" :
+  const label = block ? "Block entry" : seated ? "Stand up" : bench ? "Sit on bench" : helping ? "Help flip car" :
     contextual?.label ?? (walking ? `Get in ${target?.kind === "vehicle" && target.id === player ? target.label : "your car"}` : "Get out");
-  const reachable = !!bench || drivingVehicle || (grounded && !swimming && !climbing && !vaulting && !dead && Boolean(helping || (target?.reachable && (contextual ? contextual.action !== null : target.id === player))));
+  const reachable = !!block || !!bench || drivingVehicle || (grounded && !swimming && !climbing && !vaulting && !dead && Boolean(helping || (target?.reachable && (contextual ? contextual.action !== null : target.id === player))));
   const waiting = questPending || uriPending;
   const selectedGreeting = useHubPaceStore(s => s.greeting);
   const choosing = !!peer && !ownOffer && !incoming;
@@ -224,8 +227,8 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
           parkour === "ledge_leap" ? "Hold to catch" : hanging ? "Hold: Hang / mantle" : climbing ? "Hold: Climb" :
           swimming ? "Hold: Climb wall" : "Jump / Hold: Climb"}
       </button>}
-      {preparing ? <button type="button" className="hub-interact-action" onClick={cancelHubTransitionPreparation}>
-        <ControlGlyph controller="B" keyboard="Esc" />Cancel preparation
+      {preparing || boarding ? <button type="button" className="hub-interact-action" onClick={cancelBoarding}>
+        <ControlGlyph controller="B" keyboard="Esc" />{preparing ? "Cancel preparation" : "Cancel entry"}
       </button> : <button type="button" className="hub-interact-action" disabled={(!choice && !reachable) || pending || waiting || locked || dead || vaulting} onClick={interactInHub}>
         {!touch && <ControlGlyph controller="Y" keyboard="F" />}
         {dead ? "Recovering" : vaulting ? "Finish vaulting" : climbing ? "Finish climbing" : swimming ? "Reach safe ground" :

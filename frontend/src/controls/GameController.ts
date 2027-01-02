@@ -4,8 +4,8 @@ import { createMenuDirections, menuNeutral } from "./menuDirections";
 import { setWalkInput } from "../game/preview/garageWalkInput";
 import { readRosterSticks, releaseRosterSticks } from "../game/preview/rosterStickControls";
 import {barrageReady, requestTankBarrage} from "../combat/tankBarrage";
-import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubClimb, setHubMove, toggleHubRun, turnHubCamera } from "../game/hub/hubControls";
-import { cancelHubTransitionPreparation, hubTransitionLocked, useHubTransitionStore } from "../game/hub/hubTransitionStore";
+import { cancelBoarding, hubMode, interactInHub, jumpInHub, releaseHubMove, setHubClimb, setHubMove, toggleHubRun, turnHubCamera } from "../game/hub/hubControls";
+import { hubTransitionLocked, useHubTransitionStore } from "../game/hub/hubTransitionStore";
 import { cancelHubConversation } from "../game/hub/hubQuestClient";
 import {requestNearestRevive,isMechanicPlayer} from '../combat/reviveTargets';
 import {isGuardDpsPlayer,requestGuardBoost,requestTankBarrier,requestDiveShield,isDiveShieldPlayer} from '../combat/guardBoost';
@@ -62,6 +62,7 @@ export function GameController() {
     let barragePressStarted: number | null = null;
     let lastSecondary=useCombatStore.getState().secondaryWeapon;
     let previousButtons: boolean[] = [];
+    let movingStick = false;
     let padKey: string | null = null;
     let stickActive = false;
     let liveActivityActive = false;
@@ -199,6 +200,7 @@ export function GameController() {
         liveActivityActive = false;
         padKey = null;
         previousButtons = [];
+        movingStick = false;
         return;
       }
       // Touch-only menus sleep until a controller connects or the window returns.
@@ -521,8 +523,11 @@ export function GameController() {
       }
       const preferences = usePreferencesStore.getState();
       const mode = hubMode();
+      const moved = Math.hypot(axis(pad.axes[0], preferences.controllerDeadzone), axis(pad.axes[1], preferences.controllerDeadzone)) > .35;
+      const beganMoving = moved && !movingStick;
+      movingStick = moved;
       if (hubTransitionLocked()) {
-        if (edges[1] && useHubTransitionStore.getState().preparing) cancelHubTransitionPreparation();
+        if (edges[1] || edges[3] || edges[0] || beganMoving) cancelBoarding();
         release(); return;
       }
       if (mode === "foot" && edges[1] && cancelHubConversation()) return;

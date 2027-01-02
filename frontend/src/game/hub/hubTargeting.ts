@@ -1,6 +1,5 @@
 import { Box3, Quaternion, Ray, Vector3 } from "three";
 import type { PhysicsEntitySnapshot } from "../../store/session/networkStore";
-import { deliveryModels } from "./longbed.ts";
 
 const sidePoint = new Vector3(), rotation = new Quaternion(), center = new Vector3();
 const inverse = new Quaternion(), localRay = new Ray(), box = new Box3(), hit = new Vector3();
@@ -12,7 +11,7 @@ export function canReachHubCar(feet: readonly number[], car: PhysicsEntitySnapsh
   const width = (car.collider?.chassis_half_extents[0] ?? .88) + .12;
   // Match the server's door height above the sill for high-pivot pickups.
   const model = car.vehicle_id;
-  const doorY = model && model !== "brz" && deliveryModels.has(model)
+  const doorY = model && model !== "brz" && model !== "camaro"
     ? Math.min(0, .80 - (car.collider?.chassis_half_extents[1] ?? .80)) : 0;
   return [-1, 1].some(side => {
     sidePoint.set(side * width, doorY, -.18).applyQuaternion(rotation).add(center);

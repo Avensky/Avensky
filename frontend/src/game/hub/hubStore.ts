@@ -32,6 +32,7 @@ export type HubActor = { id: string; feet: [number, number, number]; yaw: number
   climb_mode?: "ascending" | "hanging" | "cornering"; climb_shift?: number;
   health?: number; deaths?: number; dead?: boolean;
   summon?: boolean; delivery?: LongbedTrip;
+  boarding?: number;
   transition?: HubVehicleTransition; taxi?: TaxiPickup };
 export type HubTarget = { id: string; label: string; kind: "vehicle" | "object" | "quest"; reachable: boolean; rollover?: boolean };
 type NearbyLine = { id: number; speaker: string; name: string; intent: SocialIntent; language: SpeechLanguage; voice?: CharacterVoiceId; expiresAt: number };
@@ -75,6 +76,7 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
   if (previous.world === world && previous.tick > tick) return;
   const rows: Record<string, HubActor> = Object.create(null);
   const transitions: Record<string, HubVehicleTransition> = Object.create(null);
+  const boarding: Record<string, number> = Object.create(null);
   const occupied = new Set<string>();
   for (const entry of actors) {
     if (!entry || !hubActorId(entry.id) || !Array.isArray(entry.feet) || entry.feet.length !== 3 ||
@@ -134,6 +136,11 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       (entry.dead === true && entry.health !== 0) || Object.hasOwn(rows, entry.id)) return;
     const transition = entry.transition === undefined ? undefined : decodeHubTransition(entry.transition, tick);
     if (entry.transition !== undefined && !transition) return;
+    if (entry.boarding !== undefined) {
+      if (!Number.isSafeInteger(entry.boarding) || entry.boarding < 1 || entry.dead || entry.bench ||
+          !entry.grounded || (transition && (transition.kind !== "enter" || transition.id !== entry.boarding))) return;
+      boarding[entry.id] = entry.boarding;
+    }
     const taxi = decodeTaxiPickup(entry.taxi);
     const delivery = decodeLongbed(entry.delivery);
     const greeting = entry.greeting;
@@ -173,11 +180,12 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       catch_seconds: typeof entry.catch_seconds === "number" ? entry.catch_seconds : 0,
       deaths: typeof entry.deaths === "number" ? entry.deaths : 0,
       ...(delivery ? {delivery} : entry.summon === true && !entry.delivery ? {summon:true} : {}),
+      ...(entry.boarding ? { boarding: entry.boarding } : {}),
       ...(transition ? { transition } : {}), ...(taxi ? { taxi } : {}) };
     if (transition) transitions[entry.id] = transition;
   }
   if (!resolveGreetings(rows)) return;
-  receiveHubTransitions(world, tick, transitions);
+  receiveHubTransitions(world, tick, transitions, boarding);
   useHubStore.setState(previous.world === world ? { tick, actors: rows } : { ...empty, walkingVehicles: previous.walkingVehicles, world, tick, actors: rows });
   for (const id of Object.keys(transitions)) finishHubTransitionPreparation(id);
   const awaiting = useHubTransitionStore.getState().awaiting;

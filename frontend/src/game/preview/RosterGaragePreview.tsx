@@ -19,6 +19,7 @@ import { GarageParkingMotion } from "./GarageParkingMotion";
 import { garageParkingCamera } from "./garageParkingCamera";
 import { useGarageParking } from "./garageParkingStore";
 import { GarageExitApron } from "./GarageExitApron";
+import { physicalGarage } from "../social/openWorld";
 import { useSocialStore } from "../../store/social/socialStore";
 import { GarageMenuMarkers } from "./garageMenuMarkers";
 import { GarageRoom } from "./GarageMenuFurnishings";
@@ -152,18 +153,20 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
   const driving = useGarageParking(s => mode === "main" && s.driving);
   const drivingView = useGarageParking(s => s.cameraView);
   const departure = useGarageParking(s => mode === "main" ? s.departurePhase : null);
+  const shared = useSocialStore(s => mode === "main" && Boolean(physicalGarage(s.view)));
+  const arriving = departure === "arriving";
   const boarding = departure === "boarding";
   const rolling = driving || departure === "rolling" || departure === "outside";
   const { model } = useGarageParkingVehicle();
-  const reduced = Boolean(departure && (document.documentElement.dataset.reduceMotion === "true" ||
+  const reduced = Boolean(departure && !arriving && (document.documentElement.dataset.reduceMotion === "true" ||
     window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
   const departureView = reduced ? "still" : rolling ? (departure ? "driver" : drivingView) : boarding ? "door" : undefined;
   const parkingKey = useSocialStore(s => {
     const profile = s.view?.profile;
     return profile ? JSON.stringify([profile.id, profile.active_character_id]) : "local";
   });
-  const walker = useMemo(() => mode === "main" ? roomWalker(parkingKey) : undefined,
-    [mode, parkingKey]);
+  const walker = useMemo(() => mode === "main" && !shared && !arriving ? roomWalker(parkingKey) : undefined,
+    [mode, parkingKey, shared, arriving]);
   const shotModel = departureView === "driver" || boarding || reduced ? model : undefined;
   const roomEditorOpen = useGarageEditor(s => mode === "main" && s.page === "room");
   const editorFrame = useGarageEditor(s => roomEditorOpen ? s.cameraProp : null);
@@ -180,20 +183,20 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
   }, [departureView, driving, shotModel, roomEditorOpen, editorFrame, mode, creatorFrame, creatorRig, walker]);
   useLayoutEffect(() => {
     setGaragePreview({ shot,
-      room: mode === "main" ? <GarageRoom mode="parked" /> : homeVisit ? <GarageRoom mode="visit" /> : null,
-      loadBayDetail: mode === "main" || homeVisit, demand: true, shadows: false, contents: <>
+      room: mode === "main" && !arriving ? <GarageRoom mode="parked" /> : homeVisit ? <GarageRoom mode="visit" /> : null,
+      loadBayDetail: (mode === "main" && !arriving) || homeVisit, demand: true, shadows: false, contents: <>
       {choice && !driving && !roomEditorOpen && <RosterActor walker={walker} shot={shot} choice={choice} mode={mode} creatorFrame={creatorFrame} creatorEmotes={creatorEmotes} />}
-      {mode === "main" && <>
+      {mode === "main" && !arriving && <>
         {departure && model && <AssetBoundary resetKey={parkingKey} fallback={<UnavailableBoarding />}>
           <Suspense fallback={<LoadingBoarding />}><GarageBoardingPerformance model={model} characterId={choice?.id} fixed={reduced} /></Suspense>
         </AssetBoundary>}
         <GarageParkingMotion parkingKey={parkingKey}
           inside={() => departureView === "driver" && (driving || insideDepartureCar())} />
-        <GarageExitApron />
+        {!shared && <GarageExitApron />}
         {!driving && !departure && !roomEditorOpen && <GarageMenuMarkers />}
       </>}
     </> });
-  }, [choice, mode, creatorFrame, creatorEmotes, shot, driving, rolling, departure, departureView, reduced, model, roomEditorOpen, parkingKey, homeVisit, walker]);
+  }, [choice, mode, shared, arriving, creatorFrame, creatorEmotes, shot, driving, rolling, departure, departureView, reduced, model, roomEditorOpen, parkingKey, homeVisit, walker]);
   // Reframe the same actor when switching panels. Release the scene only on leaving this preview.
   useLayoutEffect(() => () => setGaragePreview(null), []);
   useLayoutEffect(() => {

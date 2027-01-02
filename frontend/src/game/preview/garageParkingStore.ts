@@ -1,3 +1,4 @@
+import { physicalGarage } from "../social/openWorld";
 import { currentGarageVehicle, projectedVehicle } from "./garageProjection";
 import { create } from "zustand";
 import { advanceSteering } from "../../controls/steeringRamp.ts";
@@ -54,7 +55,7 @@ export function clearParkingInput() {
   for (const source of Object.keys(inputs) as Source[]) setParkingInput(source);
 }
 
-export type DeparturePhase = "boarding" | "rolling" | "outside";
+export type DeparturePhase = "arriving" | "boarding" | "rolling" | "outside";
 export type GarageParkingView = "chase" | "driver";
 type Cinematic = {
   abort: AbortController;
@@ -86,7 +87,7 @@ type Parking = {
   departureHeroId: string | null;
   committingDeparture: boolean;
   departureTarget: GarageDepartureTarget | null;
-  startDeparture(heroId: string, current: () => boolean): Promise<void>;
+  startDeparture(heroId: string, current: () => boolean, resume?: boolean): Promise<void>;
   vehicleLoadAttempt: number;
   vehicleLoadFailed: boolean;
   failVehicleLoad(reason: Error | string): void;
@@ -106,7 +107,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
   driving: false, joining: false, error: "", reloadRequired: false, cameraView: "chase",
   vehicleLoadAttempt: 0, vehicleLoadFailed: false,
   departurePhase: null, departureHeroId: null, committingDeparture: false, departureTarget: null,
-  async startDeparture(heroId, current) {
+  async startDeparture(heroId, current, resume = false) {
     if (get().driving || cinematic) return;
     let exit!: () => void, fail!: (reason: Error) => void;
     const outside = new Promise<void>((resolve, reject) => { exit = resolve; fail = reject; });
@@ -115,17 +116,26 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     const run: Cinematic = { abort: new AbortController(), exit, fail };
     cinematic = run;
     const vehicleId = HEROES.find(hero => hero.id === heroId)?.vehicle;
-    if (vehicleId) run.audio = startGarageDepartureAudio(run.abort.signal, vehicleId);
-    const sameChoice = sameGarageChoice(vehicleId);
-    const active = () => cinematic === run && current() && sameChoice();
+    const room = physicalGarage(useSocialStore.getState().view);
+    if (room) run.exit();
+    else if (vehicleId) run.audio = startGarageDepartureAudio(run.abort.signal, vehicleId);
+    const sameChoice = sameGarageChoice(vehicleId ?? (room ? heroId : undefined));
+    const active = () => cinematic === run && current() && sameChoice() &&
+      (!room || physicalGarage(useSocialStore.getState().view)?.id === room.id);
     clearParkingInput();
-    set({ departurePhase: "boarding", departureHeroId: heroId, committingDeparture: false, departureTarget: null, error: "", reloadRequired: false,
+    set({ departurePhase: room ? "arriving" : "boarding", departureHeroId: room ? null : heroId, committingDeparture: false, departureTarget: null, error: "", reloadRequired: false,
       vehicleLoadAttempt: get().vehicleLoadAttempt + 1, vehicleLoadFailed: false });
     invalidate?.();
     try {
       const cancelled = new Promise<undefined>(resolve => {
         run.abort.signal.addEventListener("abort", () => resolve(undefined), { once: true });
       });
+      const commit = (departureTarget: GarageDepartureTarget) => set({ committingDeparture: true, departureTarget });
+      if (room && !vehicleId) {
+        const fleet = await Promise.race([cancelled, import("../social/launchGarageFleet")]);
+        if (fleet && active()) await fleet.launchGarageFleet(heroId, active, { resume, commit, signal: run.abort.signal });
+        return;
+      }
       // Asset/path failures can happen while the entry module itself is still
       // loading. Reject immediately; reaching the apron still waits for code.
       const failed = outside.then(() => new Promise<never>(() => {}));
@@ -133,8 +143,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
       if (!runtime || !active()) return;
       const { driveIntoOpenWorld } = runtime;
       await Promise.race([cancelled, driveIntoOpenWorld(heroId, active, {
-        signal: run.abort.signal, outside,
-        commit: departureTarget => set({ committingDeparture: true, departureTarget }),
+        signal: run.abort.signal, outside, commit, resume: Boolean(room && resume),
       })]);
     } catch (error) {
       if (active()) throw error;
@@ -177,7 +186,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     invalidate?.();
   },
   start() {
-    if (get().driving || cinematic) return;
+    if (physicalGarage(useSocialStore.getState().view) || get().driving || cinematic) return;
     const { heroId, model } = currentGarageVehicle();
     boarded = { heroId, current: sameGarageChoice(model) };
     clearParkingInput();

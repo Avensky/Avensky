@@ -3,7 +3,7 @@ import { useUIStore } from "../../store/menus/uiStore";
 import { useSocialStore, type SocialView } from "../../store/social/socialStore";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { MAIN_MENU_ITEMS } from "../menus/menuItems";
-import { currentOpenWorld } from "../social/openWorld";
+import { currentOpenWorld, physicalGarage } from "../social/openWorld";
 import { stagingRoadViewRequested } from "./garageBudget";
 import { useGarageParking } from "./garageParkingStore";
 import { garageParkingVehicle } from "./garageParkingVehicle";
@@ -23,15 +23,16 @@ export function canDriveGarageHero(id: string | null | undefined, view: SocialVi
 
 /** Called after workshop saves flush. The normal Enter World flow owns the
  * boarding animation, cancellation, admission, spawn and failure notices. */
-export function driveGarageHero(id: string) {
+export function driveGarageHero(id: string, fleet = false) {
   const ui = useUIStore.getState();
   const parking = useGarageParking.getState();
   if (ui.screen !== "heroes" || ui.overlay || ui.isModeLoading || ui.mainWorldJoining ||
       parking.driving || parking.joining || parking.departurePhase || parking.committingDeparture) return;
   const { view } = useSocialStore.getState();
-  if (!view?.profile || view.profile.id !== useHeroLoadouts.getState().ownerId || !canDriveGarageHero(id, view))
+  if (!view?.profile || view.profile.id !== useHeroLoadouts.getState().ownerId ||
+      (fleet ? !physicalGarage(view) : !canDriveGarageHero(id, view)))
     throw Error("This vehicle cannot drive out in the current world.");
   ui.setScreen("main");
   ui.setActiveMenuIndex(MAIN_MENU_ITEMS.findIndex(item => item.id === "enter_world"));
-  ui.activateActiveMenuSelection({ garageHero: id });
+  ui.activateActiveMenuSelection(fleet ? { garageFleet: id } : { garageHero: id });
 }

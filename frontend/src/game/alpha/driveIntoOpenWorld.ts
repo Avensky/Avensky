@@ -5,6 +5,7 @@ import { useWorldStore } from "../../store/world/worldStore";
 import { useSelectionStore } from "../../store/selection/selectionStore";
 import { useSocialStore } from "../../store/social/socialStore";
 import { admitOpenWorld } from "../social/navigation";
+import { physicalGarage } from "../social/openWorld";
 import { garageAdmission } from "../social/garageAdmission";
 import { socialConnectionGeneration } from "../../net/socialClient";
 import { privateRegionalStaging, stagingRoadViewRequested } from "../preview/garageBudget";
@@ -13,7 +14,7 @@ import { deploySelectedHero } from "./sessionActions";
 import type { GarageDepartureTarget } from "../preview/garageDepartureTarget";
 
 /** Keep the garage visible until the Harbor confirms the car the player just drove through the door. */
-type GarageCinematic = { signal: AbortSignal; outside: Promise<void>; commit: (target: GarageDepartureTarget) => void };
+type GarageCinematic = { resume?: boolean; signal: AbortSignal; outside: Promise<void>; commit: (target: GarageDepartureTarget) => void };
 export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boolean, cinematic?: GarageCinematic, onManualSpawn?: (target: GarageDepartureTarget) => void) {
   const hero = HEROES.find(item => item.id === heroId);
   if (!hero) throw Error("Choose an available garage vehicle.");
@@ -25,7 +26,8 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
       player.active_character_id === profile.active_character_id;
   };
   const view = useSocialStore.getState().view;
-  const regional = privateRegionalStaging() && view?.regional_world_id != null &&
+  const physical = physicalGarage(view);
+  const regional = (Boolean(physical) || privateRegionalStaging()) && view?.regional_world_id != null &&
     view.regional_world_id === view.main_world_id;
   const roadView = cinematic && stagingRoadViewRequested();
   // An omitted renderer can never finish the 3D boarding animation.
@@ -43,7 +45,7 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
   // an apron callback that was unmounted. Retry uses the verified road view.
   const lostMessage = "The 3D garage stopped. Choose Enter World again for the overhead view.";
   let removeWatch: (() => void) | undefined;
-  let outside = roadView ? undefined : cinematic?.outside;
+  let outside = roadView || physical ? undefined : cinematic?.outside;
   if (regional && outside && typeof window !== "undefined") {
     const lost = new Promise<never>((_, reject) => {
       const check = () => { if (stagingRoadViewRequested()) reject(Error(lostMessage)); };
@@ -64,7 +66,7 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
       outside,
     ]);
     if (!world) return false;
-    if (regional && cinematic && !roadView && stagingRoadViewRequested()) throw Error(lostMessage);
+    if (regional && !physical && cinematic && !roadView && stagingRoadViewRequested()) throw Error(lostMessage);
     const inDestination = () => {
       if (!current()) return false;
       if (signal && (useNetworkStore.getState().room_id !== world.id || useWorldStore.getState().map?.map_id !== world.map))
@@ -86,11 +88,12 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
     entered = await deploySelectedHero({
       worldId: world.id, map: world.map, current: inDestination, ticket: lease?.ticket, timeoutMs: admissionMs,
       // Reduced motion controls the garage handoff, not the player's driving view.
-      driverView: true,
+      driverView: !physical,
+      resume: cinematic?.resume,
       homeStart: regional && world.id === view?.regional_world_id && world.map === "binational_practice",
-      onSpawnReady: origin => {
+      onSpawnReady: (origin, walking) => {
         // Only a matching server acknowledgement can identify the actual start.
-        const confirmed = origin ? { ...target, origin } : target;
+        const confirmed = origin ? { ...target, origin, ...(walking && { walking }) } : target;
         if (origin) cinematic?.commit(confirmed);
         if (origin && !roadView && !stagingRoadViewRequested()) {
           const map = useWorldStore.getState().map;

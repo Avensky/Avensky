@@ -21,6 +21,7 @@ import { GarageEntryHeader } from "../welcome/GarageEntryHeader";
 import { MAIN_MENU_ITEMS } from "./menuItems";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import { useSocialStore } from "../../store/social/socialStore";
+import { physicalGarage } from "../social/openWorld";
 import { confirmedResume } from "../preview/worldGarageResume";
 import "./garageMainMenu.css";
 
@@ -45,7 +46,7 @@ export function MainMenu() {
     if (useUIStore.getState().screen !== "main") useGarageEditor.setState({ page: null });
   }, []);
   if (departure) return <section className="game-ui garage-drive-hud" aria-label="Leaving the Garage">
-    {departure === "outside" && <div className="garage-drive-status" role="status">Entering the world…</div>}
+    {(departure === "outside" || departure === "arriving") && <div className="garage-drive-status" role="status">Entering the world…</div>}
     {!committing && <div className="garage-drive-actions"><GameButton variant="custom" className="garage-drive-action chamfered-frame"
       aria-label="Cancel departure" onPress={() => useGarageParking.getState().cancelDeparture()}>
       <ControlGlyph controller="B" keyboard="Esc" />Cancel
@@ -64,8 +65,9 @@ function GarageStations() {
     return confirmedResume(view.world_resume, view.main_world_id, current?.map);
   });
 
+  const shared = useSocialStore(state => Boolean(physicalGarage(state.view)));
   const reach = useGarageReach();
-  const onFoot = !roadView && reach !== undefined;
+  const onFoot = !shared && !roadView && reach !== undefined;
   const [showStations, setShowStations] = useState(false);
   const roaming = onFoot && !showStations;
   const atCar = roaming && reach === "drive";
@@ -201,7 +203,7 @@ function GarageStations() {
       if (event.target instanceof HTMLElement) event.target.closest<HTMLElement>(".garage-station-button")?.focus({ preventScroll: true });
     }}>
     <GarageOrbitSurface steering={roaming && !walkBlocked && !joining} />
-    {!roadView && !joining && !walkBlocked && <GarageWalkControls />}
+    {!shared && !roadView && !joining && !walkBlocked && <GarageWalkControls />}
     <GarageEntryHeader showBrand menu={{ busy: joining, onBack: back, onOpen: screen => {
       const ui=useUIStore.getState();
       if(screen==="character")ui.setScreen("heroes","character");
@@ -247,14 +249,14 @@ function GarageStations() {
     </section>
     {roadView && !joining && !error && stationNotice?.index !== selectedIndex &&
       <p className="garage-menu-notice" role="status">Overhead view · {vehicle.loaner ? "BRZ loaner" : "Subaru BRZ"}</p>}
-    {!roadView && resumedAt && !joining && !error && stationNotice?.index !== selectedIndex &&
+    {!shared && !roadView && resumedAt && !joining && !error && stationNotice?.index !== selectedIndex &&
       <p className="garage-menu-notice" role="status">Saved checkpoint · {resumedAt.district_id.replaceAll("_", " ")} · {resumedAt.kind}. Your arrival point may differ.</p>}
     <ScreenNotice message={joining ? undefined : error} role="alert" />
-    {joining && <p className="garage-menu-notice"><MenuLoadingStatus>Entering the Harbor…</MenuLoadingStatus></p>}
+    {joining && <p className="garage-menu-notice"><MenuLoadingStatus>Entering the world…</MenuLoadingStatus></p>}
     {stationNotice?.index === selectedIndex && <p className="garage-menu-notice">
       <MenuLoadingStatus>Opening {selectedStation.label}…</MenuLoadingStatus>
     </p>}
-    <GameButton ref={drive} variant="custom" className="garage-menu-drive" data-garage-drive-start
+    {!shared && (atCar || roadView) && <GameButton ref={drive} variant="custom" className="garage-menu-drive" data-garage-drive-start
       aria-label={vehicle.loaner ? "Drive loaner BRZ" : "Drive " + vehicle.name}
       disabled={joining} onPress={() => {
         if (!stagingRoadViewRequested()) return startGarageVehicle();
@@ -266,14 +268,14 @@ function GarageStations() {
       }}>
       {atCar ? <ControlGlyph controller="A"/> : <ControlGlyph controller="X" keyboard="F" />}
       {atCar ? <span>Drive <strong>{vehicle.name}</strong></span> : vehicle.loaner ? "Drive loaner BRZ" : "Drive"}
-    </GameButton>
+    </GameButton>}
     {onFoot && <GameButton ref={picker} variant="custom" className="garage-open-stations" aria-controls="garage-stations"
       aria-expanded={showStations} disabled={joining} onPress={() => setShowStations(open => !open)}>
       {showStations ? <ControlGlyph controller="B" /> : reach ?
         <ControlGlyph controller="D-PAD" keyboard="↑" /> : <ControlGlyph controller="A"/>}
       {showStations ? "Close stations" : "Stations"}
     </GameButton>}
-    {(!roaming || nearby) && <GameButton ref={interact} variant="custom" className="garage-menu-continue"
+    {!shared && (!roaming || nearby) && <GameButton ref={interact} variant="custom" className="garage-menu-continue"
       aria-label={nearby ? undefined : "Continue"} disabled={joining} onPress={continueSelection}>
       <ControlGlyph controller="A" />
       {nearby ? <><MenuIcon name={nearby.icon}/>{nearby.id === "vehicle" ? "Open fleet hologram" : nearby.label}</> : "Continue"}

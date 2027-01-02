@@ -18,6 +18,7 @@ import { useWorldStore } from "../../store/world/worldStore";
 import { regionalGarageWorld } from "./openWorld";
 import { stagingRoadViewRequested } from "../preview/garageBudget";
 import { preloadGarageDestination } from "../alpha/preloadGarageDestination";
+import type { GarageDepartureTarget } from "../preview/garageDepartureTarget";
 import { garageAdmission } from "./garageAdmission";
 import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses";
 import { emsTrialAllowed } from "../heroes/garageAccess";
@@ -62,10 +63,12 @@ export function garageTrialWorld(view: SocialView | null | undefined, id?: strin
   return view?.worlds?.find(item => item.staging_marina);
 }
 
-export async function launchGarageFleet(id: string, current: () => boolean) {
+export async function launchGarageFleet(id: string, current: () => boolean, handoff?: {
+  resume: boolean; signal: AbortSignal; commit: (target: GarageDepartureTarget) => void;
+}) {
   const view = useSocialStore.getState().view;
   const world = garageTrialWorld(view, id);
-  if (!view || !world) throw new Error("This vehicle's launch area is unavailable.");
+  if (!view || !world || (handoff && !world.regional_garage_fleet)) throw new Error("This vehicle's launch area is unavailable.");
   const regional = world.regional_garage_fleet === true;
   if (regional && stagingRoadViewRequested())
     throw new Error("Reopen the 3D garage with WebGL enabled to drive this vehicle.");
@@ -79,7 +82,8 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
   };
   if (!active()) return false;
   const pending = new AbortController();
-  const admission = garageAdmission(pending.signal, timeout);
+  const signal = handoff?.signal ?? pending.signal;
+  const admission = garageAdmission(signal, timeout);
   const checkRoom = () => {
     if (useNetworkStore.getState().room_id !== world.id || useWorldStore.getState().map?.map_id !== world.map ||
         garageTrialWorld(useSocialStore.getState().view, id)?.id !== world.id || stagingRoadViewRequested())
@@ -94,13 +98,13 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
     if (joined.world_id !== world.id || joined.map !== world.map || Boolean(joined.staging_marina) === regional)
       throw new Error("The server did not confirm your launch area. Choose your vehicle again.");
     if (regional) {
-      await preloadGarageDestination(world, pending.signal, timeout);
+      await preloadGarageDestination(world, signal, timeout);
       if (!active()) return false;
       checkRoom();
     }
     const launched = await requestSocial("staging_fleet_select", {
       world_id: world.id, vehicle: id,
-      ...(regional ? { garage_start: "home", garage_departure: admission.ticket } : fleetBottleSelection(id)),
+      ...(regional ? { garage_start: handoff?.resume ? "continue" : "home", garage_departure: admission.ticket } : fleetBottleSelection(id)),
       ...((regional || id === "stage-supra-1998") && fleetSuspension(id)),
     }, timeout);
     if (!active()) return false;
@@ -109,8 +113,11 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
     if (regional) {
       checkRoom();
       if (typeof launched.garage_origin !== "string" ||
-          !["family_garage", "logan_home", "imperial_beach", "logan_street", "retained"].includes(launched.garage_origin))
+          !["family_garage", "logan_home", "imperial_beach", "logan_street", "retained", "last_location"].includes(launched.garage_origin))
         throw Error("The server did not confirm your garage departure. Try Drive Out again.");
+      handoff?.commit({ worldId: world.id, map: world.map, vehicle: id, playerId: useNetworkStore.getState().playerId,
+        ownerId: view.profile.id, careerId: view.profile.active_character_id, origin: launched.garage_origin,
+        walking: launched.walking === true });
     }
     enterStagingFleet(world.map);
     entered = true;

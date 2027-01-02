@@ -36,3 +36,10 @@ export function regionalGarageWorld(view?: SocialView | null) {
   const world = currentOpenWorld(view);
   return world?.regional_garage_fleet === true && world.id === view.main_world_id ? world : undefined;
 }
+
+/** Only the installed shared room may replace the menu departure. */
+export function physicalGarage(view?: SocialView | null) {
+  if (!view?.profile?.active_character_id || !view.worlds) return;
+  const world = regionalGarageWorld(view);
+  return world?.physical_garage === true && world.walkable ? world : undefined;
+}

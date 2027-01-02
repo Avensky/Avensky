@@ -6,8 +6,8 @@ import { activeConstructionVehicle, equipmentBinding, equipmentBindings } from "
 import { useMotionView } from "../store/session/networkViews";
 import { openTactical } from "../ui/Tactical/tacticalStore";
 import { useGarageParking } from "../game/preview/garageParkingStore";
-import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubClimb, setHubMove } from "../game/hub/hubControls";
-import { cancelHubTransitionPreparation, hubTransitionLocked, useHubTransitionStore } from "../game/hub/hubTransitionStore";
+import { cancelBoarding, hubMode, interactInHub, jumpInHub, releaseHubMove, setHubClimb, setHubMove } from "../game/hub/hubControls";
+import { hubTransitionLocked, useHubTransitionStore } from "../game/hub/hubTransitionStore";
 import { cancelHubConversation } from "../game/hub/hubQuestClient";
 import {requestTankBarrage} from "../combat/tankBarrage";
 import {useSocialStore} from '../store/social/socialStore';
@@ -341,8 +341,8 @@ export function Keyboard() {
       }
       const mode = hubMode();
       if (hubTransitionLocked()) {
-        if (event.code === "Escape" && useHubTransitionStore.getState().preparing) {
-          cancelHubTransitionPreparation(); event.preventDefault(); return;
+        if (!event.repeat && ["Escape", "KeyF", "KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(event.code) && cancelBoarding()) {
+          event.preventDefault(); return;
         }
         if (event.code !== "Escape") { release(); event.preventDefault(); return; }
       }

@@ -866,6 +866,40 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     }
   });
 
+  await t.test("installed garage continues on foot in one room without a preview drive or client coordinates", async t => {
+    const {socket,nextRequest,transitions}=start(t,{favorite:"brz"});
+    const regional={...hub,id:14,map:"binational_practice",regional_garage_fleet:true,physical_garage:true,walkable:true};
+    social.setState({view:{...social.getState().view,worlds:[regional],regional_world_id:14,main_world_id:14,
+      world_resume:{world_id:14,world_map:regional.map,district_id:"world",kind:"street",revision:2,
+        position:[4,1,9],yaw:0,garage_id:null,trip:{vehicle:"brz",copy:1,parked:[1,2,3,4]}}}});
+    globalThis.location=new URL("https://staging.avensky.com/");
+    t.after(()=>{ delete globalThis.location; parking.getState().completeDeparture(); });
+    parking.getState().start();
+    assert.equal(parking.getState().driving,false);
+    ui.getState().setActiveMenuIndex(0);
+    ui.getState().activateActiveMenuSelection({continueTrip:true});
+    assert.equal(parking.getState().departurePhase,"arriving");
+    ui.getState().activateActiveMenuSelection();
+    const join=await nextRequest();
+    assert.equal(join.action,"world_join");
+    assert.equal(join.world_id,regional.id);
+    receiveSocialResult({request_id:join.request_id,ok:true,data:{
+      world_id:regional.id,map:regional.map,garage_departure:join.garage_departure}});
+    network.setState({room_id:regional.id});
+    worldState.getState().setMap({map_id:regional.map});
+    const spawn=await nextRequest();
+    assert.equal(spawn.garage_start,"continue");
+    assert.equal(spawn.garage_departure,join.garage_departure);
+    for(const key of ["position","parked","yaw","world_resume","staging_grid"])assert.equal(spawn[key],undefined);
+    socket.receive({...validSpawn("brz"),map:regional.map,newly_spawned:true,garage_origin:"last_location",walking:true});
+    const finish=await nextRequest();
+    assert.equal(finish.entered,true);
+    assert.equal(parking.getState().departureTarget.walking,true);
+    receiveSocialResult({request_id:finish.request_id,ok:true});
+    assert.deepEqual(transitions,["sandbox"]);
+    assert.equal(socket.sent.filter(packet=>packet.action==="world_join").length,1);
+  });
+
   await t.test("manual regional shutter waits for its confirmed map and releases only its own failed lease", async t => {
     const {socket,nextRequest,transitions}=start(t,{favorite:"brz"});
     const regional={...hub,id:14,map:"binational_practice",regional_garage_fleet:true};

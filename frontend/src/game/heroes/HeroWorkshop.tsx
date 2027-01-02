@@ -68,7 +68,7 @@ import { KitCard, KitFace, KitGrid, kitCardClass } from "./KitCard";
 import { VehiclePortrait } from "./VehicleLayers";
 import { GarageBuildOptions } from "./GarageBuildOptions";
 import { buildLabel, fleetFamilyId, fleetFamilyLabel } from "../../vehicles/fleetFamilies";
-import { currentOpenWorld } from "../social/openWorld";
+import { currentOpenWorld, physicalGarage } from "../social/openWorld";
 import {canDriveGarageHero,driveGarageHero} from "../preview/driveGarageHero";
 import { favoriteVehicleId, inSection, primarySection, workshopResults, type WorkshopCategory } from "./workshopGroups";
 import { fittedTacoma, garageVehicles, garageTrialCatalog, emsTrialAllowed } from "./garageAccess";
@@ -259,6 +259,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const trial=page==="heroes"&&role!=="concepts"?tacoma.truck:undefined;
  const conversion=!!trial&&tacoma.active;
  const streetPending=useStreetPending(trial?.id ?? "");
+ const sharedGarage=useSocialStore(s=>Boolean(physicalGarage(s.view)));
  const trialWorld=useSocialStore(s=>garageTrialWorld(s.view,trial?.id));
  const trialBottle = useCabinLayout(s => !!trial && s[trial.id] === "bottle");
  const referenceOnly=Boolean(trial&&(!hasFleetTrial(trial.id)||(!trialWorld&&workshopMetadata.has(trial.id))));
@@ -617,7 +618,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    if(project){
     if(!placeInBay(selectedEntry.id,trial))throw Error("That vehicle is no longer available for this bay.");
     useUIStore.getState().setScreen("main");
-   }else if(trial)await launchGarageFleet(trial.id,current);
+   }else if(trial&&sharedGarage)driveGarageHero(trial.id,true);
+   else if(trial)await launchGarageFleet(trial.id,current);
    else driveGarageHero(selectedEntry.id);
   }catch(error){if(mounted())setLaunchError(error instanceof Error?error.message:"Could not launch this vehicle.");}
   finally{
@@ -821,7 +823,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const customizationHeader=stationEntry||customizing?null:{onOpen:openCharacter,leadingAction:vehicleAction};
  const canLaunch=!!owner&&!reviewHero&&connected&&!busy&&!shopOpen&&!streetPending&&
   (trial?!!trialWorld&&!referenceOnly&&!tacoma.unavailable:profileReady&&heroDrive);
- const launchText=referenceOnly||tacoma.unavailable?"Preview only":!trial||!trialWorld||trialWorld.regional_garage_fleet||trial.id==="review-tacoma-baja"?"Drive Out":
+ const launchText=referenceOnly||tacoma.unavailable?"Preview only":sharedGarage?"Walk to car":!trial||!trialWorld||trialWorld.regional_garage_fleet||trial.id==="review-tacoma-baja"?"Drive Out":
   trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina";
  const showShortcut=pickerReady&&!shopOpen;
  const primaryLabel=inspecting?"‹ Catalog":audit?"Inspect 3D":!trial||fleetOptions||reviewHero&&!referenceOnly?vehicleShortcuts.A:"View vehicle";

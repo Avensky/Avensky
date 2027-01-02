@@ -665,15 +665,19 @@ mod tests {
         assert_eq!(ambulance.mass, 4200.);
         assert_eq!(ambulance.resources.nos_seconds, 0.);
         assert_eq!(ROAD_PILOTS.len(), 4);
+        for name in fleet_models() {
+            assert!(crate::hub::travel::WALKING_MODELS.contains(&name), "{name} must support on-foot entry");
+            if road_pilot(name) {
+                assert!(!crate::hub::travel::VEHICLES.contains(&name), "{name} must not gain delivery privileges");
+            }
+        }
         let model = "review-miata-mx5-mx5";
         assert!(road_pilot(model) && !work_vehicle(model));
-        assert!(!crate::hub::travel::WALKING_MODELS.contains(&model));
         let miata = palm_vehicle_config(model).unwrap();
         assert_eq!(miata.mass, 1060.);
         assert!(!miata.motorcycle && miata.resources.nos_seconds == 0.);
         let base_id = "review-miata-mx5-base";
         assert!(road_pilot(base_id) && !work_vehicle(base_id));
-        assert!(!crate::hub::travel::WALKING_MODELS.contains(&base_id));
         let base = palm_vehicle_config(base_id).unwrap();
         assert_eq!(base.mass, miata.mass);
         assert_eq!(base.chassis_half_extents, miata.chassis_half_extents);
@@ -681,14 +685,12 @@ mod tests {
         assert!(!base.motorcycle && base.resources.nos_seconds == 0.);
         let civic_id = "review-civic-ek9-spoon";
         assert!(road_pilot(civic_id) && !work_vehicle(civic_id));
-        assert!(!crate::hub::travel::WALKING_MODELS.contains(&civic_id));
         let civic = palm_vehicle_config(civic_id).unwrap();
         assert_eq!(civic.mass, 1050.);
         assert_eq!(civic.max_speed, 49.);
         assert!(!civic.motorcycle && civic.resources.nos_seconds == 0.);
         let wrx_id = "review-wrx-sti-sti";
         assert!(road_pilot(wrx_id) && !work_vehicle(wrx_id));
-        assert!(!crate::hub::travel::WALKING_MODELS.contains(&wrx_id));
         let wrx = palm_vehicle_config(wrx_id).unwrap();
         assert_eq!(wrx.mass, 1520.);
         assert_eq!(wrx.max_speed, 56.);

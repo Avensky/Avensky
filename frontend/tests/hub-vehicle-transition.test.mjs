@@ -117,6 +117,25 @@ test("world transitions validate bounded actor metadata, retain authority locks,
         socket.onmessage({ data: JSON.stringify({ type: "hub_result", world_id: 7, request: second.request, walking: true }) });
         assert.equal(hub.getState().pending, null); assert(transition.hubTransitionLocked());
         deadlines[1](); assert(transition.hubTransitionLocked(), "request recovery cannot clear an accepted authority transition");
+        const entering = frame(404, { ...descriptor("enter"), id: 3, start_tick: 403 });
+        entering.actors[0].boarding = 3;
+        receiveHubActors(entering, 7);
+        assert(controls.cancelBoarding());
+        assert.equal(sent.at(-1).target, "cancel-entry:3");
+        assert(transition.hubTransitionLocked(), "only the server may restore control");
+        receiveHubActors(frame(405, null), 7);
+        assert(!transition.hubTransitionLocked());
+        assert.equal(controls.cancelBoarding(), false);
+        const nearby = frame(406, null);
+        nearby.actors.push({ ...nearby.actors[0], id: "peer", feet: [2.3, .025, -.65], boarding: 4 });
+        receiveHubActors(nearby, 7);
+        assert.equal(controls.nearbyBoarding(hub.getState(), "owner"), 4);
+        controls.interactInHub();
+        assert.equal(sent.at(-1).target, "block-entry:4");
+        nearby.tick++;
+        nearby.actors[1].feet[0] = 25;
+        receiveHubActors(nearby, 7);
+        assert.equal(controls.nearbyBoarding(hub.getState(), "owner"), undefined);
         resetHub();
       } finally { window.setTimeout = originalTimer; }
     });

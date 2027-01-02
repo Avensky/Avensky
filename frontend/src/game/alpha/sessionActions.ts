@@ -72,7 +72,7 @@ export async function joinSelectedMode() {
 let spawning = false;
 /** The garage waits for the real spawn acknowledgement before exposing driving.
  * No extra socket, input loop or guessed loading timeout owns gameplay. */
-type GarageDeparture = { worldId: number; map: string; current: () => boolean; ticket?: string; timeoutMs?: number; driverView?: boolean; homeStart?: boolean; onSpawnReady?: (origin?: string) => void };
+type GarageDeparture = { worldId: number; map: string; current: () => boolean; ticket?: string; timeoutMs?: number; driverView?: boolean; homeStart?: boolean; resume?: boolean; onSpawnReady?: (origin?: string, walking?: boolean) => void };
 
 export async function deploySelectedHero(departure?: GarageDeparture) {
   if (spawning) throw Error("Deployment is already in progress.");
@@ -91,6 +91,7 @@ export async function deploySelectedHero(departure?: GarageDeparture) {
     if (active && (!departure || active.world_id === departure.worldId) && active.hero !== hero.id)
       await requestSocial("hero_select", { hero: hero.id });
     if (departure && !departure.current()) return;
+    let walking = false;
     const origin = await new Promise<string | undefined>((resolve, reject) => {
       const clear = () => {
         clearTimeout(timer);
@@ -120,6 +121,7 @@ export async function deploySelectedHero(departure?: GarageDeparture) {
           (!departure || (packet.map === map && packet.player_id === playerId))
         ) {
           clear();
+          walking = packet.walking === true;
           resolve(departure?.homeStart && packet.newly_spawned === true && typeof packet.garage_origin === "string"
             ? packet.garage_origin : undefined);
         }
@@ -134,7 +136,7 @@ export async function deploySelectedHero(departure?: GarageDeparture) {
         connection.send(JSON.stringify({
           type: "spawn_request", map, vehicle: hero.vehicle, ...ridePayload(hero.vehicle),
           ...(departure?.ticket && { garage_departure: departure.ticket }),
-          ...(departure?.homeStart && { garage_start: "home" }),
+          ...(departure?.homeStart && { garage_start: departure.resume ? "continue" : "home" }),
           mode: departure ? "sandbox" : active?.mode ?? selected.mode,
         }));
       } catch (error) {
@@ -156,7 +158,7 @@ export async function deploySelectedHero(departure?: GarageDeparture) {
         await import("../../worldBuilder/state/builderActions");
       await openWorldBuilder();
     } else {
-      departure?.onSpawnReady?.(origin);
+      departure?.onSpawnReady?.(origin, walking);
       useUIStore.getState().setScreen("sandbox");
     }
     return true;
