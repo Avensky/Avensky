@@ -1,7 +1,7 @@
 // Run with Node 24. The application imports this same registry, including order.
 import assert from "node:assert/strict";
 import {readFileSync, writeFileSync} from "node:fs";
-import {kitLayers, borderPatrolLabel, policeEquipmentLabel, streetKitLabel, collectionLabel, vehicleActionOrder, vehicleActions, vehicleFacets, vehicleShortcuts, vehicleTabs, vehicleZones, vehicleWorkshopModes} from "../src/game/heroes/vehicleMenuFlow.ts";
+import {kitLayers, interiorLabel, borderPatrolLabel, policeEquipmentLabel, streetKitLabel, collectionLabel, vehicleActionOrder, vehicleActions, vehicleFacets, vehicleShortcuts, vehicleTabs, vehicleZones, vehicleWorkshopModes} from "../src/game/heroes/vehicleMenuFlow.ts";
 
 const file = new URL("../../docs/VEHICLE_MENU.md",import.meta.url);
 const current = readFileSync(file,"utf8");
@@ -38,6 +38,10 @@ const lines = [
   '  Preview -->|A · '+vehicleShortcuts.A+'| Studio["Available parts and builds"]',
   '  Studio --> Visual["'+vehicleWorkshopModes[0].label+'"]',
   '  Studio --> Performance["'+vehicleWorkshopModes[1].label+'"]',
+  '  Visual -->|'+interiorLabel+' · BRZ| Cabin["Choose a cabin part"]',
+  '  Cabin --> Colors["Preview a color or factory finish"]',
+  '  Colors -->|Back with preview| Cabin',
+  '  Cabin -->|Apply or discard| InteriorFinish["Current car on this device"]',
   '  Visual -->|Body kits| Kits["Picture cards"]',
   '  Kits -->|'+kitLayers.variants+'| Builds["Choose a complete build"]',
   '  Kits -->|'+kitLayers.trail+' or another part| Options["Preview one set or part"]',

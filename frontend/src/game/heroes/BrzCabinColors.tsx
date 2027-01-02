@@ -1,26 +1,72 @@
+import { useLayoutEffect } from "react";
 import { GameButton } from "../../components/GameButton";
-import { useState } from "react";
-import { BRZ_CABIN_PARTS, type BrzCabinColors } from "../preview/brzCabin";
+import { BRZ_CABIN_PARTS } from "../preview/brzCabin";
+import { BrzCabinProfile, cabinLabels } from "./BrzCabinProfile";
+import { KitCard } from "./KitCard";
 import { useBrzCabinStudio } from "./vehicleStudioStore";
+import "./brzCabinColors.css";
 
-export function BrzCabinColorControls() {
-  const colors = useBrzCabinStudio(state => state.colors);
-  const setColor = useBrzCabinStudio(state => state.setColor);
-  const [selected, setSelected] = useState<keyof BrzCabinColors>("seat-fabric");
-  const part = BRZ_CABIN_PARTS.find(item => item.id === selected)!;
-  const shades = { Onyx:"#191c21", Stone:"#958e85", Ivory:"#eddabe", Cognac:"#b96632", Crimson:"#be1732", Navy:"#193d74" };
-  return <div data-controller-rows className="look-cabin">
-    <label data-controller-row>Cabin part<select value={selected} onChange={event => setSelected(event.target.value as keyof BrzCabinColors)}>
-      {BRZ_CABIN_PARTS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-    </select></label>
-    <div className="paint-grid" data-controller-row data-controller-columns="auto">
-      {Object.entries(shades).map(([title,color])=><GameButton key={color} className="paint-chip" variant="custom"
-        aria-label={title} title={title} aria-pressed={colors[selected]===color} style={{backgroundColor:color}}
-        onPress={()=>setColor(selected,color)}><span aria-hidden="true">{colors[selected]===color?"✓":""}</span></GameButton>)}
-    </div>
-    <label data-controller-row>{part.label} color<input type="color" value={colors[selected] ?? "#35373c"}
-      onChange={event => setColor(selected, event.target.value)} /></label>
-    <button type="button" className="menu-control" data-controller-row disabled={!colors[selected]} onClick={() => setColor(selected)}>Restore factory color</button>
-    <p className="vehicle-studio-meta">Cabin colors are saved on this device.</p>
+export type CabinPart = typeof BRZ_CABIN_PARTS[number];
+export type CabinControls = {
+  selected: CabinPart | null;
+  select: (part: CabinPart) => void;
+  cockpit: boolean;
+  toggleView: () => void;
+  canSave: boolean;
+};
+const shades = { Onyx:"#191c21", Stone:"#958e85", Ivory:"#eddabe", Cognac:"#b96632", Crimson:"#be1732", Navy:"#193d74" };
+
+export function BrzCabinColorControls({selected, select, cockpit, toggleView, canSave}: CabinControls) {
+  const {colors, savedColors, previewColor, applyColors, discardColors, sessionOnly} = useBrzCabinStudio();
+  // The part grid and the palette share one preview. Leaving Interior cancels it.
+  useLayoutEffect(() => discardColors, [discardColors]);
+  const dirty = colors !== savedColors;
+  const view = cockpit ? "Showroom" : "Cockpit";
+  const color = selected && colors[selected.id];
+  return <div data-controller-rows className="brz-cabin">
+    {!selected ? <div className="kit-grid cabin-parts" role="group" aria-label="Cabin parts"
+      data-controller-row data-controller-columns="4">
+      {BRZ_CABIN_PARTS.map(part => {
+        const {id, label} = part;
+        const changed = colors[id] !== savedColors[id];
+        const state = changed ? "Preview" : colors[id] ? "Custom" : "Factory";
+        return <KitCard key={id} data-cabin-part={id} data-preview={changed || undefined}
+          label={cabinLabels[id]} aria-label={label+", "+state} title={label}
+          picture={<BrzCabinProfile part={id} color={colors[id]}/>}
+          onPress={() => select(part)}/>;
+      })}
+      <KitCard label={view} aria-label={view+" view"} data-cabin-view onPress={toggleView}
+        picture={<svg viewBox="0 0 100 64" aria-hidden="true" stroke="currentColor" strokeWidth="4" fill="none">
+          <path d="M13 48V14h17m40 0h17v34H70m-40 0H13"/>
+          <circle cx="50" cy="31" r="20"/><path d="M30 28l20 6 20-6M50 34v16"/>
+        </svg>}/>
+    </div> : <>
+      <div className="paint-grid cabin-shades" role="group" aria-label={selected.label+" colors"}
+        data-controller-row data-controller-columns="4">
+        {Object.entries(shades).map(([title, value]) =>
+          <GameButton key={title} className="paint-chip" variant="custom" data-cabin-shade={title}
+            aria-label={title} title={title} aria-pressed={color===value} style={{backgroundColor:value}}
+            onPress={() => previewColor(selected.id, value)}>
+            <span aria-hidden="true">{color===value ? "✓ " : ""}{title}</span>
+          </GameButton>)}
+        <label className="paint-chip paint-custom">
+          <input type="color" aria-label={selected.label+" color"} value={color ?? "#35373c"}
+            onChange={event => previewColor(selected.id, event.target.value)}/>
+          <span>Custom</span>
+        </label>
+        <GameButton variant="custom" className="paint-chip" data-cabin-factory aria-label="Restore factory color"
+          aria-pressed={!color} onPress={() => previewColor(selected.id)}>
+          <span>{color ? "" : "✓ "}Factory</span>
+        </GameButton>
+      </div>
+      <div className="cabin-info" data-controller-row>
+        <GameButton variant="custom" data-cabin-view onPress={toggleView}>{view} view</GameButton>
+        <small role="status">{sessionOnly ? "Session only" : "This device"} · {color ?? "Factory"}</small>
+      </div>
+    </>}
+    {(selected || dirty) && <div className="look-actions look-commit" data-controller-row>
+      <GameButton variant="custom" data-cabin-discard disabled={!dirty} onPress={discardColors}>Discard</GameButton>
+      <GameButton variant="custom" data-cabin-apply disabled={!dirty || !canSave} onPress={applyColors}>Apply</GameButton>
+    </div>}
   </div>;
 }

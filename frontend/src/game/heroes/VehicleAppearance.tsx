@@ -1,6 +1,7 @@
 import { KitCard, KitGrid } from "./KitCard";
 import { KitProfile } from "./KitProfile";
-import { kitLayers, type KitLayer } from "./vehicleMenuFlow";
+import { interiorLabel, kitLayers, type KitLayer } from "./vehicleMenuFlow";
+import type { CabinControls, CabinPart } from "./BrzCabinColors";
 import { VehiclePortrait } from "./VehicleLayers";
 import { vehicleEntry } from "./workshopCatalog";
 import { Ae86Profile, Ae86PartsControls } from "./Ae86PartsControls";
@@ -57,7 +58,7 @@ const categories = [
   { id: "rims", title: "Rims", art: 7, view: "wheel" },
   { id: "tires", title: "Tires", art: 8, view: "wheel" },
   { id: "glass", title: "Window tint", art: 2, view: "glass" },
-  { id: "interior", title: "Interior", art: 3, view: "glass" },
+  { id: "interior", title: interiorLabel, art: 3, view: "glass" },
   { id: "panels", title: "Bodywork", art: 4, view: "body" },
   { id: "plate", title: "License plate", art: 9, view: "plate" },
   { id: "wraps", title: "Wraps", art: 10, view: "side" },
@@ -118,7 +119,7 @@ type GalleryProps = Look & {
   panels: ReactNode;
   lights: ReactNode;
   portrait: ReactNode;
-  cabin: ReactNode;
+  cabin: ReactNode | ((props: CabinControls) => ReactNode);
 };
 
 // These are category illustrations. The one live vehicle always supplies the actual preview.
@@ -226,6 +227,12 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const [collection, setCollection] = useState<string | null>(null);
   const returnFocus = useRef<string | null>(null);
   const cabinView = useRef(false);
+  const [cabinPart, setCabinPart] = useState<CabinPart | null>(null);
+  const toggleCockpit = () => {
+    const drive = useGarageDrive.getState();
+    cabinView.current = drive.camera !== "Cockpit";
+    useGarageDrive.setState({camera:cabinView.current ? "Cockpit" : "Showroom"});
+  };
   const sections = categories.filter(({id}) => {
     if (id === "plate") return supportsLicensePlate(vehicle);
     if (id === "wraps") return supportsGarageWraps(vehicle);
@@ -327,8 +334,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const activeLayer=layers.find(([id])=>id===layer)?.[0];
   // Discarding a body may also remove its compatible parts.
   if (layer && !activeLayer) setLayer(null);
-  const parent = activeLayer ? "Body kits" : collection ? (artwork ? "Artwork" : "Wraps") : artwork ? targetLabels[target] : paintPage ? "Body paint" : "Appearance";
-  const title = activeLayer ? kitLayers[activeLayer] : collection ?? (artwork ? targetLabels[target]+" artwork" : paintPage ? paintTiles[paintPage].title :
+  const parent = cabinPart ? interiorLabel : activeLayer ? "Body kits" : collection ? (artwork ? "Artwork" : "Wraps") : artwork ? targetLabels[target] : paintPage ? "Body paint" : "Appearance";
+  const title = cabinPart ? cabinPart.label : activeLayer ? kitLayers[activeLayer] : collection ?? (artwork ? targetLabels[target]+" artwork" : paintPage ? paintTiles[paintPage].title :
     section?.title ?? (page === "portrait" ? "Portrait" : "Factory reset"));
   const paintArea = target === "body" ? "paint" : targetLabels[target].toLowerCase();
   const shot = coastBody && target==="parts" ? "aero" : panelShots[target];
@@ -382,6 +389,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   };
   // Child pages share a draft. Leaving the category cancels it.
   const open = (next: Section | null) => {
+    setCabinPart(null);
     setLayer(null);
     setCollection(null);
     setArtwork(false);
@@ -410,7 +418,10 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   };
   const back = () => {
     if (!page) return false;
-    if (activeLayer) {
+    if (cabinPart) {
+      returnFocus.current = '[data-cabin-part="' + cabinPart.id + '"]';
+      setCabinPart(null);
+    } else if (activeLayer) {
       returnFocus.current = '[data-kit-layer="' + activeLayer + '"]';
       setLayer(null);
       useVehicleStudioStore.getState().focusDetail(null,true);
@@ -442,7 +453,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     const scroll = host.closest(".vehicle-studio-panel-content");
     if (scroll && page) scroll.scrollTop = 0;
     if (returnTo) button?.scrollIntoView?.({block:"nearest"});
-  }, [page, collection, artwork, activeLayer]);
+  }, [page, collection, artwork, activeLayer, cabinPart]);
 
   return <div className="look-menu" ref={menu} data-editor={page ?? undefined}>
     {!page ? <>
@@ -467,7 +478,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             paintPage ? <PaintArt index={paintTiles[paintPage].art}/> : section && <Art index={section.art}/>}
           <span aria-hidden="true">‹</span><strong>{title}</strong>
         </GameButton>
-        {section && !activeLayer && !paintPage && !collection && <>{[-1,1].map(dir=><GameButton variant="custom" key={dir}
+        {section && !cabinPart && !activeLayer && !paintPage && !collection && <>{[-1,1].map(dir=><GameButton variant="custom" key={dir}
           aria-label={dir===1?"Next category":"Previous category"} onPress={()=>cycle(dir)}>{dir===1?"›":"‹"}</GameButton>)}</>}
       </div>
       <div className="look-options" key={page}>
@@ -694,14 +705,14 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         {activeLayer==="skins" && profile && <SkinCollection profile={profile} current={current} preview={preview} disabled={!canSave}/>}
         {page==="panels" && panels}
         {page==="lights" && <div data-controller-row data-controller-columns="auto">{lights}</div>}
-        {page==="interior" && <>
-          {cabin}
-          <GameButton variant="custom" className="look-link" data-controller-row onPress={()=>{
-            const drive=useGarageDrive.getState();
-            cabinView.current=drive.camera!=="Cockpit";
-            useGarageDrive.setState({camera:drive.camera==="Cockpit"?"Showroom":"Cockpit"});
-          }}>{cockpit?"Showroom view":"Cockpit view"}</GameButton>
-        </>}
+        {page==="interior" && (typeof cabin==="function"
+          ? cabin({selected:cabinPart, select:setCabinPart, cockpit, toggleView:toggleCockpit, canSave})
+          : <>
+            {cabin}
+            <GameButton variant="custom" className="look-link" data-controller-row onPress={toggleCockpit}>
+              {cockpit?"Showroom view":"Cockpit view"}
+            </GameButton>
+          </>)}
         {page==="portrait" && portrait}
         {page==="restore" && <p>Restore factory paint, {kitSlots.length>0 && "body kits, "}{plateAvailable && "license plate, "}{panelPaint && "panel designs, "}{vehicle==="brz" && "trunk bottle, "}finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
       </div>

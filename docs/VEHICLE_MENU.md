@@ -17,6 +17,10 @@ flowchart TD
   Preview -->|A · Customize| Studio["Available parts and builds"]
   Studio --> Visual["Visual"]
   Studio --> Performance["Performance"]
+  Visual -->|Interior · BRZ| Cabin["Choose a cabin part"]
+  Cabin --> Colors["Preview a color or factory finish"]
+  Colors -->|Back with preview| Cabin
+  Cabin -->|Apply or discard| InteriorFinish["Current car on this device"]
   Visual -->|Body kits| Kits["Picture cards"]
   Kits -->|Variants| Builds["Choose a complete build"]
   Kits -->|Off-road equipment or another part| Options["Preview one set or part"]
@@ -126,6 +130,8 @@ On the **Lightbody Pickup ’85**, choose **Customize → Visual → Off-road eq
 On the **F-150 Raptor Crew Cab**, open **Customize → Visual → Police equipment**. Tap **Push bar** or **Police lightbar** to fit it. Tap again to remove it. Each part replaces only the matching Ridge 62 part and keeps your paint and side graphics. Choose **Border Patrol → Patrol kit** to restore the complete Ridge 62 package or **Factory truck** to return to stock. Apply saves the preview on the same truck. Police equipment grants no police abilities.
 
 Paint, tint, rim finish and parts stay on this device for the selected character and numbered truck. The same copy keeps its paint and tint in Baja Sprint and No. 27. Switch back to the road truck to restore its street parts. Full-garage review fits last for the session. The twin turbos change the local engine sound. These visual and audio changes leave handling and power unchanged and do not replicate to other players.
+
+On the staging BRZ, open **Customize → Visual → Interior**. Pick a part and try a shade, a custom color or **Factory** for that part. **Back** returns to the part card with the preview intact. **Apply** saves all pending interior colors for this copy on this device. **Discard** or leaving Interior cancels unapplied colors. Use **Cockpit** to inspect the preview from the seat. The full vehicle reset keeps your interior colors.
 
 Open **Customize → Body kits**. Tap **Variants** to switch complete builds on supported cars. On a truck or other fleet vehicle the complete builds appear directly under **Body kits**. Choose a picture to preview a part. Back returns to its card and keeps pending changes. The highlighted card shows the preview and a check marks the installed option. Use **Apply** or **Discard** before leaving Body kits. **Add to garage** is an explicit, free claim for the active character on private staging. Display only installed builds listed in `garage-builds.json` for a base the character already owns. Wait for the server to confirm the inventory change. Keep the current preview and main vehicle unchanged. Full-garage reviewers can compare builds without making claims. Each build retains its own driving eligibility.
 

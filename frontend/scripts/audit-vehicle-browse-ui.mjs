@@ -352,6 +352,41 @@ vite=await createServer({root:frontend,
    assert(await page.locator(trail).evaluate(el=>el===document.activeElement),name+' returns focus to off-road equipment');
    await press('[data-look-back]');
    assert(await page.locator('[data-look=kits]').evaluate(el=>el===document.activeElement),name+' returns focus to Body kits');
+   await press('[data-look=interior]');
+   const checkCabin=async section=>{
+    const stats=await page.locator('.brz-cabin').evaluate(cabin=>{
+     const panel=cabin.closest('.vehicle-studio-panel-content');
+     const controls=[...cabin.querySelectorAll('[role=button],input')];
+     const undersized=controls.filter(el=>{
+      const r=el.getBoundingClientRect();
+      return r.width<44 || r.height<44;
+     }).map(el=>el.getAttribute('aria-label')||el.textContent);
+     const clipped=[...cabin.querySelectorAll('[data-cabin-part]')].filter(card=>{
+      const art=card.querySelector('.vehicle-choice-art svg'), label=card.querySelector('.vehicle-choice-name');
+      return !art?.checkVisibility() || art.getBoundingClientRect().height<20 ||
+        label.scrollWidth>label.clientWidth+1 || card.scrollHeight>card.clientHeight+1;
+     }).map(el=>el.dataset.cabinPart);
+     return {width:panel.clientWidth,height:panel.clientHeight,content:panel.scrollHeight,
+       fits:panel.scrollWidth<=panel.clientWidth+1 && panel.scrollHeight<=panel.clientHeight+1,
+       undersized,clipped};
+    });
+    views.push({name,section,...stats});
+    await page.screenshot({path:output+'/'+name+'-'+section+'.png'});
+    assert(stats.fits && !stats.undersized.length && !stats.clipped.length,name+' '+section+' '+JSON.stringify(stats));
+   };
+   assert.equal(await page.locator('[data-cabin-part]').count(),11);
+   await checkCabin('interior');
+   const trim='[data-cabin-part=steering-trim]';
+   await press(trim);
+   await press('[data-cabin-shade=Cognac]');
+   await checkCabin('interior-colors');
+   await press('[data-look-back]');
+   assert(await page.locator(trim).evaluate(el=>el===document.activeElement && el.hasAttribute('data-preview')),name+' returns to the previewed trim');
+   await checkCabin('interior-preview');
+   await press('[data-cabin-discard]');
+   assert.equal(await page.locator('[data-cabin-part][data-preview]').count(),0);
+   await press('[data-look-back]');
+   assert(await page.locator('[data-look=interior]').evaluate(el=>el===document.activeElement),name+' returns focus to Interior');
    await page.evaluate(()=>window.fixturePanels(true));
    await press('[data-look=panels]');
    await press('[data-bodywork=hood]');
