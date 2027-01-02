@@ -1,3 +1,4 @@
+import { valleyService, type ServiceBar, type ValleyService } from "../valley/services.ts";
 import type { TrialStyle } from "./trialFinish.ts";
 
 export const patrolSlots = ["graphics", "lightbar", "guard"] as const;
@@ -6,7 +7,10 @@ type Slot = typeof patrolSlots[number];
 type PoliceStyle = typeof policeStyle[keyof typeof policeStyle];
 // The original three booleans still control the installed slots. The optional
 // flags choose a different style for specific equipment on a supported vehicle.
-export type PickupPatrol = Readonly<Record<Slot, boolean> & Partial<Record<PoliceStyle, true>>>;
+export type PickupPatrol = Readonly<Record<Slot, boolean> & Partial<Record<PoliceStyle, true>> & {
+  service?:ValleyService["id"];
+  serviceLightbar?:ServiceBar;
+}>;
 export const fullPatrol: PickupPatrol = { graphics:true, lightbar:true, guard:true };
 
 export const f450PatrolId = "review-f450-platinum";
@@ -49,19 +53,44 @@ export function validPickupPatrol(value:unknown,id?:string):value is PickupPatro
     if (!compatible || !parts[slot] || parts[flag]!==true) return false;
     count++;
   }
+  if (Object.hasOwn(parts,"service")) {
+    if (id!==valleyId || !parts.graphics || parts.policeGraphics || !valleyService(parts.service)) return false;
+    count++;
+  }
+  if (Object.hasOwn(parts,"serviceLightbar")) {
+    if (id!==valleyId || !parts.lightbar || parts.policeLightbar ||
+        (parts.serviceLightbar!=="amber" && parts.serviceLightbar!=="fire")) return false;
+    count++;
+  }
   return Object.keys(parts).length===count;
 }
 
 export function patrolSelected(parts:PickupPatrol,slot:Slot,police=false) {
+  if ((slot==="graphics" && parts.service) || (slot==="lightbar" && parts.serviceLightbar)) return false;
   return parts[slot] && !!parts[policeStyle[slot]]===police;
 }
 
 export function togglePatrolPart(parts:PickupPatrol,slot:Slot,police=false) {
   const enable=!patrolSelected(parts,slot,police);
   const next={...parts,[slot]:enable};
+  if (slot==="graphics") delete next.service;
+  if (slot==="lightbar") delete next.serviceLightbar;
   const flag=policeStyle[slot];
   if (police && enable) next[flag]=true;
   else delete next[flag];
+  return patrolSlots.some(key=>next[key]) ? next : undefined;
+}
+
+export function servicePatrol(service:ValleyService):PickupPatrol {
+  const bar=service.bar==="police" ? {policeLightbar:true as const} : {serviceLightbar:service.bar};
+  return {...fullPatrol,guard:service.guard,service:service.id,...bar};
+}
+
+export function toggleServiceBar(parts:PickupPatrol,bar:ServiceBar):PickupPatrol | undefined {
+  const next={...parts,lightbar:parts.serviceLightbar!==bar};
+  delete next.policeLightbar;
+  if (next.lightbar) next.serviceLightbar=bar;
+  else delete next.serviceLightbar;
   return patrolSlots.some(key=>next[key]) ? next : undefined;
 }
 

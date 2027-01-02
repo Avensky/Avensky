@@ -1,10 +1,11 @@
 import { KitCard, KitGrid } from "../../game/heroes/KitCard";
-import { borderPatrolLabel } from "../../game/heroes/vehicleMenuFlow";
+import { borderPatrolLabel, serviceKitLabel } from "../../game/heroes/vehicleMenuFlow";
 import { KitThumb, TrialProfile } from "./TrialKitArt";
-import { fullPatrol, patrolSelected, togglePatrolPart, transportId, transportKit, valleyId, valleyKit, valleyPolice } from "./pickupPatrol";
+import { fullPatrol, patrolSelected, servicePatrol, toggleServiceBar, togglePatrolPart, transportId, transportKit, valleyId, valleyKit, valleyPolice } from "./pickupPatrol";
+import { serviceBarColors, valleyServices, type ValleyService } from "../valley/services";
 import { factoryStreet, type StreetLook } from "./streetParts";
 
-const bare = {graphics:false,lightbar:false,guard:false};
+const bare:NonNullable<StreetLook["parts"]["patrol"]> = {graphics:false,lightbar:false,guard:false};
 const barColors = (police:boolean) => police ? ["#329cff","#ff4058"] : ["#ff4058","#329cff"];
 
 function Profile({police,graphicsOnly}:{police:boolean; graphicsOnly?:boolean}) {
@@ -51,8 +52,31 @@ function TransportProfile({color,police,graphicsOnly}:{color:string; police?:boo
   </svg>;
 }
 
-function Bar({police}:{police:boolean}) {
-  const [left,right]=barColors(police);
+function serviceColors(bar:ValleyService["bar"]) {
+  return serviceBarColors[bar].map(color=>"#"+color.toString(16).padStart(6,"0"));
+}
+
+function ServiceProfile({kit}:{kit:ValleyService}) {
+  const [left,right]=serviceColors(kit.bar);
+  return <svg viewBox="0 0 160 74" aria-hidden="true">
+    <g transform="translate(160 0) scale(-1 1)">
+      <TrialProfile body="suv" fit="factory" color={kit.body}>
+        <path d="M43 47L50 32H101L125 30H144V36L101 47Z" fill={kit.band}/>
+        <path d="M43 47H100L144 36" stroke={kit.accent} strokeWidth="2" fill="none"/>
+        <circle cx="96" cy="39" r="5" fill="#fff" stroke={kit.accent} strokeWidth="2"/>
+        <path d="M69 10H84" stroke={left} strokeWidth="5"/><path d="M84 10H99" stroke={right} strokeWidth="5"/>
+        {kit.guard && <path d="M5 33V51H14" fill="none" stroke="#7e8993" strokeWidth="4"/>}
+        {kit.id==="animal" && <path d="M89 19H111V28H89Z" fill="#91aaa9" stroke="#395551" strokeWidth="2" strokeDasharray="2 2"/>}
+      </TrialProfile>
+    </g>
+    <text x="91" y="43" textAnchor="middle" fontSize="9" fontWeight="900" fill="white">
+      {kit.label.split(" ")[0].toUpperCase()}
+    </text>
+  </svg>;
+}
+
+function Bar({colors}:{colors:string[]}) {
+  const [left,right]=colors;
   return <svg viewBox="0 0 160 80" aria-hidden="true">
     <path d="M32 55V41H128V55" stroke="#8394a2" strokeWidth="8" fill="none"/>
     <rect x="12" y="21" width="136" height="26" rx="6" fill="#263447" stroke="#bbc7cf" strokeWidth="3"/>
@@ -88,8 +112,9 @@ export function ValleyControls({look,preview,tactical=false}:{tactical?:boolean;
     ? <TransportProfile color={color}/>
     : <TrialProfile body="suv" fit="factory" color={color}/>;
   const marked=profile(false);
-  return <details name="trial-finish" className="work-print street-kit">
-    <summary style={{minHeight:44}}><KitThumb>{marked}</KitThumb>{borderPatrolLabel} · {kit.label}</summary>
+  return <>
+  <details name="trial-finish" className="work-print street-kit">
+    <summary data-controller-row style={{minHeight:44}}><KitThumb>{marked}</KitThumb>{borderPatrolLabel} · {kit.label}</summary>
     <div>
       <KitGrid label={borderPatrolLabel}>
         {[false,true].map(police=>{
@@ -110,11 +135,43 @@ export function ValleyControls({look,preview,tactical=false}:{tactical?:boolean;
         {(["graphics","lightbar"] as const).flatMap(slot=>[false,true].map(police=>
           <KitCard key={slot+police} data-border-part={police?undefined:slot} data-police-part={police?slot:undefined}
             label={(police?service:"Patrol")+" "+slot} aria-pressed={patrolSelected(gear,slot,police)}
-            picture={slot==="graphics"?profile(police,true):<Bar police={police}/>}
+            picture={slot==="graphics"?profile(police,true):<Bar colors={barColors(police)}/>}
             onPress={()=>update(togglePatrolPart(gear,slot,police))}/>))}
         <KitCard label={tactical?"Grille guard":"Brush guard"} data-border-part="guard" picture={guard} aria-pressed={gear.guard}
           onPress={()=>update(togglePatrolPart(gear,"guard"))}/>
       </KitGrid>
     </div>
-  </details>;
+  </details>
+  {!tactical && <details name="trial-finish" className="work-print service-kit">
+    <summary data-controller-row style={{minHeight:44}}>
+      <KitThumb><ServiceProfile kit={valleyServices.find(s=>s.id===gear.service) ?? valleyServices[0]}/></KitThumb>
+      {serviceKitLabel}
+    </summary>
+    <div>
+      <KitGrid label={serviceKitLabel}>
+        {valleyServices.map(item=>{
+          const patrol=servicePatrol(item);
+          const active=gear.service===item.id && gear.guard===item.guard && gear.lightbar &&
+            gear.serviceLightbar===patrol.serviceLightbar && gear.policeLightbar===patrol.policeLightbar &&
+            paint.color===item.body && paint.finish==="Gloss";
+          return <KitCard key={item.id} label={item.label} data-service-set={item.id} aria-pressed={active}
+            picture={<ServiceProfile kit={item}/>}
+            onPress={event=>{
+              event.currentTarget.scrollIntoView?.({block:"nearest"});
+              preview({...look,paint:{color:item.body,finish:"Gloss"},parts:{...parts,patrol}});
+            }}/>;
+        })}
+      </KitGrid>
+      <KitGrid label="Service lightbars">
+        {(["amber","fire"] as const).map(bar=>
+          <KitCard key={bar} label={bar==="amber"?"Amber bar":"Red and white bar"}
+            data-service-bar={bar} picture={<Bar colors={serviceColors(bar)}/>} aria-pressed={gear.serviceLightbar===bar}
+            onPress={event=>{
+              event.currentTarget.scrollIntoView?.({block:"nearest"});
+              update(toggleServiceBar(gear,bar));
+            }}/>)}
+      </KitGrid>
+    </div>
+  </details>}
+  </>;
 }

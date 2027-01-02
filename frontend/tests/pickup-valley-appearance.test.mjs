@@ -6,11 +6,12 @@ import { act, createElement as h } from "react";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
 import { Group, Mesh, MeshStandardMaterial, Texture } from "three";
-import { crewPatrolId, fullPatrol, patrolSelected, pickupPatrol, togglePatrolPart, valleyId,
+import { crewPatrolId, fullPatrol, patrolSelected, pickupPatrol, servicePatrol, toggleServiceBar, togglePatrolPart, valleyId,
   valleyKit, valleyPolice, transportId, transportKit } from "../src/vehicles/cosmetics/pickupPatrol.ts";
 import { factoryStreet, parseStreetLook, streetPackage } from "../src/vehicles/cosmetics/streetParts.ts";
 import { applyTrialPaint } from "../src/vehicles/cosmetics/trialFinish.ts";
 import { prepareValleySurfaces, mountValleyAppearance } from "../src/vehicles/tools/valleyAppearance.ts";
+import { valleyServices, serviceBarColors } from "../src/vehicles/valley/services.ts";
 import { needsCrewEquipment } from "../src/vehicles/cosmetics/crewEquipment.ts";
 
 const parse=(parts,id=valleyId)=>parseStreetLook(JSON.stringify({...factoryStreet,parts:{...factoryStreet.parts,...parts}}),id);
@@ -53,6 +54,85 @@ test("Valley 32 saves all 18 combinations without borrowing crew hardware or str
   for(const id of ["review-tacoma-single-cab","review-lightbody-85"])
     assert.equal(parse({patrol:valleyPolice},id),undefined);
   for(const extras of [{turbos:true},{rims:"bronze"},{removed:["guard"]}])assert.equal(parse(extras),undefined);
+});
+
+test("service slots are confined to the SUV and do not leak into other patrol builds",()=>{
+  for (const service of valleyServices) {
+    const patrol=servicePatrol(service);
+    assert.deepEqual(parse({patrol}).parts.patrol,patrol);
+    for (const id of [transportId,crewPatrolId,"review-colorado-z71","stage-van"])assert.equal(parse({patrol},id),undefined);
+    for (const invalid of [{graphics:false},{policeGraphics:true},{service:"__proto__"},{service:{}},
+      {serviceLightbar:"blue"},{serviceLightbar:"amber",policeLightbar:true},{lightbar:false}]) {
+      assert.equal(parse({patrol:{...patrol,...invalid}}),undefined);
+    }
+    assert.equal(patrolSelected(patrol,"graphics"),false);
+    assert.equal(patrolSelected(patrol,"graphics",true),false);
+    const guard=togglePatrolPart(patrol,"guard");
+    assert.equal(guard.service,service.id);
+    assert.equal(guard.guard,!service.guard);
+    const changed=togglePatrolPart(patrol,"graphics",true);
+    assert.equal(changed.service,undefined);
+    assert.equal(changed.serviceLightbar,patrol.serviceLightbar);
+    assert.deepEqual(parse({patrol:changed}).parts.patrol,changed);
+    const bar=toggleServiceBar(patrol,"amber");
+    assert.equal(bar.policeLightbar,undefined);
+    assert.equal(bar.service,service.id);
+    assert.deepEqual(parse({patrol:bar}).parts.patrol,bar);
+    assert.equal(togglePatrolPart(bar,"lightbar").serviceLightbar,undefined);
+  }
+});
+
+test("service prints and alternating roof lights are local to one fitted copy",t=>{
+  const root=new Group();
+  const part=(name,parent=root)=>{
+    const mesh=new Mesh(undefined,new MeshStandardMaterial());
+    mesh.name=mesh.material.name=name;
+    parent.add(mesh);
+    return mesh;
+  };
+  const art=part("Valley_Print"),bar=part("Lightbar"),guard=part("BrushGuard");
+  const original=art.material;
+  original.map=new Texture();
+  original.map.channel=1;
+  const lenses=[part("beaconL",bar),part("beaconR",bar)];
+  const other=root.clone(true);
+  const restore=prepareValleySurfaces(root);
+  // If a canvas is unavailable, never expose the underlying patrol sheet.
+  const noCanvas=mountValleyAppearance(root,servicePatrol(valleyServices[0]));
+  assert.equal(art.visible,false);
+  noCanvas.dispose();
+  const words=[];
+  const ink=new Proxy({fillText:word=>words.push(word)},{get:(o,key)=>o[key]??(()=>{})});
+  globalThis.document={createElement:()=>({getContext:()=>ink})};
+  t.after(()=>{delete globalThis.document;});
+  for(const service of valleyServices){
+    words.length=0;
+    const fit=mountValleyAppearance(root,servicePatrol(service));
+    const map=art.material.map;
+    assert.equal(map.channel,1);
+    assert.equal(map.repeat.y,2);
+    assert.equal(map.flipY,false);
+    assert.equal(guard.visible,service.guard);
+    assert.equal(art.visible,true);
+    for(const word of service.label.toUpperCase().split(" "))assert.equal(words.filter(w=>w===word).length,2);
+    assert.equal(other.getObjectByName("Valley_Print").material,original);
+    assert.deepEqual(lenses.map(l=>l.material.emissive.getHex()),serviceBarColors[service.bar]);
+    fit.update(.1,true,false);
+    assert.ok(lenses[0].material.emissiveIntensity>lenses[1].material.emissiveIntensity);
+    fit.update(.8,true,false);
+    assert.ok(lenses[1].material.emissiveIntensity>lenses[0].material.emissiveIntensity);
+    assert.equal(fit.update(.8,true,true),false);
+    assert.deepEqual(lenses.map(l=>l.material.emissiveIntensity),[2,2]);
+    fit.update(.8,false,false);
+    assert.deepEqual(lenses.map(l=>l.material.emissiveIntensity),[0,0]);
+    let disposed=0;
+    map.addEventListener("dispose",()=>disposed++);
+    fit.dispose();fit.dispose();
+    assert.equal(disposed,1);
+    assert.equal(art.visible,false);
+    assert.equal(art.material,original);
+  }
+  restore();
 });
 
 test("SUV finish isolates shell paint and leaves the cabin, painted rims and optics intact",()=>{
@@ -298,6 +378,33 @@ test(kit.label+" previews, applies and discards equipment per owned copy",async(
     await copy(2);
     assert.deepEqual(saved.parts.patrol,fullPatrol);
     assert.equal(saved.paint.color,kit.paint.color);
+    if(id===transportId)assert.equal(get(".service-kit"),null);
+    else {
+      await click(".service-kit summary");
+      for(const service of valleyServices){
+        const selector="[data-service-set="+service.id+"]";
+        assert.ok(get(selector).querySelector("svg"));
+        await click(selector);
+        assert.equal(get(selector).getAttribute("aria-pressed"),"true");
+        assert.deepEqual(shown.parts.patrol,servicePatrol(service));
+        assert.deepEqual(saved.parts.patrol,fullPatrol);
+        await click("[data-street-discard]");
+        assert.deepEqual(shown,saved);
+      }
+      await click("[data-service-set=animal]");
+      await click("[data-service-bar=amber]");
+      assert.equal(shown.parts.patrol.lightbar,false);
+      await click("[data-street-apply]");
+      assert.equal(saved.parts.patrol.service,"animal");
+      assert.deepEqual(parseStreetLook(localStorage.getItem(writes()[1]),id),saved);
+      await copy(1);
+      assert.deepEqual(shown,factoryStreet);
+      await copy(2);
+      assert.equal(shown.parts.patrol.service,"animal");
+      await click("[data-street-reset]");
+      await click("[data-street-apply]");
+      assert.deepEqual(saved,factoryStreet);
+    }
   }finally{
     if(root)await act(async()=>root.unmount());
     await server?.close();

@@ -157,3 +157,17 @@ test("utility jobs find the registered chassis",()=>{
     ["liftgate","stage-medium-truck"],["waste collection","stage-garbage-truck"],["work van","stage-van"],
     ["work van","review-sprinter-2006"]])assert.ok(ids("trucks",{query}).includes(id),query);
 });
+
+test("service searches find installed hosts without granting work vehicles a patrol role",()=>{
+  for(const query of ["Animal Control","Park Police","Parking Enforcement","Fire Marshal"]){
+    for(const section of ["cars","law","trucks","all"])assert.deepEqual(ids(section,{query}),["review-valley-32"],query+" in "+section);
+  }
+  for(const id of ["review-tacoma-single-cab","stage-medium-truck","stage-van"])
+    assert.ok(ids("trucks",{query:"Parcel Delivery"}).includes(id),id);
+  assert.ok(!ids("law",{query:"Parcel Delivery"}).includes("stage-van"));
+  for(const [query,hosts] of [["Water Service",["stage-van"]],["Public Works",["stage-heavy-truck-03","stage-van"]],
+    ["Sanitation",["stage-garbage-truck"]]]){
+    assert.deepEqual(ids("trucks",{query}).sort(),hosts,query);
+    assert.deepEqual(ids("law",{query}),[]);
+  }
+});

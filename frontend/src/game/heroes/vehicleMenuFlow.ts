@@ -2,6 +2,8 @@ import type { GroupMode, WorkshopCategory } from "./workshopGroups";
 
 // The picker, its route tests and docs/VEHICLE_MENU.md consume the same lists.
 // Run node scripts/vehicle-menu-flow.mjs --write when an approved route changes.
+export const serviceKitLabel = "Service kits";
+export const serviceMarkingsLabel = "Service markings";
 export const borderPatrolLabel = "Border Patrol";
 export const policeEquipmentLabel = "Police equipment";
 export const streetKitLabel = "Mexican GTR";

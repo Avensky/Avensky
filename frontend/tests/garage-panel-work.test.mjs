@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Texture } from "three";
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Texture, Vector3 } from "three";
 import { mountWeave } from "../src/vehicles/cosmetics/carbonWeave.ts";
 import { workPanels } from "../src/vehicles/cosmetics/workPanel.ts";
-import { applyWorkPrint } from "../src/vehicles/cosmetics/workPrint.ts";
+import { applyWorkPrint, servicePatch } from "../src/vehicles/cosmetics/workPrint.ts";
 
 function fixture() {
   const root=new Group();
@@ -80,3 +80,91 @@ test("weave is gated by the saved pigment and restores previous shader hooks",()
   weave.dispose();
   assert.equal(body.material.onBeforeCompile,old);
 });
+
+import { workServices, workChoice, serviceAspect } from "../src/vehicles/cosmetics/workServices.ts";
+import fleet from "../../avenlab-server/src/assets/regional-work-fleet.json" with {type:"json"};
+
+const hosts = {
+  "stage-van":["water-service","public-works","parcel-delivery"],
+  "stage-heavy-truck-03":["public-works"],
+  "stage-garbage-truck":["sanitation"],
+};
+
+test("service artwork stays on its admitted hosts and restores the prior print and crop",()=>{
+  const art={art:"rodeo-rose",crop:"diamond"};
+  for (const [host,options] of Object.entries(hosts)){
+    assert.ok(fleet.includes(host));
+    assert.deepEqual(workServices(host).map(s=>s.id),options);
+    for(const {id,label,url} of workServices(host)){
+      assert.ok(decodeURIComponent(url).includes(label.toUpperCase()));
+      const selected=workChoice(host,{...art,service:id});
+      assert.deepEqual(selected,{...art,service:id});
+      assert.deepEqual(workChoice(host,JSON.parse(JSON.stringify(selected))),selected);
+      assert.deepEqual(workChoice(host,{...selected,service:undefined}),art);
+      assert.deepEqual(workChoice("stage-city-bus",selected),art);
+    }
+  }
+  assert.deepEqual(workChoice("stage-van",{service:"sanitation"}),{art:"",crop:"centerpiece"});
+  assert.deepEqual(workChoice("stage-van",{service:"https://example.com"}),workChoice(""));
+  assert.deepEqual(workChoice("stage-van",{service:"water-service"}),{...workChoice(""),service:"water-service"});
+  assert.deepEqual(workServices("review-sprinter-2006"),[]);
+});
+
+test("a service needs opposite panels and reads left to right on both, without changing a second copy",()=>{
+  const {root,body}=fixture(), other=root.clone(true), stock=body.material;
+  const panels=workPanels(root,"stage-van"),mark=workServices("stage-van")[0];
+  const texture=new Texture();
+  for(const invalid of [[panels[0]],[panels[0],panels[0]]]){
+    applyWorkPrint(invalid,texture,"","centerpiece",mark);
+    assert.equal(body.material,stock);
+  }
+  const restore=applyWorkPrint(panels,texture,"","centerpiece",mark);
+  assert.notEqual(body.material,stock);
+  assert.equal(other.children[0].material,stock);
+  const shader=compile(body.material);
+  for(const [i,panel] of panels.entries()){
+    const span=shader.uniforms["workPatch"+i].value[3];
+    assert.equal(Math.sign(span),panel.side);
+    assert.ok(Math.abs(span)<panel.width && Math.abs(span)/serviceAspect<panel.height);
+    assert.ok(shader.fragmentShader.includes("-p.z/workPatch"+i+".w"));
+  }
+  restore();restore();
+  assert.equal(body.material,stock);
+});
+
+// Optional exact geometry check. Use the same private directory as garage-wheel-axes.
+if (process.env.AVENSKY_TRIAL_VEHICLES) for (const host of Object.keys(hosts)) {
+  test(host+" service artwork clears the actual moving equipment",async()=>{
+    const {readFile}=await import("node:fs/promises");
+    const {join}=await import("node:path");
+    const {loadVehicleGeometry}=await import("../scripts/load-vehicle-geometry.mjs");
+    const {prepareTrialSurfaces}=await import("../src/vehicles/tools/trialSurfaces.ts");
+    const {serviceEquipment}=await import("../src/vehicles/tools/serviceEquipment.ts");
+    const bytes=await readFile(join(process.env.AVENSKY_TRIAL_VEHICLES,"traffic",host.slice(6)+".glb"));
+    const {scene:root}=await loadVehicleGeometry(bytes);
+    root.updateMatrixWorld(true);
+    const undo=prepareTrialSurfaces(host,root);
+    const panels=workPanels(root,host);
+    assert.deepEqual(panels.map(p=>p.side),[1,-1]);
+    const rig=serviceEquipment(host,root);
+    if(host!=="stage-van")assert.ok(rig);
+    const ray=new Raycaster();
+    for(const pose of rig?[0,.5,1]:[0]){
+      rig?.set(pose);
+      root.updateMatrixWorld(true);
+      for(const panel of panels){
+        const {side,mesh}=panel;
+        const {center,span:signed,slope}=servicePatch(panel);
+        const span=Math.abs(signed);
+        assert.ok(span>.8);
+        for(let i=0;i<24;i++)for(let j=0;j<12;j++){
+          ray.set(new Vector3(4*side,center.y+((j+.5)/12-.5)*span/serviceAspect,
+            center.z+((i+.5)/24-.5)*span),new Vector3(-side,0,0));
+          const hit=ray.intersectObject(root,true).find(h=>h.object.visible);
+          assert.ok(hit?.object===mesh && Math.abs(hit.point.x-center.x-slope*(hit.point.y-center.y))<.035);
+        }
+      }
+    }
+    rig?.reset();undo();
+  });
+}

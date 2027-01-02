@@ -60,3 +60,10 @@
   .kit-card > .vehicle-choice-art { height:clamp(36px,12dvh,50px); }
   .kit-grid .vehicle-choice.kit-card { padding-block:3px 6px; }
 }
+
+/* Leave a full service card above the preview actions on small phones. */
+@media (max-width:540px), (max-height:500px) {
+  .fleet-customizer:has(.service-kit[open]) .street-actions:has([data-street-discard]) { padding:3px 0 0; }
+  .service-kit .kit-card > .vehicle-choice-art { height:40px; }
+  .service-kit .kit-card.vehicle-choice { padding:2px 3px 4px; }
+}
