@@ -113,20 +113,30 @@ test("every pavement corner and face centre stays above the native ground diagon
 
 test("Elm walk and driveway interiors have continuous concrete coverage",()=>{
   const triangles=walks.faces.map(face=>face.map(i=>walks.vertices[i].map(v=>Math.fround(v/1000))));
+  const bins=new Map();
+  for(const t of triangles){
+    const xs=t.map(p=>Math.floor(p[0]/10));
+    for(let key=Math.min(...xs);key<=Math.max(...xs);key++){
+      if(!bins.has(key))bins.set(key,[]);
+      bins.get(key).push(t);
+    }
+  }
   const line=trace.links.elmBeach;
   function probe(x,d){
     const i=line.findIndex(p=>p[0]>=x);
     const [a,b]=line[i-1],[u,v]=line[i];
     const z=b+(v-b)*(x-a)/(u-a)+d;
-    assert.ok(triangles.some(t=>t.every(([p,,q],j)=>{
+    assert.ok(bins.get(Math.floor(x/10))?.some(t=>t.every(([p,,q],j)=>{
       const [r,,s]=t[(j+1)%3];
       return (r-p)*(z-q)-(s-q)*(x-p)<=0;
     })),"missing concrete at "+[x,z]);
   }
   for(const side of [-1,1]){
-    for(const [a,b] of [[3126,3306],[3326,3511]])
+    // Fifth ends on the north side. Connecticut meets only the south.
+    const east=side<0?[[3533,3781],[3801,4193]]:[[3545,4130],[4152,4193]];
+    for(const [a,b] of [[2924,3105],[3126,3306],[3326,3511],...east])
       for(let x=a;x<=b;x+=.25)for(const d of [3.85,4.55,5.25])probe(x,d*side);
-    for(const x of [3200,3420])for(const offset of [-2.4,0,2.4])
+    for(const x of [3010,3200,3420,3650,3930,4170])for(const offset of [-2.4,0,2.4])
       for(let d=4;d<=9.75;d+=.25)probe(x+offset,d*side);
   }
 });

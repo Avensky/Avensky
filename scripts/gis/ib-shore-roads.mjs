@@ -298,11 +298,11 @@ function cook(concrete){
 const {vertices,faces}=cook(false);
 // Add concrete last. Subtract the entire road union including corner
 // returns before emitting flush walks on the same ground triangles.
-const elm=links.elmBeach.slice(3,11);
+const elm=[...links.elmBeach,elmJoin];
 road("walk",elm,()=>local()+1.8);
-// Estimated paired lot accesses at the two cross-block driving lines.
+// Estimated paired lot accesses at cross-block driving lines.
 // Flare to 6 m at the walk and taper to 5 m at the lot.
-for(const x of [3200,3420])for(const side of [-1,1]){
+for(const x of [3010,3200,3420,3650,3930,4170])for(const side of [-1,1]){
   const point=(dx,d)=>[x+dx,sample(elm,0,x+dx)[1]+side*d];
   strip("walk",[point(-3,5.45),point(3,5.45),point(2.5,10),point(-2.5,10)]);
 }
@@ -333,9 +333,10 @@ for(const [x,z,sx,sz] of turns)for(let i=0;i<=48;i++){
 // A dry 10 m page boundary between Third and Fourth. The west and
 // east sections are cooked independently, retaining the per-deck limit.
 const boundaryMM=Math.round((ib.patches[0].x+520)*1000);
+// Native installation combines both materials in each section.
 const parts=[0,0];
-for(const face of faces){
-  const xs=face.map(i=>vertices[i][0]);
+for(const surface of [{vertices,faces},walks])for(const face of surface.faces){
+  const xs=face.map(i=>surface.vertices[i][0]);
   if(Math.min(...xs)<boundaryMM&&Math.max(...xs)>boundaryMM)throw Error("Road straddles page split");
   parts[Number(Math.max(...xs)>boundaryMM)]++;
 }

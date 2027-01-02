@@ -126,7 +126,9 @@ fn regional_ib_shore_side_streets_meet_palm_and_elm_without_a_curb_step() {
         (3517.5,14652.4,0.,1.), (3792.02,14654.5,0.,1.),
         (4183.635,14734.8,0.,1.), (4202.0,15055.8,1.,0.),
         (4338.81,15060.43,1.,0.),
-        (3200.,15048.85,0.,1.), (3420.,15050.2,0.,1.),
+        (3010.,15048.52,0.,1.), (3200.,15048.97,0.,1.),
+        (3420.,15050.23,0.,1.), (3650.,15052.52,0.,1.),
+        (3930.,15054.29,0.,1.), (4170.,15055.24,0.,1.),
     ] {
         for direction in [-1_f32,1.] {
             let mut last=[None::<f32>;4];
@@ -164,7 +166,13 @@ fn regional_ib_powered_brz_crosses_blocks_and_turnoffs() {
         ("fourth",3517.5,14646.,false),
         ("fifth",3792.02,14648.,false),
         ("donax",3200.,14796.,true),
-        ("elm",3200.,15037.,true),
+        // Begin and finish three metres beyond the ten metre apron limits.
+        ("Elm near Seacoast",3010.,15035.52,true),
+        ("Elm east of Second",3200.,15035.97,true),
+        ("Elm east of Third",3420.,15037.23,true),
+        ("Elm east of Fourth",3650.,15039.52,true),
+        ("Elm east of Fifth",3930.,15041.29,true),
+        ("Elm near Seventh",4170.,15042.24,true),
     ] {
         let (mut w,mut room)=palm_fixture();
         room.swap(&mut w,&race_pages(x,z,0.,0.).unwrap()).unwrap();
@@ -194,7 +202,7 @@ fn regional_ib_powered_brz_crosses_blocks_and_turnoffs() {
                 && sequence.last()!=Some(&support.pavement) {
                 sequence.push(support.pavement);
             }
-            if body.translation().z>=z+24. {
+            if body.translation().z>=z+26. {
                 assert!(body.linvel().z>1.,"lost forward drive at {label}");
                 reached=true;
                 break;
