@@ -10,12 +10,13 @@ pub type Key = (i32, i32); // 10 m east/north window corner, north varies downwa
 pub type Revision = [u8; 32];
 pub const LIMIT: usize = 20_480;
 const MAX_KEYS: usize = 25;
-// The verified Free Drive room can have two 62 m/s cars. A diagonal
+// The verified Free Drive room can have three 62 m/s cars. A diagonal
 // stopping path spans about 100 ten-metre cells per car. Bound the old
 // and incoming paths plus the permanent anchors independently of the
 // unchanged hard triangle budget. Trials and client plans retain 25.
 pub(crate) const BRAKING_KEYS: usize = 128;
-const FREE_DRIVE_KEYS: usize = MAX_KEYS + 4 * BRAKING_KEYS;
+pub(crate) const FREE_DRIVE_DRIVERS: usize = 3;
+const FREE_DRIVE_KEYS: usize = MAX_KEYS + 2 * FREE_DRIVE_DRIVERS * BRAKING_KEYS;
 const MAX_BYTES: usize = 192 * 1024 * 1024;
 const MAX_CATALOG: usize = 20_000;
 // Paged catalogs index geometry in memory and cook only live windows.

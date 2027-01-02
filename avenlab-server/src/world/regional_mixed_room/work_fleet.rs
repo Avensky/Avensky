@@ -85,10 +85,10 @@ impl MixedRoom {
         {
             return Err("This vehicle requires the current Free Drive installation.".into());
         }
-        if w.vehicles.contains_key(id) || w.vehicles.len() >= GARAGE_CAPACITY {
+        if w.vehicles.contains_key(id) {
             return Err("Leave your current drive or wait for a free slot in Free Drive.".into());
         }
-        Ok(())
+        self.check_driver_slot(w.vehicles.len())
     }
 
     // The caller resolves the career's home from its installed marker. The only
@@ -500,7 +500,7 @@ mod tests {
         let mut hub = crate::hub::Hub::default();
         let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
         let players = ["driver", "left", "right"];
-        assert_eq!(players.len(), GARAGE_CAPACITY);
+        assert_eq!(players.len(), crate::world::circuit_mixed::FREE_DRIVE_DRIVERS);
         let mut bodies = Vec::new();
         for (index, id) in players.into_iter().enumerate() {
             let at = [4., 1., 250. + 13. * index as f32, 0.];
