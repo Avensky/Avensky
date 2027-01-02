@@ -13,7 +13,7 @@ import { fitPatrolLightbar } from "./patrolKit.ts";
 
 // Paired artwork covers 4.2 m by 1.05 m on each flank. Draw the stripes in
 // vehicle coordinates and the type facing the reader on both sides.
-function sidePrint(tacoma:boolean, unit:string) {
+function sidePrint(tacoma:boolean, unit:string, police:boolean) {
   const canvas=globalThis.document?.createElement("canvas");
   const ctx=canvas?.getContext("2d");
   if (!ctx) return;
@@ -26,6 +26,34 @@ function sidePrint(tacoma:boolean, unit:string) {
     ctx.save();
     ctx.translate(right ? 1024 : 0,right ? 256 : 0);
     if (right) ctx.scale(-1,1);
+    if (police) {
+      // Follow the crease over the rear wheel. Leave the handles clear and
+      // reset the reflection before lettering the opposite pair of doors.
+      const stripe=(color:string,offset:number)=>{
+        ctx.fillStyle=color;
+        ctx.beginPath();
+        ctx.moveTo(164,190+offset);
+        for (const [x,y] of [[216,106],[680,106],[760,49],[940,49],[906,72],[784,72],[620,190]])
+          ctx.lineTo(x,y+offset);
+        ctx.closePath();
+        ctx.fill();
+      };
+      stripe("#0b213e",13);
+      stripe("#56bbea",9);
+      stripe("#f3f7fb",0);
+      const sign=right ? -1 : 1;
+      if (right) ctx.scale(-1,1);
+      ctx.textAlign="center";
+      ctx.fillStyle="#112c4a";
+      ctx.font="bold 19px Arial, sans-serif";
+      ctx.fillText("A V E N S K Y",sign*door,126,156);
+      ctx.font="italic 900 50px Arial, sans-serif";
+      ctx.fillText("POLICE",sign*door,174,198);
+      ctx.font="italic 900 58px Arial, sans-serif";
+      ctx.fillText(unit,sign*(door+222),168,90);
+      ctx.restore();
+      continue;
+    }
     const band=(color:string, offset:number)=>{
       ctx.fillStyle=color;
       ctx.beginPath();
@@ -72,8 +100,8 @@ function bodyPanel(node:Object3D,tacoma:boolean,crew?:CrewFit):node is Mesh & {m
 
 // Keep the factory material, all texture channels and the garage lighting
 // shader. Blend the transparent graphic only onto the outer painted panels.
-function markPanels(shell:Object3D, tacoma:boolean, unit:string, crew?:CrewFit) {
-  const print=sidePrint(tacoma,unit);
+function markPanels(shell:Object3D, tacoma:boolean, unit:string, police:boolean, crew?:CrewFit) {
+  const print=sidePrint(tacoma,unit,police);
   if (!print) return;
   const revert:(()=>void)[]=[];
   shell.traverse(mesh=>{
@@ -156,7 +184,7 @@ function brushGuard(frame:Object3D,tacoma:boolean,fit?:GuardFit) {
 export function mountPickupPatrol(root:Object3D,id:string,parts:PickupPatrol,equipment?:Object3D) {
   const kit=pickupPatrol(id);
   if (!kit || !(parts.guard || parts.graphics || parts.lightbar)) return;
-  if ((parts.policeGuard || parts.policeLightbar) && id!==crewPatrolId) return;
+  if ((parts.policeGuard || parts.policeLightbar || parts.policeGraphics) && id!==crewPatrolId) return;
   if (id===f450PatrolId) return mountF450Patrol(root,parts,kit.unit);
   if (id===trxPatrolId) return mountTrxPatrol(root,parts,kit.unit);
   const tacoma=id==="review-tacoma-single-cab";
@@ -165,7 +193,7 @@ export function mountPickupPatrol(root:Object3D,id:string,parts:PickupPatrol,equ
   const shell=crew ? mounts?.shell : singleCab(root,tacoma);
   if (!shell) return;
   const roof:RoofFit=mounts?.roof ?? [.48,tacoma ? 1.785 : 1.916,tacoma ? .31 : -.10];
-  const markings=parts.graphics ? markPanels(shell,tacoma,kit.unit,crew) : undefined;
+  const markings=parts.graphics ? markPanels(shell,tacoma,kit.unit,!!parts.policeGraphics,crew) : undefined;
   if (crew && parts.graphics && !markings) return;
   const frame=new Group();
   frame.name="Border Patrol";

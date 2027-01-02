@@ -18,6 +18,11 @@ const families: readonly Family[] = [
     ["sierra", "1500 AT4X"],
     ["review-sierra-2500-hd-double-cab", "2500 HD · Double Cab"],
   ]],
+  // These are separately owned wheelbases. Only group the authorized rows.
+  ["Ford F-150 Raptor", [
+    ["review-cars3-ford-f-150-raptor", "Single Cab"],
+    ["review-f150-raptor-crew", "Crew Cab"],
+  ]],
   // One card, distinct measured chassis. Never substitute the road pickup's
   // suspension or boarding identity for the No. 27 long-travel rig.
   ["Toyota Tacoma", [

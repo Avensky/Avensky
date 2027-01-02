@@ -736,7 +736,13 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   border-radius:50%; border:1px solid #ffffff80; vertical-align:middle;
 }
 .fleet-customizer .street-actions {
-  position:sticky; bottom:0; background:var(--app-background); padding:8px;
+  background:var(--app-background); padding:8px;
+}
+.fleet-customizer .street-actions:has([data-street-discard]) {
+  position:sticky; bottom:0;
+}
+.fleet-customizer:has(.street-actions) .work-print :is(summary, button, input, select, .kit-grid .vehicle-choice.kit-card) {
+  scroll-margin-block:4px 96px;
 }
 .fleet-customizer .street-actions small {display:block; margin-bottom:4px}
 .fleet-customizer .street-actions [data-street-apply] {color:var(--app-accent)}

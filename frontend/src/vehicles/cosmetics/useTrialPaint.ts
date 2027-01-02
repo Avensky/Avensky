@@ -6,7 +6,8 @@ import { useFinishVehicle, useGarageCopyKey } from "./useGarageCopyKey";
 import { mountLicensePlate } from "./licensePlate";
 import { usePlayerPlate } from "./usePlayerPlate";
 import { hidePickupProps } from "./pickupEquipment";
-import { crewEquipment, needsCrewEquipment } from "./crewEquipment";
+import { crewEquipment } from "./crewEquipment";
+import { createCrewLoader, useCrewEquipment } from "./crewEquipmentLoader";
 import { loadTrialPreview } from "../../game/preview/loadTrialPreview";
 import { assetAvailable } from "../../assets/runtimeAssets";
 import { transportId, valleyId } from "./pickupPatrol";
@@ -22,7 +23,7 @@ import { useWrxRallyChoice } from "./useWrxRally";
 import { rallyParts } from "./wrxRallyChoice";
 import {useWindowTint} from "./useWindowTint";
 import {WINDOW_TONES} from "../../game/preview/windowTones";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { create } from "zustand";
 import type { Object3D } from "three";
@@ -68,27 +69,14 @@ function usePortraitKey(id:string, key:string, choice:TrialStyle, tone:string, p
     ...(isMiata(id) ? ["mx5",body.roadster,body.cleanDeck] : [])]);
 }
 
+const crewLoader=createCrewLoader(assetAvailable(crewEquipment.url)
+  ? signal=>loadTrialPreview(crewEquipment.url,signal,crewEquipment.sha256) : undefined);
+
 export function useTrialPortraitKey(id:string) {
   const {choice,key,street,miata}=useChoice(id);
   const {tone}=useWindowTint(id);
-  return usePortraitKey(id,key,choice,street?.tone ?? tone,usePatrolChoice(id).fitted,miata.body,street);
-}
-
-// The garage, parked rig and local driver can coexist. Decode this optional
-// pack once, and leave a failed request retryable on the next selection.
-let policeSource:Promise<Object3D> | undefined;
-function useCrewEquipment(selected:boolean) {
-  const [source,setSource]=useState<Object3D>();
-  useEffect(()=>{
-    if (!selected || source || !assetAvailable(crewEquipment.url)) return;
-    let current=true;
-    policeSource ??= loadTrialPreview(crewEquipment.url,AbortSignal.timeout(30000),crewEquipment.sha256)
-      .catch(error=>{ policeSource=undefined; throw error; });
-    void policeSource.then(scene=>{ if (current) setSource(scene); },
-      ()=>{ /* Other slots stay available if the optional pack fails. */ });
-    return ()=>{current=false;};
-  },[selected,source]);
-  return selected ? source : undefined;
+  const portrait=usePortraitKey(id,key,choice,street?.tone ?? tone,usePatrolChoice(id).fitted,miata.body,street);
+  return useCrewEquipment(crewLoader,id,street?.parts.patrol,portrait).key;
 }
 
 export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>,
@@ -100,8 +88,8 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
   const {tone:savedTone}=useWindowTint(id);
   const tone=street?.tone ?? savedTone;
   const patrol=street?.parts.patrol;
-  const police=needsCrewEquipment(id,patrol);
-  const equipment=useCrewEquipment(police);
+  const portraitKey=usePortraitKey(id,key,choice,tone,fitted,miata.body,street);
+  const {scene:equipment,key:readyKey}=useCrewEquipment(crewLoader,id,patrol,portraitKey,key);
   const removed=street?.parts.removed;
   const registration=usePlayerPlate(remote?.entityId);
   const model=remote?.model ?? id;
@@ -164,7 +152,6 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
     if (kit.current?.update(clock.elapsedTime,lights?.current ?? true,steadyPatrolLights()) && !lights)
       invalidate();
   });
-  const portraitKey=usePortraitKey(id,key,choice,tone,fitted,miata.body,street);
-  return police && !equipment ? "" : portraitKey;
+  return readyKey;
 }
 
