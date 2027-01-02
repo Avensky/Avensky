@@ -1,7 +1,8 @@
+import type { LampSite } from "./bayLampInstances.ts";
 import type { BufferGeometry } from "three";
 
 type Layer = { layer: number; geometry: BufferGeometry };
-type Builder = typeof import("./regionalBackdrop.ts").buildBackdrop;
+type Builder = typeof import("./baySurroundings.ts").baySurroundings;
 
 // Only the verified sector stream can make a driving position ready. Keep
 // these optional visuals outside its byte cache, request limit and receipt.
@@ -10,10 +11,12 @@ export function coastalScene(
   display?: (key: string, layers: Layer[]) => void,
   load = async (): Promise<Builder> => (await import("./baySurroundings.ts")).baySurroundings,
   lower?: Parameters<Builder>[5],
+  lamps?: (sites:LampSite[])=>void,
 ) {
   let build: Builder | undefined, current: Layer[] = [];
   let lastX = NaN, lastZ = NaN, lastUpdate = -Infinity, dirty = true;
   const replace = (layers: Layer[]) => {
+    if(!layers.length)lamps?.([]);
     display?.("coastal-relief", layers);
     for (const { geometry } of current) geometry.dispose();
     current = layers;
@@ -38,7 +41,10 @@ export function coastalScene(
       const cx = 64 * Math.round(x / 64), cz = 64 * Math.round(z / 64);
       const moved = cx !== lastX || cz !== lastZ;
       if (!moved && (!dirty || now - lastUpdate < 160)) return;
-      replace(build(cx, cz, sectors.values(), !!display, false, lower));
+      const sites:LampSite[]=[];
+      const layers=build(cx,cz,sectors.values(),!!display,false,lower,lamps?sites:undefined);
+      if(layers.length)lamps?.(sites);
+      replace(layers);
       lastX = cx;
       lastZ = cz;
       lastUpdate = now;

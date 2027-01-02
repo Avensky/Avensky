@@ -1,14 +1,16 @@
+import type { LampSite } from "./bayLampInstances.ts";
 import { buildBackdrop, reliefSampler } from "./regionalBackdrop.ts";
 import { loganScenery } from "./loganScenery.ts";
 import { bayStreetFurniture } from "./bayStreetFurniture.ts";
 
 // Keep the same visible sector snapshot for terrain, street fixtures and
 // bridge supports. The verified pavement remains owned by roadViewSurface.
-export const baySurroundings: typeof buildBackdrop = (x, z, source, distant, _skyline, lower) => {
+export function baySurroundings(...args:[...Parameters<typeof buildBackdrop>,instances?:LampSite[]]) {
+  const [x,z,source,distant,,lower,instances]=args;
   const sectors = [...source];
   const skyline = z < 5400 && x < 6400;
   const layers = buildBackdrop(x, z, sectors, distant, skyline, lower);
   if (skyline) layers.push(...loganScenery(x, z, sectors, distant, reliefSampler(layers[0].geometry)));
-  layers.push(...bayStreetFurniture(x, z, sectors, distant));
+  layers.push(...bayStreetFurniture(x, z, sectors, distant, instances));
   return layers;
 };
