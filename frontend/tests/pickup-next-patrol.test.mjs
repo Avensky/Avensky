@@ -13,6 +13,7 @@ import { factoryStreet, parseStreetLook, streetPackage } from "../src/vehicles/c
 import { applyTrialPaint } from "../src/vehicles/cosmetics/trialFinish.ts";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 import { mountPickupPatrol } from "../src/vehicles/tools/borderPatrol.ts";
+import { fitStreetGrille } from "../src/vehicles/tools/streetGrille.ts";
 
 const trucks=[[z71,"Canyon 71",["spots","cargo","steps"]],[silverado,"Summit 18",["rack","spare","winch","steps"]],[crew,"Ridge 62",[]]];
 
@@ -158,8 +159,8 @@ function lenses(root) {
 function checkPolice(t,root,source) {
   const labels=labelsFor(t), stock=root.getObjectByName("F150_Body").material;
   const original=lenses(source), initial=original.map(m=>m.emissiveIntensity);
-  for (const graphics of [false,true]) for (const guard of [0,1,2]) for (const bar of [0,1,2]) {
-    const parts={graphics,guard:!!guard,lightbar:!!bar,
+  for (const graphics of [0,1,2]) for (const guard of [0,1,2]) for (const bar of [0,1,2]) {
+    const parts={graphics:!!graphics,guard:!!guard,lightbar:!!bar,...(graphics===2 && {policeGraphics:true}),
       ...(guard===2 && {policeGuard:true}),...(bar===2 && {policeLightbar:true})};
     assert.equal(needsCrewEquipment(crew,parts),guard===2 || bar===2);
     labels.length=0;
@@ -167,7 +168,9 @@ function checkPolice(t,root,source) {
     assert.equal(!!kit,!!(graphics || guard || bar));
     if (!kit) continue;
     assert.equal(mountPickupPatrol(root,crew,parts,source),undefined);
-    assert.equal(labels.includes("BP 62"),graphics);
+    assert.equal(labels.filter(text=>text==="BP 62").length,graphics===1?2:0);
+    assert.equal(labels.filter(text=>text==="POLICE").length,graphics===2?2:0);
+    assert.equal(labels.filter(text=>text==="62").length,graphics===2?2:0);
     for (const [name,enabled] of [["Border brush guard",guard===1],["Patrol lightbar",bar===1],
       ["CrewPoliceGuard",guard===2],["CrewPoliceLightbar",bar===2]]) {
       assert.equal(!!root.getObjectByName(name),enabled,name);
@@ -221,7 +224,7 @@ test("Raptor crew fits donor or Ridge parts independently, preserving paint and 
 
 if(process.env.AVENSKY_RAPTOR_EQUIPMENT_GLB) {
   for (const key of ["AVENSKY_RAPTOR_CREW_GLB","AVENSKY_RAPTOR_CREW_DISTANCE_GLB"]) {
-    test(key+" shares the release police pack across all 18 choices",async t=>{
+    test(key+" shares the release police pack across all 27 choices",async t=>{
       const bytes=await readFile(process.env.AVENSKY_RAPTOR_EQUIPMENT_GLB);
       assert.equal(bytes.length,crewEquipment.size);
       const digest=await crypto.subtle.digest("SHA-256",bytes);
@@ -252,6 +255,26 @@ for(const [id,key] of [[z71,"AVENSKY_COLORADO_GLB"],[silverado,"AVENSKY_CENTENNI
   if(process.env[key])test(key+" has measured sockets with and without stock props",async t=>{
     const {scene}=await loadVehicleGeometry(await readFile(process.env[key]));
     const restore=prepareTrialSurfaces(id,scene);
-    try { check(t,id,scene,true); } finally { restore(); }
+    try {
+      check(t,id,scene,true);
+      const grille=scene.getObjectByName("Street grille");
+      assert.equal(!!grille,id===crew);
+      if (grille) {
+        assert.equal(grille.parent.name,"F150_Graphite");
+        assert.equal(fitStreetGrille(crew,scene),undefined);
+        scene.updateMatrixWorld(true);
+        for(const x of [-.48,0,.48]) for(const y of [.936,.963,.99,1.017,1.044]){
+          const hit=new Raycaster(new Vector3(x,y,3.5),new Vector3(0,0,-1)).intersectObject(grille)[0];
+          assert.ok(hit && Math.abs(hit.point.z-(2.978-.179*(x+.006)**2))<.002);
+        }
+      }
+    } finally { restore(); }
+    assert.equal(scene.getObjectByName("Street grille"),undefined);
+    if(id===crew){
+      const pos=scene.getObjectByName("F150_Graphite").geometry.attributes.position;
+      const center=pos.count===39671?6336:21860;
+      pos.setZ(center,pos.getZ(center)+.02);
+      assert.equal(fitStreetGrille(crew,scene),undefined,"a moved insert must be remeasured");
+    }
   });
 }

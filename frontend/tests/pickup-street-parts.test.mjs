@@ -2,16 +2,27 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { act, createElement as h } from "react";
 import trucks from "../scripts/staging-truck-previews.json" with {type:"json"};
+import { rosterPortraitPath } from "../src/game/preview/vehiclePortraitFrame.ts";
+import { fleetPortraitReady } from "../src/game/preview/patrolPortrait.ts";
 import { crewEquipmentUrl } from "../src/vehicles/cosmetics/crewEquipment.ts";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
 import { Group } from "three";
 import { hidePickupProps, pickupEquipment } from "../src/vehicles/cosmetics/pickupEquipment.ts";
-import { crewPatrolId as crew, fullPatrol, patrolSelected, pickupPatrol, togglePatrolPart } from "../src/vehicles/cosmetics/pickupPatrol.ts";
+import { crewPatrolId as crew, crewKit, crewPolice, fullPatrol, patrolSelected, pickupPatrol, togglePatrolPart } from "../src/vehicles/cosmetics/pickupPatrol.ts";
 import { factoryStreet, parseStreetLook, streetPackage, streetRims, streetSlotsFor } from "../src/vehicles/cosmetics/streetParts.ts";
 
 const tacoma="review-tacoma-single-cab", ford="review-cars3-ford-f-150-raptor";
 const lightbody="review-lightbody-85";
+test("a painted Raptor reuses a ready exterior for its card before inspection",()=>{
+  for(const id of [ford,crew]){
+    const ready={id,inspecting:false,existing:true,painted:true,illustrated:false,view:"Exterior"};
+    assert.ok(fleetPortraitReady(ready));
+    for(const patch of [{painted:false},{existing:false},{illustrated:true},{view:"Cabin"},{id:tacoma}]){
+      assert.equal(fleetPortraitReady({...ready,...patch}),false);
+    }
+  }
+});
 test("Lightbody equipment uses the civilian truck without unlocking another pickup's kit",()=>{
   const root=new Group();
   const fittings=pickupEquipment(lightbody);
@@ -66,32 +77,33 @@ test("the two street packages accept independent parts and reject corrupt device
 test("only the Crew Cab accepts police hardware, with one style per equipped slot",()=>{
   const read=(id,patrol)=>parseStreetLook(JSON.stringify({...factoryStreet,parts:{...factoryStreet.parts,patrol}}),id);
   const choices=["none","ridge","police"];
-  for (const graphics of [false,true]) for(const guard of choices) for(const lightbar of choices) {
-    const patrol={graphics,guard:guard!=="none",lightbar:lightbar!=="none"};
+  for (const graphics of choices) for(const guard of choices) for(const lightbar of choices) {
+    const patrol={graphics:graphics!=="none",guard:guard!=="none",lightbar:lightbar!=="none"};
+    if(graphics==="police")patrol.policeGraphics=true;
     if(guard==="police")patrol.policeGuard=true;
     if(lightbar==="police")patrol.policeLightbar=true;
     assert.deepEqual(read(crew,patrol).parts.patrol,patrol);
-    for (const [slot,style] of [["guard",guard],["lightbar",lightbar]]) {
+    for (const [slot,style] of [["graphics",graphics],["guard",guard],["lightbar",lightbar]]) {
       assert.equal(patrolSelected(patrol,slot),style==="ridge");
       assert.equal(patrolSelected(patrol,slot,true),style==="police");
       for(const police of [false,true]){
         const changed=togglePatrolPart(patrol,slot,police);
         const enabled=style!==(police?"police":"ridge");
-        const other=slot==="guard"?"lightbar":"guard";
+        const others=["graphics","guard","lightbar"].filter(key=>key!==slot);
         assert.equal(!!changed?.[slot],enabled);
         if(!changed){
-          assert.ok(!graphics && !patrol[other]);
+          assert.ok(others.every(key=>!patrol[key]));
           continue;
         }
-        assert.equal(changed.graphics,graphics);
         assert.equal(patrolSelected(changed,slot,police),enabled);
         assert.equal(patrolSelected(changed,slot,!police),false);
-        for (const donor of [false,true]) assert.equal(patrolSelected(changed,other,donor),patrolSelected(patrol,other,donor));
+        for (const other of others) for (const donor of [false,true])
+          assert.equal(patrolSelected(changed,other,donor),patrolSelected(patrol,other,donor));
         assert.deepEqual(read(crew,changed).parts.patrol,changed);
       }
     }
   }
-  for (const [slot,flag] of [["lightbar","policeLightbar"],["guard","policeGuard"]]) {
+  for (const [slot,flag] of [["graphics","policeGraphics"],["lightbar","policeLightbar"],["guard","policeGuard"]]) {
     const patrol={...fullPatrol,[flag]:true};
     for (const id of [undefined,ford,tacoma,"review-f450-platinum","review-silverado-centennial"])
       assert.equal(read(id,patrol),undefined);
@@ -116,6 +128,9 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     window.HTMLElement.prototype.scrollIntoView=()=>{};
     const {createRoot}=await import("react-dom/client");
     const paths=Object.fromEntries(trucks.map(t=>[t.url,true]));
+    for(const name of [ford,ford+"-canyon-copper",ford+"-dune-26",crew,crew+"-ridge-62",crew+"-police"]){
+      paths[rosterPortraitPath(name)]=true;
+    }
     paths[crewEquipmentUrl]=true;
     server=await createServer({define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:"trucks",paths})},appType:"custom",logLevel:"error",cacheDir:"node_modules/.vite-street-test",
       optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
@@ -311,6 +326,60 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     await click("[data-street-discard]");
     assert.equal(crewDrive.disabled,false);
     assert.deepEqual(readStreetParts(crew),stock);
+    assert.equal(get('[data-family-build="'+ford+'"]'),null,"a single title cannot select the other cab");
+    await act(async()=>root.render(null));
+
+    const both={...progression,garage_vehicles:["brz",ford,crew],garage_collection:{
+      ...progression.garage_collection,counts:{[ford]:1,[crew]:1}}};
+    useSocialStore.setState({view:{...view,profile:{...view.profile,progression:both}}});
+    window.history.replaceState({},"","/?garage-vehicle="+crew);
+    await act(async()=>root.render(h(HeroWorkshop)));
+    const cab=id=>'[data-family-build="'+id+'"]';
+    const inspect=async id=>{
+      assert.equal(get("[data-vehicle-favorite]").dataset.vehicleFavorite,id);
+      assert.ok(get('[data-fleet-launch="'+id+'"]'));
+      await click("[data-vehicle-inspect][aria-pressed=false]");
+      assert.deepEqual([...document.querySelectorAll("[data-family-build]")].map(b=>b.dataset.familyBuild),[ford,crew]);
+      assert.equal(get(cab(id)).getAttribute("aria-pressed"),"true");
+      const rendered=(selector,build)=>assert.equal(get(selector+" img")?.getAttribute("src"),
+        "/__staging-assets/trucks"+rosterPortraitPath(build),selector);
+      rendered(cab(ford),ford);
+      rendered(cab(crew),crew);
+      rendered("[data-street-reset]",id);
+      rendered("[data-border-set]",id+(id===crew?"-ridge-62":"-dune-26"));
+      if(id===crew) rendered("[data-police-set]",crew+"-police");
+      else rendered("[data-street-set]",ford+"-canyon-copper");
+    };
+    await inspect(crew);
+    const pad=detail=>act(async()=>{window.dispatchEvent(new CustomEvent("avenlab:panel-action",{detail}));});
+    await act(async()=>get(policeLayer+" summary").focus());
+    await pad("activate");
+    assert.equal(get(policeLayer).open,true);
+    await pad("down");
+    assert.equal(document.activeElement,get("[data-police-clear]"));
+    await pad("up");
+    assert.equal(document.activeElement,get(policeLayer+" summary"));
+    await pad("down");
+    await pad("left");
+    assert.equal(document.activeElement,get("[data-police-set]"));
+    await pad("activate");
+    assert.ok(get(cab(ford)).disabled,"protect unapplied equipment when swapping cabs");
+    await click("[data-street-apply]");
+    assert.deepEqual(readStreetParts(crew).patrol,crewPolice);
+    assert.equal(get(cab(ford)).disabled,false);
+    await click(cab(ford));
+    await inspect(ford);
+    assert.equal(get("[data-police-set]"),null);
+    await click("[data-street-set]");
+    assert.ok(get(cab(crew)).disabled);
+    await click("[data-street-discard]");
+    await click(cab(crew));
+    await inspect(crew);
+    assert.equal(get("[data-police-set]").getAttribute("aria-pressed"),"true");
+    assert.deepEqual(readStreetParts(ford),stock);
+    assert.equal(useSocialStore.getState().view.profile.progression,both);
+    await click("[data-street-reset]");
+    await click("[data-street-apply]");
     await act(async()=>root.render(null));
 
     window.history.replaceState({},"","/?garage-vehicle="+lightbody);
@@ -368,7 +437,7 @@ test("garage previews stay separate from installed parts, paint, portraits and o
         assert.equal(cards.length,7);
         for (const card of cards) {
           assert.ok(card.matches(".kit-card[aria-pressed]"));
-          assert.ok(card.querySelector("svg"));
+          assert.ok(card.querySelector(".vehicle-choice-art :is(svg,img)"));
         }
       }
       const before=readStreetParts(id);
@@ -438,10 +507,11 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     const policeGuard="[data-police-part=guard]",policeBar="[data-police-part=lightbar]";
     const grid=get('[aria-label="Police equipment"]');
     assert.equal(grid.dataset.controllerColumns,"2");
-    assert.equal(grid.children.length,2);
+    assert.equal(grid.children.length,6);
     for (const card of grid.children) {
-      assert.ok(card.matches(".kit-card[aria-pressed=false]"));
-      assert.ok(card.querySelector(".vehicle-choice-art svg path"));
+      assert.ok(card.matches(".kit-card[aria-pressed]"));
+      assert.equal(card.getAttribute("aria-pressed"),String(card.hasAttribute("data-police-clear")));
+      assert.ok(card.querySelector(".vehicle-choice-art :is(svg path,img)"));
     }
     const openParts=async selector=>{
       const summary=get(selector).closest("details").querySelector("summary");
@@ -449,6 +519,27 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     };
     await openParts(policeGuard);
     const crewPortrait=state.portrait;
+    await click("[data-police-set]");
+    assert.deepEqual(state.preview.patrol,crewPolice);
+    assert.deepEqual(state.paint,crewKit.policePaint);
+    assert.deepEqual(readStreetParts(crew),stock);
+    assert.equal(get("[data-police-set]").getAttribute("aria-pressed"),"true");
+    await click("[data-border-part=graphics]");
+    assert.deepEqual(state.preview.patrol,{...fullPatrol,policeGuard:true,policeLightbar:true});
+    assert.equal(get("[data-police-set]").getAttribute("aria-pressed"),"false");
+    await click("[data-police-part=graphics]");
+    await click("[data-street-apply]");
+    assert.deepEqual(readStreetParts(crew).patrol,crewPolice);
+    await show({id:crew,copy:2});
+    assert.deepEqual(state.preview,stock);
+    await show({id:crew});
+    assert.deepEqual(state.preview.patrol,crewPolice);
+    await click("[data-police-clear]");
+    assert.equal(state.preview.patrol,undefined);
+    assert.deepEqual(state.paint,crewKit.policePaint);
+    await click("[data-street-reset]");
+    await click("[data-street-apply]");
+    assert.deepEqual(readStreetParts(crew),stock);
     await click(policeGuard);
     assert.deepEqual(state.preview.patrol,{graphics:false,guard:true,lightbar:false,policeGuard:true});
     assert.deepEqual(state.paint,factoryStreet.paint);

@@ -24,7 +24,7 @@ export function navigateFormRows(
     .filter((row) => includeHeaderActions || !row.closest("[data-controller-header-action], .menu-frame-header"))
     .map((row) => ({
       row,
-      items: (row.matches("button, [role=button], [role=tab], a[href], input:not([type=hidden])") ? [row] : Array.from(row.querySelectorAll<HTMLElement>(FORM_CONTROL_SELECTOR))).filter(usableFormControl),
+      items: (row.matches("button, summary, [role=button], [role=tab], a[href], input:not([type=hidden])") ? [row] : Array.from(row.querySelectorAll<HTMLElement>(FORM_CONTROL_SELECTOR))).filter(usableFormControl),
     }))
     .filter((group) => group.items.length);
   const index = rows.findIndex((group) => group.items.includes(active!));

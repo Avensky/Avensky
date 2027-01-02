@@ -6,19 +6,20 @@ import { VEHICLE_PORTRAIT, vehiclePortraitCamera, vehiclePortraitForwardYaw } fr
 import { patrolId, usePatrolPortrait } from './patrolPortraitStore.ts';
 import { AMBULANCE_ID } from '../../vehicles/emergency/emergencyLenses.ts';
 
+const raptor = (id:string) => id==="review-cars3-ford-f-150-raptor" || id==="review-f150-raptor-crew";
+
 export function fleetPortraitReady({id,inspecting,painted,illustrated,view,existing}:{
   id:string; inspecting:boolean; painted:boolean; illustrated:boolean; view:string; existing:boolean;
 }) {
   return painted && !illustrated && view==="Exterior" &&
-    (id===AMBULANCE_ID || (inspecting && existing));
+    (id===AMBULANCE_ID || (existing && (inspecting || raptor(id))));
 }
 
-// On the ambulance, snapshot the loaded factory PBR materials instead of the
-// showroom hologram shader. Keep static lenses unpowered, share geometry and
-// textures, and dispose only the temporary materials.
+// Vehicles photographed on browse can carry a showroom shader and a player
+// plate. Copy the materials so the thumbnail can safely outlive the vehicle.
 export function portraitModel(model:Object3D,id:string) {
   const clone=model.clone(true), owned=new Map<Material,Material>();
-  if(id===AMBULANCE_ID)clone.traverse(node=>{
+  if(id===AMBULANCE_ID || raptor(id))clone.traverse(node=>{
     if(!(node instanceof Mesh))return;
     const copy=(source:Material)=>{
       let material=owned.get(source);
