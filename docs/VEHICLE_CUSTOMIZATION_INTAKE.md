@@ -107,7 +107,7 @@ The [executable criteria](../scripts/assets/vehicle_standards.py) are copied int
 
 Review each selectable build and the installed finish. Record the following four results separately. Keep screenshots, traces and measurements private. Incomplete art and visual failures stay testable on staging.
 
-1. **Vehicle cards** (`portrait`). Compare the collection, build picker, saved copies, kit cards and initial reference on the smallest phone, landscape and desktop. Check the same side, lens, horizon, scale, padding, shadows and lighting within each class. Keep wheels and attachments in frame. Check each atlas cell for stretch, bleed and blur. Match the actual trim and saved finish. Test cold, cached, changed and failed image loads. Require a coherent rendered vehicle in ordinary use. A temporary loading or error treatment must recover. Reserve illustrations for individual parts where they clearly show the difference.
+1. **Vehicle cards** (`portrait`). Compare the collection, build picker, saved copies, kit cards and initial reference on the smallest phone, landscape and desktop. Face the front toward the viewer and screen-right. Use the shared 512 × 300 orthographic camera at 48° from the nose and 12° above, with at most 88% width and 84% height. Check horizon, scale, padding, shadows and lighting within each class. Correct each source axis in 3D. Never mirror an image or its lettering. Check the bow, cockpit or business end on watercraft, aircraft and equipment. Recheck saved and fallback images after the cache changes. Keep wheels and attachments in frame. Check each atlas cell for stretch, bleed and blur. Match the actual trim and saved finish. Test cold, cached, changed and failed image loads. Require a coherent rendered vehicle in ordinary use. A temporary loading or error treatment must recover. Reserve illustrations for individual parts where they clearly show the difference.
 2. **Preview continuity** (`handoff`). Record selection through the first visible exterior and ready detail. Reuse the card as a temporary reference only when necessary. Start at the best usable cached level. A parked or detailed vehicle must never drop back to a picture. Keep a valid view of the selected build until the next level is drawable. Preserve camera, controls, pose, livery, stance, wheel positions and light state. Look for model pops, doubled surfaces, flashes or an old selection after a slow load. Enable only interactions that are ready.
 3. **Asset reuse** (`reuse`). Inventory each request, decode, GPU upload and live owner by resource and revision. No per-card viewer or card-triggered model load. Reuse the current view or its thumbnail when the build and style match. Share immutable geometry and maps where compatible, isolate editable state and avoid constructing discarded traffic meshes. Release owned resources without disposing shared ones. List distinct replacement files separately. A cached image cannot supply geometry. A separate detailed GLB generally needs its own decode. Count only proven reuse.
 4. **Loading and recovery** (`preview_cost`). Compare cold, warm, fast A → B → A, settle, Inspect, Customize, Back, reopen, disconnect and retry. Test a slow exterior, late detail and a failed thumbnail separately. Check that abandoned queued work is dropped, old completions cannot replace the selection and a warm inspection reuses resident detail. Repeat until memory stabilizes. Record transferred bytes, decode counts, draw calls, peak GPU and heap estimates, frame-time spikes, time to usable exterior and time to interactive detail. Compare like-for-like with the previous release on the same network, hardware and settings. Explain regressions before sign-off.
@@ -117,9 +117,22 @@ For new progressive assets, design a stable exterior with named mounts. Add comp
 Run the card sweep separately from the studio audit. Its `strip.vectorIds` identifies visible outline fallbacks on grouped cards. Inspect each family member separately, including variants hidden by grouping. The DOM fixture does not measure 3D performance. Pair it with the real viewer trace, the model loading fixture and owner review. An empty list of fallbacks alone cannot certify image quality.
 
 ```sh
-node frontend/scripts/audit-vehicle-browse-ui.mjs --cards-only --images ../private/card-audit
+(cd frontend && node scripts/audit-vehicle-browse-ui.mjs --cards-only --images ../../private/card-audit)
 (cd frontend && node --test --test-concurrency=1 tests/vehicle-browser-loading.test.mjs tests/fleet-vehicle-preview.test.mjs)
 ```
+
+#### Rebuilding and verifying vehicle portraits
+
+Use the same private release and catalog as the intake below. From the frontend directory install Playwright Core locally without changing the lockfile. Set `CHROMIUM` to the browser executable. Use the private, hash-addressed object directory with filenames equal to the SHA-256 digests. Choose a fresh output directory outside the checkout.
+
+```sh
+node scripts/build-vehicle-portraits.mjs ../../published/asset-release.json ../../garage.json ../../objects ../../portraits
+node --test tests/vehicle-portrait-camera.test.mjs tests/roster-portraits.test.mjs
+```
+
+Inspect the private contact sheet against the fitted vehicles before publishing. Check each selectable ID, parent and alternate trim, including new and changed models. A mathematical projection proves the camera’s direction for a declared axis. It cannot tell a bow from a stern. Check asymmetric details and signage by eye. Correct any bad source axis and rebake. Check the BRZ fuel door in factory and custom paint. Invalidate affected saved captures whenever framing changes.
+
+Only upload the verified individual WebPs to the staging object store. Verify each uploaded size and SHA-256, then update the portrait entries in `staging-road-portraits.json`. Keep raw meshes, images and captures private. Repeat the card sweep using the resulting release and compare every cold card with its release path. A successful bake alone cannot approve the visual check.
 
 ### Running the decision
 

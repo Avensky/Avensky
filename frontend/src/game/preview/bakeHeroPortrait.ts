@@ -10,7 +10,6 @@ import {
   DirectionalLight,
   Group,
   HemisphereLight,
-  OrthographicCamera,
   PMREMGenerator,
   Scene,
   SRGBColorSpace,
@@ -24,6 +23,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { FACTORY_APPEARANCE, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
 import {isDrivingScreen, useUIStore} from "../../store/menus/uiStore";
 import { prepareGarageVehiclePaint, applyShowroomPaint, applyShowroomHighlights } from "./garageVehiclePaint";
+import { VEHICLE_PORTRAIT, vehiclePortraitCamera, vehiclePortraitForwardYaw } from "./vehiclePortraitCamera.ts";
 import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { prepareVehicleVisual } from "../../vehicles/tools/vehicleMaterials";
 import { vehicleSystems } from "../../vehicles/vehicleSystems";
@@ -71,7 +71,7 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
       fitted = assembleAe86Parts(donors);
     }
     renderer = new WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
-    renderer.setSize(320, 216);
+    renderer.setSize(VEHICLE_PORTRAIT.width, VEHICLE_PORTRAIT.height);
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = ACESFilmicToneMapping;
@@ -117,12 +117,8 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     const center = bounds.getCenter(new Vector3()), size = bounds.getSize(new Vector3());
     prepared.root.position.sub(center);
     pivot.scale.setScalar(4.8 / Math.max(size.x, size.y, size.z));
-    pivot.rotation.y = Math.PI / 2;
-    const camera = new OrthographicCamera(-3.7, 3.7, 2.5, -2.5, 0.1, 60);
-    camera.zoom = 1.35;
-    camera.updateProjectionMatrix();
-    camera.position.set(7, 4.3, 7);
-    camera.lookAt(0, 0, 0);
+    bounds.setFromCenterAndSize(new Vector3(), size.multiplyScalar(pivot.scale.x));
+    const camera = vehiclePortraitCamera(bounds, vehiclePortraitForwardYaw(model));
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL("image/webp", 0.88);
   } finally {

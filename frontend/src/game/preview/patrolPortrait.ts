@@ -1,7 +1,8 @@
 import {
-  Box3, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, OrthographicCamera, Scene, SRGBColorSpace,
+  Box3, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, Scene, SRGBColorSpace,
   Vector3, WebGLRenderTarget, type Material, type Object3D, type WebGLRenderer,
 } from 'three';
+import { VEHICLE_PORTRAIT, vehiclePortraitCamera, vehiclePortraitForwardYaw } from './vehiclePortraitCamera.ts';
 import { patrolId, usePatrolPortrait } from './patrolPortraitStore.ts';
 import { AMBULANCE_ID } from '../../vehicles/emergency/emergencyLenses.ts';
 
@@ -52,15 +53,12 @@ export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object
   scene.environment=environment;
   scene.add(clone,light,new HemisphereLight(0xeaf6ff,0x435264,1.8));
   const box=new Box3().setFromObject(clone,true);
-  clone.position.sub(box.getCenter(new Vector3()));
+  const center=box.getCenter(new Vector3());
+  clone.position.sub(center);
   const key=new DirectionalLight(0xc9e0ff,2.1);
   key.position.set(-4,3,-3);scene.add(key);
-  const width=512,height=300;
-  const camera=new OrthographicCamera(-width/height,width/height,1,-1,.01,60);
-  camera.position.set(8,3.7,6);camera.lookAt(0,0,0);camera.updateMatrixWorld();
-  const size=box.translate(box.getCenter(new Vector3()).negate()).applyMatrix4(camera.matrixWorldInverse).getSize(new Vector3());
-  camera.zoom=.94*Math.min(2/size.y,2*width/height/size.x);
-  camera.updateProjectionMatrix();
+  const {width,height}=VEHICLE_PORTRAIT;
+  const camera=vehiclePortraitCamera(box.translate(center.negate()), vehiclePortraitForwardYaw(id));
   const target=new WebGLRenderTarget(width,height,{samples:2});
   target.texture.colorSpace=SRGBColorSpace;
   const pixels=new Uint8Array(width*height*4);
