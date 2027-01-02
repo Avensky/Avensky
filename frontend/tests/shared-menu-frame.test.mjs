@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {createServer} from 'vite';
-import {act,createElement as h} from 'react';
+import {act,createElement as h,Profiler} from 'react';
 import {createRoot} from 'react-dom/client';
 
 test('Career, Settings and Worlds/Social share themed controller chrome without changing their owners',async t=>{
@@ -14,11 +14,130 @@ test('Career, Settings and Worlds/Social share themed controller chrome without 
  try{
   vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});const load=path=>vite.ssrLoadModule('/src/'+path);
   const {ThemeController}=await load('theme/ThemeController.tsx'),{usePreferencesStore:prefs,sanitizePreferences}=await load('store/preferences/preferencesStore.ts'),{useSocialStore:social}=await load('store/social/socialStore.ts'),{useUIStore:ui}=await load('store/menus/uiStore.ts');
+  await t.test('inactive routes request no menu modules and revisiting a page reuses its import', async () => {
+   const imports = [];
+   const pages = await createServer({
+    server:{middlewareMode:true,hmr:false,ws:false}, appType:'custom',logLevel:'error',
+    plugins:[{name:'trace-menu-imports',enforce:'pre',load(id){
+     const page = /\/(SettingsMenu|CareerMenu|MissionsMenu)\.tsx$/.exec(id)?.[1];
+     if (page) {
+      imports.push(page);
+      return 'export function '+page+'(){return "'+page+'"}';
+     }
+    }}],
+   });
+   const container = document.createElement('div');
+   const menu = createRoot(container);
+   try {
+    const {DeferredMenu} = await pages.ssrLoadModule('/src/game/menus/DeferredMenu.tsx');
+    const open = async route => {
+     await act(async () => menu.render(h(DeferredMenu, {route})));
+     for(let i=0; i<100 && container.querySelector('[role=status]'); i++)
+      await act(async () => { await new Promise(resolve=>setTimeout(resolve,10)); });
+    };
+    for (const route of ['main','sandbox','pause']) await open(route);
+    assert.deepEqual(imports, []);
+    for (const route of ['settings','career','missions','settings']) {
+     await open(route);
+     assert.equal(container.textContent.toLowerCase(), route+'menu');
+     await open('main');
+     assert.equal(container.textContent, '');
+    }
+    assert.deepEqual(imports, ['SettingsMenu','CareerMenu','MissionsMenu']);
+   } finally {
+    await act(async()=>menu.unmount());
+    await pages.close();
+   }
+  });
   const {CareerMenu}=await load('game/menus/CareerMenu.tsx'),{SettingsMenu}=await load('game/menus/SettingsMenu.tsx'),{SocialPanel}=await load('game/social/SocialPanel.tsx');
   const {SelectionHeader,SelectionFooter}=await load('game/alpha/SelectionChrome.tsx');
   social.setState({available:true,message:'CONNECTED',view:{profile:{id:'player',name:'FRAME DRIVER'},players:[],teammates:[],requests:[],groups:[],world_invites:[],current_world_id:null,worlds:[],maps:['road_precision'],limits:{active_worlds:0,max_active_worlds:3,active_players:1,max_players:10}}});
   root=createRoot(document.getElementById('root'));
+  await t.test('header badge ignores equivalent snapshots and hidden XP but updates visible progress', async () => {
+   const {ProgressBadge} = await load('game/alpha/ProgressBadge.tsx');
+   const view = social.getState().view;
+   const progress = {tier:'Bronze',color:'#abcdef',level:4,prestige:1,xp:10,required_xp:100,credits:20};
+   const publish = async patch => act(async () => {
+    social.setState({view:{...view,profile:{...view.profile,progression:{...progress,...patch}}}});
+   });
+   let commits = 0;
+   const badge = compact => h(Profiler,{id:'badge',onRender:()=>commits++},h(ProgressBadge,{compact}));
+   try {
+    await publish({});
+    await act(async () => root.render(badge(true)));
+    commits = 0;
+    for (let i=0; i<10; i++) await publish({xp:10+i,career:{id:i}});
+    assert.equal(commits, 0);
+    await publish({credits:30});
+    assert.match(document.querySelector('.alpha-progress').textContent,/30 CREDITS/);
+    await act(async () => root.render(badge(false)));
+    await publish({xp:75,required_xp:120});
+    const bar = document.querySelector('.alpha-progress progress');
+    assert.equal(bar.value,75);
+    assert.equal(bar.max,120);
+   } finally {
+    await act(async () => { root.render(null); social.setState({view}); });
+   }
+  });
   const render=async(component,screen)=>{await act(async()=>{ui.setState({screen,overlay:null});root.render(h('div',null,h(ThemeController),h(component)));});};
+  await t.test('text, lighting and cockpit changes leave unrelated palette tokens untouched', async () => {
+   const saved = prefs.getState();
+   const html = document.documentElement;
+   const style = html.style;
+   const writes = [];
+   const original = style.setProperty;
+   const update = async patch => {
+    writes.length = 0;
+    await act(async () => prefs.getState().update(patch));
+   };
+   await act(async () => root.render(h(ThemeController)));
+   const palette = style.getPropertyValue('--app-panel');
+   assert(palette);
+   style.setProperty = function(name, ...args) {
+    writes.push(name);
+    return original.call(this, name, ...args);
+   };
+   try {
+    for (const scale of [1.05, 1.1, 1.15, 1.2]) {
+     await update({menuTextScale:scale});
+     assert.deepEqual(writes, ['--menu-text-scale']);
+     assert.equal(style.getPropertyValue('--menu-text-scale'), String(scale));
+    }
+    const changes = [];
+    const observer = new dom.window.MutationObserver(records => changes.push(...records));
+    observer.observe(html, {attributes:true});
+    try {
+     await update({garageEffects:{accentBrightness:1.5}});
+     changes.push(...observer.takeRecords());
+     assert.deepEqual(changes.map(record => record.attributeName), ['data-garage-brightness']);
+    } finally {
+     observer.disconnect();
+    }
+    assert.deepEqual(writes, []);
+    assert.equal(html.dataset.garageBrightness, '1.5');
+    await update({highContrast:true, reducedMotion:true});
+    assert.equal(html.dataset.garageGlow, '0');
+    assert.equal(html.dataset.reduceMotion, 'true');
+    assert.deepEqual(writes, []);
+    for (const matchCockpit of [!saved.vehicleCosmetics.matchCockpit, saved.vehicleCosmetics.matchCockpit]) {
+     await update({vehicleCosmetics:{matchCockpit}});
+     assert.deepEqual(writes, ['--vehicle-accent']);
+     assert.equal(html.dataset.matchCockpit, String(matchCockpit));
+     if (!matchCockpit) assert.equal(style.getPropertyValue('--vehicle-accent'), '#a13c3d');
+    }
+    assert.equal(style.getPropertyValue('--app-panel'), palette);
+    await update({garageEffects:{theme:'auto'},theme:'strawberry'});
+    assert.equal(html.dataset.garageTheme, 'strawberry');
+    await update({garageEffects:{theme:'navy'}});
+    assert.equal(html.dataset.uiTheme, 'strawberry');
+    assert.equal(html.dataset.garageTheme, 'navy');
+   } finally {
+    style.setProperty = original;
+    await update({menuTextScale:saved.menuTextScale, garageEffects:saved.garageEffects,
+     reducedMotion:saved.reducedMotion, highContrast:saved.highContrast,
+     vehicleCosmetics:saved.vehicleCosmetics, theme:saved.theme});
+   }
+  });
   prefs.getState().update({inputDevice:'controller',menuHeaderStyle:'angled'});
   for(const [Component,screen,title]of [[CareerMenu,'career','CAREER'],[SettingsMenu,'settings','SETTINGS'],[SocialPanel,'social','SOCIAL']])await t.test(`${title} uses shared header Back and keeps the footer B action`,async()=>{
    await render(Component,screen);assert(document.querySelector('.menu-frame[role="dialog"]'));assert.equal(document.querySelector('.menu-frame-header h1').textContent.toUpperCase(),title);

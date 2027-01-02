@@ -22,6 +22,7 @@ const pointLoma = {
 
 // Keep the native overlay out of untrusted, decoded manifest fields. A
 // receipt is required even if a cached sector also exists in an older room.
+export const strandFurnitureInstallations = new WeakSet<SurfaceManifest>();
 export const caysBayInstallations = new WeakSet<SurfaceManifest>();
 export const caysCrossingInstallations = new WeakSet<SurfaceManifest>();
 export const streetGroundInstallations = new WeakSet<SurfaceManifest>();
@@ -56,7 +57,9 @@ export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<
   const shore = eighth && west && native?.ib_shore_roads === 1;
   const workshops = shore && native?.ib_workshops === 1;
   const trail = west && native?.baja_trail === 1;
-  if (caysCrossingInstallations.has(manifest) === caysExtended &&
+  const furniture = caysExtended && rainbow && native?.strand_furniture === 1;
+  if (strandFurnitureInstallations.has(manifest) === furniture &&
+      caysCrossingInstallations.has(manifest) === caysExtended &&
       caysBayInstallations.has(manifest) === caysBay && streetGroundInstallations.has(manifest) === ground &&
       ibEighthInstallations.has(manifest) === eighth &&
       ibGroundInstallations.has(manifest) === ibGround &&
@@ -68,6 +71,7 @@ export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<
       palmRainbowInstallations.has(manifest) === rainbow && palmStationInstallations.has(manifest) === station) return manifest;
   const selected = { ...manifest };
   if (active) palmInstallations.add(selected);
+  if (furniture) strandFurnitureInstallations.add(selected);
   if (ground) streetGroundInstallations.add(selected);
   if (caysBay) caysBayInstallations.add(selected);
   if (caysExtended) caysCrossingInstallations.add(selected);

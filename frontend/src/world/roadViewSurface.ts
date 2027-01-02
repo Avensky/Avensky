@@ -4,8 +4,10 @@ import { ibEighthInstallations, ibShoreInstallations } from "./regionalSurface.t
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
-  caysBayInstallations, caysCrossingInstallations, palmExit4Installations, palmStationInstallations, palmRainbowInstallations, bajaTrailInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
+  strandFurnitureInstallations, caysBayInstallations, caysCrossingInstallations, palmExit4Installations, palmStationInstallations, palmRainbowInstallations, bajaTrailInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
 } from "./regionalSurface";
+import { signalParts } from "./californiaSignals.ts";
+import { installedApproach } from "./strandFixtures.ts";
 import { coastalScene } from "./coastalScene.ts";
 import { palmStation } from "./palmStation.ts";
 import { onPalmStation } from "./palmStationSurface.ts";
@@ -70,6 +72,7 @@ export function streamRoadSectors(
   display?: (key: string, layers: Layer[]) => void,
   lamps?: Parameters<typeof coastalScene>[5],
 ) {
+  const furniture = strandFurnitureInstallations.has(manifest);
   const caysBay = caysBayInstallations.has(manifest);
   const caysExtended = caysCrossingInstallations.has(manifest);
   const exit4 = palmExit4Installations.has(manifest);
@@ -89,7 +92,7 @@ export function streamRoadSectors(
   const pending = new Map<string, AbortController>();
   const retryAt = new Map<string, number>();
   const dispose = (layers: Layer[]) => layers.forEach(({ geometry }) => geometry.dispose());
-  const scene = usesCoastalFrame(manifest) ? coastalScene(signal, loaded, display, undefined, exit4 ? interchangeInfill : undefined, lamps) : undefined;
+  const scene = usesCoastalFrame(manifest) ? coastalScene(signal, loaded, display, undefined, exit4 ? interchangeInfill : undefined, lamps, furniture) : undefined;
   const clear = (key: string) => {
     const old = loaded.get(key);
     if (!old) return;
@@ -193,7 +196,8 @@ export function streamRoadSectors(
       if (rainbow) {
         stream("palm-walks",x>=3780 && x<=7640 && z>=14150 && z<=15170,palmSidewalk);
         stream("palm-medians",x>=3780 && x<=7190 && z>=14150 && z<=15170,palmMedians);
-        stream("palm-rainbow",x>=2480 && x<=4710 && z>=13250 && z<=15170,()=>palmRainbow(hasShore));
+        stream("palm-rainbow",x>=2480 && x<=4710 && z>=13250 && z<=15170,()=>furniture && lamps ?
+          palmRainbow(signalParts(),installedApproach,hasShore) : palmRainbow(undefined,undefined,hasShore));
       }
       if (west) {
         stream("palm-west",x>=3780 && x<=6970 && z>=14150 && z<=15170,palmWest);

@@ -24,6 +24,7 @@ mod ib_workshops;
 mod street_ground;
 mod ib_eighth;
 mod cays_bay;
+mod strand_furniture;
 #[cfg(test)]
 mod logan_crossing;
 pub(crate) use teleport::drop_pose;
@@ -360,18 +361,20 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
     }
     let tiles = catalog.tile_count();
     let mut world = PhysicsWorld::from_editor_document(file).map_err(|e| e.to_string())?;
-    if race && approved == POINT_LOMA_MANIFEST {
+    let furniture = if race && approved == POINT_LOMA_MANIFEST {
         crossing::structures(&mut world, groups);
         ib_workshops::structures(&mut world,groups)?;
-    }
+        strand_furniture::install(&mut world, groups)
+    } else { 0 };
     // Count the actual static geometry (a primitive consumes one inventory
-    // slot, a triangle mesh consumes its face count) plus the two stock cars.
+    // slot, a triangle mesh consumes its face count) plus eight slots per admitted vehicle.
     let reserve = world
         .colliders
         .iter()
         .map(|(_, c)| c.shape().as_trimesh().map_or(1, |m| m.num_triangles()))
         .sum::<usize>()
-        + 16;
+        + furniture
+        + 8 * if race { super::circuit_mixed::FREE_DRIVE_DRIVERS } else { 2 };
     let mut structures = Vec::new();
     for (handle, collider) in world.colliders.iter() {
         let body = collider
@@ -460,6 +463,7 @@ impl MixedRoom {
                 receipt["exit_5a"] = json!(true);
                 receipt["street_ground"] = json!(1);
                 receipt["cays_bay_repair"] = json!(2);
+                receipt["strand_furniture"] = json!(1);
                 receipt["ib_ground"] = json!(1);
                 receipt["ib_eighth"] = json!(1);
                 receipt["palm_crossing"] = json!(1);
@@ -486,11 +490,21 @@ impl MixedRoom {
         }
         receipt
     }
-    pub(crate) fn admit_vehicle(&self, model: &str, count: usize) -> Result<()> {
-        if self.halted || model != "brz" || count >= 2 {
-            return Err("Regional mixed trial supports two BRZ drivers.".into());
+    fn check_driver_slot(&self, count: usize) -> Result<()> {
+        if self.halted {
+            return Err("Regional driving is paused.".into());
+        }
+        let limit = if self.race { super::circuit_mixed::FREE_DRIVE_DRIVERS } else { 2 };
+        if count >= limit {
+            return Err(format!("All {limit} regional vehicle slots are occupied. Wait for a driver to leave."));
         }
         Ok(())
+    }
+    pub(crate) fn admit_vehicle(&self, model: &str, count: usize) -> Result<()> {
+        if model != "brz" {
+            return Err("This starting position requires a BRZ.".into());
+        }
+        self.check_driver_slot(count)
     }
     // Public street just west of the family driveway. Load only the verified
     // street on this release, with the entire other driver's window intact.
@@ -1312,6 +1326,33 @@ mod tests {
         assert_ne!(a, b);
         assert!((w.bodies[a].rotation() * Vector::z()).x < -0.99);
         assert!(room.before_step(&mut w));
+    }
+
+    #[test]
+    fn regional_work_fleet_three_free_drive_vehicles_share_the_road_without_displacing_peers() {
+        let (mut w, mut room) = recovery_fixture();
+        // The fixture enables Free Drive after opening the trial pack.
+        room.reserve += 8;
+        let mut peers = Vec::new();
+        for (id, team, z) in [("a", "red", 250.), ("b", "blue", 325.), ("c", "red", 400.)] {
+            room.admit_vehicle("brz", w.vehicles.len()).unwrap();
+            let handle = room.street_departure(&mut w, id, "brz", team, [4., 1., z, 0.], stock_brz()).unwrap();
+            peers.push((handle, *w.bodies[handle].position()));
+        }
+        assert!(room.admit_vehicle("brz", w.vehicles.len()).unwrap_err().contains("3 regional"));
+        assert!(room.admit_vehicle("truck", 0).is_err());
+        for (handle, pose) in peers {
+            assert_eq!(*w.bodies[handle].position(), pose);
+        }
+        for _ in 0..120 {
+            assert!(room.before_step(&mut w));
+            w.step(SIMULATION_DT);
+            room.after_step(&mut w);
+            assert!(!room.halted);
+            assert_eq!(w.vehicles.len(), 3);
+        }
+        room.halted = true;
+        assert!(room.admit_vehicle("brz", 0).is_err());
     }
 
     #[test]

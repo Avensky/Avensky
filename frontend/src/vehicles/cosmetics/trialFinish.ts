@@ -52,7 +52,7 @@ export function applyTrialPaint(root:Object3D,id:string,style:TrialStyle) {
     const source=mesh.material;
     if (!(source instanceof MeshStandardMaterial) || source.userData.mirrorFace || !match.test(source.name)) return;
     // The Silverado shares its AO atlas and material across the body and running gear.
-    if (id===centennialPatrolId && !/^CEN_(Body|DoorLeft|DoorRight)$/.test(mesh.name)) return;
+    if (id===centennialPatrolId && !/^CEN_(Body|DoorLeft|DoorRight|CamperPaint|GatePaint)$/.test(mesh.name)) return;
     let coat=copies.get(source);
     if (!coat) {
       coat=source.clone();

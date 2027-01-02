@@ -7,6 +7,7 @@ use serde::Deserialize;
 mod baja;
 pub(super) use baja::{in_area as in_baja_area, supported_jump};
 mod exit4;
+mod hardware;
 mod main_street;
 mod rainbow;
 mod station;
@@ -472,6 +473,8 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
     west::install(catalog, groups, dirt, pavement)?;
     streets::install(catalog, groups, dirt, pavement)?;
     exit.install(catalog, groups, dirt, pavement)?;
+    catalog.add_walls(&hardware::rails(&layout,&north), groups, crate::loose_surface::Surface::Firm as u128)
+        .map_err(str::to_owned)?;
     main_street::install(catalog, groups, dirt, pavement)?;
     station::install(catalog, groups, dirt, pavement)?;
     access.install(catalog, groups, pavement)?;
@@ -487,6 +490,13 @@ pub(super) fn structures(w: &mut super::PhysicsWorld, groups: InteractionGroups)
             .rotation(vector![0.,0.,angle]).build());
         w.colliders.insert_with_parent(shape.collision_groups(groups).build(), body, &mut w.bodies);
     };
+    for ([x,y,z],radius,height) in hardware::poles(&p) {
+        fixed(vector![x,y+height*0.5,z],0.,ColliderBuilder::cylinder(height*0.5,radius));
+    }
+    for ([x,y,z],yaw,[width,height,depth]) in hardware::benches() {
+        let bench = ColliderBuilder::cuboid(width*0.5,height*0.5,depth*0.5).rotation(vector![0.,yaw,0.]);
+        fixed(vector![x,y+height*0.5,z],0.,bench);
+    }
     for [x,z,radius,top] in p.piers.into_iter().chain(north_plan().piers) {
         let bottom = if (z-14659.5).abs() < 2.2 { 11.4 } else { 1.8 };
         fixed(vector![x,(top+bottom)*0.5,z], 0., ColliderBuilder::cylinder((top-bottom)*0.5, radius));
@@ -508,6 +518,7 @@ pub(super) fn structures(w: &mut super::PhysicsWorld, groups: InteractionGroups)
         fixed(vector![x,y-0.58,a[2]], dy.atan2(dx), ColliderBuilder::cuboid(half,0.32,12.));
         fixed(vector![x,y-0.08,a[2]], dy.atan2(dx), ColliderBuilder::cuboid(half,0.20,2.04));
     }
+    rainbow_fixtures(&mut fixed);
     // The painted lot is still pavement. Parked cars are fixed obstacles,
     // so their roofs cannot support a road spawn or vehicle recovery.
     for ([x,y,z], yaw) in station::parked_cars() {
@@ -518,3 +529,44 @@ pub(super) fn structures(w: &mut super::PhysicsWorld, groups: InteractionGroups)
 
 #[cfg(test)]
 mod tests;
+
+// Station X, lamp foot XYZ and outreach direction XZ. The stop uses the
+// sidewalk origin and outward normal. Keep contact independent of view LOD.
+fn rainbow_fixtures(mut fixed: impl FnMut(Vector<f32>, f32, ColliderBuilder)) {
+    #[derive(Deserialize)]
+    struct Sites {
+        lamps: Vec<[f32; 6]>,
+        stop: [f32; 5],
+    }
+    let sites: Sites = serde_json::from_str(include_str!("../rainbowFixtures.json"))
+        .expect("Rainbow lamp and transit positions");
+    for [_, x, y, z, _, _] in sites.lamps {
+        fixed(vector![x, y + 4.135, z], 0., ColliderBuilder::cylinder(4.135, 0.12));
+    }
+    let [x, y, z, dx, dz] = sites.stop;
+    let local = |along: f32, out: f32, up: f32| {
+        vector![x + dx*out + dz*along, y + up, z + dz*out - dx*along]
+    };
+    let panel = |w, h, d| ColliderBuilder::cuboid(w, h, d)
+        .rotation(vector![0., dx.atan2(dz), 0.]);
+    fixed(local(0., 0.72, 1.275), 0., ColliderBuilder::cylinder(1.375, 0.048));
+    fixed(local(-0.06, 0.72, 2.32), 0., panel(0.025, 0.38, 0.46));
+    for k in [-4.9, -3.3] {
+        fixed(local(k, 1.15, 0.19), 0., ColliderBuilder::cylinder(0.29, 0.048));
+    }
+    fixed(local(-4.1, 1.154, 0.45), 0., panel(1.1, 0.03, 0.274));
+    fixed(local(-4.1, 1.43, 0.82), 0., panel(1.1, 0.24, 0.025));
+}
+
+#[test]
+fn regional_land_rainbow_supports_are_unique_and_follow_the_stop() {
+    let mut centers = Vec::new();
+    rainbow_fixtures(|p, _, _| {
+        assert!(!centers.contains(&p));
+        centers.push(p);
+    });
+    assert_eq!(centers.len(), 13);
+    assert!((centers[7].y - 5.526).abs() < 0.002);
+    assert!((centers[11].y - 4.701).abs() < 0.002);
+    assert!(((centers[9].x - centers[10].x).hypot(centers[9].z - centers[10].z) - 1.6).abs() < 0.003);
+}

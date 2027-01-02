@@ -30,6 +30,35 @@ function doors(parent: Object3D, positive: string, negative: string, axis: Vecto
 }
 
 export function cargoEquipment(id: string, root: Object3D) {
+  if (id === "review-silverado-centennial") {
+    const bed = root.getObjectByName("CEN_Bed");
+    const hatch = bed?.getObjectByName("CEN_Hatch"), gate = bed?.getObjectByName("CEN_Tailgate");
+    if (!bed || !hatch || !gate || gate.parent !== bed || hatch.parent?.parent !== bed) return;
+    const lift = hinge(hatch,X), lower = hinge(gate,X), camper = hatch.parent;
+    const stays = [bed.getObjectByName("CEN_StayL"),bed.getObjectByName("CEN_StayR")];
+    const start = new Vector3(), span = new Vector3();
+    // The glass overlaps the gate seal. Lift it first and close it last.
+    const set = (t: number) => {
+      lift(73 * smooth(t,0,.46));
+      const travel = smooth(t,camper.visible ? .46 : 0,1);
+      lower(-90 * travel);
+      stays.forEach((stay,i) => {
+        if (!stay) return;
+        stay.visible = travel > .03;
+        if (!stay.visible) return;
+        const side = i ? 1 : -1;
+        start.set(side*.789,1.49,-2.756);
+        span.set(side*.767,.464,.037).applyQuaternion(gate.quaternion).add(gate.position).sub(start);
+        stay.position.copy(start).addScaledVector(span,.5);
+        stay.scale.y = span.length();
+        stay.quaternion.setFromUnitVectors(Y,span.normalize());
+      });
+    };
+    return {
+      label: "Bed access", seconds: 2.2, set, reset: () => set(0),
+      stops: [{ name: "Closed", at: 0 }, { name: "Lift glass", at: .46 }, { name: "Lower gate", at: 1 }],
+    };
+  }
   if (id === "stage-medium-truck") {
     const base = root.getObjectByName("SKU0281_MediumTruck01");
     const arm = base?.getObjectByName("Elevator01"), tray = base?.getObjectByName("Elevator02");
@@ -66,6 +95,13 @@ export function cargoEquipment(id: string, root: Object3D) {
 
 // Framing only. Keep the source bounds used by engine and tire views.
 export function equipmentBounds(bounds: Box3, id: string) {
+  const box = fittedBounds(bounds,id);
+  // Rear travel is independent of any front guard on the same truck.
+  if (id === "review-silverado-centennial") box.min.z = Math.min(box.min.z,-3.46);
+  return box;
+}
+
+function fittedBounds(bounds: Box3, id: string) {
   const box = bounds.clone();
   if (id === "stage-heavy-truck-03") {
     box.max.y += 2.1;

@@ -27,19 +27,24 @@ function plantYaw(x:number,z:number) {
 
 // Coastal fixtures already know the full crown dimensions. Record roots
 // directly and keep their lifetime on this page, never on a signed sector.
+export function bindPlantSites(anchor:BufferGeometry,plants:PlantPlacement[]) {
+  direct.set(anchor,plants);
+}
+
 export function coastalPalmSites() {
-  const sites:PlantPlacement[]=[];
+  const sites=new Map<string,PlantPlacement>();
   return {
     plant(x:number,y:number,z:number,height:number,radius:number) {
-      sites.push({kind:"palm",x,y,z,height,radius,yaw:plantYaw(x,z)});
+      const id=[x,y,z].map(n=>Math.round(n*1000)).join("/");
+      sites.set(id,{kind:"palm",x,y,z,height,radius,yaw:plantYaw(x,z)});
     },
     bind(layers:{layer:number;geometry:BufferGeometry}[]) {
-      if(!sites.length)return layers;
+      if(!sites.size)return layers;
       // A short median can contain a palm without any nearby fixtures.
       // An empty anchor owns metadata only, with no trunk or leaf faces.
       if(!layers.length)layers.push({layer:12,geometry:new BufferGeometry()
         .setAttribute("position",new BufferAttribute(new Float32Array(0),3))});
-      direct.set(layers[0].geometry,sites);
+      bindPlantSites(layers[0].geometry,[...sites.values()]);
       return layers;
     },
   };
