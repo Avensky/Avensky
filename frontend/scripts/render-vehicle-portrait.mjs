@@ -1,75 +1,94 @@
-// Browser half of the offline portrait builder. No canvas is mounted in the game.
-import {
-  ACESFilmicToneMapping, Box3, DirectionalLight, Group, HemisphereLight, OrthographicCamera,
-  PMREMGenerator, Scene, Vector3, WebGLRenderer,
-} from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
-import { prepareHarborRib } from "../src/vehicles/harborRibModel.ts";
-import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
-import { prepareGarageVehiclePaint, applyShowroomHighlights, applyShowroomPaint } from "../src/game/preview/garageVehiclePaint.ts";
-import { applyWindowTone, DEFAULT_WINDOW_TONE } from "../src/game/preview/windowTones.ts";
-import { fleetMiniature } from "../src/game/preview/fleetMiniature.ts";
-import { disposeVehicleAsset } from "../src/game/preview/disposeVehicleAsset.ts";
+// Browser half of the private, offline roster builder. No world or account state.
+import { ACESFilmicToneMapping, Box3, DirectionalLight, Group, HemisphereLight, PMREMGenerator,
+  Scene, Vector3, WebGLRenderer } from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { embeddedTextureImages } from '../src/assets/embeddedTextureImages.ts';
+import { prepareVehicleVisual } from '../src/vehicles/tools/vehicleMaterials.ts';
+import { applyWindowTone, DEFAULT_WINDOW_TONE } from '../src/game/preview/windowTones.ts';
+import { applyShowroomHighlights, applyShowroomPaint, prepareGarageVehiclePaint } from '../src/game/preview/garageVehiclePaint.ts';
+import { prepareHarborRib } from '../src/vehicles/harborRibModel.ts';
+import { roadMetadata, stagingTestVehicle } from '../src/vehicles/stagingTestVehicles.ts';
+import { prepareTrialSurfaces } from '../src/vehicles/tools/trialSurfaces.ts';
+import { prepareWorkshopHubs } from '../src/vehicles/tools/workshopHubs.ts';
+import { fitParkedPandem, pandemId } from '../src/vehicles/tools/pandemWheels.ts';
+import { fitBajaCoilovers } from '../src/vehicles/tools/bajaWheels.ts';
+import { fitMiataCabin } from '../src/vehicles/tools/miataCabin.ts';
+import { fitMiataBody } from '../src/vehicles/tools/miataBody.ts';
+import { isMiata } from '../src/vehicles/miataBase.ts';
+import { fitFleetPopups } from '../src/vehicles/tools/fleetPopups.ts';
+import { fitWreckerPaint } from '../src/vehicles/tools/wreckerPaint.ts';
+import { fitWreckerBumper } from '../src/vehicles/tools/wreckerBumper.ts';
+import { mountRecoveryBar } from '../src/vehicles/tools/wreckerBar.ts';
+import { garageAlloy } from '../src/game/preview/garageAlloy.ts';
+import { vehiclePortraitCamera, vehiclePortraitForwardYaw, VEHICLE_PORTRAIT } from '../src/game/preview/vehiclePortraitCamera.ts';
+import { disposeVehicleAsset } from '../src/game/preview/disposeVehicleAsset.ts';
 
-const renderer = new WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
-renderer.setSize(1024, 840);
+const renderer = new WebGLRenderer({alpha:true, antialias:true, preserveDrawingBuffer:true});
+renderer.setSize(VEHICLE_PORTRAIT.width, VEHICLE_PORTRAIT.height);
 renderer.toneMapping = ACESFilmicToneMapping;
 const scene = new Scene();
 const room = new RoomEnvironment();
 const pmrem = new PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(room, .035).texture;
+scene.environment = pmrem.fromScene(room, .035, .1, 100, {size: 64}).texture;
 room.dispose();
 pmrem.dispose();
-const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("/draco/"));
+const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('/draco/').setWorkerLimit(1))
+  .setMeshoptDecoder(MeshoptDecoder).register(embeddedTextureImages);
 scene.add(new HemisphereLight(0xe1f0ff, 0x614936, 1.22));
 for (const [color, power, x, y, z] of [
   [0xfff3e1, 2.1, 4, 7, 6], [0xc9e6ff, 3.1, -2, 5, -6], [0xb4dfff, .82, -6, 3, 2],
 ]) {
-  const light = new DirectionalLight(color, power);
-  light.position.set(x, y, z);
-  scene.add(light);
+  const key = new DirectionalLight(color, power);
+  key.position.set(x, y, z);
+  scene.add(key);
 }
 
-export async function portrait({ id, model, url, craft, angle, elevation, exposure }) {
-  const source = url ? (await loader.loadAsync(url)).scene : fleetMiniature(craft);
-  const prepared = model && (!craft || craft.motion === "ground") ? prepareVehicleVisual(source, model) : null;
-  const body = id === "stage-harbor-rib" ? prepareHarborRib(source) : prepared?.root ?? source;
+export async function portrait({id, model, exposure, trophy}) {
+  const data = await (await fetch('/source.glb')).arrayBuffer();
+  const source = (await loader.parseAsync(data, '')).scene;
+  const craft = stagingTestVehicle(id);
+  const prepared = model ? prepareVehicleVisual(source, model) : undefined;
+  const root = id === 'stage-harbor-rib' ? prepareHarborRib(source) : prepared?.root ?? source;
   const pivot = new Group();
   try {
     if (prepared) {
-      prepareGarageVehiclePaint(body, model);
-      applyShowroomPaint(body, model, "factory");
-      applyShowroomHighlights(body, .45, "gloss", .38, model);
+      prepareGarageVehiclePaint(root, model);
+      applyShowroomPaint(root, model, 'factory');
+      applyShowroomHighlights(root, .45, 'gloss', .38, model);
       applyWindowTone(prepared.glassMaterials, DEFAULT_WINDOW_TONE);
+    } else if (!craft || craft.motion === 'ground') {
+      if (id === 'stage-supra-1998') prepareWorkshopHubs(root, 'supra-1998');
+      if (id === pandemId) fitParkedPandem(root);
+      if (trophy) fitBajaCoilovers(root);
+      prepareTrialSurfaces(id,root);
+      if (fitFleetPopups(id,root,()=>{}) && isMiata(id)) {
+        fitMiataCabin(id,root);
+        fitMiataBody(root);
+      }
+      const road = roadMetadata.get(id);
+      if (craft) garageAlloy(root, craft, road && road.kind !== 'Motorcycle' ? {value:1} : undefined);
+      if (id === 'review-w09-wrecker' || id === 'review-w09-trx-recovery') {
+        fitWreckerPaint(root);
+        if (id === 'review-w09-wrecker') fitWreckerBumper(root);
+        mountRecoveryBar(root);
+      }
     }
-    // Some untextured exports have a uniform pure-white surface. Preserve
-    // modeled detail at thumbnail scale under the studio key and rim lights.
-    if (model && craft && !prepared) {
-      body.traverse(object => {
-        if (!object.isMesh) return;
-        for (const m of [object.material].flat()) {
-          if (m.map || !m.color || m.transparent || Math.min(m.color.r, m.color.g, m.color.b) < .9) continue;
-          m.color.setHex(craft.motion === "drone" ? 0x7eabc7 : 0x98aab9);
-          m.roughness = .47;
-          m.metalness = .35;
-        }
-      });
-    }
-    const bounds = new Box3().setFromObject(body, true);
-    const size = bounds.getSize(new Vector3());
-    body.position.sub(bounds.getCenter(new Vector3()));
-    pivot.add(body);
-    pivot.scale.setScalar(4.2 / size.length());
-    pivot.rotation.y = angle * Math.PI / 180;
+    const box = new Box3().setFromObject(root,true);
+    const center = box.getCenter(new Vector3());
+    if (box.isEmpty() || !Number.isFinite(center.length())) throw Error('Missing geometry on '+id);
+    root.position.sub(center);
+    pivot.add(root);
     scene.add(pivot);
-    const camera = new OrthographicCamera(-2.56, 2.56, 2.1, -2.1, .1, 40);
-    camera.position.set(0, 10 * Math.tan(elevation * Math.PI / 180), 10);
-    camera.lookAt(0, 0, 0);
-    renderer.toneMappingExposure = exposure;
-    renderer.render(scene, camera);
-    return renderer.domElement.toDataURL("image/png").split(",")[1];
+    const direction = vehiclePortraitForwardYaw(model ?? id, craft?.transform?.yaw);
+    const camera = vehiclePortraitCamera(box.translate(center.negate()), direction);
+    renderer.toneMappingExposure = exposure ?? .82;
+    renderer.render(scene,camera);
+    const stats = {yaw:direction, triangles:renderer.info.render.triangles, motion:craft?.motion};
+    if (renderer.getContext().isContextLost() || !stats.triangles) throw Error('No draw for '+id);
+    return {...stats, image:renderer.domElement.toDataURL('image/png').split(',')[1]};
   } finally {
     scene.remove(pivot);
     prepared?.dispose();

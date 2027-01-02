@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from "three";
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { createServer } from "vite";
 
 // Substitute small meshes and a renderer probe for private assets and WebGL.
@@ -43,7 +43,7 @@ const fixture = {
       export class WebGLRenderer {
         constructor() { probe.renders++; }
         setSize() {} setPixelRatio() {} setClearColor() {} dispose() {} forceContextLoss() {}
-        render(scene) { probe.inspect?.(scene); }
+        render(scene, camera) { probe.inspect?.(scene, camera); }
         domElement = { toDataURL: () => "portrait" };
       }
     `;
@@ -101,10 +101,13 @@ test("AE86 portrait identity, fitted framing, and cancellation", async t => {
     await bakeHeroPortrait("brz", active);
     assert.deepEqual(probe.loads, []);
     let disposals = 0;
-    probe.inspect = scene => {
+    probe.inspect = (scene, camera) => {
       const body = scene.getObjectByName("body");
       const panel = scene.getObjectByName("ae86-skirts").children[0];
       assert.equal(body.parent.parent.scale.x, 4.8 / 6);
+      const front = body.localToWorld(new Vector3(0, 0, 2)).project(camera);
+      const rear = body.localToWorld(new Vector3(0, 0, -2)).project(camera);
+      assert.ok(front.x > rear.x && front.z < rear.z, "customized hero still shows the front facing right");
       assert.equal(panel.material.color.getHexString(), "21799a");
       assert.equal(panel.material.roughness, body.material.roughness);
       for (const resource of [panel.geometry, panel.material]) resource.addEventListener("dispose", () => disposals++);

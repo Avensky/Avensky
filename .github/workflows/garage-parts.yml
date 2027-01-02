@@ -41,6 +41,13 @@ on:
       - "frontend/src/game/preview/previewZoomSlider.css"
       - "frontend/src/game/social/launchGarageFleet.ts"
       - "frontend/src/game/social/toolbarNavigation.ts"
+      - "frontend/src/game/preview/*Portrait*.ts*"
+      - "frontend/src/game/alpha/HeroPortrait.tsx"
+      - "frontend/src/game/heroes/FleetProfile.tsx"
+      - "frontend/scripts/*portrait*.mjs"
+      - "frontend/scripts/roster-views.json"
+      - "frontend/scripts/staging-road-portraits.json"
+      - "frontend/tests/*portrait*.test.mjs"
       - "frontend/tests/vehicle-browse-ui.test.mjs"
       - "frontend/tests/vehicle-preview-zoom.test.mjs"
       - "frontend/tests/garage-drive-admission.test.mjs"
@@ -190,6 +197,9 @@ jobs:
             tests/hero-hold-ui.test.mjs tests/hero-abilities.test.mjs \
             tests/team-controller-navigation.test.mjs tests/fitting-orbit-pointer.test.mjs \
             tests/garage-device-motion.test.mjs
+      - name: Check portrait direction, selection identity and framing
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/vehicle-portrait-camera.test.mjs tests/roster-portraits.test.mjs
       - name: Verify physical garage exit and walking
         working-directory: frontend
         run: node --test --test-concurrency=1 tests/garage-parking-drive.test.mjs
