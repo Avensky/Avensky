@@ -320,15 +320,23 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
       await act(async () => projects.click());
       assert.equal(ui.getState().screen, "world_builder");
     });
-    await t.test("the garage editor moves live furniture, supports undo and discards a draft on back", async () => {
+    await t.test("the garage editor moves live furniture, supports undo and discards a draft on back", async t => {
       await reset();
       const personal = (await load("store/social/personalGarage.ts")).usePersonalGarage;
       const { DEFAULT_GARAGE_LAYOUT } = await load("game/preview/garageServiceLayout.ts");
       const editor = (await load("worldBuilder/garage/garageEditorState.ts")).useGarageEditor;
       await act(async () => personal.setState({owner: "editor-test", savedLayout: DEFAULT_GARAGE_LAYOUT,
         layout: DEFAULT_GARAGE_LAYOUT, error: "", status: "ready"}));
+      const editorControl = id => document.querySelector(`[data-garage-focus="${id}"]`);
+      t.after(() => act(async () => {
+        editor.setState({page:null, selected:null, cameraProp:null});
+        personal.getState().revert();
+      }));
       await click(stationControl("world_editor"));
       await click(await waitControl('[aria-label="Edit garage"]'));
+      assert.equal(document.querySelector(".garage-edit-stage"), null);
+      await click(editorControl("edit"));
+      await click(editorControl("object-toolbox"));
       assert.equal(editor.getState().page, "room");
       assert.equal(ui.getState().screen, "main");
       const original = DEFAULT_GARAGE_LAYOUT.toolbox;
@@ -362,11 +370,15 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
       assert.equal(personal.getState().layout.toolbox.x, original.x - .25);
       await key("Digit3", "3");
       assert.notEqual(personal.getState().layout.toolbox.yaw, original.yaw);
-      await click(document.querySelector('[aria-label="Undo placement"]'));
+      await click(editorControl("undo"));
       assert.equal(personal.getState().layout.toolbox.yaw, original.yaw);
-      for (let i = 0; i < 4; i++) await key("KeyQ", "q");
-      assert.equal(document.activeElement.getAttribute("aria-label"), "Discard changes");
-      await key("Enter");
+      await click(editorControl("tool-confirm"));
+      assert.equal(editor.getState().selected, null);
+      await click(editorControl("back")); // picker to Overview
+      await click(editorControl("back")); // dirty exit
+      await click(editorControl("discard-leave"));
+      assert.equal(editor.getState().page, "projects");
+      await click(document.querySelector('[aria-label="Back to Garage"]'));
       assert.equal(editor.getState().page, null);
       assert.deepEqual(personal.getState().layout.toolbox, original);
     });
@@ -661,6 +673,10 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
         await button(0);
         assert.equal(ui.getState().screen, "settings");
         assert.equal(tab("Display").getAttribute("aria-selected"), "true");
+        await act(async () => {
+          rendering.getState().update({ dpr: 1 });
+          row("resolution").focus();
+        });
         await button(15);
         assert.equal(rendering.getState().dpr, 1.5);
         await button(5);
@@ -695,13 +711,15 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
         await click(tab("Keyboard"));
         await click(row("forward"));
         await key("KeyK", "k");
-        assert.equal(preferences.getState().bindings.forward, "KeyK");
+        assert.equal(preferences.getState().bindings.forward, "KeyW", "headlights already own K");
+        await key("Digit9", "9");
+        assert.equal(preferences.getState().bindings.forward, "Digit9");
         assert.equal(
           JSON.parse(localStorage.getItem("avenlab-preferences-v1")).state
             .bindings.forward,
-          "KeyK",
+          "Digit9",
         );
-        await key("KeyK", "k");
+        await key("Digit9", "9");
         assert.equal(inputs.getState().input.throttle, 0);
         await click(tab("Controller"));
         await click(row("deadzone"));
@@ -840,12 +858,12 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
         );
         await key("KeyW", "w");
         assert.equal(inputs.getState().input.throttle, 0);
-        await key("KeyK", "k");
+        await key("Digit9", "9");
         assert.equal(inputs.getState().input.throttle, 1);
         await act(async () =>
           document.activeElement.dispatchEvent(
             new dom.window.KeyboardEvent("keyup", {
-              code: "KeyK",
+              code: "Digit9",
               key: "k",
               bubbles: true,
             }),
@@ -908,13 +926,18 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
         await click(tab("Environment"));
         assert.ok(row("environment-default"));
         await click(tab("Rendering"));
-        await click(row("overlay"));
-        assert.equal(rendering.getState().overlay, true);
+        assert.equal(row("performance-overlay"), null);
         await click(tab("Captures"));
+        assert.ok(row("performance-overlay"));
         assert.ok(row("csv"));
         assert.ok(row("json"));
         await button(1);
         assert.equal(ui.getState().overlay, "pause");
+        await reset("sandbox", "debug_menu");
+        await click(tab("Captures"));
+        await click(row("performance-overlay"));
+        assert.equal(rendering.getState().overlay, true);
+        assert.notEqual(ui.getState().overlay, "debug_menu");
       },
     );
     await t.test(
