@@ -1,3 +1,4 @@
+import { archiveTreeMeshes } from "./palmPlacements.ts";
 import { bayLampBatches } from "./bayLampInstances";
 import { createStationFleet } from "./stationFleet";
 import { stationCars } from "./palmStation";
@@ -82,6 +83,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
       if(key==="coastal-relief") hotel?.replace(cameraPosition.current.x,cameraPosition.current.z,layers);
       if(key==="palm-station") fleet?.replace(key,layers.length?stationCars:[]);
+      archiveTreeMeshes(layers);
       planting?.replace(key,layers);
       lamps?.replace(key,layers);
       signals?.replace(key,layers);
