@@ -24,5 +24,18 @@
     "url": "/models/staging-detail/cars/shelby-gt500-patrol-2013.glb",
     "size": 5157936,
     "sha256": "55ec5cf4b54c8a660daed53e202dddb11c023445318f9f812457497064f31c2d"
+  },
+  {
+    "id": "review-shelby-gt500-eleanor-1967",
+    "label": "Ford Eleanor · 1967 Shelby GT500",
+    "kind": "Car",
+    "dimensions": [
+      1.7837,
+      1.3892,
+      4.75474
+    ],
+    "url": "/models/staging-detail/cars/shelby-gt500-eleanor-1967.glb",
+    "size": 5035956,
+    "sha256": "0efc339d45976b9182e0fd00836e14cc0fe3bbc2ba67e91e87bd083e4a4b3736"
   }
 ]
