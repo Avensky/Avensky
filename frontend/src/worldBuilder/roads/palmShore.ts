@@ -73,9 +73,40 @@ export function curbPlans(segments:GridSegment[]) {
       const lanes=block.lanes!;
       const active=side===1?lanes.backward>0:lanes.forward>0;
       const curb=(lanes.forward+lanes.backward+Number(lanes.center))*1.65+2.4;
-      const at=(along:number,back:number)=>[x+along,z+side*(curb+back)];
-      return {street,route,block:block.id,active,point:node.point,
-        berth:[at(13,0),at(31,0)],pole:at(22+side*8,.6),bench:at(22,3),lamp:at(35,.8)};
+      // Project a common straight berth onto the first 35 m of the traced
+      // block. Use its local frame for BOTH the preview and collision plan.
+      let ex=x, ez=z, remaining=35;
+      for(let i=block.points.length-2;i>=0 && remaining>0;i--){
+        const dx=block.points[i][0]-ex, dz=block.points[i][1]-ez;
+        const length=Math.hypot(dx,dz);
+        if(!length)continue;
+        const step=Math.min(length,remaining);
+        ex+=dx*step/length;
+        ez+=dz*step/length;
+        remaining-=step;
+      }
+      const span=Math.hypot(ex-x,ez-z);
+      const tx=span?(ex-x)/span:1, tz=span?(ez-z)/span:0;
+      const at=(along:number,back:number)=>[
+        x+along*tx-side*(curb+back)*tz,z+along*tz+side*(curb+back)*tx
+      ];
+      // Reserve the Palm B01 bench envelope, sign foot and lamp flange.
+      // These are editor footprints only until ground and amenities are verified.
+      const footprint=(kind:string,along:number,back:number,width:number,depth:number)=>({
+        id:[block.id,route,kind].join(":"),kind,along,back,width,depth,
+        center:at(along,back),yaw:-Math.atan2(tz,tx),
+      });
+      const pole=footprint("sign",22+side*8,.55,.20,.20);
+      const bench=footprint("bench",22,3.1,2.3264,.671);
+      const lamp=footprint("lamp",35,.7,.46,.46);
+      const walk=footprint("walk",24,1.8,24,1.6);
+      const boarding=footprint("boarding",22+side*5,1.25,3,2.5);
+      const solids=[pole,bench,lamp];
+      const clear=remaining===0 && span>=34.9 && solids.every(s=>[walk,boarding].every(zone=>
+        Math.abs(zone.along-s.along)*2>=zone.width+s.width ||
+        Math.abs(zone.back-s.back)*2>=zone.depth+s.depth));
+      return {street,route,block:block.id,active:active && clear,clear,point:node.point,walk,boarding,solids,
+        berth:[at(13,0),at(31,0)],pole:pole.center,bench:bench.center,lamp:lamp.center};
     }));
 }
 
