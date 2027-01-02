@@ -1,3 +1,4 @@
+import { archiveTreeMeshes } from "./palmPlacements.ts";
 import { bayLampBatches } from "./bayLampInstances";
 import { createStationFleet } from "./stationFleet";
 import { stationCars } from "./palmStation";
@@ -82,6 +83,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
       if(key==="coastal-relief") hotel?.replace(cameraPosition.current.x,cameraPosition.current.z,layers);
       if(key==="palm-station") fleet?.replace(key,layers.length?stationCars:[]);
+      archiveTreeMeshes(layers);
       planting?.replace(key,layers);
       lamps?.replace(key,layers);
       signals?.replace(key,layers);
@@ -110,10 +112,10 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
         road.update(x, z);
       }
       fleet?.tick(x,z);
-      planting?.tick(x,z,now,get().gl);
+      const snapshot = useNetworkStore.getState().snapshot;
+      const time = vehiclePresentationSeconds(snapshot);
+      planting?.tick(x,z,now,get().gl,snapshot ? time : undefined);
       if (lamps) {
-        const snapshot = useNetworkStore.getState().snapshot;
-        const time = vehiclePresentationSeconds(snapshot);
         signals?.tick(snapshot ? time : NaN);
         const map = useWorldStore.getState().map;
         const weather = weatherAt(time,x,z);

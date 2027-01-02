@@ -107,7 +107,7 @@ Each group below links to the field-level guides for its stores. The 43 writable
 | [useEditorPreferences](../worldBuilder/state/editorPreferences.README.md) | On editor settings and hydration |
 | [useVehicleEditorStore](../worldBuilder/vehicleEditor/vehicleEditorStore.README.md) | On tuning, save, camera and replay actions |
 
-Packet scope, local sampling, measurements and regression commands are in the [network and store audit](../../../docs/STORE-NETWORK-AUDIT.md).
+See [session state](session/README.md), [network delivery](../net/README.md) and [display sampling](telemetry/README.md) for packet scope and timing.
 
 Other React external subscriptions use local events.
 

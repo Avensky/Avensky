@@ -39,7 +39,12 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
-      - run: npm --prefix frontend run build -- --mode staging
+      - name: Keep previously downloaded radio files out of staging
+        run: |
+          mkdir -p frontend/public/audio/radio
+          touch frontend/public/audio/radio/local-cache.mp3
+          npm --prefix frontend run build -- --mode staging
+          test ! -e frontend/dist-staging/audio/radio
         env:
           VITE_DEPLOY_ENV: staging
           VITE_RUST_WS_URL: wss://api-staging.avensky.com/ws/
@@ -125,7 +130,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
-      - run: node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/rook-model-paths.test.mjs
+      - run: node --test frontend/tests/game-boundary.test.mjs frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/rook-model-paths.test.mjs
       - name: Check registered vehicle paths and the browser catalog
         run: node --test frontend/tests/vehicle-asset-catalog.test.mjs frontend/tests/vehicle-catalog-mirror.test.mjs frontend/tests/aircraft-transfer.test.mjs frontend/tests/world-item-inspection-catalog.test.mjs frontend/tests/world-item-inspection-ui.test.mjs
       - run: node --test frontend/tests/vehicle-wheel-studio.test.mjs frontend/tests/garage-vehicle-paint.test.mjs frontend/tests/fleet-material-library.test.mjs

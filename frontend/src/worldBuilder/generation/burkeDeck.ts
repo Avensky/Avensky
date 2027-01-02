@@ -2,7 +2,7 @@ import type {LayoutPart,V3} from "../document/layoutDocument.ts";
 
 /** Dimensions measured from burke-lod0.glb, after metric normalization.
  * The model's -Y keel in glTF is lifted to local y=0 in the prefab renderer.
- * The bow is rotated to point toward local -Z (AvenLab forward).
+ * The bow is rotated to point toward local -Z (forward in game space).
  */
 export const burkeSize:V3=[21.3039,55.9796,154];
 export const burkeKeelY=-16.4933;

@@ -3,6 +3,7 @@ import { useInputStore } from "../input/inputStore";
 import { PlayerFlags } from "../input/protocol/inputMasks";
 import { useSocialStore } from "../social/socialStore";
 import { songRotation, type Rating } from "./rotation";
+import { radioAssetPath } from "../../assets/assetPaths";
 import { assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { REVIEW_ID, REVIEW_KEY, reviewIndex, isPreview } from "./review";
 
@@ -199,8 +200,12 @@ function playing(value: boolean) {
   useRadioStore.setState({ playing: value });
   useInputStore.getState().setPlayerFlag(PlayerFlags.RADIO, value);
 }
+// Use the same seekable URL for direct tuning and the incoming crossfade deck.
+function broadcastUrl(track: StationTrack) {
+  return stagingAssetsEnabled ? assetUrl(radioAssetPath(track.file)) : "/audio/radio/" + track.file;
+}
 async function trackUrl(track: StationTrack, signal: AbortSignal) {
-  if (!isPreview(track)) return "/audio/radio/" + track.file;
+  if (!isPreview(track)) return broadcastUrl(track);
   const response = await fetch(assetUrl(track.file), { signal });
   if (!response.ok) throw Error("Unavailable preview");
   const bytes = await response.arrayBuffer();
@@ -415,7 +420,7 @@ async function selectTrack(index: number, incoming?: Deck) {
   if (source?.startsWith("blob:")) URL.revokeObjectURL(source);
   const file = "local" in entry ? entry.local : null;
   const review = credit && isPreview(credit) ? credit : null;
-  source = incoming?.url ?? (review ? null : "local" in entry ? URL.createObjectURL(entry.local) : `/audio/radio/${entry.broadcast.file}`);
+  source = incoming?.url ?? (review ? null : "local" in entry ? URL.createObjectURL(entry.local) : broadcastUrl(entry.broadcast));
   if (source && !incoming) element.src = source;
   const state = useRadioStore.getState();
   playRequested = state.powered;

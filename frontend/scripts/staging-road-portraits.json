@@ -120,6 +120,11 @@
     "size": 14410
   },
   {
+    "url": "/textures/vehicles/portraits/review-charger-patrol.webp",
+    "sha256": "7b63856e59e26ca48af52fbaaaaff1afa63b63aba125779509ebc245c681ba2a",
+    "size": 15552
+  },
+  {
     "url": "/textures/vehicles/portraits/review-civic-ek9-spoon.webp",
     "sha256": "013641913279fb305bcf1c4b5f20db02bd78987103b7ded1f615600b078075fe",
     "size": 17128
@@ -245,6 +250,11 @@
     "size": 13638
   },
   {
+    "url": "/textures/vehicles/portraits/review-shelby-gt500-eleanor-1967.webp",
+    "sha256": "cd35aaeed8056c36fe4e09fad1209e93069367797300535eb1fbe24db4b52c1e",
+    "size": 12952
+  },
+  {
     "url": "/textures/vehicles/portraits/review-shelby-gt500-patrol-2013.webp",
     "sha256": "b50b854419c41e5195fb24f098c5ca033abc056a9f28570de546aa88bc7ec14a",
     "size": 14796
@@ -290,6 +300,11 @@
     "size": 14864
   },
   {
+    "url": "/textures/vehicles/portraits/review-suzuki-gsxr-750.webp",
+    "sha256": "fcdde7270239fdc007cac8d00204508134e912ad426defae2007abcf95bbabcf",
+    "size": 16368
+  },
+  {
     "url": "/textures/vehicles/portraits/review-tacoma-baja-sprint.webp",
     "sha256": "d28e500ed21964d304b870803e71e5fff63eab31be7677dce5ddf416a5c17372",
     "size": 18924
@@ -318,6 +333,11 @@
     "url": "/textures/vehicles/portraits/review-valley-32.webp",
     "sha256": "0afed7dbc6a0b996f07b74e009f575b340ed82717b2c727d47dcf3ee08c1ef66",
     "size": 11694
+  },
+  {
+    "url": "/textures/vehicles/portraits/review-viper-gts-patrol-2013.webp",
+    "sha256": "c9827427cc5313f6953f3be29efe23ac3fb089b54246172711af38f0ec5507bd",
+    "size": 16706
   },
   {
     "url": "/textures/vehicles/portraits/review-vito-ambulance.webp",
