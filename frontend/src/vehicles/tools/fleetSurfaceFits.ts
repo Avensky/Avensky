@@ -5,7 +5,7 @@ import { applyFleetCoverage } from "./fleetMaterialLibrary.ts";
 type Coverage = "solid" | "cutout";
 type Binding = { mesh:string; slot:string; liner:LinerFit } | { slot:string; coverage:Coverage };
 
-// Add verified material bindings here. Only mixed trim slots need face
+// Add verified material bindings here. Only mixed material slots need face
 // regions. A paint or cutout slot needs no model-specific rendering code.
 const raptorDeck = [[9707,10215],[10321,10417],[10477,10593],[10597,10873],[10885,11385],[11535,12643],[13396,13436],[34650,34708],[34729,34741],[34751,34757],[34759,34830],[34848,34940],[34958,34961]] as const;
 const bindings:Record<string,readonly Binding[]> = {
@@ -16,6 +16,20 @@ const bindings:Record<string,readonly Binding[]> = {
         [414,424],[446,491],[497,640],[648,652],[708,844],[848,860],
         [868,908],[926,956],[970,981],[986,1020],[1030,1098],[1123,1134],
         [1153,1175],[1183,1188],[1785,1807],[1809,1810]],
+    }},
+  ],
+  // The ribbed bed shares the body paint at both distances. Keep the
+  // separate tailgate, latch hardware and outer fenders on their own finish.
+  "review-cars3-2021-ram-1500-trx":[
+    {mesh:"TRX_Body",slot:"TRX_Paint",liner:{
+      vertices:13549,indices:53556,fingerprint:2437216662,floor:.918,pitch:0,
+      faces:[[14427,14479],[14505,15218],[15234,15262],[15288,15458],
+        [15543,16051],[16056,16693],[16709,16790]],
+    }},
+    {mesh:"TRX_Body",slot:"TRX_Paint",liner:{
+      vertices:5380,indices:16959,fingerprint:1790299605,floor:.918,pitch:0,
+      faces:[[4383,4407],[4424,4753],[4765,4775],[4792,4875],
+        [4892,5138],[5140,5414],[5426,5455]],
     }},
   ],
   "review-colorado-z71":[

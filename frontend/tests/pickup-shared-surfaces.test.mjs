@@ -7,6 +7,7 @@ import {
 } from "three";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { applyTrialPaint } from "../src/vehicles/cosmetics/trialFinish.ts";
+import distance from "../scripts/staging-pickup-distance.json" with {type:"json"};
 import { workshopMetadata } from "../src/vehicles/stagingTestVehicles.ts";
 import { fitCargoLiner } from "../src/vehicles/tools/cargoLiner.ts";
 import { sharedLinerGrain } from "../src/vehicles/tools/fleetMaterialLibrary.ts";
@@ -53,6 +54,27 @@ test("liner isolates shared trim without splitting a draw or replacing its autho
   assert.equal(disposed,0);
   b.release();
   assert.equal(disposed,1);
+});
+
+test("a repainted pickup keeps its liner off the other panels sharing the factory paint", () => {
+  const root = new Group(), paint = new MeshStandardMaterial();
+  paint.name = "TRX_Paint";
+  const body = new Mesh(mixedTrim(),paint), gate = new Mesh(new BufferGeometry(),paint);
+  root.add(body,gate);
+  const liner = fitCargoLiner(paint,body.geometry,fit);
+  body.material = liner.material;
+  const before = compile(body.material);
+  const reset = applyTrialPaint(root,"review-cars3-2021-ram-1500-trx",{color:"#ba5323",finish:"Metallic"});
+  for (const panel of [body,gate]) assert.equal(panel.material.color.getHexString(),"ba5323");
+  const after = compile(body.material);
+  assert.equal(after.bedRegion.value,before.bedRegion.value);
+  assert.equal(after.bedTile.value,before.bedTile.value);
+  assert.equal(gate.material.onBeforeCompile,paint.onBeforeCompile);
+  assert.notEqual(body.material.onBeforeCompile,gate.material.onBeforeCompile);
+  reset();
+  assert.equal(body.material,liner.material);
+  assert.equal(gate.material,paint);
+  liner.release();
 });
 
 test("moved, reordered, partial and welded replacement geometry fails closed", () => {
@@ -113,6 +135,11 @@ test("Cyberpunk panels write depth through repaint and restore, with cutouts onl
 
 // Both F-150 release pins and the distance mesh are also guarded by pickup-fleet-check.
 test("a new bed export requires a new fit audit", () => {
+  const trx = "review-cars3-2021-ram-1500-trx";
+  assert.equal(workshopMetadata.get(trx).sha256,
+    "4e192a510fdb50c0160d315cb7e488955ceafa7e0c1b2beac09b99843ce0be8f");
+  assert.equal(distance.find(row=>row.id===trx).sha256,
+    "eaba2acafc4a4fa481ca8e41c80bfadbfee28205a2b0645c4786f8249a81d459");
   assert.equal(workshopMetadata.get("review-f450-platinum").sha256,
     "d8a778984d4fd3bf886bc2df47c1d0b5f00ff75fe8b8d312d859a18a3686bc9c");
   assert.equal(workshopMetadata.get("review-colorado-z71").sha256,
@@ -122,6 +149,8 @@ test("a new bed export requires a new fit audit", () => {
 });
 
 for (const [id,name,count,key] of [
+  ["review-cars3-2021-ram-1500-trx","TRX_Body",1519,"AVENSKY_TRX_GLB"],
+  ["review-cars3-2021-ram-1500-trx","TRX_Body",778,"AVENSKY_TRX_DISTANCE_GLB"],
   ["review-f450-platinum","F450_Trim",520,"AVENSKY_F450_GLB"],
   ["review-colorado-z71","Colorado_Trim",424,"AVENSKY_COLORADO_GLB"],
   ["review-lightbody-85","LB85_Cab_Trim",844,"AVENSKY_LIGHTBODY_GLB"],
