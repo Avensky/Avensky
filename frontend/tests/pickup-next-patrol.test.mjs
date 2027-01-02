@@ -30,6 +30,11 @@ function fixture(id) {
     return node;
   }
   for (const [name,[count]] of Object.entries(fit.panels)) add(shell,name,count);
+  if (id===crew) {
+    const bumper=add(shell,"F150_Graphite",67873);
+    bumper.material.name="Graphite";
+    bumper.geometry.setIndex(Array(197391).fill(0));
+  }
   for (const socket of [fit.rack,fit.bumper]) if (socket) {
     const group=add(shell,socket.group);
     group.position.set(0,socket.y,socket.z);
@@ -257,6 +262,11 @@ test("crew patrol hardware follows its supports and stops flashing when unseated
   guard.rotation.x=.3;
   check(false,true);
   guard.rotation.x=0;
+  const bumper=root.getObjectByName("F150_Graphite");
+  bumper.position.z=-.04;
+  check(false,true);
+  bumper.position.z=0;
+  check(true,true);
   body.visible=false;
   check(false,false);
   body.visible=true;
@@ -266,6 +276,21 @@ test("crew patrol hardware follows its supports and stops flashing when unseated
   shell.add(body);
   check(true,true);
   kit.dispose();
+
+  bumper.visible=false;
+  const barOnly=mount();
+  assert.equal(root.getObjectByName("CrewPoliceGuard"),undefined);
+  assert.equal(barOnly.update(0,true,false),true);
+  barOnly.dispose();
+  bumper.visible=true;
+  const mixed=mountPickupPatrol(root,crew,{...parts,policeGuard:undefined},source);
+  bumper.removeFromParent();
+  assert.equal(mixed.update(0,true,false),true);
+  assert.equal(root.getObjectByName("Border brush guard").visible,false);
+  shell.add(bumper);
+  mixed.update(0,true,false);
+  assert.equal(root.getObjectByName("Border brush guard").visible,true);
+  mixed.dispose();
 
   source.getObjectByName("CrewLensRedPart").removeFromParent();
   const guardOnly=mount();

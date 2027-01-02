@@ -84,7 +84,7 @@ export function crewMounts(root:Object3D, fit:CrewFit, parts:PickupPatrol) {
   }
   // Both Raptor brackets depend on the stock shell. Paint can change in
   // place, but a moved, detached or replaced body no longer supports them.
-  let cabReady:(()=>boolean) | undefined;
+  let cabReady:(()=>boolean) | undefined, frontReady:(()=>boolean) | undefined;
   if (fit===crewFits.get(crewPatrolId)) {
     const body=shell.getObjectByName("F150_Body");
     if (!(body instanceof Mesh)) return;
@@ -92,6 +92,17 @@ export function crewMounts(root:Object3D, fit:CrewFit, parts:PickupPatrol) {
     cabReady=()=>shell.parent===root && shell.visible && body.visible &&
       body.geometry===geometry && seated(body,shell);
     if (!cabReady()) return;
+    if (parts.guard) {
+      // The Ridge feet and the lower police mounts land on the bumper,
+      // which can move independently of the painted roof and upper mounts.
+      const front=shell.getObjectByName("F150_Graphite");
+      const insert=front instanceof Mesh ? front.geometry : undefined;
+      const far=geometry.attributes.position.count===19644;
+      const matched=insert?.attributes.position?.count===(far ? 39671 : 67873) &&
+        insert?.index?.count===(far ? 79227 : 197391);
+      frontReady=()=>matched && front instanceof Mesh && front.geometry===insert &&
+        front.visible && seated(front,shell);
+    }
   }
   const rack=fit.rack, bumper=fit.bumper;
   const racked=!!rack && !!shell.getObjectByName(rack.group)?.visible;
@@ -99,5 +110,5 @@ export function crewMounts(root:Object3D, fit:CrewFit, parts:PickupPatrol) {
   const barReady=parts.lightbar && rack && socketCheck(shell,rack,racked);
   const guardReady=parts.guard && bumper && socketCheck(shell,bumper,!bare);
   if ((barReady && !barReady()) || (guardReady && !guardReady())) return;
-  return {shell,cabReady,barReady,guardReady,roof:racked ? rack.bar : fit.roof,guard:bare ? bumper!.bare! : fit.guard};
+  return {shell,cabReady,frontReady,barReady,guardReady,roof:racked ? rack.bar : fit.roof,guard:bare ? bumper!.bare! : fit.guard};
 }

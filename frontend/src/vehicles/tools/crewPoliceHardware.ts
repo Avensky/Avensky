@@ -47,7 +47,10 @@ function attach(frame:Object3D, source:Object3D, name:string, parts:Part[]) {
   const children=copy.children.slice();
   frame.add(copy);
   const supported=(part:Object3D)=>part.visible && seated(part,copy);
-  return {copy,refresh:()=>copy.visible=frame.visible && seated(copy,frame) && children.every(supported)};
+  return {copy,refresh(ready=true) {
+    copy.visible=ready && frame.visible && seated(copy,frame) && children.every(supported);
+    return copy.visible;
+  }};
 }
 
 // The two brackets are already in the common cab space of both Raptor tiers.
@@ -71,8 +74,8 @@ export function mountCrewPoliceHardware(frame:Object3D, source:Object3D, parts:P
     side.push(lens);
   });
   return {
-    update(time:number,on:boolean,reduced:boolean) {
-      guard?.refresh();
+    update(time:number,on:boolean,reduced:boolean,bumperReady:boolean) {
+      guard?.refresh(bumperReady);
       if (!bar) return false;
       const lit=bar.refresh() && on;
       const mix=reduced ? .5 : .5+.5*Math.cos(time*Math.PI*3);
