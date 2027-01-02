@@ -475,6 +475,7 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     assert.equal(get('[data-look="trunk-accessories"]'), null);
     await t.test('BRZ interior previews, Back, Apply and Factory stay on the right copy', async () => {
       const {useBrzCabinStudio} = await load('game/heroes/vehicleStudioStore.ts');
+      const {navigateFormRows} = await load('game/social/formRows.ts');
       const {useGarageDrive} = await load('game/preview/garageDriveStore.ts');
       const {BRZ_CABIN_PARTS} = await load('game/preview/brzCabin.ts');
       const {setGarageCopyContext, garageCopyKey} = await load('net/garageCopyContext.ts');
@@ -503,7 +504,14 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
         assert.equal(document.activeElement,get(card));
       }
       const first = {'seat-fabric':'#be1732','steering-trim':'#958e85'};
-      await click(fabric);
+      get(fabric).focus();
+      const memory = new WeakMap();
+      for (const direction of ['down','down','up','up','right','left']) {
+        navigateFormRows(get('.brz-cabin'),document.activeElement,direction,memory);
+        assert.ok(document.activeElement.hasAttribute('data-cabin-part'));
+      }
+      assert.equal(document.activeElement,get(fabric));
+      await act(async () => get(fabric).dispatchEvent(new window.KeyboardEvent('keydown',{code:'Enter',bubbles:true})));
       await click('[data-cabin-shade=Crimson]');
       await click('[data-look-back]');
       assert.ok(get(fabric).hasAttribute('data-preview'));
@@ -524,6 +532,7 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
       await click('[data-cabin-shade=Navy]');
       await click('[data-look-back]');
       await click(confirm);
+      assert.equal(document.activeElement,get(trim));
       assert.deepEqual(JSON.parse(stored()),{'steering-trim':'#193d74'});
       await select(1);
       assert.deepEqual(colors(),first);

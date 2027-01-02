@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { GameButton } from "../../components/GameButton";
 import { BRZ_CABIN_PARTS } from "../preview/brzCabin";
 import { BrzCabinProfile, cabinLabels } from "./BrzCabinProfile";
@@ -20,10 +20,19 @@ export function BrzCabinColorControls({selected, select, cockpit, toggleView, ca
   const {colors, savedColors, previewColor, applyColors, discardColors, sessionOnly} = useBrzCabinStudio();
   // The part grid and the palette share one preview. Leaving Interior cancels it.
   useLayoutEffect(() => discardColors, [discardColors]);
+  const panel = useRef<HTMLDivElement>(null);
   const dirty = colors !== savedColors;
+  const finish = (commit: () => void) => {
+    // The newly disabled action leaves the D-pad row. Return to the edit.
+    const target = panel.current?.querySelector<HTMLElement>(selected
+      ? '[data-cabin-shade][aria-pressed=true], [data-cabin-factory][aria-pressed=true]'
+      : '[data-cabin-part][data-preview]');
+    commit();
+    (target ?? panel.current?.querySelector("input"))?.focus({preventScroll:true});
+  };
   const view = cockpit ? "Showroom" : "Cockpit";
   const color = selected && colors[selected.id];
-  return <div data-controller-rows className="brz-cabin">
+  return <div ref={panel} data-controller-rows className="brz-cabin">
     {!selected ? <div className="kit-grid cabin-parts" role="group" aria-label="Cabin parts"
       data-controller-row data-controller-columns="4">
       {BRZ_CABIN_PARTS.map(part => {
@@ -35,7 +44,7 @@ export function BrzCabinColorControls({selected, select, cockpit, toggleView, ca
           picture={<BrzCabinProfile part={id} color={colors[id]}/>}
           onPress={() => select(part)}/>;
       })}
-      <KitCard label={view} aria-label={view+" view"} data-cabin-view onPress={toggleView}
+      <KitCard label={cockpit ? "Outside" : "Inside"} aria-label={view+" view"} data-cabin-view onPress={toggleView}
         picture={<svg viewBox="0 0 100 64" aria-hidden="true" stroke="currentColor" strokeWidth="4" fill="none">
           <path d="M13 48V14h17m40 0h17v34H70m-40 0H13"/>
           <circle cx="50" cy="31" r="20"/><path d="M30 28l20 6 20-6M50 34v16"/>
@@ -64,9 +73,9 @@ export function BrzCabinColorControls({selected, select, cockpit, toggleView, ca
         <small role="status">{sessionOnly ? "Session only" : "This device"} · {color ?? "Factory"}</small>
       </div>
     </>}
-    {(selected || dirty) && <div className="look-actions look-commit" data-controller-row>
-      <GameButton variant="custom" data-cabin-discard disabled={!dirty} onPress={discardColors}>Discard</GameButton>
-      <GameButton variant="custom" data-cabin-apply disabled={!dirty || !canSave} onPress={applyColors}>Apply</GameButton>
-    </div>}
+    <div className="look-actions look-commit" data-controller-row data-controller-columns="auto">
+      <GameButton variant="custom" data-cabin-discard disabled={!dirty} onPress={() => finish(discardColors)}>Discard</GameButton>
+      <GameButton variant="custom" data-cabin-apply disabled={!dirty || !canSave} onPress={() => finish(applyColors)}>Apply</GameButton>
+    </div>
   </div>;
 }

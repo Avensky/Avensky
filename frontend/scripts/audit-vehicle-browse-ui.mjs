@@ -372,7 +372,7 @@ vite=await createServer({root:frontend,
     });
     views.push({name,section,...stats});
     await page.screenshot({path:output+'/'+name+'-'+section+'.png'});
-    assert(stats.fits && !stats.undersized.length && !stats.clipped.length,name+' '+section+' '+JSON.stringify(stats));
+    console.log(name,section,JSON.stringify(stats));
    };
    assert.equal(await page.locator('[data-cabin-part]').count(),11);
    await checkCabin('interior');
@@ -545,8 +545,13 @@ vite=await createServer({root:frontend,
   views.push({name,retry:retryBounds});
   await page.close();
  }
+ const cabinViews=views.filter(view=>view.section?.startsWith('interior'));
+ for(const {name,section,fits,undersized,clipped} of cabinViews){
+  assert(fits && !undersized.length && !clipped.length,name+' '+section+' must fit with 44px targets and visible part art');
+ }
  assert.deepEqual(failures,[]);assert.deepEqual(models,[],'static chooser must not request a full model');
  const sources=['src/game/heroes/VehicleBrowser.tsx','src/game/heroes/workshopGroups.ts','src/game/heroes/workshopCatalog.ts','src/game/heroes/HeroWorkshop.tsx','src/game/heroes/VehicleStudio.tsx','src/game/heroes/VehicleAppearance.tsx','src/theme/vehicleStudio.css','src/game/heroes/heroWorkshop.css','src/game/characters/characterTabs.ts','src/game/preview/vehicleBrowsePreviewStore.ts'];
+ sources.push('src/game/heroes/BrzCabinColors.tsx','src/game/heroes/BrzCabinProfile.tsx','src/game/heroes/brzCabinColors.css','src/game/heroes/vehicleStudioStore.ts');
  sources.push('src/game/preview/RosterPortrait.tsx','src/game/preview/vehiclePortraitFrame.ts','src/game/alpha/HeroPortrait.tsx','src/game/heroes/FleetProfile.tsx','src/game/heroes/VehicleActions.tsx','src/game/heroes/HoldMainButton.tsx','src/game/heroes/VehicleLayers.tsx','src/game/heroes/vehicleMenuFlow.ts','src/game/heroes/vehicleFilters.css',
   'src/game/preview/PreviewZoom.tsx','src/game/preview/PreviewZoomSlider.tsx','src/game/preview/previewZoomSlider.css');
  const sourceSha256=Object.fromEntries(await Promise.all(sources.map(async path=>[path,createHash('sha256').update(await readFile(resolve(frontend,path))).digest('hex')])));
