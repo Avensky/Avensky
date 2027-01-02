@@ -19,3 +19,11 @@ These are source candidates. Confirm the staged model, orientation, units, base 
 3. Test a vehicle and a walking character at the front, side and clear path. Check that a player can reach doors, controls and seats. Verify contact at the base on a slope and check that nearby pavement stays drivable.
 4. Cross a streaming boundary in both directions, change camera distance and return after unloading. Check for duplicate models, lingering colliders, lost contact or invisible obstacles. A missing approved model needs a matching placement fix before release.
 5. Record the model version, placements, instance and draw counts, collision results and staging revision. Check the rendered street in daylight and at night.
+
+## Silver Strand and Coronado
+
+The Point Loma room announces `strand_furniture: 1` only after installing solid hardware. The camera reads the inventory for that installation. Earlier rooms retain their previous renderer. The bus stop and seven roadside lamps stay under the single owner in `rainbowFixtures.json`.
+
+Run `node frontend/build-strand-furniture.mjs /path/to/normal/collision.bin` against the pinned regional pack to check the committed placements. Use `--write` to regenerate after an approved road or hardware change. The builder reads neighbouring road cuts for grade and clearance, keeps one foot per half-open 160 m cell assignment, and omits unsupported surfaces. These positions are fitted to the game roads. They are estimates of real street furniture locations. Keep the input pack private.
+
+Run `node --test frontend/tests/unified-strand-furniture.test.mjs` for duplicate and missing sectors, direction reversal, signal phases and GPU disposal. Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml regional_strand_furniture` for native vehicle and pedestrian shape probes. Check the signed room separately for daylight, night, crossing and boarding clearance.
