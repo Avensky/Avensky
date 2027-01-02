@@ -2,6 +2,18 @@
 import { create } from "zustand";
 import { nextDrivingView } from "../../utils/drivingViews";
 
+
+// export type CameraMode = | "chase" | "orbit" | "debug" | "cinematic";
+
+// type GameStore = {
+//   gameMode: GameMode;
+//   cameraMode: CameraMode;
+//   activeVehicleId: string | null;
+//   setGameMode: (mode: GameMode) => void;
+//   setCameraMode: (mode: CameraMode) => void;
+//   setActiveVehicleId: (id: string | null) => void;
+// };
+
 export const cameras = [
   "GALLERY",
   "DEFAULT",

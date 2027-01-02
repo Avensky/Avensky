@@ -9,6 +9,7 @@ export {
   type MenuAction,
 } from "./inputRouting";
 export { stepManualGear } from "./drivetrainActions";
+export { ActionButton } from "./TouchControls";
 export { useControlRelease } from "./useControlRelease";
 export * from "./wheelGeometry";
 export {

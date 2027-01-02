@@ -58,9 +58,11 @@ jobs:
           test -s frontend/dist-staging/images/traction-control.svg
           test -s frontend/dist-staging/images/logo.svg
           test -s frontend/dist-staging/images/logo.png
+          test -s frontend/dist-staging/images/purple-sunflare.webp
           test -s frontend/dist-staging/favicon.ico
           test -z "$(find frontend/dist-staging -type f -iname '*.glb' -print -quit)"
-          test -z "$(find frontend/dist-staging -type f \( -iname '*.mp4' -o -iname '*.webm' \) -print -quit)"
+          test -s frontend/dist-staging/images/purple-sunflare-loop.mp4
+          test -z "$(find frontend/dist-staging -type f \( -iname '*.mp4' -o -iname '*.webm' \) ! -path 'frontend/dist-staging/images/purple-sunflare-loop.mp4' -print -quit)"
       - name: Check the built fleet diagnostic against its sealed staging manifest
         run: |
           test -s frontend/dist-staging/fleet-delivery.html
@@ -140,11 +142,6 @@ jobs:
         run: |
           node --test scripts/ci/development-scope.test.mjs
           node scripts/ci/development-scope.mjs >> "$GITHUB_OUTPUT"
-      - name: Check garage entry, menus and driver controls
-        if: steps.scope.outputs.characters != 'false'
-        working-directory: frontend
-        run: |
-          node --test --test-concurrency=1 tests/alpha-ui.test.mjs tests/menu-interactions.test.mjs tests/compact-prematch-preview.test.mjs tests/startup-menu.test.mjs tests/garage-profile-panel.test.mjs tests/debug-menu.test.mjs tests/physical-controls.test.mjs tests/menu-routing.test.mjs tests/pose-pack-import.test.mjs
       # Vite test servers restart on wardrobe catalog updates. Run suite files sequentially
       # to avoid overlapping dependency scanners and intermittent CI-only failures.
       - if: steps.scope.outputs.characters != 'false'

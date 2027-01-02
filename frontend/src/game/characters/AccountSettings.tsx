@@ -4,7 +4,7 @@ import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { useRef, type FormEvent, type ReactNode } from "react";
 import { GameButton } from "../../components/GameButton";
 import { alphaAction, openStagingAccount, type AlphaSession } from "../../net/stagingAccount";
-import "./accountSettings.css";
+import "./alphaAccountPanel.css";
 
 export function AccountEditForm({ onSubmit, busy, children }: {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void; busy: boolean; children: ReactNode;
