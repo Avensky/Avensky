@@ -86,22 +86,26 @@ function GridPlan({grid,current,choose}:{grid:Grid; current:Segment; choose:(id:
       <p>LiDAR-derived ground, vertically exaggerated. Check the inferred approach from Encina and the island radius before fitting pavement.</p>
     </>}
     {stops.map(b=><p key={b.route}>MTS {b.route} · {b.street} · {b.route===933?"Eastbound · south curb":"Westbound · north curb"}
-      {b.active?" · Proposed 18 m boarding zone, sign, bench and lamp":" · Check blocked direction"}</p>)}
+      {b.active?" · Proposed 18 m boarding zone, sign, bench and lamp":b.clear?" · Check blocked direction":" · Check curb clearance"}</p>)}
     {stops.some(b=>b.active) && <svg viewBox="0 0 334 122" role="img" aria-label="Proposed curb layout with boarding zones, signs, benches and lights">
       <rect x="8" y="42" width="318" height="38" fill="#344859"/>
       <path d="M8 61 H326" stroke="#f1ce74" strokeDasharray="7 5"/>
       {stops.filter(b=>b.active).map(b=>{
-        const x=(p:number[])=>18+7*(p[0]-b.point[0]);
+        const x=(along:number)=>18+7*along;
         const y=b.route===933?82:40, side=b.route===933?1:-1;
         return <g key={b.route}>
-          <path d={"M"+x(b.berth[0])+" "+y+" h126"} stroke="#71cfff" strokeWidth="4"/>
-          <rect x={x(b.bench)-10} y={y+side*23-3} width="20" height="6" rx="2" fill="#cb9a68"/>
-          <circle cx={x(b.lamp)} cy={y+side*9} r="4" fill="#ffe590"/>
-          <rect x={x(b.pole)-4} y={y+side*9-4} width="8" height="8" fill="#71cfff"/>
+          <path d={"M"+x(13)+" "+y+" h126"} stroke="#71cfff" strokeWidth="4"/>
+          {[b.walk,b.boarding,...b.solids].map(s=>
+            <rect key={s.id} x={x(s.along-s.width/2)} y={y+side*s.back*10-s.depth*5}
+              width={7*s.width} height={10*s.depth} rx=".6"
+              fill={({walk:"#317361",boarding:"#69cdb5",bench:"#cb9a68",lamp:"#ffe590",sign:"#71cfff"} as Record<string,string>)[s.kind]}>
+              <title>{s.kind} · {s.width.toFixed(2)} × {s.depth.toFixed(2)} m</title>
+            </rect>)}
           <text x="12" y={y+side*16+4} fontSize="12" fill="#edf4fb">MTS {b.route}</text>
         </g>;
       })}
     </svg>}
+    {stops.some(b=>b.active) && <p>Green marks the proposed 1.6 m walking path and boarding pad. Gold, blue and tan show reserved lamp, sign and bench footprints. Curb positions are estimates.</p>}
     {step ? <>
       <p>Shore route · Block {here+1} of {shore.blocks.length} · {(step.startM/1000).toFixed(2)} km from Saturn · {verified} verified</p>
       <div className="ww-action-row">

@@ -37,9 +37,35 @@ test("Palm separates turn storage and MTS curb plans respect direction and clear
     const block=list.find(s=>s.id===b.block);
     assert.ok(b.active && b.lamp[0]<block.points[0][0]);
     assert.equal(Math.sign(b.pole[1]-b.point[1]),b.route===933?1:-1);
-    assert.equal(b.berth[1][0]-b.berth[0][0],18);
+    assert.ok(Math.abs(Math.hypot(...b.berth[1].map((v,i)=>v-b.berth[0][i]))-18)<1e-8);
     assert.ok(Math.abs(b.bench[1]-b.point[1])>Math.abs(b.pole[1]-b.point[1]));
   }
   list.find(s=>s.id==="ib-9th").lanes.backward=0;
   assert.deepEqual(curbPlans(list).filter(s=>!s.active).map(s=>s.route),[933]);
+});
+
+test("each MTS direction reserves distinct solids outside the walk and boarding pad",()=>{
+  const list=shoreSegments(), stops=curbPlans(list);
+  const solids=stops.flatMap(b=>b.solids);
+  assert.equal(new Set(solids.map(s=>s.id)).size,33);
+  for(const b of stops){
+    assert.ok(b.clear && b.walk.depth>=1.5);
+    assert.deepEqual(b.solids.map(s=>s.center),[b.pole,b.bench,b.lamp]);
+    for(const s of b.solids){
+      for(const zone of [b.walk,b.boarding]){
+        const dx=s.center[0]-zone.center[0], dz=s.center[1]-zone.center[1];
+        const along=dx*Math.cos(s.yaw)-dz*Math.sin(s.yaw);
+        const back=dx*Math.sin(s.yaw)+dz*Math.cos(s.yaw);
+        assert.ok(Math.abs(along)>(zone.width+s.width)/2 ||
+          Math.abs(back)>(zone.depth+s.depth)/2,s.id);
+      }
+      for(const other of solids)if(other!==s){
+        assert.ok(Math.hypot(s.center[0]-other.center[0],s.center[1]-other.center[1])>
+          (Math.hypot(s.width,s.depth)+Math.hypot(other.width,other.depth))/2,s.id);
+      }
+    }
+  }
+  const block=list.find(s=>s.id===stops[0].block), [x,z]=block.points.at(-1);
+  block.points=[[x+32,z],[x,z]];
+  assert.ok(curbPlans(list).filter(s=>s.block===block.id).every(s=>!s.active && !s.clear));
 });
