@@ -10,28 +10,27 @@ struct Mesh {
 }
 
 pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Result<()> {
-    let mesh: Mesh = serde_json::from_str(include_str!("../ibShoreRoads.json"))
-        .map_err(|_| "invalid IB shore pavement")?;
-    // Keep the same page boundaries as the generator. Validate both
-    // sections before inserting either into the candidate catalog.
-    if mesh.boundary_mm != 3_415_635 { return Err("invalid IB page split".into()); }
     let mut sections = [Vec::new(), Vec::new()];
-    for face in mesh.faces {
-        if face.iter().any(|&index| index >= mesh.vertices.len()) {
-            return Err("invalid IB shore road index".into());
+    for data in [include_str!("../ibShoreRoads.json"), include_str!("../ibShoreWalks.json")] {
+        let mesh: Mesh = serde_json::from_str(data).map_err(|_| "invalid IB shore pavement")?;
+        if mesh.boundary_mm != 3_415_635 { return Err("invalid IB page split".into()); }
+        for face in mesh.faces {
+            if face.iter().any(|&index| index >= mesh.vertices.len()) {
+                return Err("invalid IB shore road index".into());
+            }
+            let tri = face.map(|index| mesh.vertices[index].map(|mm| (f64::from(mm)/1000.) as f32));
+            let [a,b,c] = tri;
+            let area = (b[2]-a[2])*(c[0]-a[0]) - (b[0]-a[0])*(c[2]-a[2]);
+            if area <= 1e-7 {
+                return Err("collapsed IB shore pavement".into());
+            }
+            let xs = face.map(|index| mesh.vertices[index][0]);
+            let east = xs.iter().any(|&x| x > mesh.boundary_mm);
+            if east && xs.iter().any(|&x| x < mesh.boundary_mm) {
+                return Err("IB face crosses section boundary".into());
+            }
+            sections[east as usize].push(tri);
         }
-        let tri = face.map(|index| mesh.vertices[index].map(|mm| (f64::from(mm)/1000.) as f32));
-        let [a,b,c] = tri;
-        let area = (b[2]-a[2])*(c[0]-a[0]) - (b[0]-a[0])*(c[2]-a[2]);
-        if area <= 1e-7 {
-            return Err("collapsed IB shore pavement".into());
-        }
-        let xs = face.map(|index| mesh.vertices[index][0]);
-        let east = xs.iter().any(|&x| x > mesh.boundary_mm);
-        if east && xs.iter().any(|&x| x < mesh.boundary_mm) {
-            return Err("IB face crosses section boundary".into());
-        }
-        sections[east as usize].push(tri);
     }
     if sections.iter().any(|section| section.is_empty() || section.len() > super::super::circuit_mixed::LIMIT) {
         return Err("invalid IB section size".into());
@@ -127,6 +126,7 @@ fn regional_ib_shore_side_streets_meet_palm_and_elm_without_a_curb_step() {
         (3517.5,14652.4,0.,1.), (3792.02,14654.5,0.,1.),
         (4183.635,14734.8,0.,1.), (4202.0,15055.8,1.,0.),
         (4338.81,15060.43,1.,0.),
+        (3200.,15048.85,0.,1.), (3420.,15050.2,0.,1.),
     ] {
         for direction in [-1_f32,1.] {
             let mut last=[None::<f32>;4];

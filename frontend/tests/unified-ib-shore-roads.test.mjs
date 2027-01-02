@@ -3,6 +3,7 @@ import test from "node:test";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import mesh from "../../avenlab-server/src/world/ibShoreRoads.json" with {type:"json"};
+import walks from "../../avenlab-server/src/world/ibShoreWalks.json" with {type:"json"};
 import apron from "../../avenlab-server/src/world/ibShoreApron.json" with {type:"json"};
 import {coastHeight} from "../src/world/regionalRelief.ts";
 import {strandShoreDistance} from "../src/worldBuilder/roads/strandShore.ts";
@@ -28,21 +29,21 @@ test("shore pavement requires matching native installation and releases on downg
     assert.ok(!ibShoreInstallations.has(bindPalmInstallation(m,{native:{...live,...change}})));
 });
 
-test("regenerate IB pavement and build one asphalt owner per face at either detail level",()=>{
+test("regenerate IB pavement and build one surface owner per face at either detail level",()=>{
   execFileSync(process.execPath,["scripts/gis/ib-shore-roads.mjs","--check"],{cwd:fileURLToPath(new URL("../../",import.meta.url))});
   const blocks=ibShoreBlocks();
   assert.ok(blocks.size>10);
   for(const full of [false,true]){
-    let count=0;
-    for(const block of blocks.values()){
-      const [{layer,geometry}]=block.build(full,false);
-      assert.equal(layer,2);
-      count+=geometry.index.count/3;
+    const count={2:0,7:0};
+    for(const block of blocks.values())for(const {layer,geometry} of block.build(full,false)){
+      assert.ok(layer===2||layer===7);
+      count[layer]+=geometry.index.count/3;
       const normals=geometry.getAttribute("normal");
       for(let i=0;i<normals.count;i++)assert.ok(normals.getY(i)>.95);
       geometry.dispose();
     }
-    assert.equal(count,mesh.faces.length);
+    assert.equal(count[2],mesh.faces.length);
+    assert.equal(count[7],walks.faces.length);
   }
 });
 
@@ -89,21 +90,43 @@ test("braking margins remain dry and connected without duplicating existing grou
 
 test("every pavement corner and face centre stays above the native ground diagonal",()=>{
   const patches=[...ib.patches,old.patches[1]];
-  const points=mesh.vertices.map(p=>p.map(v=>Math.fround(v/1000)));
-  function check([x,y,z]){
-    for(const p of patches){
-      const u=(x-p.x)/p.step,v=(z-p.z)/p.step;
-      const i=Math.floor(u),j=Math.floor(v);
-      const corners=[p.rows[j]?.[i],p.rows[j]?.[i+1],p.rows[j+1]?.[i],p.rows[j+1]?.[i+1]];
-      if(!corners.every(n=>n>-32768))continue;
-      const [nw,ne,sw,se]=corners,a=u-i,b=v-j;
-      const h=a+b<=1?nw*(1-a-b)+ne*a+sw*b:se*(a+b-1)+ne*(1-b)+sw*(1-a);
-      assert.ok(y-h/(p.step===5?ib.unitsPerMetre:100)>.023,"dirt through road at "+[x,z]);
-      return;
+  for(const surface of [mesh,walks]){
+    const points=surface.vertices.map(p=>p.map(v=>Math.fround(v/1000)));
+    function check([x,y,z]){
+      for(const p of patches){
+        const u=(x-p.x)/p.step,v=(z-p.z)/p.step;
+        const i=Math.floor(u),j=Math.floor(v);
+        const corners=[p.rows[j]?.[i],p.rows[j]?.[i+1],p.rows[j+1]?.[i],p.rows[j+1]?.[i+1]];
+        if(!corners.every(n=>n>-32768))continue;
+        const [nw,ne,sw,se]=corners,a=u-i,b=v-j;
+        const h=a+b<=1?nw*(1-a-b)+ne*a+sw*b:se*(a+b-1)+ne*(1-b)+sw*(1-a);
+        assert.ok(y-h/(p.step===5?ib.unitsPerMetre:100)>.023,"dirt through road at "+[x,z]);
+        return;
+      }
+      assert.fail("no ground below "+[x,z]);
     }
-    assert.fail("no ground below "+[x,z]);
+    points.forEach(check);
+    for(const [a,b,c] of surface.faces)
+      check(points[a].map((v,i)=>(v+points[b][i]+points[c][i])/3));
   }
-  points.forEach(check);
-  for(const [a,b,c] of mesh.faces)
-    check(points[a].map((v,i)=>(v+points[b][i]+points[c][i])/3));
+});
+
+test("Elm walk and driveway interiors have continuous concrete coverage",()=>{
+  const triangles=walks.faces.map(face=>face.map(i=>walks.vertices[i].map(v=>Math.fround(v/1000))));
+  const line=trace.links.elmBeach;
+  function probe(x,d){
+    const i=line.findIndex(p=>p[0]>=x);
+    const [a,b]=line[i-1],[u,v]=line[i];
+    const z=b+(v-b)*(x-a)/(u-a)+d;
+    assert.ok(triangles.some(t=>t.every(([p,,q],j)=>{
+      const [r,,s]=t[(j+1)%3];
+      return (r-p)*(z-q)-(s-q)*(x-p)<=0;
+    })),"missing concrete at "+[x,z]);
+  }
+  for(const side of [-1,1]){
+    for(const [a,b] of [[3126,3306],[3326,3511]])
+      for(let x=a;x<=b;x+=.25)for(const d of [3.85,4.55,5.25])probe(x,d*side);
+    for(const x of [3200,3420])for(const offset of [-2.4,0,2.4])
+      for(let d=4;d<=9.75;d+=.25)probe(x+offset,d*side);
+  }
 });

@@ -179,119 +179,134 @@ function split(poly,a,b){
   }
   return [inside,outside];
 }
-const vertices=[],faces=[],ids=new Map();
-function vertex([x,z,h]){
-  let y=h+.032;
-  if(z<14680&&mouths.some(u=>Math.abs(x-u)<4)){
-    const [,lip,,south]=sample(palm.beach,0,x);
-    y+=(lip-y)*clamp(1-(z-south)/12);
-  }
-  if(x>4175&&x<4195&&Math.abs(z-14734.8)<10)
-    y+=(6.21-y)*clamp(1-(z-14734.8)/10);
-  if(Math.abs(z-15060.43)<5&&Math.abs(x-4338.81)<18){
-    const [cx,level]=sample(eighth,2,z);
-    y+=(level-y)*clamp((18-Math.abs(x-cx))/12);
-  }
-  // The existing east approach has a camber of 2.1 percent.
-  if(x>4490&&z>15445)y+=(2.86-.021*Math.abs(z-15462.16)-y)*clamp((x-4490)/25.635);
-  if(x>4510&&Math.abs(z-14815)<15)y+=(4.36-y)*clamp((x-4510)/30);
-  if(x>2917&&x<2930&&z<14660)y+=(2-y)*clamp((x-2917)/8);
-  // Never let the blend to an older curb push pavement below a local
-  // high point in the fitted dirt, even after millimetre quantization.
-  y=Math.max(y,h+.025);
-  const point=[x,y,z].map(n=>Math.round(n*1000)),key=point.join();
-  if(!ids.has(key))ids.set(key,vertices.push(point)-1);
-  return ids.get(key);
-}
-function emit(poly){
-  if(poly.some(p=>p[0]>4490&&p[1]>15445)){
-    for(const half of split(poly,[4490,15462.16],[4520,15462.16]))if(half.length>=3)fan(half);
-  }else fan(poly);
-}
-function fan(poly){
-  const [a,...rest]=poly.map(vertex);
-  for(let i=1;i<rest.length;i++){
-    const b=rest[i-1],c=rest[i];
-    const area=cross(...[a,b,c].map(k=>[vertices[k][0],vertices[k][2]]));
-    // Quantization can turn a sub-millimetre sliver into a steep face.
-    // Keep the continuous dirt below it instead of a vertical tyre catch.
-    if(Math.abs(area)<=1000)continue;
-    const p=vertices[a],u=vertices[b].map((v,j)=>v-p[j]),v=vertices[c].map((n,j)=>n-p[j]);
-    if(Math.hypot(u[1]*v[2]-u[2]*v[1],u[0]*v[1]-u[1]*v[0])>.18*Math.abs(area))continue;
-    faces.push(area<0?[a,b,c]:[a,c,b]);
-  }
-}
-// A later clipped strip can end partway along an earlier edge. Split
-// that edge at the same point before rounding so both faces share the
-// exact same millimetre boundary, including at the curved returns.
-function stitch(poly,points){
-  const ring=[];
-  for(const [i,u] of poly.entries()){
-    const v=poly[(i+1)%poly.length];
-    const along=p=>(p[0]-u[0])**2+(p[1]-u[1])**2;
-    ring.push(u,...points.filter(p=>Math.abs(cross(u,v,p))<1e-9 &&
-      (p[0]-u[0])*(p[0]-v[0])+(p[1]-u[1])*(p[1]-v[1]) < -1e-8)
-      .sort((a,b)=>along(a)-along(b)));
-  }
-  // Peel the widest ears first to avoid long, thin triangles.
-  const unique=[...new Map(ring.map(p=>[vertex(p),p])).values()];
-  while(unique.length>=3){
-    let best=-1,score=0;
-    for(const [i,b] of unique.entries()){
-      const a=unique.at(i-1),c=unique[(i+1)%unique.length];
-      const area=Math.abs(cross(a,b,c));
-      // Never bridge over a remaining vertex on the new diagonal.
-      if(unique.length>3 && unique.some(p=>p!==a&&p!==b&&p!==c&&Math.abs(cross(a,c,p))<1e-8))continue;
-      const quality=area/Math.max(1e-9,(a[0]-c[0])**2+(a[1]-c[1])**2);
-      if(quality>score){score=quality;best=i;}
+function cook(concrete){
+  const vertices=[],faces=[],ids=new Map();
+  function vertex([x,z,h]){
+    let y=h+.032;
+    if(z<14680&&mouths.some(u=>Math.abs(x-u)<4)){
+      const [,lip,,south]=sample(palm.beach,0,x);
+      y+=(lip-y)*clamp(1-(z-south)/12);
     }
-    if(best<0)return;
-    emit([unique.at(best-1),unique[best],unique[(best+1)%unique.length]]);
-    unique.splice(best,1);
+    if(x>4175&&x<4195&&Math.abs(z-14734.8)<10)
+      y+=(6.21-y)*clamp(1-(z-14734.8)/10);
+    if(Math.abs(z-15060.43)<5&&Math.abs(x-4338.81)<18){
+      const [cx,level]=sample(eighth,2,z);
+      y+=(level-y)*clamp((18-Math.abs(x-cx))/12);
+    }
+    // The existing east approach has a camber of 2.1 percent.
+    if(x>4490&&z>15445)y+=(2.86-.021*Math.abs(z-15462.16)-y)*clamp((x-4490)/25.635);
+    if(x>4510&&Math.abs(z-14815)<15)y+=(4.36-y)*clamp((x-4510)/30);
+    if(x>2917&&x<2930&&z<14660)y+=(2-y)*clamp((x-2917)/8);
+    // Never let the blend to an older curb push pavement below a local
+    // high point in the fitted dirt, even after millimetre quantization.
+    y=Math.max(y,h+.025);
+    const point=[x,y,z].map(n=>Math.round(n*1000)),key=point.join();
+    if(!ids.has(key))ids.set(key,vertices.push(point)-1);
+    return ids.get(key);
   }
-}
-function pave(tri,near){
-  const pieces=[];
-  let remaining=[tri];
-  for(const {ring} of near){
-    const next=[];
-    for(const poly of remaining){
-      let inside=poly;
-      const scraps=[];
-      for(let k=0;k<4&&inside.length>=3;k++){
-        const [keep,rest]=split(inside,ring[k],ring[(k+1)%4]);
-        if(rest.length>=3)scraps.push(rest);
-        inside=keep;
+  function emit(poly){
+    if(poly.some(p=>p[0]>4490&&p[1]>15445)){
+      for(const half of split(poly,[4490,15462.16],[4520,15462.16]))if(half.length>=3)fan(half);
+    }else fan(poly);
+  }
+  function fan(poly){
+    const [a,...rest]=poly.map(vertex);
+    for(let i=1;i<rest.length;i++){
+      const b=rest[i-1],c=rest[i];
+      const area=cross(...[a,b,c].map(k=>[vertices[k][0],vertices[k][2]]));
+      // Quantization can turn a sub-millimetre sliver into a steep face.
+      // Keep the continuous dirt below it instead of a vertical tyre catch.
+      if(Math.abs(area)<=1000)continue;
+      const p=vertices[a],u=vertices[b].map((v,j)=>v-p[j]),v=vertices[c].map((n,j)=>n-p[j]);
+      if(Math.hypot(u[1]*v[2]-u[2]*v[1],u[0]*v[1]-u[1]*v[0])>.18*Math.abs(area))continue;
+      faces.push(area<0?[a,b,c]:[a,c,b]);
+    }
+  }
+  // A later clipped strip can end partway along an earlier edge. Split
+  // that edge at the same point before rounding so both faces share the
+  // exact same millimetre boundary, including at the curved returns.
+  function stitch(poly,points){
+    const ring=[];
+    for(const [i,u] of poly.entries()){
+      const v=poly[(i+1)%poly.length];
+      const along=p=>(p[0]-u[0])**2+(p[1]-u[1])**2;
+      ring.push(u,...points.filter(p=>Math.abs(cross(u,v,p))<1e-9 &&
+        (p[0]-u[0])*(p[0]-v[0])+(p[1]-u[1])*(p[1]-v[1]) < -1e-8)
+        .sort((a,b)=>along(a)-along(b)));
+    }
+    // Peel the widest ears first to avoid long, thin triangles.
+    const unique=[...new Map(ring.map(p=>[vertex(p),p])).values()];
+    while(unique.length>=3){
+      let best=-1,score=0;
+      for(const [i,b] of unique.entries()){
+        const a=unique.at(i-1),c=unique[(i+1)%unique.length];
+        const area=Math.abs(cross(a,b,c));
+        // Never bridge over a remaining vertex on the new diagonal.
+        if(unique.length>3 && unique.some(p=>p!==a&&p!==b&&p!==c&&Math.abs(cross(a,c,p))<1e-8))continue;
+        const quality=area/Math.max(1e-9,(a[0]-c[0])**2+(a[1]-c[1])**2);
+        if(quality>score){score=quality;best=i;}
       }
-      if(inside.length>=3){pieces.push(inside);next.push(...scraps);}
-      else next.push(poly);
-    }
-    remaining=next;
-  }
-  return pieces;
-}
-for(const p of [...ib.patches,legacy.patches[1]]){
-  const {step,rows}=p;
-  for(let j=0;j+1<rows.length;j++){
-    const z=p.z+j*step;
-    const strip=runs.filter(r=>r.s>z&&r.n<z+step);
-    if(!strip.length)continue;
-    for(let i=0;i+1<rows[j].length;i++){
-      const x=p.x+i*step;
-      const near=strip.filter(r=>r.e>x&&r.w<x+step);
-      if(!near.length)continue;
-      const at=(a,b)=>[x+a*step,z+b*step,rows[j+b][i+a]/(step===5?ib.unitsPerMetre:100)];
-      const nw=at(0,0),ne=at(1,0),sw=at(0,1),se=at(1,1);
-      if([nw,ne,sw,se].some(v=>v[2]<0))continue;
-      const pieces=[...pave([nw,sw,ne],near),...pave([ne,sw,se],near)];
-      if(near.some(r=>r.name==="corner")){
-        // Both halves need the same breakpoints on the ground diagonal.
-        const points=pieces.flat();
-        for(const poly of pieces)stitch(poly,points);
-      }else pieces.forEach(emit);
+      if(best<0)return;
+      emit([unique.at(best-1),unique[best],unique[(best+1)%unique.length]]);
+      unique.splice(best,1);
     }
   }
+  function pave(tri,near){
+    const pieces=[];
+    let remaining=[tri];
+    for(const {ring,name} of near){
+      const next=[];
+      for(const poly of remaining){
+        let inside=poly;
+        const scraps=[];
+        for(let k=0;k<4&&inside.length>=3;k++){
+          const [keep,rest]=split(inside,ring[k],ring[(k+1)%4]);
+          if(rest.length>=3)scraps.push(rest);
+          inside=keep;
+        }
+        if(inside.length>=3){if(!concrete||name==="walk")pieces.push(inside);next.push(...scraps);}
+        else next.push(poly);
+      }
+      remaining=next;
+    }
+    return pieces;
+  }
+  for(const p of [...ib.patches,legacy.patches[1]]){
+    const {step,rows}=p;
+    for(let j=0;j+1<rows.length;j++){
+      const z=p.z+j*step;
+      const strip=runs.filter(r=>r.s>z&&r.n<z+step);
+      if(!strip.length)continue;
+      for(let i=0;i+1<rows[j].length;i++){
+        const x=p.x+i*step;
+        const near=strip.filter(r=>r.e>x&&r.w<x+step);
+        if(!near.length || (concrete&&!near.some(r=>r.name==="walk")))continue;
+        const at=(a,b)=>[x+a*step,z+b*step,rows[j+b][i+a]/(step===5?ib.unitsPerMetre:100)];
+        const nw=at(0,0),ne=at(1,0),sw=at(0,1),se=at(1,1);
+        if([nw,ne,sw,se].some(v=>v[2]<0))continue;
+        const pieces=[...pave([nw,sw,ne],near),...pave([ne,sw,se],near)];
+        if(near.some(r=>r.name==="corner")){
+          // Both halves need the same breakpoints on the ground diagonal.
+          const points=pieces.flat();
+          for(const poly of pieces)stitch(poly,points);
+        }else pieces.forEach(emit);
+      }
+    }
+  }
+  return {vertices,faces};
 }
+const {vertices,faces}=cook(false);
+// Add concrete last. Subtract the entire road union including corner
+// returns before emitting flush walks on the same ground triangles.
+const elm=links.elmBeach.slice(3,11);
+road("walk",elm,()=>local()+1.8);
+// Estimated paired lot accesses at the two cross-block driving lines.
+// Flare to 6 m at the walk and taper to 5 m at the lot.
+for(const x of [3200,3420])for(const side of [-1,1]){
+  const point=(dx,d)=>[x+dx,sample(elm,0,x+dx)[1]+side*d];
+  strip("walk",[point(-3,5.45),point(3,5.45),point(2.5,10),point(-2.5,10)]);
+}
+const walks=cook(true);
 // Probe inside, centre and outer wheel paths after conversion to engine
 // precision. A missing face or a second asphalt owner is a generation error.
 const buckets=new Map();
@@ -370,11 +385,14 @@ apron(2886,14605,2896,15465,true);
 apron(2886,15465,3156,15475);
 apron(2886,15475,4486,15485);
 const data=JSON.stringify({vertices,faces,boundaryMM})+"\n";
+const concreteData=JSON.stringify({...walks,boundaryMM})+"\n";
+const concretePath="avenlab-server/src/world/ibShoreWalks.json";
 const path="avenlab-server/src/world/ibShoreRoads.json";
 const apronPath="avenlab-server/src/world/ibShoreApron.json",apronData=JSON.stringify(patches)+"\n";
 const walkPath="avenlab-server/src/world/ibPalmOpenings.json",walkData=JSON.stringify(openings)+"\n";
 if(process.argv.includes("--check")){
+  if(readFileSync(concretePath,"utf8")!==concreteData)throw Error("IB concrete is stale");
   if(readFileSync(walkPath,"utf8")!==walkData)throw Error("Palm walk openings are stale");
   if(readFileSync(apronPath,"utf8")!==apronData)throw Error("IB dry braking margins are stale");
   if(readFileSync(path,"utf8")!==data)throw Error("IB shore roads are stale");
-}else {writeFileSync(walkPath,walkData);writeFileSync(path,data);writeFileSync(apronPath,apronData);}
+}else {writeFileSync(concretePath,concreteData);writeFileSync(walkPath,walkData);writeFileSync(path,data);writeFileSync(apronPath,apronData);}
