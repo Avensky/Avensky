@@ -214,6 +214,10 @@ test("the time machine atlas rebuilds its metal before the final rubber pass", (
   const rubber = fragmentShader.lastIndexOf("diffuseColor.rgb = mix(");
   assert.ok(atlas > 0 && rubber > atlas && rubber < fragmentShader.indexOf("#include <lights_physical_fragment>"));
   assert.doesNotMatch(fragmentShader, /float side\s*=/);
+  const restore = prepareGaragePointLights(node,"vehicle");
+  const lit = compile(node.material).fragmentShader;
+  assert.match(lit, /#include <lights_fragment_maps>\s*\{\s*#if defined\( USE_ENVMAP \)/);
+  restore();
   release();
   assert.equal(node.material,donor);
 });
