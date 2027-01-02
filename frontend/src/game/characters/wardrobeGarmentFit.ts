@@ -532,6 +532,7 @@ export function prepareWardrobeGarments(
   const fitVillageWaist = Boolean(corset?.authoredLacedBodice || corset?.sweetheartSkin);
   const shapes: SkinCover[] = [];
   const selectedSkirt: SkinnedMesh[] = [];
+  let ridingWaist: SkinnedMesh | undefined;
   let gothicWaist = false;
   const shortSkirtSurfaces: MeshBVH[] = [];
   const fitOnlySurfaces: MeshBVH[] = [];
@@ -803,6 +804,9 @@ export function prepareWardrobeGarments(
         }
       }
     }
+    if (corset && item.id === "pants-05") {
+      ridingWaist = garmentMeshes.find(mesh => mesh.name === "CLOTH_PANTS_05_FABRIC" && isFabric(mesh));
+    }
     if (item.slot === "skirt" && (fitShortSkirt || fitSkirt)) {
       selectedSkirt.push(...garmentMeshes.filter(mesh => mesh.userData.wardrobeRole !== "shorts"));
       gothicWaist = Boolean(fitSkirt);
@@ -870,9 +874,9 @@ export function prepareWardrobeGarments(
   for (const { geometry } of fitOnlySurfaces) geometry.dispose();
   const ruffledTucked = corset?.group.getObjectByName("CLOTH_CORSET_TUCKED");
   const corsetScope = corset?.group ?? (!replacements.has("corset") ? root : undefined);
-  const skirtCloth = selectedSkirt.filter(isFabric);
+  const skirtCloth = ridingWaist ? [ridingWaist] : selectedSkirt.filter(isFabric);
   const tuck = corsetScope && full
-    ? prepareSkirtCorsetFit(corsetScope, skirtCloth, full, gothicWaist) : undefined;
+    ? prepareSkirtCorsetFit(corsetScope, skirtCloth, full, ridingWaist ? "riding" : gothicWaist) : undefined;
   if (skirtCloth.length && corset?.fitTuckedHardware) {
     // Test the buckle against the unchanged waistband after seating the corset.
     const panels = skirtCloth.flatMap(mesh => bodySurface(mesh.geometry) ?? []);
