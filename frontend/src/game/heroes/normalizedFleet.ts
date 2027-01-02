@@ -1,4 +1,4 @@
-import {shelbyPatrol, shelbyPreviews, shelbyStock} from '../../vehicles/shelbyPreviews.ts';
+import {shelbyEleanor, shelbyPatrol, shelbyPreviews, shelbyStock} from '../../vehicles/shelbyPreviews.ts';
 import {miataBaseId} from '../../vehicles/miataBase.ts';
 import truckPreviews from "../../../scripts/staging-truck-previews.json" with { type: "json" };
 import {ae86Edition} from '../../vehicles/ae86Installed.ts';
@@ -25,13 +25,14 @@ export function installedPreviews():VehicleEntry[]{
   return [...previews, ...shelbyPreviews, ...files].map(row=>{
     const {id,label:name,kind:type,url,dimensions}=row;
     const truck=type==='Van'||type==='Pickup';
-    const shelby=id===shelbyStock || id===shelbyPatrol;
+    const shelby=id===shelbyStock || id===shelbyPatrol || id===shelbyEleanor;
     const group=shelby?'Muscle cars':type==='Motorcycle'?'Motorcycles':type==='SUV'?'Off-road':truck?'Utility':'Sports cars';
     const craft:StagingTestVehicle={id,label:name,url,dimensions,motion:'ground',wheels:[],
       fleetGroup:truck?'utility':'car',mass:0,maxSpeed:0,originY:0,clearance:0,frontAxle:0,rearAxle:0,
       frontTrack:0,rearTrack:0,wheelRadius:0,transform:undefined};
     const terms=indexTerms(name,group,type,id,'private workshop preview normalized',
-      shelby?'Ford Mustang Shelby GT500 2013':'',id===shelbyPatrol?'police patrol':id===shelbyStock?'factory civilian stock':'',
+      shelby?'Mustang':'',id===shelbyEleanor?'fastback':'',
+      id===shelbyPatrol?'police patrol':id===shelbyStock?'factory civilian stock':'',
       /bomex|versus/.test(id)?'racing gauges JZA80':'',type==='Motorcycle'?'bike':'');
     return {id,name,group,type,category:truck?'trucks':'cars',terms,craft,access:'preview'};
   });
