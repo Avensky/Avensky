@@ -19,6 +19,7 @@ use std::{
 mod palm;
 mod crossing;
 mod teleport;
+mod ib_shore;
 mod street_ground;
 mod ib_eighth;
 mod cays_bay;
@@ -351,6 +352,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
         palm::install(&mut catalog)?;
         crossing::install(&mut catalog, groups)?;
         street_ground::install(&mut catalog, groups)?;
+        ib_shore::install(&mut catalog, groups)?;
         ib_eighth::install(&mut catalog, groups)?;
         cays_bay::install(&mut catalog, groups)?;
     }
@@ -465,6 +467,7 @@ impl MixedRoom {
                 receipt["palm_streets"] = json!(1);
                 receipt["palm_exit4"] = json!(1);
                 receipt["palm_bend_points"] = teleport::bend_points();
+                receipt["ib_shore_roads"] = json!(1);
                 receipt["palm_station"] = json!(1);
                 receipt["palm_station_point"] = teleport::station_point();
                 receipt["baja_trail"] = json!(1);
@@ -1049,6 +1052,7 @@ mod tests {
         ).unwrap();
         crossing::install(&mut catalog, groups).unwrap();
         street_ground::install(&mut catalog, groups).unwrap();
+        ib_shore::install(&mut catalog, groups).unwrap();
         ib_eighth::install(&mut catalog, groups).unwrap();
         room.swap(&mut w, &Keys::new()).unwrap();
         room.ring = MixedRing::new(catalog);

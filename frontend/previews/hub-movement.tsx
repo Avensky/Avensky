@@ -42,7 +42,7 @@ useNetworkStore.setState({ connected: true, playerId: player, room_id: world, sn
   tick: 0, received_at_ms: performance.now(), entities: [{ id: player, kind: "vehicle", room_id: world, vehicle_id: "brz",
     position: [3, .6, 3], rotation: [0, 0, 0, 1], speed: 0, rpm: 0, gear: 1, vehicle_mask: 0, player_mask: 0 }],
 } });
-useGameStore.setState({ editor: false, screen: "sandbox", selectedVehicle: "brz" });
+useGameStore.setState({ editor: false });
 useWorldStore.setState({ map: {
   schema_version: 1, map_id: "movement_preview", map_revision: "fixture-v1",
   coordinate_system: { units: "meters", up_axis: "Y", forward_axis: "-Z" },

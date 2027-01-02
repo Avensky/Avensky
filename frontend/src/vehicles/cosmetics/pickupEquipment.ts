@@ -1,4 +1,5 @@
 import { strandId } from "../coastalEquipment.ts";
+import { removeCentennialSpare } from "../tools/centennialSpare.ts";
 import type { Object3D } from "three";
 import { centennialPatrolId, coloradoPatrolId, pickupPatrol } from "./pickupPatrol.ts";
 
@@ -55,6 +56,17 @@ export function togglePickupProp(removed:readonly PickupProp[] = [], slot:Pickup
 }
 
 export function hidePickupProps(root:Object3D, id:string, removed:readonly PickupProp[]) {
+  if (id === centennialPatrolId && removed.includes("spare") && !removed.includes("rack")) {
+    const restoreSpare = removeCentennialSpare(root);
+    if (restoreSpare) {
+      const restoreOthers = hideNodes(root, id, removed.filter(slot => slot !== "spare"));
+      return () => { restoreOthers(); restoreSpare(); };
+    }
+  }
+  return hideNodes(root, id, removed);
+}
+
+function hideNodes(root:Object3D, id:string, removed:readonly PickupProp[]) {
   const hidden:Object3D[]=[];
   for (const fit of pickupEquipment(id)) {
     if (!fit.node || !removed.includes(fit.slot)) continue;

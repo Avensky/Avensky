@@ -1,12 +1,12 @@
 # useGameStore
 
-Provides camera/editor controls and older presentation fields. Active routes are managed by useUIStore.
+The driving camera, inspection mode and sound share this store. [UI state](../menus/uiStore.ts) owns the current screen. [Selection state](../selection/selectionStore.ts) owns the vehicle and map choices.
 
-**Expected updates** · On camera, editor or legacy presentation actions.
-
-| State fields | Writer and lifetime | Expected update |
-| --- | --- | --- |
-| `screen`, `selectedVehicle`, `selectedMap`, `camera`, `debugBool`, `binding`, `editor`, `help`, `menu`, `cli`, `map`, `pickcolor`, `shadows`, `sound` | Local setters for presentation state. Camera modes can drive a per-frame camera without updating this store for each rendered pose. | On a setting or mode transition. |
-| `rotatingCamera` | Gallery camera resume angle. The live orbit uses a rendering ref. | Written on gallery unmount if the angle changed. |
+| Field | When it changes |
+| --- | --- |
+| `camera` | The player chooses a view or enters a driving session. |
+| `rotatingCamera` | The gallery saves its resume angle on unmount. Keep frame updates in the local ref. |
+| `editor` | [Inspection actions](inspectionActions.ts) enter or leave vehicle inspection and restore diagnostics. |
+| `sound` | Audio playback checks this switch alongside the mixer settings. |
 
 [Implementation](gameStore.ts) · [All store update rates](../README.md)
