@@ -1,3 +1,4 @@
+import { municipalPreview } from "../../vehicles/municipalPreview.ts";
 import { Box3, Matrix4, Mesh, Vector3, type Object3D } from "three";
 
 // Only the garage preview needs a target. These cards have no physics profile.
@@ -11,6 +12,15 @@ export function frameRim(at: Vector3, radius: number, offset = new Vector3(-2, .
 }
 
 export function previewWheelDetail(id: string, model: Object3D) {
+  // Verified municipal exports use a ground origin and centered hub groups.
+  // Their authored front axle position already gives the rolling radius.
+  if (municipalPreview(id)) {
+    const hub = model.getObjectByName("wheel_FL");
+    if (!hub || !hub.children.length) return;
+    const at = hub.position.clone();
+    if (!(at.x < 0 && at.y > 0 && at.z > 0 && Number.isFinite(at.lengthSq()))) return;
+    return { wheel: frameRim(at, at.y, new Vector3(-2, .06, .12)) };
+  }
   const name = frontTires.get(id);
   const tire = name && model.getObjectByName(name);
   if (!(tire instanceof Mesh)) return;

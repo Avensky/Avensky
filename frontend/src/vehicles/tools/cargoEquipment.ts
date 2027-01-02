@@ -67,6 +67,15 @@ export function cargoEquipment(id: string, root: Object3D) {
 // Framing only. Keep the source bounds used by engine and tire views.
 export function equipmentBounds(bounds: Box3, id: string) {
   const box = bounds.clone();
+  // Full ladder sweep, including the off-center 20° turn. Leave the
+  // vehicle centered on the turntable when the equipment is stowed.
+  if (id === "review-fire-engine") {
+    box.max.y = Math.max(10.02, box.max.y);
+    box.min.x = Math.min(-4.1, box.min.x);
+    box.max.x = Math.max(4.1, box.max.x);
+    box.min.z = Math.min(-6.48, box.min.z);
+    box.max.z = Math.max(6.48, box.max.z);
+  }
   if (id === "stage-heavy-truck-03") {
     box.max.y += 2.1;
     box.max.x += .45;

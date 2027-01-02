@@ -1,5 +1,6 @@
 // Run with Node 24. The application imports this same registry, including order.
 import assert from "node:assert/strict";
+import { municipalPreview } from '../src/vehicles/municipalPreview.ts';
 import {readFileSync, writeFileSync} from "node:fs";
 import {kitLayers, borderPatrolLabel, policeEquipmentLabel, streetKitLabel, collectionLabel, vehicleActionOrder, vehicleActions, vehicleFacets, vehicleShortcuts, vehicleTabs, vehicleZones, vehicleWorkshopModes} from "../src/game/heroes/vehicleMenuFlow.ts";
 
@@ -38,6 +39,8 @@ const lines = [
   '  Preview -->|A · '+vehicleShortcuts.A+'| Studio["Available parts and builds"]',
   '  Studio --> Visual["'+vehicleWorkshopModes[0].label+'"]',
   '  Studio --> Performance["'+vehicleWorkshopModes[1].label+'"]',
+  '  Visual -->|Aerial Fire Engine| Ladder["'+municipalPreview('review-fire-engine').tool+' · lights"]',
+  '  Visual -->|Street Sweeper| Brushes["'+municipalPreview('review-street-sweeper').tool+' · lights"]',
   '  Visual -->|Body kits| Kits["Picture cards"]',
   '  Kits -->|'+kitLayers.variants+'| Builds["Choose a complete build"]',
   '  Kits -->|'+kitLayers.trail+' or another part| Options["Preview one set or part"]',

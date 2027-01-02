@@ -1,3 +1,5 @@
+import municipal from "../../scripts/staging-municipal-previews.json" with { type: "json" };
+import { municipalPreview } from "./municipalPreview.ts";
 import offroad from "../../scripts/staging-offroad-previews.json" with { type: "json" };
 import motorcycles from "../../scripts/staging-motorcycle-previews.json" with { type: "json" };
 import patrol from "../../scripts/staging-patrol-previews.json" with { type: "json" };
@@ -13,6 +15,6 @@ const hummerH1 = "review-hummer-h1";
 const previewIds = new Set([viperPatrol, chargerPatrol, gsxR, hummerH1]);
 export const workshopPreviews = [
   ...shelbyPreviews,
-  ...[...patrol, ...motorcycles, ...offroad].filter(row => previewIds.has(row.id) && stagingAssetsEnabled &&
+  ...[...patrol, ...motorcycles, ...offroad, ...municipal].filter(row => (previewIds.has(row.id) || municipalPreview(row.id)) && stagingAssetsEnabled &&
     assetAvailable(row.url) && assetAvailable(rosterPortraitPath(row.id))),
 ];

@@ -41,6 +41,7 @@
   "frontend/scripts/staging-baja-detail.json",
   "frontend/scripts/staging-offroad-previews.json",
   "frontend/scripts/staging-truck-previews.json",
+  "frontend/scripts/staging-municipal-previews.json",
   "frontend/scripts/staging-shelby-previews.json",
   "frontend/scripts/staging-patrol-previews.json",
   "frontend/scripts/staging-motorcycle-previews.json",
