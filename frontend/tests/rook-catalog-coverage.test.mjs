@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import catalog from "../packages/wardrobe-catalog/rook-layer-pieces.json" with { type: "json" };
+import catalog from "../../packages/wardrobe-catalog/rook-layer-pieces.json" with { type: "json" };
 
 test("Rook wardrobe catalog keeps every active layer identity and requirement resolvable", () => {
   const ids = new Set();
@@ -14,8 +14,8 @@ test("Rook wardrobe catalog keeps every active layer identity and requirement re
     for (const [requiredSlot, options] of Object.entries(piece.requires ?? {})) {
       assert(slots.has(requiredSlot), "unknown requirement slot: " + piece.id);
       assert(options.length > 0);
-      for (const id of options) assert.equal(catalog.some(candidate => candidate.id === id), true,
-        piece.id + " references missing support " + id);
+      for (const id of options) assert.equal(catalog.some(candidate => candidate.id === id && candidate.slot === requiredSlot), true,
+        piece.id + " requires missing or mis-slotted support " + id);
     }
     if (piece.presetTop !== undefined) {
       assert.equal(piece.slot, "outer", piece.id + " preset must be an outer layer");
