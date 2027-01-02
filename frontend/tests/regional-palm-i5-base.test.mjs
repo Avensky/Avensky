@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {sampleBase,screenAlignment,classifyWindow} from "../audit-i5-base.mjs";
+import {sampleBase,screenAlignment,classifyWindow,traceSupport} from "../audit-i5-base.mjs";
 
 const rows=[["west",0,0,10],["west",25,0,-15]];
 function pack(width,levels=[2],flags=2) {
@@ -53,4 +53,16 @@ test("I-5 alignment looks to both sides without following a crossing or switchin
   assert.equal(classifyWindow(cuts),"interrupted");
   assert.throws(()=>classifyWindow(cuts.slice(1)),/Incomplete/);
   assert.throws(()=>screenAlignment(pack(2),trace(0).slice(1)),/context/);
+});
+
+test("I-5 support keeps alternative paths but cannot jump between parallel strips",()=>{
+  const cut=(indices,h=0)=>Array.from({length:245},(_,i)=>indices.includes(Math.floor(i/5))?[h]:[]);
+  assert.deepEqual(traceSupport([cut([0,32]),cut([1,31]),cut([30]),cut([29],.3)]),
+    ["start","linked","linked","linked"]);
+  assert.deepEqual(traceSupport([cut([0]),cut([1,40]),cut([41]),cut([41],1),cut([]),cut([48])]),
+    ["start","linked","break","break","unsupported","start"]);
+  const stacked=cut([24]);
+  stacked[122].push(5);
+  assert.deepEqual(traceSupport([stacked]),["unsupported"]);
+  assert.throws(()=>traceSupport([cut([]).slice(1)]),/Incomplete/);
 });

@@ -130,6 +130,60 @@ export function screenAlignment(bytes,rows){
   return stations.map(({side,s,index})=>({side,s,label:classifyWindow(samples.slice(index-5,index+6))}));
 }
 
+// Propagate every reachable centre across cuts. Restart only when all
+// candidates have failed, even if a different parallel road is available.
+const centres=Array.from({length:49},(_,i)=>(i-24)/4);
+const probes=centres.flatMap(x=>footprint.map(d=>x+d));
+
+export function traceSupport(cuts){
+  let previous=[];
+  return cuts.map(cut=>{
+    if(cut.length!==probes.length)throw Error("Incomplete continuity cut");
+    const valid=centres.map((_,i)=>{
+      const start=i*footprint.length,h=cut[start][0];
+      return footprint.every((d,k)=>{
+        const ys=cut[start+k];
+        return ys.length===1 && Math.abs(ys[0]-h)<=.08+.08*Math.abs(d);
+      })?h:null;
+    });
+    const usable=h=>h!==null;
+    const next=valid.map((h,i)=>usable(h)&&[-1,0,1].some(delta=>{
+      const last=previous[i+delta];
+      return Number.isFinite(last)&&Math.abs(last-h)<=.35;
+    })?h:null);
+    const linked=next.some(usable);
+    const state=linked?"linked":!valid.some(usable)?"unsupported":
+      previous.some(usable)?"break":"start";
+    previous=linked?next:valid;
+    return state;
+  });
+}
+
+function continuityReport(bytes,rows){
+  for(const side of ["west","east"]){
+    const trace=rows.filter(r=>r[0]===side&&r[1]>=9975&&r[1]<=14025);
+    const dense=[];
+    for(const [i,[,s,x,z]] of trace.slice(0,-1).entries()){
+      const next=trace[i+1];
+      for(let k=0;k<10;k++)dense.push([side,s+k*2.5,x+(next[2]-x)*k/10,z+(next[3]-z)*k/10]);
+    }
+    const cuts=readLevels(bytes,dense,probes).slice(10,1611);
+    if(cuts.length!==1601)throw Error("Incomplete continuity survey");
+    const states=traceSupport(cuts);
+    for(let i=0;i<1600;i+=100){
+      const section=states.slice(i,i+101);
+      const unsupported=section.filter(x=>x==="unsupported").length;
+      const breaks=section.slice(1).filter(x=>x==="break").length;
+      if(unsupported||breaks)console.log("I5 review",side,10000+i*2.5,JSON.stringify({unsupported,breaks}));
+    }
+    console.log("I5 continuity",side,JSON.stringify({
+      unsupported:states.filter(x=>x==="unsupported").length,
+      breaks:states.filter(x=>x==="break").length,
+      linked:states.filter(x=>x==="linked").length
+    }));
+  }
+}
+
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   const bytes=readFileSync(process.argv[2]);
   if(createHash("sha256").update(bytes).digest("hex")!=="3120008244452b3ae9a5c2d899f2563d4e42435ff78ba9e3e4a63b926ee2e14c")
@@ -153,5 +207,6 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   }
   if(bins.size!==16 || alignment.length!==320)throw Error("Invalid survey coverage");
   for(const [id,counts] of bins)console.log("I5 alignment",id,JSON.stringify(counts));
+  continuityReport(bytes,rows);
   if(result.every(x=>x==="missing"))throw Error("No trace overlap");
 }
