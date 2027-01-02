@@ -203,36 +203,26 @@ test("radio range follows the local listener independently of the HUD and camera
       expectRange(false, "disconnected");
     });
 
-    await t.test("the garage permits driving and departure after boarding, never passive previews", () => {
+    await t.test("a preview never plays the car radio and only a live seat restores range", () => {
       ui.setState({ screen: "main" });
-      expectRange(false, "standing in the garage");
-      garage.setState({ departurePhase: "boarding" });
-      expectRange(false, "boarding has not completed");
-      garage.getState().finishBoarding();
-      expectRange(true, "rolling");
-      garage.getState().reachApron();
-      expectRange(true, "outside");
-      garage.setState({ departurePhase: null });
-      expectRange(false, "departure cancelled");
-      garage.getState().start();
-      expectRange(true, "manual garage driving");
-      for (const screen of ["welcome", "heroes", "world_builder", "hero_select", "sandbox_setup"]) {
+      net.setState({ connected: true, playerId: car.id, room_id: 7 });
+      snapshot(car);
+      walk(null);
+      for (const screen of ["main", "welcome", "heroes", "world_builder", "hero_select", "sandbox_setup"]) {
         ui.setState({ screen });
         expectRange(false, screen);
       }
-      ui.setState({ screen: "main" });
-      expectRange(true, "back in the garage car");
-      assert.ok(radio.useRadioStore.getState().powered, "boarding preserves the saved power choice");
-      garage.getState().park();
-      expectRange(false, "parked and got out");
-      garage.getState().start();
-      expectRange(true, "driving again");
+      garage.setState({ departurePhase: "arriving", committingDeparture: true });
+      ui.setState({ screen: "sandbox", isModeLoading: false, overlay: null });
+      expectRange(false, "held preview");
+      garage.getState().completeDeparture();
+      expectRange(true, "confirmed world vehicle");
       uninstall();
       uninstall = undefined;
       expectRange(false, "listener disposed");
       assert.equal(speaker.paused, true);
-      garage.getState().park();
-      garage.getState().start();
+      ui.setState({ screen: "main" });
+      ui.setState({ screen: "sandbox" });
       expectRange(false, "a disposed listener cannot resume playback");
     });
   } finally {

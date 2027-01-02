@@ -4,7 +4,6 @@ import { GARAGE_FLOOR_BOUNDS, GARAGE_PARKING, GARAGE_PARKING_OBSTACLES, garageFo
 
 export type CarFootprint = { width: number; length: number; height: number };
 export type GarageCarPose = { x: number; z: number; yaw: number; speed: number };
-export type ParkingInput = { throttle: number; steer: number; brake: number };
 
 export function initialGaragePose(): GarageCarPose {
   return { x: GARAGE_PARKING.position[0], z: GARAGE_PARKING.position[2], yaw: GARAGE_PARKING.yaw, speed: 0 };
@@ -62,31 +61,4 @@ export function approachBay(pose: GarageCarPose, car: CarFootprint): number {
 
 export function rearClearOfBays(pose: GarageCarPose, car: CarFootprint) {
   return pose.z - bodySpan(car, pose.yaw).z > GARAGE_BAY_DOORS[0].position[2] + .26;
-}
-
-export function moveGarageCar(pose: GarageCarPose, car: CarFootprint, input: ParkingInput,
-  delta: number, opening: (bay: number) => number,
-  obstacles: readonly GarageParkingObstacle[] = GARAGE_PARKING_OBSTACLES) {
-  // Cap time after a background pause, then substep steep steering commands to avoid tunnelling.
-  let remaining = Math.max(0, Math.min(.10, delta));
-  while (remaining > 1e-7) {
-    const dt = Math.min(1 / 90, remaining);
-    remaining -= dt;
-    const target = input.brake ? 0 : input.throttle * (input.throttle < 0 ? 2.0 : 3.45);
-    const rate = input.brake || target * pose.speed < 0 ? 7.0 : !target ? 2.4 : 2.8;
-    const speed = pose.speed + Math.sign(target - pose.speed) * Math.min(Math.abs(target - pose.speed), rate * dt);
-    const meters = (pose.speed + speed) * dt / 2;
-    // Wheels steer to the driver’s right, screen-right in a +Z-facing chase shot.
-    const turn = -meters * Math.tan(input.steer * .56) / (car.length * .58);
-    const x = pose.x + Math.sin(pose.yaw + turn / 2) * meters;
-    const z = pose.z + Math.cos(pose.yaw + turn / 2) * meters;
-    if ((meters || turn) && !fitsGarage(x, z, pose.yaw + turn, car, opening, obstacles)) {
-      pose.speed = 0;
-      return;
-    }
-    pose.speed = speed;
-    pose.x = x;
-    pose.z = z;
-    pose.yaw += turn;
-  }
 }

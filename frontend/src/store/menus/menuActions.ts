@@ -131,10 +131,6 @@ export const createMenuActions: StateCreator<
         const saved = room && resume ? confirmedResume(view?.world_resume, room.id, room.map)?.trip?.vehicle : undefined;
         const vehicle = currentGarageVehicle(explicit);
         const heroId = saved ? HEROES.find(hero => hero.vehicle === saved)?.id ?? saved : fleet ?? vehicle.heroId;
-        if (vehicle.craft && !room) {
-          useGarageParking.getState().start();
-          return;
-        }
         if (explicit && heroId !== explicit) return;
         const request = ++mainAdmission;
         const stillJoining = () => request === mainAdmission && get().screen === "main" && get().mainWorldJoining;

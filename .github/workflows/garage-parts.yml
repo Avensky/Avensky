@@ -203,6 +203,9 @@ jobs:
       - run: npm --prefix frontend ci --prefer-offline
       - name: Inventory gameplay owners across client and server
         run: node frontend/scripts/garage-ownership.mjs --audit
+      - name: Exercise garage cleanup, cancellation and input ownership
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/garage-drive-controls.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-boarding-shutter.test.mjs tests/garage-audio-continuity.test.mjs tests/radio-range.test.mjs tests/game-boundary.test.mjs tests/menu-routing.test.mjs tests/pose-pack-import.test.mjs
       - name: Verify navigation, previews, saves and open world departures
         working-directory: frontend
         run: |

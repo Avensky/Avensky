@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { GARAGE_BAY_DOORS } from "../src/game/preview/garageDoorLayout.ts";
-import { approachBay, fitsGarage, moveGarageCar, rearClearOfBays } from "../src/game/preview/garageParkingPhysics.ts";
+import { approachBay, fitsGarage, rearClearOfBays } from "../src/game/preview/garageParkingPhysics.ts";
 
 // Measure the actual built-in exteriors, including mirrors. The same authored
 // fixed-point vertices become the garage's visible fleet seed on a cold load.
@@ -20,7 +20,6 @@ function exterior(model) {
   return { width: max[0] - min[0], height: max[1] - min[1], length: max[2] - min[2] };
 }
 const cars = ["brz", "sierra"].map(model => [model, exterior(model)]);
-const gas = { throttle: 1, steer: 0, brake: 0 };
 
 function driveThrough(index, degrees, car, obstacles) {
   const bay = GARAGE_BAY_DOORS[index], yaw = degrees * Math.PI / 180;
@@ -30,10 +29,12 @@ function driveThrough(index, degrees, car, obstacles) {
   for (let i = 0; i < 240 && !rearClearOfBays(pose, car); i++) {
     const requested = approachBay(pose, car);
     assert.equal(requested, index, "angled approach must open its intended shutter, not the neighboring bay");
-    moveGarageCar(pose, car, gas, 1 / 60, bayIndex => Number(bayIndex === requested), obstacles);
+    // Probe swept geometry at 5 cm intervals. Only the game server drives a car.
+    pose.z += .05;
+    pose.x += .05 * Math.tan(yaw);
+    assert(fitsGarage(pose.x, pose.z, yaw, car, bayIndex => Number(bayIndex === requested), obstacles));
   }
   assert(rearClearOfBays(pose, car), `full body must clear bay ${index + 1} at ${degrees} degrees`);
-  assert(pose.speed > 0, "clearance must come from continued movement rather than a teleport or stop");
 }
 
 test("measured BRZ and Sierra exteriors cross the furnished center bay at 15, 25 and 30 degrees", () => {

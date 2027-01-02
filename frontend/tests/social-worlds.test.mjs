@@ -550,7 +550,7 @@ test("social requests, world transitions and assisted text have independent owne
         globalThis.fetch = originalFetch;
       }
       assert.equal(ui.getState().screen, "main", "admission alone cannot interrupt the boarding shot");
-      assert.equal(parking.getState().departurePhase, "boarding");
+      assert.equal(parking.getState().departurePhase, "arriving");
       await act(async () => parking.getState().cancelDeparture());
       assert.equal(ui.getState().mainWorldJoining, false);
     });

@@ -173,7 +173,7 @@ test("Heroes, Main and Play hand off one startup garage; the live world owns a s
     await screen("main"); main();
     const { useGarageParking } = await vite.ssrLoadModule("/src/game/preview/garageParkingStore.ts");
     await act(async () => {
-      useGarageParking.setState({ departurePhase: "outside", committingDeparture: true });
+      useGarageParking.setState({ departurePhase: "arriving", committingDeparture: true });
       useUIStore.getState().setScreen("sandbox");
     });
     inRoom(home, true);

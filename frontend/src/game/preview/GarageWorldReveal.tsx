@@ -7,7 +7,7 @@ import { useNetworkStore } from "../../store/session/networkStore";
 import { useSocialStore } from "../../store/social/socialStore";
 import { worldEntryPresentation, worldEntrySession } from "../modes/tools/worldEntryReadiness";
 import { useDriverShaderPreparation } from "../modes/tools/useDriverShaderPreparation";
-import { garageDepartureAudio, useGarageParking } from "./garageParkingStore";
+import { useGarageParking } from "./garageParkingStore";
 import { departureDaylight } from "./garageDepartureLight";
 import { announceGarageOrigin } from "./garageOrigin";
 
@@ -96,7 +96,6 @@ export function GarageWorldReveal({ surface }: { surface: RefObject<HTMLDivEleme
       const finish = () => {
         if (presentation() !== "ready") { holdGarage(); return; }
         if (useUIStore.getState().isModeLoading) useUIStore.getState().finishModeLoading();
-        garageDepartureAudio()?.handoff();
         const { departureTarget, completeDeparture } = useGarageParking.getState();
         completeDeparture();
         announceGarageOrigin(departureTarget?.origin);

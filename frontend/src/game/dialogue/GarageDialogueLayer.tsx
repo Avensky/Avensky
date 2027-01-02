@@ -17,7 +17,7 @@ import "./dialogueSubtitle.css";
 export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean }) {
   const screen = useUIStore(s => s.screen);
   const blocked = useUIStore(s => Boolean(s.overlay || s.isModeLoading || s.mainWorldJoining));
-  const parking = useGarageParking(s => Boolean(s.driving || s.departurePhase));
+  const parking = useGarageParking(s => Boolean(s.departurePhase));
   const editing = useGarageEditor(s => Boolean(s.page));
   const wardrobe = useUIStore(s => s.workshopEntry === "wardrobe");
   const room = useGarageEditor(s => s.page === "room");

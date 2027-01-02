@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { garageBayMotion } from "../game/preview/garageBayMotion";
 import { useGarageParking } from "../game/preview/garageParkingStore";
 import { useUIStore } from "../store/menus/uiStore";
 import { useGameStore } from "../store/presentation/gameStore";
@@ -35,8 +34,7 @@ export function SceneAmbience() {
       const mix = sceneAmbienceMix({
         screen: ui.screen, loading: ui.isModeLoading || ui.overlay === "team_lineup",
         holdingGarage: ui.screen === "sandbox" && parking.committingDeparture,
-        outside: ui.screen === "main" && (parking.departurePhase === "outside" || parking.joining),
-        shutterOpen: ui.screen === "main" && garageBayMotion.hasOpenBay(),
+        outside: false, shutterOpen: false,
         harborWorld: useWorldStore.getState().map?.map_id === "harbor_gate",
       });
       player.update({ garage: mix.garage * settings.ambience, harbor: mix.harbor * settings.ambience });
@@ -50,7 +48,6 @@ export function SceneAmbience() {
       useUIStore.subscribe(update),
       useGarageParking.subscribe(update),
       useVehicleAudioSettings.subscribe(update),
-      garageBayMotion.subscribe(update),
       useGameStore.subscribe((state, before) => { if (state.sound !== before.sound) update(); }),
       useWorldStore.subscribe((state, before) => { if (state.map?.map_id !== before.map?.map_id) update(); }),
     ];

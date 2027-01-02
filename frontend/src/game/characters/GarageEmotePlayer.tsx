@@ -20,8 +20,8 @@ import { COCKPIT_TAKES, type CockpitTake } from "./cockpitEmotes";
 import { createEmoteProp, type EmoteProp, type EmotePropModel } from "./emoteProps";
 import { bindFlagPoleGrip } from "./flagPoleGrip";
 import type { CockpitPlayback, GarageCockpit } from "../preview/garageCockpit";
-import { BRZ_ENTRY_SECONDS, BRZ_EXIT_SECONDS, DRIVE_OUT_DURATION, GARAGE_ENTRY_DURATION, GARAGE_ENTRY_START_SECONDS,
-  sampleBrzEntry, sampleBrzExit, sampleDriveOut } from "../preview/garageDriveMotion";
+import { BRZ_ENTRY_SECONDS, BRZ_EXIT_SECONDS, GARAGE_ENTRY_DURATION, GARAGE_ENTRY_START_SECONDS,
+  sampleBrzEntry, sampleBrzExit, sampleCockpitEntry } from "../preview/garageDriveMotion";
 import { useGarageDrive } from "../preview/garageDriveStore";
 import { prepareGaragePointLights } from "../preview/garagePointLights";
 
@@ -448,7 +448,7 @@ export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = 
     const view = useCharacterPreviewStore.getState();
     const drive = useGarageDrive.getState();
     const garageStation = !selection && !previewPacks && drive.stage !== "idle";
-    const driveOut = garageStation && drive.stage !== "station";
+    const enteringStation = garageStation && drive.stage !== "station";
     const preview = previewPacks ? view.emote : garageStation ? drive.steering : current.clicked;
     const driving = garageStation || (previewPacks && view.insideCar);
     if (!selection && !view.insideCar && view.brzExitReady) useCharacterPreviewStore.setState({ brzExitReady: false });
@@ -571,7 +571,7 @@ export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = 
       if (doorOnly) {
         // Stop before entry begins so the actor opens the door and stays outside.
         current.driveSeconds = Math.min(current.driveSeconds + step, 1.2);
-        current.cabin.sample(null, 0, sampleDriveOut(current.driveSeconds));
+        current.cabin.sample(null, 0, sampleCockpitEntry(current.driveSeconds));
         if (current.driveSeconds < 1.2) invalidate();
         return;
       }
@@ -602,13 +602,10 @@ export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = 
         take.seconds += step;
         if (take.seconds >= take.clip.duration) current.take = null;
       }
-      const duration = drive.sequence === "entry" || enteringCharacter ? seatDuration : DRIVE_OUT_DURATION;
-      const alreadyParked = current.driveSeconds >= duration && !take;
-      if (driveOut && alreadyParked) return;
-      const sampleEntry = fittedEntry && enteringCharacter ? sampleBrzEntry : sampleDriveOut;
-      const drivePose = driveOut || enteringCharacter
-        ? sampleEntry(current.driveSeconds = Math.min(current.driveSeconds + step, duration)) : undefined;
-      const stage = drive.sequence === "entry" && current.driveSeconds >= GARAGE_ENTRY_DURATION ? "station" : drivePose?.stage;
+      const sampleEntry = fittedEntry && enteringCharacter ? sampleBrzEntry : sampleCockpitEntry;
+      const drivePose = enteringStation || enteringCharacter
+        ? sampleEntry(current.driveSeconds = Math.min(current.driveSeconds + step, seatDuration)) : undefined;
+      const stage = drivePose?.stage;
       if (!previewPacks && stage && stage !== drive.stage) useGarageDrive.setState({ stage });
       current.cabin.sample(enteringCharacter ? null : current.take?.clip.id ?? null,
         current.take ? current.take.seconds / current.take.clip.duration : 0, drivePose);

@@ -63,7 +63,7 @@ async function setup(t, { blocked = false, failure = null } = {}) {
     }
   });
   const load = path => vite.ssrLoadModule(`/src/${path}`);
-  const { useGarageParking: parking, readParkingInput, setParkingInput } = await load("game/preview/garageParkingStore.ts");
+  const { useGarageParking: parking } = await load("game/preview/garageParkingStore.ts");
   const { useUIStore: ui } = await load("store/menus/uiStore.ts");
   const { useSocialStore: social } = await load("store/social/socialStore.ts");
   const { useHeroLoadouts: loadouts } = await load("vehicles/cosmetics/heroLoadouts.ts");
@@ -96,7 +96,7 @@ async function setup(t, { blocked = false, failure = null } = {}) {
     assert.equal(localStorage.getItem("saved-test-identity"), "unchanged");
   };
   return { parking, ui, social, loadouts, loading, profile, fixture, started, load, mount, preserved,
-    reloads: () => reloads, readParkingInput, setParkingInput };
+    reloads: () => reloads };
 }
 
 test("Vehicle Drive Out boards the named car once and restores the main car on rejection", async t => {
@@ -129,8 +129,8 @@ test("Vehicle Drive Out boards the named car once and restores the main car on r
   await f.started();
   assert.equal(f.ui.getState().screen, "main");
   assert.equal(f.ui.getState().mainWorldJoining, true);
-  assert.equal(f.parking.getState().departurePhase, "boarding");
-  assert.equal(model(), "brz");
+  assert.equal(f.parking.getState().departurePhase, "arriving");
+  assert.equal(model(), "sierra", "an explicit entry never swaps the frozen preview");
   f.preserved();
   f.fixture.admissionError = Error("Driveway occupied");
   await act(async () => {
@@ -141,34 +141,6 @@ test("Vehicle Drive Out boards the named car once and restores the main car on r
   assert.match(f.ui.getState().mainWorldError, /Driveway occupied/);
   assert.equal(f.parking.getState().departurePhase, null);
   assert.equal(model(), "sierra");
-  f.preserved();
-});
-
-test("the reported missing chunk leaves manual Drive recoverable and reload is explicit", async t => {
-  const f = await setup(t, { failure: reportedFailure });
-  f.parking.getState().start();
-  f.setParkingInput("keyboard", 1, .5);
-  const failed = f.parking.getState().depart("sierra");
-  await f.started();
-  await failed;
-  assert.equal(f.parking.getState().driving, true);
-  assert.equal(f.parking.getState().joining, false);
-  assert.equal(f.parking.getState().committingDeparture, false);
-  assert.equal(f.parking.getState().reloadRequired, true);
-  assert.match(f.parking.getState().error, /Reload the game/);
-  assert.doesNotMatch(f.parking.getState().error, /https:|update/);
-  assert.deepEqual(f.fixture.calls, [], "no admission or spawn function ran");
-  assert.deepEqual(f.readParkingInput(), { throttle: 0, steer: 0, brake: 0 });
-  assert.equal(f.ui.getState().screen, "main");
-  assert.equal(f.reloads(), 0);
-  f.preserved();
-  await f.mount("GarageDriveOverlay");
-  const button = document.querySelector("[data-garage-retry]");
-  assert.equal(button.getAttribute("aria-label"), "Reload game");
-  await act(async () => button.click());
-  assert.equal(f.reloads(), 1);
-  await act(async () => window.dispatchEvent(new window.KeyboardEvent("keydown", { code: "Enter", key: "Enter", bubbles: true, cancelable: true })));
-  assert.equal(f.reloads(), 1, "repeated activation cannot loop reloads in one page");
   f.preserved();
 });
 
@@ -197,41 +169,12 @@ test("Enter World reports a failed chunk at the station and reloads without star
 test("ordinary admission errors keep Retry and do not become a reload or change the selected car", async t => {
   const f = await setup(t);
   f.fixture.admissionError = Error("The arrival lane is occupied. Try again.");
-  f.parking.getState().start();
-  await f.parking.getState().depart("sierra");
-  assert.equal(f.parking.getState().reloadRequired, false);
-  assert.match(f.parking.getState().error, /arrival lane/);
-  await f.mount("GarageDriveOverlay");
-  assert.equal(document.querySelector("[data-garage-retry]").getAttribute("aria-label"), "Retry");
-  f.fixture.admissionError = null;
-  await act(async () => document.querySelector("[data-garage-retry]").click());
-  assert.equal(f.fixture.calls.length, 2);
-  assert(f.fixture.calls.every(call => call.hero === "sierra"));
-  assert.equal(f.parking.getState().error, "");
-  assert.equal(f.reloads(), 0);
-  f.preserved();
-});
-
-test("a failed parked-vehicle chunk reports Reload even while departure code is pending", async t => {
-  const f = await setup(t, { blocked: true });
-  f.ui.getState().setActiveMenuIndex(0);
-  f.ui.getState().activateActiveMenuSelection();
-  await f.started();
-  f.parking.getState().failVehicleLoad(new TypeError(reportedFailure));
-  for (let i = 0; i < 500 && f.ui.getState().mainWorldJoining; i++) await nextTurn();
-  assert.equal(f.ui.getState().mainWorldJoining, false);
-  assert.equal(f.ui.getState().mainWorldReloadRequired, true);
-  assert.match(f.ui.getState().mainWorldError, /Reload the game/);
+  const enter = () => f.parking.getState().startDeparture("sierra", () => true);
+  await assert.rejects(enter(), /arrival lane/);
   assert.equal(f.parking.getState().departurePhase, null);
-  f.fixture.resolve(); await nextTurn(); await nextTurn();
-  assert.deepEqual(f.fixture.calls, [], "a late entry module cannot revive the failed vehicle request");
-
-  f.parking.getState().start();
-  f.parking.getState().failVehicleLoad(new TypeError(reportedFailure));
-  assert.equal(f.parking.getState().reloadRequired, true);
-  f.parking.getState().retryDeparture("sierra");
-  assert.equal(f.reloads(), 1, "manual Retry uses explicit Reload for a cached chunk rejection");
-  assert.deepEqual(f.fixture.calls, []);
+  f.fixture.admissionError = null;
+  await enter();
+  assert.deepEqual(f.fixture.calls.map(call => call.hero), ["sierra", "sierra"]);
   f.preserved();
 });
 
@@ -242,7 +185,6 @@ test("cancel during code loading ends boarding immediately and a late module can
   f.parking.getState().cancelDeparture();
   await entry;
   assert.equal(f.parking.getState().departurePhase, null);
-  assert.equal(f.parking.getState().departureHeroId, null);
   f.fixture.resolve();
   await nextTurn();
   assert.deepEqual(f.fixture.calls, []);
@@ -258,19 +200,16 @@ test("a code wait timeout permits a new attempt but never resumes the expired on
     if (ms === 15000) expire = callback;
     return originalTimer(callback, ms, ...args);
   });
-  f.parking.getState().start();
-  const entry = f.parking.getState().depart("sierra");
+  const entry = f.parking.getState().startDeparture("sierra", () => true);
   await f.started();
   assert.equal(typeof expire, "function");
   expire();
-  await entry;
-  assert.equal(f.parking.getState().joining, false);
-  assert.equal(f.parking.getState().reloadRequired, false);
-  assert.match(f.parking.getState().error, /taking too long/);
+  await assert.rejects(entry, /taking too long/);
+  assert.equal(f.parking.getState().departurePhase, null);
   f.fixture.resolve();
   await nextTurn();
   assert.deepEqual(f.fixture.calls, []);
-  await f.parking.getState().depart("sierra");
+  await f.parking.getState().startDeparture("sierra", () => true);
   assert.equal(f.fixture.calls.length, 1);
   assert.equal(f.reloads(), 0);
   f.preserved();
@@ -279,17 +218,14 @@ test("a code wait timeout permits a new attempt but never resumes the expired on
 test("a career or selected-car change while code loads invalidates that attempt", async t => {
   for (const change of ["career", "car"]) await t.test(change, async t => {
     const f = await setup(t, { blocked: true });
-    f.parking.getState().start();
-    const entry = f.parking.getState().depart("sierra");
+    const entry = f.parking.getState().startDeparture("sierra", () => true);
     await f.started();
     if (change === "career") f.social.setState({ view: { profile: { ...f.profile, active_character_id: "other-career" } } });
     else f.loadouts.getState().adopt(f.profile.id, "brz", {});
     f.fixture.resolve();
     await entry;
     assert.deepEqual(f.fixture.calls, []);
-    assert.equal(f.parking.getState().joining, false);
-    assert.equal(f.parking.getState().driving, false);
-    assert.equal(f.parking.getState().error, "");
+    assert.equal(f.parking.getState().departurePhase, null);
     assert.equal(f.ui.getState().screen, "main");
   });
 });
