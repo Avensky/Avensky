@@ -96,7 +96,7 @@ test("world transitions validate bounded actor metadata, retain authority locks,
       const socket = transport.connectRustServer();
       network.setState({ playerId: "owner", connected: true, room_id: 7, snapshot: { tick: 1, entities: [{ id: "owner", kind: "vehicle", room_id: 7,
         vehicle_id: "brz", position: [0, 0, 0], rotation: [0, 0, 0, 1], speed: 0, gear: 1, rpm: 0 }] } });
-      ui.setState({ screen: "sandbox", overlay: null, isModeLoading: false }); game.setState({ editor: false, screen: "sandbox" });
+      ui.setState({ screen: "sandbox", overlay: null, isModeLoading: false }); game.setState({ editor: false });
       resetHub(); hub.setState({ world: 7, actors: {} });
       const originalTimer = window.setTimeout, deadlines = [];
       window.setTimeout = (callback, delay) => { if (delay === 3000) { deadlines.push(callback); return 0; } return originalTimer(callback, delay); };
@@ -206,6 +206,34 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
       const pose = () => ["head", "upperarm_l", "lowerarm_l", "middle_01_l", "middle_01_r", "foot_l", "foot_r"].map(position);
       return { hero, rig, door, playback, pose, position, palm, rest, dispose() { playback.stop(); motion.dispose(); rig.dispose(); } };
     };
+    // The server places the Camaro stance 1.05 + .55 m from the center.
+    // Sample the whole latch interval, including the first reach and release.
+    for (const gender of ["female", "male"]) {
+      const { playback, hero, position, door, dispose } = await prepare("camaro", gender);
+      try {
+        const upper = hero.getObjectByName("upperarm_l");
+        const left = position("foot_l"), right = position("foot_r");
+        const span = position("upperarm_l").distanceTo(position("lowerarm_l")) + position("lowerarm_l").distanceTo(position("hand_l"));
+        let previous;
+        for (let frame = 0; frame <= 125; frame++) {
+          playback.sample(HUB_ENTRY_APPROACH_SECONDS + frame / 100, .01);
+          const elbow = position("lowerarm_l"), wrist = position("hand_l");
+          const label = `camaro/${gender} at ${frame / 100}s`;
+          if (previous) {
+            assert(upper.quaternion.angleTo(previous.rotation) < .25, `${label} upper arm turns continuously`);
+            assert(elbow.distanceTo(previous.elbow) < .055, `${label} elbow stays on the same arc`);
+            assert(wrist.distanceTo(previous.wrist) < .075, `${label} wrist stays continuous`);
+          }
+          previous = { rotation: upper.quaternion.clone(), elbow, wrist };
+          if (frame < 47 || frame > 78) continue;
+          const target = door.handle.getWorldPosition(new Vector3());
+          assert(position("middle_01_l").distanceTo(target) < .001, `${label} left hand holds the moving handle`);
+          assert(position("middle_01_r").distanceTo(target) > .20, `${label} right hand stays clear`);
+          assert(Math.abs(position("upperarm_l").distanceTo(elbow) + elbow.distanceTo(wrist) - span) < .00001, `${label} preserves arm length`);
+          assert(position("foot_l").distanceTo(left) < .001 && position("foot_r").distanceTo(right) < .001, `${label} keeps both feet planted`);
+        }
+      } finally { dispose(); }
+    }
     for (const model of ["brz", "camaro"]) for (const gender of ["female", "male"]) {
       const sequential = await prepare(model, gender);
       let late;
@@ -228,10 +256,7 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
           const wristTarget = target.clone().addScaledVector(fingers, -sequential.palm);
           const reachResidual = Math.max(0, shoulder.distanceTo(wristTarget) - armSpan + .0001);
           assert(gap <= reachResidual + .00001, `${model}/${gender}: only measured arm reach limits full contact (${gap})`);
-          // The unchanged 543382d fixture already exceeds the Camaro male's
-          // arm span. Preserve that measured limit, rather than widening a
-          // universal contact tolerance or presenting it as exact contact.
-          const baseline = { brz: { female: 0, male: .00947935 }, camaro: { female: .04021553, male: .08965404 } };
+          const baseline = { brz: { female: 0, male: .00947935 }, camaro: { female: 0, male: 0 } };
           assert(gap <= baseline[model][gender] + .00001, `${model}/${gender}: full grip never regresses from the measured baseline`);
           assert(sequential.position("middle_01_r").distanceTo(target) > .20, "the right hand stays out of the opening grip");
         }

@@ -1,3 +1,4 @@
+import { pageVisible } from "./pageVisibility";
 import { mountLicensePlate } from "../../vehicles/cosmetics/licensePlate";
 import { mountWorkshopPaint } from "../../vehicles/cosmetics/panelFinish";
 import { assetUrl } from "../../assets/runtimeAssets";
@@ -39,7 +40,7 @@ import {
 } from "../../vehicles/tools/vehicleModelPaths";
 
 function requireMenu() {
-  if (isDrivingScreen(useUIStore.getState().screen)) throw Error("Styled portraits are generated in menus, not during gameplay.");
+  if (!pageVisible() || isDrivingScreen(useUIStore.getState().screen)) throw Error("Styled portraits are generated in menus, not during gameplay.");
 }
 
 export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAppearance = FACTORY_APPEARANCE, tone: WindowTone = DEFAULT_WINDOW_TONE, signal?: AbortSignal): Promise<string> {

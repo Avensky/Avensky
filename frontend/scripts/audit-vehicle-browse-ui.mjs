@@ -46,6 +46,8 @@ import {createElement} from 'react';
 import {createRoot} from 'react-dom/client';
 import '/src/index.css';
 import {flushSync} from 'react-dom';
+import {grSupraInstalled,a91Id} from '/src/vehicles/grSupraInstalled.ts';
+window.expectedPortrait=id=>grSupraInstalled&&id==='supra'?a91Id:id;
 import {VehiclePicture} from '/src/game/heroes/VehicleLayers.tsx';
 import {HeroWorkshop} from '/src/game/heroes/HeroWorkshop.tsx';
 import {entries,initialCatalogPosition} from '/src/game/heroes/workshopCatalog.ts';
@@ -75,7 +77,7 @@ window.checkFactoryBuilds=async releaseId=>{
     const image=images[index];
     await image.decode();
     if(image.dataset.rosterPortrait!==id || image.naturalWidth!==512 || image.naturalHeight!==300 ||
-       new URL(image.currentSrc).pathname!=='/__staging-assets/'+releaseId+'/textures/vehicles/portraits/'+id+'.webp')
+       new URL(image.currentSrc).pathname!=='/__staging-assets/'+releaseId+'/textures/vehicles/portraits/'+window.expectedPortrait(id)+'.webp')
       throw Error('Incorrect variant portrait '+id);
    }));
    ids.push(...batch.map(item=>item.id));
@@ -457,7 +459,7 @@ vite=await createServer({root:frontend,
      if(!image || image.dataset.rosterPortrait!==id(card))throw Error('Missing or incorrect portrait '+id(card));
      await image.decode();
      const source=new URL(image.currentSrc).pathname;
-     const privatePath='/__staging-assets/'+releaseId+'/textures/vehicles/portraits/'+id(card)+'.webp';
+     const privatePath='/__staging-assets/'+releaseId+'/textures/vehicles/portraits/'+window.expectedPortrait(id(card))+'.webp';
      if(releaseId && (source!==privatePath || image.naturalWidth!==512 || image.naturalHeight!==300))
        throw Error('Incorrect released portrait '+id(card));
      if(image.clientHeight<20 || !image.naturalWidth || !image.naturalHeight || image.style.width.endsWith('%'))
@@ -552,7 +554,7 @@ vite=await createServer({root:frontend,
  assert.deepEqual(failures,[]);assert.deepEqual(models,[],'static chooser must not request a full model');
  const sources=['src/game/heroes/VehicleBrowser.tsx','src/game/heroes/workshopGroups.ts','src/game/heroes/workshopCatalog.ts','src/game/heroes/HeroWorkshop.tsx','src/game/heroes/VehicleStudio.tsx','src/game/heroes/VehicleAppearance.tsx','src/theme/vehicleStudio.css','src/game/heroes/heroWorkshop.css','src/game/characters/characterTabs.ts','src/game/preview/vehicleBrowsePreviewStore.ts'];
  sources.push('src/game/heroes/BrzCabinColors.tsx','src/game/heroes/BrzCabinProfile.tsx','src/game/heroes/brzCabinColors.css','src/game/heroes/vehicleStudioStore.ts');
- sources.push('src/game/preview/RosterPortrait.tsx','src/game/preview/vehiclePortraitFrame.ts','src/game/alpha/HeroPortrait.tsx','src/game/heroes/FleetProfile.tsx','src/game/heroes/VehicleActions.tsx','src/game/heroes/HoldMainButton.tsx','src/game/heroes/VehicleLayers.tsx','src/game/heroes/vehicleMenuFlow.ts','src/game/heroes/vehicleFilters.css',
+ sources.push('src/vehicles/grSupraInstalled.ts','src/game/preview/RosterPortrait.tsx','src/game/preview/vehiclePortraitFrame.ts','src/game/alpha/HeroPortrait.tsx','src/game/heroes/FleetProfile.tsx','src/game/heroes/VehicleActions.tsx','src/game/heroes/HoldMainButton.tsx','src/game/heroes/VehicleLayers.tsx','src/game/heroes/vehicleMenuFlow.ts','src/game/heroes/vehicleFilters.css',
   'src/game/preview/PreviewZoom.tsx','src/game/preview/PreviewZoomSlider.tsx','src/game/preview/previewZoomSlider.css');
  const sourceSha256=Object.fromEntries(await Promise.all(sources.map(async path=>[path,createHash('sha256').update(await readFile(resolve(frontend,path))).digest('hex')])));
  const report={cardsOnly,head:execFileSync('git',['rev-parse','HEAD'],{cwd:frontend,encoding:'utf8'}).trim(),node:process.version,browser:browser.version(),harnessSha256:createHash('sha256').update(await readFile(fileURLToPath(import.meta.url))).digest('hex'),sourceSha256,fixture:'Real HeroWorkshop UI and styles; shared 3D garage omitted. Character loading is simulated. No device/GPU timing claims.',views,failures,modelRequests:models};

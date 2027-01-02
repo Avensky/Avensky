@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import definitions from "../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
-import { Box3, Group, Matrix4, PropertyBinding, Vector3 } from "three";
+import { Box3, Group, Matrix4, PropertyBinding, Quaternion, Vector3 } from "three";
 import { fitEnforcerSnapshot, fitInterceptorSnapshot, fitMovingHub, fitTimecarSnapshot, seatSupra98Hub, supra98Ground } from "../src/vehicles/tools/factoryWheelFit.ts";
 import { fitWheelWells, socketBodyRise } from "../src/vehicles/tools/wheelWell.ts";
+import { alignTatra, fitSingleWheel, tireProfile } from "../scripts/garage-wheel-alignment.mjs";
 import { roadModels } from "../scripts/garage-parts.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
@@ -34,26 +35,66 @@ function tireError(hub, spin, axis, wholeWheel = false) {
       points.push(new Vector3().fromBufferAttribute(positions, i).applyMatrix4(transform));
   });
   assert.ok(points.length > 0, "missing tire");
-  const y = new Vector3(0, 1, 0).addScaledVector(axis, -axis.y).normalize();
-  const z = new Vector3().crossVectors(axis, y);
-  const samples = 96;
-  // A single-piece truck wheel includes projecting hub hardware. Use a
-  // shallower slope there to keep both samples on the rubber shoulder.
-  const slopeLimit = wholeWheel ? .5 : 1;
-  return Math.max(...[-slopeLimit, 0, slopeLimit].map(slope => {
-    let dy = 0, dz = 0;
-    for (let i = 0; i < samples; i++) {
-      const angle = 2 * Math.PI * i / samples;
-      const c = Math.cos(angle), s = Math.sin(angle);
-      const normal = axis.clone().multiplyScalar(slope).addScaledVector(y, c).addScaledVector(z, s);
-      let support = -Infinity;
-      for (const p of points) support = Math.max(support, normal.dot(p));
-      dy += support * c;
-      dz += support * s;
-    }
-    return 2 * Math.hypot(dy, dz) / samples;
+  // Keep both samples on the shoulder when the hub hardware sticks out.
+  const limit = wholeWheel ? .5 : 1;
+  return Math.max(...[-limit, 0, limit].map(slope => {
+    const { y, z } = tireProfile(points, axis, slope);
+    return Math.hypot(y, z);
   }));
 }
+
+test("single-wheel fit removes mirrored camber, toe and eccentricity without tilting the hub", async () => {
+  for (const side of [-1, 1]) {
+    const axis = new Vector3(1, 0, 0);
+    const tilt = new Quaternion().setFromAxisAngle(new Vector3(0, .3, 1).normalize(), side * .11);
+    const offset = new Vector3(.012, -.006, side * .002);
+    const points = [];
+    for (let i = 0; i < 192; i++) {
+      const a = i * Math.PI / 96;
+      for (const x of [-.1, .1])
+        points.push(new Vector3(x, .53 * Math.cos(a), .53 * Math.sin(a)).applyQuaternion(tilt).add(offset));
+    }
+    points.push(new Vector3(side * .19, 0, 0).applyQuaternion(tilt).add(offset));
+    const fit = fitSingleWheel(points, .537);
+    const rotation = new Quaternion().fromArray(fit.rotation);
+    assert.ok(axis.clone().applyQuaternion(tilt).applyQuaternion(rotation).distanceTo(axis) < 1e-6);
+    const translation = new Vector3(...fit.translation), scale = new Vector3(...fit.scale);
+    for (const p of points.slice(0, -1)) {
+      const q = p.clone().applyQuaternion(rotation).multiply(scale).add(translation);
+      assert.ok(Math.abs(Math.hypot(q.y, q.z) - .537) < 1e-6);
+      assert.ok(Math.abs(Math.abs(q.x) - .1 * .537 / .53) < 1e-6);
+    }
+  }
+  await assert.rejects(alignTatra(Buffer.from("unknown revision")), /original Tatra/);
+});
+
+const tatraFile = process.env.AVENSKY_TATRA_GLB;
+if (tatraFile) test("Tatra front wheels roll on the registered centers at rest and through turns", async () => {
+  const { scene } = await loadVehicleGeometry(await readFile(tatraFile));
+  const truck = definitions.find(row => row.id === "stage-tatra-815");
+  const front = truck.wheels.filter(w => w.steers);
+  assert.equal(front.length, 2);
+  for (const { name, center } of front) {
+    const wheel = scene.getObjectByName(name);
+    assert.equal(wheel.children.length, 3);
+    const hub = new Group(), spin = new Group();
+    hub.position.set(...center);
+    hub.add(spin);
+    spin.attach(wheel);
+    for (let i = 0; i < 24; i++) {
+      const angle = i * Math.PI / 12;
+      hub.rotation.y = .65 * Math.sin(angle);
+      const travel = Math.sin(2 * angle);
+      hub.position.y = center[1] + (travel < 0 ? .110 : .095) * travel;
+      spin.rotation.x = angle;
+      hub.updateMatrixWorld(true);
+      const error = tireError(hub, spin, new Vector3(1, 0, 0), true);
+      assert.ok(error < .0005, name + " tire offset " + error);
+      const bottom = new Box3().setFromObject(spin, true).min.y;
+      assert.ok(Math.abs(bottom - (hub.position.y - center[1])) < .002, name + " contact");
+    }
+  }
+});
 
 function checkRim({ hub, spin, axis, side }) {
   const rim = spin.getObjectByName("Garage rim");

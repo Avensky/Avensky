@@ -1,3 +1,4 @@
+import {MenuLoadingStatus} from "../../components/menus/MenuLoadingStatus";
 import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses";
 import { placeInBay, useProjectedVehicle } from "../preview/garageProjection";
 import { deliveryModels } from "../hub/longbed";
@@ -313,9 +314,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   useVehicleBrowsePreview.setState({customizing});
   return ()=>useVehicleBrowsePreview.setState({customizing:false});
  },[customizing]);
+ const [variantTarget,setVariantTarget]=useState<string|null>(null);
  const inspect=()=>{
   setFleetStudioTab("paint");
-  useVehicleBrowsePreview.setState({inspecting:true,busPassengerStanding:true,...(trial&&fleetPhase!=="ready"?{fleetPhase:"loading" as const}:{})});
+  useVehicleBrowsePreview.setState({inspecting:true,busPassengerStanding:true});
  };
  const exitInspection=()=>{
   setTrialShop(false);
@@ -334,23 +336,16 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    if(next==="all")setFleetChoice(undefined);
   }
  };
+ // Entering the editor on an already open review keeps the painted model.
+ const requested3D=inspecting || (!!reviewHero && !!reviewTrial && trial?.id===reviewTrial);
  useLayoutEffect(()=>{
-  const fitting=conversion&&useVehicleBrowsePreview.getState().inspecting;
-  useVehicleBrowsePreview.setState({fleetVehicle:trial??null,fleetIllustration:illustrated,fleetPhase:fitting?"loading":"card"});
-  if(!trial)return;
-  // Give rapid taps time to settle. Inspect skips the delay.
-  const timer=window.setTimeout(()=>{
-   const state=useVehicleBrowsePreview.getState();
-   if(state.fleetVehicle===trial&&state.fleetPhase==="card")useVehicleBrowsePreview.setState({fleetPhase:"loading"});
-  },280);
-  return ()=>{
-   window.clearTimeout(timer);
-   useVehicleBrowsePreview.setState({fleetVehicle:null,fleetIllustration:false,fleetPhase:"card"});
-  };
- },[trial,illustrated,conversion]);
+  useVehicleBrowsePreview.setState({fleetVehicle:trial??null,fleetIllustration:illustrated,
+    fleetPhase:trial&&requested3D?"loading":"card",fleetSpec:undefined});
+  return ()=>useVehicleBrowsePreview.setState({fleetVehicle:null,fleetIllustration:false,fleetPhase:"card",fleetSpec:undefined});
+ },[trial,illustrated,requested3D]);
  useLayoutEffect(()=>{
-  if(page!=="heroes")useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
-  return ()=>useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
+  if(page==="heroes")return ()=>useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
+  useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
  },[page]);
  useLayoutEffect(()=>{
   if(inspecting){
@@ -524,6 +519,18 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   tile?.focus({preventScroll:true});
   setFocusRoster(false);
  },[focusRoster,page,role]);
+ // The vehicle editor remounts per copy. Restore the selected card only on
+ // a deliberate build switch, leaving normal catalog entry and Back alone.
+ useEffect(()=>{
+  if(!variantTarget)return;
+  setVariantTarget(null);
+  if(variantTarget!==selectedEntry?.id)return;
+  const card=root.current?.querySelector<HTMLElement>('[data-family-build][aria-pressed="true"]');
+  const panel=card?.closest("details");
+  if(panel)panel.open=true;
+  card?.focus({preventScroll:true});
+  card?.scrollIntoView?.({block:"nearest"});
+ },[variantTarget,selectedEntry?.id]);
  // The workshop reads previewHero directly. The match picker also updates
  // the gameplay vehicle index, which browsing the garage must leave alone.
  useLayoutEffect(()=>{useAlphaStore.setState({previewHero:hero});},[hero]);
@@ -567,12 +574,17 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   const next=completeBuilds.find(item=>item.id===id);
   if(!next || busy || streetPending || role==="concepts" || next.id===selectedEntry?.id)return;
   // Selecting a build previews it. Only Drive sends its ID to the server.
-  if(editing)setPage("heroes");
-  if(inspecting)exitInspection();
+  if(!next.craft&&!canCustomize)return;
+  setVariantTarget(next.id);
+  setFocusRoster(false);
   // A work variant can share a base with a road model in another tab.
   const category=inSection(next,role)?role:primarySection(next);
   if(category!==role)setRole(category);
-  chooseEntry(next);
+  if(next.craft){
+   previewEntry(next);
+   setPage("heroes");
+   inspect();
+  }else openHero(next.id,true);
   selectVehicleView("Exterior");
   const {results}=workshopResults(entries,category,catalogPosition,id,usePreferencesStore.getState().favoriteVehicles);
   const anchor=results.findIndex(item=>item.id===id);
@@ -858,7 +870,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  };
  const vehicleReference=referencePreview&&definition&&<figure className="vehicle-reference-preview" data-vehicle-reference={definition.vehicle} aria-label={`${headerVehicle?.name??definition.name} reference preview`}>
   <HeroPortrait hero={definition.id} appearance={appearance} cacheOnly showStyleStatus={false}/>
-  <figcaption><strong>{headerVehicle?.name??definition.name}</strong><span>{noRenderer?"3D garage unavailable. Showing vehicle portrait.":editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":`Reference preview. Preparing 3D ${marine?"vessel":"vehicle"}…`}</span></figcaption>
+  <figcaption><strong>{headerVehicle?.name??definition.name}</strong><span>{noRenderer?"3D garage unavailable. Showing vehicle portrait.":editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":inspecting||reviewHero===definition.id?<MenuLoadingStatus>Preparing 3D preview…</MenuLoadingStatus>:"Reference preview. Select Customize for 3D."}</span></figcaption>
  </figure>;
  const retryCharacter=()=>{
   setCharacterReady(false);
@@ -931,7 +943,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   <div className="hero-selection-stage hero-workshop-body">
    {characterOpen&&<AssetBoundary resetKey={JSON.stringify([owner,characterSlot,characterLoadAttempt])}
     fallback={<div className="hero-workshop-pending menu-panel-frame" role="alert"><p>Character controls couldn’t load.</p><div data-controller-row><GameButton variant="menu" onPress={retryCharacter} data-retry-character>Retry</GameButton></div></div>}>
-    <Suspense fallback={<p className="hero-workshop-pending menu-panel-frame" role="status">Preparing character controls…</p>}>
+    <Suspense fallback={<p className="hero-workshop-pending menu-panel-frame"><MenuLoadingStatus>Preparing character controls…</MenuLoadingStatus></p>}>
      <CharacterPage key={JSON.stringify([owner,characterSlot])} onPreview={onCharacterPreviewChange} onReady={setCharacterReady} tab={characterTab} previewTab={characterPreviewTab}
        beforeClose={beforeCharacterClose} wardrobeNavigation={wardrobeNavigation} onWardrobeBack={back}/>
     </Suspense>
@@ -958,7 +970,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
      <div data-workshop-viewport className="vehicle-stage">
       {trial?fleetPhase!=="ready"&&<figure className="fleet-projection">
         <FleetPortrait craft={trial}/>
-        <figcaption role="status">{fleetPhase==="failed"?"3D model unavailable":"Preparing 3D model…"}</figcaption>
+        <figcaption>{fleetPhase==="card"?"Select Customize for 3D.":fleetPhase==="failed"?"3D model unavailable":<MenuLoadingStatus>Preparing 3D model…</MenuLoadingStatus>}</figcaption>
       </figure>:vehicleReference}
      </div>
      {status==="error"&&<button className="menu-control" onClick={()=>void queue.flush()}>RETRY SAVE</button>}
@@ -1034,7 +1046,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
        finish();
        setVehicleModStages(previous=>({...previous,[lookKey]:{}}));
       })} key={lookKey} navigation={lookNavigation} appearance={appearance}
-      draft={lookDraft} tryLook={tryLook} apply={edit} canSave={canCustomize} profile={reviewHero?null:owner} family={familyBuilds} cars={collectionOptions}
+      draft={lookDraft} tryLook={tryLook} apply={edit} canSave={canCustomize} profile={reviewHero?null:owner} family={familyBuilds} initialVariants={!!variantTarget && variantTarget===hero} cars={collectionOptions}
       variantPicture={selectedEntry && <VehiclePortrait item={selectedEntry} appearance={shownAppearance}/>} presets={paintPresets} skins={unlocked} glass={glassStyle} builds={builds}
       portrait={<HeroPortrait hero={definition.id} appearance={appearance} className="vehicle-studio-portrait" windowTone={glassStyle}/>}
       panels={<BodyworkControls available={availableParts} opened={openedParts} ready={detailedVehicleAvailable}

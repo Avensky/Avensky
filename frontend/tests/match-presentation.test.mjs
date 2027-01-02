@@ -27,11 +27,22 @@ test('team and table presentations retain authoritative identities, styles and h
   });
   await t.test('pre-deployment shows five own-team slots and keeps enemy cards out of both views',async()=>{
    const v=view(),rows=preMatchPlayers(v);assert.equal(rows.length,2);assert.equal(rows.find(row=>row.self).appearance.body,appearance.body);assert.equal(rows.find(row=>row.self).stats,null);assert.equal(rows.some(row=>row.name==='Wrong World'),false);
-   await render(h(PreMatchTeamPreview,{view:v}));assert.equal(document.querySelectorAll('.match-composition-seat').length,5);assert.equal(document.querySelector('[data-match-view]'),null);assert.equal(document.querySelectorAll('.match-composition-row').length,1);assert.equal(document.querySelector('[data-team=blue] [data-self=true] strong').textContent,'Local');assert.equal(document.querySelector('[data-team=red]'),null);assert.equal(document.querySelector('[data-player-id=Remote]'),null);assert(document.querySelector('.match-composition-info>small'));assert.equal(document.querySelector('[data-team=blue] [data-self=true] .hero-portrait-art').style.getPropertyValue('--portrait-paint'),appearance.body);
+   await render(h(PreMatchTeamPreview,{view:v}));
+   const team=document.querySelector('ol[aria-label="Your team slots"]');
+   assert.ok(team);
+   assert.equal(team.children.length,5);
+   assert.equal(team.querySelectorAll('[aria-label="Empty hero slot"]').length,4);
+   assert.deepEqual([...team.querySelectorAll('strong')].map(name=>name.textContent),['Local']);
+   assert.equal(team.querySelector('[data-self=true] .hero-portrait-art').style.getPropertyValue('--portrait-paint'),appearance.body);
+   assert.equal(document.querySelector('[data-match-view], [data-team=red], [data-player-id=Remote]'),null);
+   assert.doesNotMatch(document.body.textContent,/Remote|Wrong World/);
    assert.equal(document.querySelector('.match-stats-table'),null);
   });
   await t.test('a missing confirmed team never exposes either roster',async()=>{
-   const v=view();v.alpha.active.team=null;await render(h(PreMatchTeamPreview,{view:v}));assert.equal(document.querySelectorAll('.match-composition-seat').length,0);assert.match(document.body.textContent,/Waiting for your confirmed team/);
+   const v=view();v.alpha.active.team=null;await render(h(PreMatchTeamPreview,{view:v}));
+   assert.equal(document.querySelector('.prematch-team-preview, .team-portrait-badge, .match-composition-seat'),null);
+   assert.doesNotMatch(document.body.textContent,/Local|Remote|Wrong World/);
+   assert.match(document.body.textContent,/Waiting for your confirmed team/);
   });
   await t.test('secondary team filters show all, red or blue without changing player data',async()=>{
    prefs.getState().update({inputDevice:'controller'});

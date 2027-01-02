@@ -1,16 +1,19 @@
 import { Color, Mesh, MeshStandardMaterial, SkinnedMesh, Vector3, Vector4, type BufferGeometry, type Object3D } from "three";
 import { acquireTireMaps, TIRE_COLOR } from "../cosmetics/tireSurface.ts";
+import { atlasSlots, matchesWheel, workWheelName } from "./workWheelSlots.ts";
 
 type Maps = ReturnType<typeof acquireTireMaps>;
 type Fit = { origin: Vector4; axle: Vector4; bead: number };
 const profiles = new WeakMap<BufferGeometry, Fit | null>();
+const workProfiles = new WeakMap<BufferGeometry, Fit | null>();
 const coated = new WeakSet<MeshStandardMaterial>();
 
 // Derive the axle once, in geometry space. Authored UVs can span the whole
 // vehicle atlas, and a wheel may rotate or share geometry with other corners.
-function profile(g: BufferGeometry): Fit | undefined {
-  if (profiles.has(g)) return profiles.get(g) ?? undefined;
-  profiles.set(g, null);
+function profile(g: BufferGeometry, work: boolean): Fit | undefined {
+  const cache = work ? workProfiles : profiles;
+  if (cache.has(g)) return cache.get(g) ?? undefined;
+  cache.set(g, null);
   const p = g.getAttribute("position");
   if (!p || p.count < 48) return;
   if (!g.boundingBox) g.computeBoundingBox();
@@ -36,12 +39,27 @@ function profile(g: BufferGeometry): Fit | undefined {
   }
   if (outer < .025 * samples) return;
   const axle = new Vector4(0,0,0,size[a] / 2).setComponent(a,1);
+  if (work) {
+    // The hub cap can stick out past the rubber on either side. Measure
+    // the two tread shoulders from the outer ring, ignoring the cap.
+    let low = Infinity, high = -Infinity;
+    for (let i = 0; i < n; i++) {
+      v.fromBufferAttribute(p, g.index?.getX(i) ?? i);
+      if (Math.hypot(v.getComponent(b) - c.getComponent(b), v.getComponent(d) - c.getComponent(d)) < .96 * radius) continue;
+      low = Math.min(low, v.getComponent(a));
+      high = Math.max(high, v.getComponent(a));
+    }
+    if (!(high - low > size[a] * .5)) return;
+    c.setComponent(a, (low + high) / 2);
+    axle.w = (high - low) / 2;
+  }
   const fit = { origin: new Vector4(c.x,c.y,c.z,radius), axle, bead: Math.min(.88,min) };
-  profiles.set(g,fit);
+  cache.set(g,fit);
   return fit;
 }
 
 function pattern(id: string) {
+  if (id === "stage-heavy-truck-03" || id === "stage-garbage-truck") return "semi";
   if (/trophy|baja|trx|tactical|wrangler|strand-rescue/.test(id)) return "mud";
   if (/tacoma|f-?[14]50|sierra|silverado|raptor|colorado|land-?cruiser|lightbody|logistics/.test(id)) return "at";
   if (/ambulance|s730|wrecker|granvia|cx30|van|valley/.test(id)) return "tour";
@@ -80,10 +98,10 @@ function slot(id: string, mesh: Mesh, name: string) {
   if (/tyre|tire|pneu|sidewall|tread|^rubber$|^hdunlop$/i.test(name)) return "tire";
   if (/^(charger70|timecar|review-land-cruiser-lc300-vxr|review-supra-jza80-(bomex|varis|versus))$/.test(id)
     && /wheel[13]a?_material|^wheel1a$|^wheel$/i.test(name)) return id === "timecar" ? "timecar" : "mixed";
-  if (/^Wheel[FB][LR]/i.test(part) && (
-    id === "stage-van" && name === "Van01" && v === 159 && n === 504 ||
-    id === "stage-heavy-truck-01" && (name === "BigTruck0102" && v === 169 && n === 528 ||
-      name === "BigTruck0101" && (v === 186 && n === 624 || v === 210 && n === 600)))) return "mixed";
+  if (workWheelName.test(part) && Object.hasOwn(atlasSlots, id) && atlasSlots[id].some(rule => matchesWheel(mesh, rule))) {
+    if (id === "stage-heavy-truck-01") return "mixed";
+    if (id === "stage-van" || id === "stage-heavy-truck-03" || id === "stage-garbage-truck") return "work";
+  }
 }
 
 const header = `
@@ -131,7 +149,8 @@ function coat(source: MeshStandardMaterial, fit: Fit, maps: Maps, kind: NonNulla
   const {road,sidewall} = maps;
   const offset = kind === "dual" ? .51 : kind === "scania" ? .54 : kind === "dual-strip" ? .555 : 0;
   const surfaceOnly = kind.endsWith("strip") ? 1 : kind === "face" ? -1 : 0;
-  const bead = kind === "mixed" || kind === "timecar" || fit.bead < .32 ? .83 : Math.max(.32,fit.bead - .02);
+  // The work wheel alloy mask ends at .63 of the rolling radius.
+  const bead = kind === "work" ? .67 : kind === "mixed" || kind === "timecar" || fit.bead < .32 ? .83 : Math.max(.32,fit.bead - .02);
   material.customProgramCacheKey = () => key + "|projected-rubber-3|" + kind;
   material.onBeforeCompile = function(shader, renderer) {
     prior.call(this,shader,renderer);
@@ -192,7 +211,7 @@ export function applyStockRubber(root: Object3D, id: string, ...others: Object3D
     if (!(m instanceof MeshStandardMaterial) || m.transparent || /decal|logo|badge|brake|caliper|letter|steering/i.test(m.name)) return;
     const kind = slot(id,mesh,m.name);
     if (!kind) return;
-    const fit = profile(mesh.geometry);
+    const fit = profile(mesh.geometry, kind === "work");
     if (!fit) return;
     let variants = pool.get(m);
     if (!variants) pool.set(m, variants = new Map());

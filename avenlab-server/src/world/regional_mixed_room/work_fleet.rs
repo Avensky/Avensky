@@ -73,10 +73,10 @@ impl MixedRoom {
         {
             return Err("This vehicle requires the current Free Drive installation.".into());
         }
-        if w.vehicles.contains_key(id) || w.vehicles.len() >= 2 {
+        if w.vehicles.contains_key(id) {
             return Err("Leave your current drive or wait for a free slot in Free Drive.".into());
         }
-        Ok(())
+        self.check_driver_slot(w.vehicles.len())
     }
 
     // The caller resolves the career's home from its installed marker. The only

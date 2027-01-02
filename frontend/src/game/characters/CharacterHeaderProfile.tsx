@@ -1,4 +1,4 @@
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import { memo, type ComponentPropsWithRef, type ReactNode } from "react";
 import { ProgressBadge } from "../alpha/ProgressBadge";
 import { canEditCharacter, useUIStore } from "../../store/menus/uiStore";
 import { selectActiveCharacterName, useSocialStore } from "../../store/social/socialStore";
@@ -8,12 +8,12 @@ import { useSavedPlayerCharacter } from "./localOutfits";
 
 type ProfileContent = { choice?: CharacterChoice | null; name: string; showProgress?: boolean };
 
-function CharacterHeaderContent({ choice, name, showProgress }: ProfileContent) {
+const CharacterHeaderContent = memo(function CharacterHeaderContent({ choice, name, showProgress }: ProfileContent) {
   return <>
     <span className="character-header-info">{showProgress ? <ProgressBadge compact /> : name}</span>
     <span className="character-header-portrait" aria-hidden="true"><CharacterPortrait choice={choice} /></span>
   </>;
-}
+});
 
 export function CharacterHeaderButton({
   choice, name, showProgress, compact, joined, angled, ...button

@@ -73,7 +73,7 @@ export function avenueLanes(x:number,split=x>6760) {
   return {wb:lanes(n+2.7,mn,wb),eb,n,s,mn,ms,buffer:s-eb[eb.length-1].hi};
 }
 
-export function avenueBrush() {
+export function avenueBrush(fixedLamps?:readonly LampSite[]) {
   const groups=new Map<number, number[]>();
   const sites:LampSite[]=[];
   const schedule=signSchedule();
@@ -82,12 +82,12 @@ export function avenueBrush() {
     const length=Math.hypot(dx,dz);
     sites.push({x,y,z,dx:dx/length,dz:dz/length});
   }
-  function mastLight(x:number,y:number,z:number,dx:number,dz:number,mastGround:number,twin=false) {
+  function mastLight(x:number,y:number,z:number,dx:number,dz:number,mastGround:number,twin=false,fitting=post) {
     // One upright and one collar even when both directions are lit.
     const socket=y+2.35;
-    post(steel,x,y-.23,z,.155,.35);
-    post(steel,x,y,z,.092,2.35);
-    post(steel,x,socket-.09,z,.106,.22);
+    fitting(steel,x,y-.23,z,.155,.35);
+    fitting(steel,x,y,z,.092,2.35);
+    fitting(steel,x,socket-.09,z,.106,.22);
     sites.push({x,y:socket,z,dx,dz,mastGround});
     if(twin)sites.push({x,y:socket,z,dx:-dx,dz:-dz,mastGround});
   }
@@ -123,7 +123,7 @@ export function avenueBrush() {
     return [...groups].map(([layer,positions],i)=>{
       const geometry=new BufferGeometry();
       if(i===0) schedule.bind(geometry);
-      if(i===0 && sites.length) lampSites.set(geometry,sites);
+      if(i===0 && (fixedLamps ?? sites).length) lampSites.set(geometry,fixedLamps ? [...fixedLamps] : sites);
       geometry.setAttribute("position",new Float32BufferAttribute(positions,3));
       geometry.computeVertexNormals();
       geometry.computeBoundingSphere();

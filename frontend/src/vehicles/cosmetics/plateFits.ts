@@ -1,3 +1,4 @@
+import { grSupraInstalled } from "../grSupraInstalled.ts";
 // Measured in millimetres on the full-detail road models. Faces use the
 // model's neutral frame. Slope is dz/dy, profile is the depth correction
 // from centre to either edge in evenly spaced steps (curved holders).
@@ -22,7 +23,10 @@ const fits: Record<string, ReturnType<typeof holder>[]> = {
   ae86: [holder("Plane012_8", 1134, 1374, face(-29.25, 652.6, -2000.5, 283, 133, .161))],
   charger70: [holder("Interior_Geo_lodA003_9", 1868, 1977, face(0, -98.8, -2555, 307, 149, -.27))],
   skyline34: [holder("Object_1373001_16", 25, 84, face(0, -160.8, -2217.5, 294, 132, .454))],
-  supra: [holder("tKit6_ManufacturerPlate_Geo_lodA_Kit6_ManufacturerPlate_Geo_lodA_Toyota_GRSupraTNR6_2020ManufacturerPlateG_Material",
+  supra: grSupraInstalled
+    ? [holder("SupraKit0_ManufacturerPlate_Geo_lodA_Kit0_Manufacturer_9f67058",
+        110, 384, face(0, 586, -2078, 301, 147, .1885))]
+    : [holder("tKit6_ManufacturerPlate_Geo_lodA_Kit6_ManufacturerPlate_Geo_lodA_Toyota_GRSupraTNR6_2020ManufacturerPlateG_Material",
     47, 192, face(0, 572, -2067, 300, 146, .144))],
   "supra-1998": [holder("bumper_r0001_3", 953, 4104, face(7, 452, -1726, 242, 120))],
   mini: [holder("TRIM_GEO_5", 600, 600,

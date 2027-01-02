@@ -366,8 +366,19 @@ const launchOptions = { executablePath: option('--chromium', process.env.CHROME_
 const browserServer = deathDiagnostics ? await chromium.launchServer(launchOptions) : null;
 const browser = browserServer ? await chromium.connect(browserServer.wsEndpoint()) : await chromium.launch(launchOptions);
 // Single-process Chromium must retain one context between fixture pages.
-const context = await browser.newContext({ deviceScaleFactor: 1 });
-const report = { source, release, environment: { node: process.version, playwright: playwrightPackage.version,
+// This isolated release contains road and character assets but no private audio.
+// Start with the player's radio switched off. The radio workflow exercises playback.
+const context = await browser.newContext({
+  deviceScaleFactor: 1,
+  storageState: {
+    cookies: [],
+    origins: [{
+      origin: `http://127.0.0.1:${server.address().port}`,
+      localStorage: [{ name: 'avenlab.radio.powered.v1', value: 'false' }],
+    }],
+  },
+});
+const report = { source, release, environment: { initialRadioPower: false, node: process.version, playwright: playwrightPackage.version,
   playwrightPackage: playwrightPackage.name, chromium: browser.version(), chromiumArguments: launchOptions.args,
   gpu: { requested: gpuBackend, gameplay: null, rendererKind: 'unknown', chromium: null, hardwareVerified: false, appleVirtualMetalVerified: false },
   threeInstalled: installedDependencies.threeVersion, threeAtBuild: source.build.provenance?.installedDependencies?.threeVersion ?? null,

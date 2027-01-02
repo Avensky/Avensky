@@ -1,7 +1,15 @@
+import { memo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useSocialStore } from "../../store/social/socialStore";
 import "./alpha.css";
-export function ProgressBadge({ compact = false }: { compact?: boolean } = {}) {
-  const p = useSocialStore((state) => state.view?.profile.progression);
+export const ProgressBadge = memo(function ProgressBadge({ compact = false }: { compact?: boolean }) {
+  const p = useSocialStore(useShallow(state => {
+    const progress = state.view?.profile.progression;
+    if (!progress) return null;
+    const { tier, prestige, level, color, credits, xp, required_xp } = progress;
+    return { tier, prestige, level, color, credits,
+      xp: compact ? undefined : xp, required_xp: compact ? undefined : required_xp };
+  }));
   if (!p)
     return <span className="alpha-progress">ALPHA PROFILE · CONNECTING</span>;
   return (
@@ -19,4 +27,4 @@ export function ProgressBadge({ compact = false }: { compact?: boolean } = {}) {
       <span>{p.credits} CREDITS</span>
     </div>
   );
-}
+});

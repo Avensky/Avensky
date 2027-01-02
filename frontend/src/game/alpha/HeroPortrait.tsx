@@ -1,3 +1,4 @@
+import { pageVisible, usePageVisible } from "../preview/pageVisibility";
 import { memo, useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { RosterPortrait } from "../preview/RosterPortrait";
 import { HEROES, heroForVehicle } from "../../store/alpha/alphaStore";
@@ -20,7 +21,7 @@ export const HeroPortrait = memo(function HeroPortrait({ hero, className = "", a
   // A late-joining peer may not have a styled image yet. Keep factory art until
   // a menu prepares it: a 1500ms delay still causes a GPU/GLB stall while driving.
   const driving = useUIStore(s => isDrivingScreen(s.screen));
-  const deferred = cacheOnly || driving;
+
   const item = HEROES.find(item => item.id === hero) ?? heroForVehicle(hero);
   const saved = useHeroLoadouts(s => appearance === undefined && item ? (s.draft?.vehicle === item.vehicle ? s.draft.appearance : s.loadouts[item.vehicle]) : undefined);
   const style = normalizeHeroAppearance(appearance === undefined ? saved : appearance);
@@ -31,6 +32,8 @@ export const HeroPortrait = memo(function HeroPortrait({ hero, className = "", a
   const subscribe = useCallback((listener:()=>void)=>subscribeStyledPortrait(key,listener),[key]);
   const cached = useSyncExternalStore(subscribe,
     () => custom && model ? peekStyledPortrait(model, style, windowTone) : null, () => null);
+  const visible = usePageVisible(!cacheOnly && !driving && custom && !cached);
+  const deferred = cacheOnly || driving || !visible;
   const [image, setImage] = useState<{ key: string; src: string | null }>({ key: "", src: null });
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   useEffect(() => {
@@ -42,7 +45,7 @@ export const HeroPortrait = memo(function HeroPortrait({ hero, className = "", a
     const value = { ...FACTORY_APPEARANCE, body, finish, metallic, wrap, rimStyle, rimColor, ...overrides };
     const timer = window.setTimeout(() => {
       // The store can change before React runs this effect's cleanup.
-      if (!live || isDrivingScreen(useUIStore.getState().screen)) return;
+      if (!live || !pageVisible() || isDrivingScreen(useUIStore.getState().screen)) return;
       void getStyledPortrait(model, value, windowTone, controller.signal).then(src => { if (live) setImage({ key, src }); }, () => { if (live) setImage({ key, src: null }); });
     }, 120);
     return () => { live = false; window.clearTimeout(timer); controller.abort(); };

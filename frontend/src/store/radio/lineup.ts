@@ -2,7 +2,17 @@ import stations from "./stations.json";
 import { previewStation, reviewTracks, REVIEW_ID, isPreview } from "./review";
 
 type Track = typeof stations[number]["tracks"][number];
+// Collections point to the original recordings. Broadcasts may also program crossovers.
+const collectionPrefix = "full-";
+export const isFullCollection = (id: string | null) => !!id?.startsWith(collectionPrefix);
+export const fullCollections = stations.map(({id, name, label, tracks}) => ({
+  id: collectionPrefix + id, name: name + " · Full tracks", label, tracks,
+}));
 const full = stations.flatMap(s => s.tracks);
+const byId = new Map(full.map(track => [track.id, track]));
+export const catalogTrack = (id: string) => byId.get(id);
+const categories = new Map(stations.flatMap(s => s.tracks.map(track => [track.id, s.label] as const)));
+export const trackCategory = (track: Track) => categories.get(track.id) ?? track.content.split(" · ")[0];
 const key = (track: Track) => JSON.stringify([track.title.toLowerCase(), track.artist.toLowerCase()]);
 const released = new Set(full.map(key));
 export const automaticTrack = (track: Track) => !isPreview(track) || !released.has(key(track));
@@ -28,14 +38,17 @@ export function stationLineup(staging: boolean) {
     { id:"soft-landing", name:"Soft Landing", label:"Advice", tracks: [] as Track[] },
     { id:"global-dance", name:"Global Dance", label:"Global dance", tracks: [] as Track[] },
     { id:"after-hours", name:"After Hours", label:"After hours", tracks: [] as Track[] }];
+  const stationsById = new Map(lineup.map(s => [s.id, s]));
   function assign(rows: {track: Track; home: string}[]) {
-    // Larger original libraries get the remainder when totals are uneven.
-    const order = [...lineup].sort((a,b) => rows.filter(r => r.home === b.id).length - rows.filter(r => r.home === a.id).length);
-    const open = new Map(order.map((s,i) => [s.id, Math.floor(rows.length / lineup.length) + Number(i < rows.length % lineup.length)]));
+    // Give larger libraries the remainder. Do not rescan all tracks on every sort comparison.
+    const counts = new Map<string, number>();
+    for (const { home } of rows) counts.set(home, (counts.get(home) ?? 0) + 1);
+    const order = [...stationsById.keys()].sort((a,b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0));
+    const open = new Map(order.map((id,i) => [id, Math.floor(rows.length / order.length) + Number(i < rows.length % order.length)]));
     const place = (track: Track, id: string) => {
       const n = open.get(id);
       if (!n) return false;
-      lineup.find(s => s.id === id)!.tracks.push(track);
+      stationsById.get(id)!.tracks.push(track);
       open.set(id,n-1);
       return true;
     };
@@ -50,10 +63,15 @@ export function stationLineup(staging: boolean) {
   }
   const rows = stations.flatMap(s => s.tracks.map(track => ({track,home:features[track.id] ?? s.id})));
   assign(rows.sort((a,b) => Number(b.track.id in features) - Number(a.track.id in features)));
-  if (staging) {
-    const previews = reviewTracks();
-    assign(previews.map(track => ({track,home:previewStation(track) ?? "after-hours"})));
-    lineup.push({id: REVIEW_ID, name:"Discovery 896", label:"Review 896", tracks:previews});
+  const discovery = {id: REVIEW_ID, name:"Discovery 896", label:"Review 896", tracks: [] as Track[]};
+  if (staging) lineup.push(discovery);
+
+  async function addPreviews() {
+    if (!staging || discovery.tracks.length) return;
+    const previews = await reviewTracks();
+    assign(previews.map(track => ({track, home: previewStation(track) ?? "after-hours"})));
+    for (const track of previews) byId.set(track.id, track);
+    discovery.tracks = previews;
   }
-  return lineup;
+  return { lineup, addPreviews };
 }

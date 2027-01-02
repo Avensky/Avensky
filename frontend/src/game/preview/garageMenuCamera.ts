@@ -25,11 +25,11 @@ export function garageMenuCamera(station: GarageMenuStation, anchor: readonly [n
       target.set(walker.x, .96, walker.z);
       // Read the same heading as locomotion, even when stationary or reversing.
       const ray = garageOrbitDirection(actorRay, walker.yaw + Math.PI, walker.elevation);
-      const clear = garageSightline(walker, ray.x, ray.z, 3.5, walker.obstacles);
+      const clear = garageSightline(walker, ray.x, ray.z, 3.05, walker.obstacles);
       const length = garageOrbitDistance(target, ray, clear, bounds);
       camera.position.copy(target).addScaledVector(ray, length);
       const trail = Math.hypot(camera.position.x - target.x, camera.position.z - target.z);
-      camera.position.y = Math.max(camera.position.y, 3.15 - .25 * trail);
+      camera.position.y = Math.max(camera.position.y, 3.15 - .32 * trail);
       if (bounds) camera.position.y = Math.min(bounds.max.y, camera.position.y);
       camera.lookAt(target);
       return;

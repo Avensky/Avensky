@@ -1,10 +1,14 @@
+import fixtures from "../../../avenlab-server/src/world/rainbowFixtures.json" with {type:"json"};
 import { rainbowEnd, strandTaper } from "./strandAlignment.ts";
+import openings from "../../../avenlab-server/src/world/ibPalmOpenings.json" with {type:"json"};
 import plan from "../../../avenlab-server/src/world/palmRainbow.json" with {type:"json"};
 import { rainbowPoint as at } from "../worldBuilder/roads/palmRainbow.ts";
-import { avenueBrush, glyphs } from "./palmAvenue.ts";
+import { avenueBrush, glyphs, type LampSite } from "./palmAvenue.ts";
 import { paintBeach } from "./palmBeach.ts";
 import { seventhBend, seventhEdges, seventhOpening } from "../worldBuilder/roads/strandJunctions.ts";
 import { paintStrandJunctions } from "./strandJunctions.ts";
+import { bindPlantSites, type PlantPlacement } from "./palmPlacements.ts";
+import { type SignalParts } from "./californiaSignals.ts";
 import { strandSignals } from "./strandSignals.ts";
 import { gardenBrush } from "./palmGarden.ts";
 
@@ -26,11 +30,9 @@ export function onPalmRainbow(x:number,z:number) {
 // Keep the bench and sign inside the boarding strip and face westbound
 // traffic. Both the painted cycle line and the walking bypass pass behind.
 function stop(g:Brush) {
-  const r=edge.find(r=>r[0]===3927)!;
-  const local=(along:number,out:number,up:number)=>{
-    const [x,y,z]=at(r,r[5]+out,r[6]+up);
-    return [x+r[4]*along,y,z-r[3]*along];
-  };
+  const [x,y,z,dx,dz]=fixtures.stop;
+  const local=(along:number,out:number,up:number)=>
+    [x+dx*out+dz*along,y+up,z+dz*out-dx*along];
   const post=(k:number,t:number,h:number)=>{
     const [x,y,z]=local(k,t,-.1);
     g.post(steel,x,y,z,.048,h+.1);
@@ -54,15 +56,29 @@ function stop(g:Brush) {
   }));
 }
 
-export function palmRainbow() {
-  const g=avenueBrush(),plants=gardenBrush(7509,true);
+export type StrandApproach = { lights:LampSite[]; plants:PlantPlacement[]; signs:number[][] };
+export function palmRainbow(hardware?:SignalParts,installed?:StrandApproach,shore=false) {
+  const g=avenueBrush(installed && [...installed.lights,
+    ...fixtures.lamps.map(([,x,y,z,dx,dz])=>({x,y,z,dx,dz}))]),plants=gardenBrush(7509,true);
   for(const [a,b,c] of street) g.tri(2,a,b,c);
-  deck.forEach(([a,b,c],i)=>g.tri(i<plan.asphaltStart?concrete:2,a,b,c));
+  deck.forEach(([a,b,c],i)=>{
+    if(!shore || !openings.remove.includes(i))g.tri(i<plan.asphaltStart?concrete:2,a,b,c);
+  });
+  if(shore)for(const [a,b,c] of openings.walk)g.tri(concrete,a,b,c);
   soil.forEach(([a,b,c],i)=>g.tri(i>=plan.dirtStart && i<plan.dirtEnd?25:27,a,b,c));
   paintBeach(g,beach);
   paintStrandJunctions(g,beach,edge);
-  strandSignals(g);
+  if(installed){
+    let index=0;
+    strandSignals({...g,sign:s=>{
+      const [x,y,z,yaw,width,height]=installed.signs[index++];
+      return g.sign({...s,position:[x,y,z],yaw,width,height});
+    }},hardware);
+  } else strandSignals(g,hardware);
   stop(g);
+  // Each section key owns either a light or a planting.
+  const poles=new Set(fixtures.lamps.map(([station])=>station));
+  for(const [,x,y,z,dx,dz] of fixtures.lamps) g.lamp(x,y,z,dx,dz);
   const lip=(r:Row,k:number,h=0)=>at(r,r[5]+k,h+r[6]);
   for(let i=1;i<edge.length;i++) {
     const a=edge[i-1],b=edge[i],x=a[0];
@@ -107,11 +123,10 @@ export function palmRainbow() {
         if(x>=3982 && !(b[0]>=4189.635 && x<=4204)) stripe(white,l.buffer-a[5],r.buffer-b[5],.06);
       }
     }
-    if(!cross && (x>4197 || x<4170) && (x>3968 || x<3944) && x>3924 && i%4===1) {
+    if(!installed && !cross && (x>4197 || x<4170) && (x>3968 || x<3944) && x>3924 && i%4===1 && !poles.has(x)) {
       const [u,h,v]=lip(a,a[7]+2.45,-a[6]-.36);
       if(i%16===1) plants.palm([u,h,v],7+plants.random()*2);
       else plants.bush([u,h,v],.68,i%3===0);
-      if(i%24===5) g.lamp(u,h,v,-a[3],-a[4]);
     }
   }
   // The dirt link carries worn tracks. Mark opposing directions only on
@@ -128,12 +143,16 @@ export function palmRainbow() {
       if(a[0][0]!==4070) mark(white,.04,.013);
       mark(white,.96,.013);
     }
-    if(i%3===1 && i>3 && i+3<route.length && Math.abs(a[0][0]-4068)>10) {
+    if(!installed && i%3===1 && i>3 && i+3<route.length && Math.abs(a[0][0]-4068)>10) {
       const [x,y,z]=p(a,i%2?-.47:1.47);
       plants.agave([x,y-.14,z],.55+plants.random()*.4);
     }
   }
   const layers=g.finish();
   rainbowEnd.set(layers.find(l=>l.layer===2)!.geometry,lanes.at(-1)!);
+  if(installed) {
+    bindPlantSites(layers[0].geometry,installed.plants);
+    return layers;
+  }
   return [...layers,...plants.finish()];
 }

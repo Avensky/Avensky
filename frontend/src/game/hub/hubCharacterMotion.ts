@@ -69,11 +69,17 @@ export function measureHubVaultRig(root: Object3D): VaultRig {
   };
 }
 
-const idlePose = (phase: number): Pose => ({
-  torso: [Math.sin(phase) * .009, 0, 0], head: [-Math.sin(phase) * .006, 0, 0],
-  left: [[.24, -1, 0], [.30, -1, .18]], right: [[-.24, -1, 0], [-.30, -1, .18]],
-  fingers: ["cup", "cup"],
-});
+function idlePose(phase: number): Pose {
+  // Cockpit and door IK capture the first idle key as their neutral pose.
+  const breath = Math.sin(phase), settle = (1 - Math.cos(phase)) * .5;
+  return {
+    torso: [breath * .009, settle * .009, breath * .005],
+    head: [-breath * .006 + settle * .002, -settle * .015, -.004 * breath],
+    left: [[.24, -1, 0], [.30, -1, .18]], right: [[-.24, -1, 0], [-.30, -1, .18]],
+    wrists: { l: [.017 * settle, .023 * settle, .01 * breath], r: [.014 * settle, -.025 * settle, -.01 * breath] },
+    fingers: ["cup", "cup"],
+  };
+}
 const loop = (id: Motion, duration: number, pose: (phase: number) => Pose, samples = 16): Emote => ({
   id: `hub-${id}`, name: id, duration,
   keys: Array.from({ length: samples + 1 }, (_, index) => [index / samples, pose(index === samples ? 0 : index / samples * Math.PI * 2)] as const),
@@ -175,10 +181,11 @@ export const createHubCharacterEmotes = (
 ];
 export const HUB_CHARACTER_EMOTES = createHubCharacterEmotes();
 
+const FULL_STRIDE_SPEED = .75;
 type MotionInput = Pick<HubActor, "speed" | "grounded" | "swimming" | "climbing" | "climb_mode" | "climb_shift" | "vaulting" | "vault_progress" | "vertical_speed" | "dead" | "parkour">;
 function sampleMotionWeights(actor: MotionInput, gesture: HubGesture | undefined, now: number, state: MotionState) {
   const speed = MathUtils.clamp(Number.isFinite(actor.speed) ? actor.speed : 0, 0, 8);
-  const movement = speed < .035 ? 0 : MathUtils.clamp(speed / .75, 0, 1);
+  const movement = speed < .035 ? 0 : MathUtils.clamp(speed / FULL_STRIDE_SPEED, 0, 1);
   const brisk = MathUtils.smoothstep(speed, 1.05, 2.45);
   const run = MathUtils.smoothstep(speed, 2.7, 4.6);
   const weights = state.weights;
@@ -492,6 +499,7 @@ export function createHubCharacterMotion(root: Object3D) {
         const next = weights[motion] + (target - weights[motion]) * blend;
         weights[motion] = target === 0 && next < FINISHED_FADE_WEIGHT ? 0 : next;
       }
+      let strideWeight = weights.walk + weights.brisk + weights.run + weights.backRun + weights.backWalk;
       let cycleDistance = weights.walk * walkDistance + weights.brisk * briskDistance
         + (weights.run + weights.backRun) * runDistance
         + weights.backWalk * backWalkDistance;
@@ -500,12 +508,17 @@ export function createHubCharacterMotion(root: Object3D) {
         step.weight += (target - step.weight) * blend;
         if (target === 0 && step.weight < FINISHED_FADE_WEIGHT) step.weight = 0;
         cycleDistance += step.weight * step.stride;
+        strideWeight += step.weight;
       }
       // Resolved movement, including analog input and collision blocking, sets
       // cadence. Neither the clips nor their timing integrate world position.
       if (actor.grounded && !actor.swimming && !actor.climbing && !actor.vaulting && !actor.dead &&
           state.speed >= .035 && cycleDistance > .01) {
-        phase = gaitPhase(phase + direction * dt * Math.min(lateral ? 5 : 2.8, state.speed / cycleDistance));
+        // Fading out idle changes how much of the stride is visible. It must
+        // not make the first step race through a fraction of a normal cycle.
+        // Keep the shorter step used for steady, very slow analog travel.
+        const strideSpeed = Math.min(state.speed, Math.max(FULL_STRIDE_SPEED, state.speed) * strideWeight);
+        phase = gaitPhase(phase + direction * dt * Math.min(lateral ? 5 : 2.8, strideSpeed / cycleDistance));
       }
       for (const step of steps.values()) {
         step.action.setEffectiveWeight(step.weight);

@@ -2,7 +2,7 @@ import { californiaApproach, cornerApproach, type CaliforniaApproach } from "../
 import { rainbowBend, seventhBend, strandStops } from "../worldBuilder/roads/strandJunctions.ts";
 import { forkApproach } from "../worldBuilder/roads/palmFork.ts";
 import { westSection } from "./palmWestSurface.ts";
-import { californiaSignals } from "./californiaSignals.ts";
+import { californiaSignals, type SignalParts } from "./californiaSignals.ts";
 import type { avenueBrush } from "./palmAvenue.ts";
 
 type Site=CaliforniaApproach["curb"];
@@ -69,6 +69,6 @@ export function strandSignalPlans() {
     .map(s=>s.junction==="Palm7th"?palmCornerSignal(s):fitSignal(s,farSide(s))),...forkSignals()];
 }
 
-export function strandSignals(g:ReturnType<typeof avenueBrush>) {
-  for(const {site,plan} of strandSignalPlans())californiaSignals(g,site,plan,{twoPhase:site===palmSeventh});
+export function strandSignals(g:ReturnType<typeof avenueBrush>,hardware?:SignalParts) {
+  for(const {site,plan} of strandSignalPlans())californiaSignals(g,site,plan,{twoPhase:site===palmSeventh,hardware});
 }
