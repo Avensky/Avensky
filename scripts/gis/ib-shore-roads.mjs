@@ -121,8 +121,54 @@ for(const p of [...ib.patches,legacy.patches[1]]){
 }
 // Keep the shared file inside the existing per-deck work limit.
 if(!faces.length||faces.length>20480)throw Error("Check native deck budget");
+// The 12 m/s braking horizon extends beyond the west and south curbs.
+// Add only dry 10 m pages, using estimated continuation of the last fitted
+// edge. Lock all contacts including half-step samples on legacy boundaries.
+const edge=new Map();
+const key=(x,z)=>x+":"+z;
+function pin(x,z,h){
+  const k=key(x,z);
+  if(edge.has(k)&&edge.get(k)!==h)throw Error("Disjoint ground "+k);
+  edge.set(k,h);
+}
+for(const p of ib.patches.slice(0,4)){
+  const x=Math.round(p.x),z=Math.round(p.z);
+  p.rows.forEach((row,j)=>row.forEach((h,i)=>{
+    if(!i||!j||j===p.rows.length-1||i===row.length-1)pin(x+5*i,z+5*j,h);
+  }));
+}
+const east=legacy.patches[1];
+pin(4486,15480,east.rows[128][27]+east.rows[129][27]);
+pin(4486,15485,2*east.rows[129][27]);
+const patches=[];
+function apron(w,n,e,s,west=false){
+  const rows=[];
+  for(let z=n;z<=s;z+=5){
+    const row=[];
+    for(let x=w;x<=e;x+=5){
+      const u=west?e:x,v=west?z:n;
+      let h=edge.get(key(u,v));
+      if(!Number.isFinite(h))throw Error("Missing edge "+[u,v]);
+      // Ease into a surveyed side edge over the final 20 metres.
+      if(!west&&x>=e-20&&edge.has(key(e,z))){
+        const delta=edge.get(key(e,z))-edge.get(key(e,n));
+        h+=Math.round(delta*(1-(e-x)/20));
+      }
+      const value=edge.get(key(x,z))??h;
+      pin(x,z,value);
+      row.push(value);
+    }
+    rows.push(row);
+  }
+  patches.push({x:w+ib.patches[0].x-2896,z:n+ib.patches[0].z-14605,step:5,rows});
+}
+apron(2886,14605,2896,15465,true);
+apron(2886,15465,3156,15475);
+apron(2886,15475,4486,15485);
 const data=JSON.stringify({vertices,faces})+"\n";
 const path="avenlab-server/src/world/ibShoreRoads.json";
+const apronPath="avenlab-server/src/world/ibShoreApron.json",apronData=JSON.stringify(patches)+"\n";
 if(process.argv.includes("--check")){
+  if(readFileSync(apronPath,"utf8")!==apronData)throw Error("IB dry braking margins are stale");
   if(readFileSync(path,"utf8")!==data)throw Error("IB shore roads are stale");
-}else writeFileSync(path,data);
+}else {writeFileSync(path,data);writeFileSync(apronPath,apronData);}

@@ -3,6 +3,10 @@ import test from "node:test";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import mesh from "../../avenlab-server/src/world/ibShoreRoads.json" with {type:"json"};
+import apron from "../../avenlab-server/src/world/ibShoreApron.json" with {type:"json"};
+import {coastHeight} from "../src/world/regionalRelief.ts";
+import {strandShoreDistance} from "../src/worldBuilder/roads/strandShore.ts";
+import {riverDistance} from "../src/world/regionalRivers.ts";
 import old from "../../avenlab-server/src/world/streetGround.json" with {type:"json"};
 import ib from "../../avenlab-server/src/world/ibGround.json" with {type:"json"};
 import trace from "../src/worldBuilder/roads/palmShoreTrace.json" with {type:"json"};
@@ -63,4 +67,22 @@ test("dry support across western blocks and all traced shore streets",()=>{
       }
     }
   }
+});
+
+test("braking margins remain dry and connected without duplicating existing ground",()=>{
+  let cells=0;
+  for(const p of apron)for(const [j,row] of p.rows.entries())for(const [i,h] of row.entries()){
+    const x=p.x+i*5,z=p.z+j*5;
+    assert.ok(coastHeight(x,z)>0 && strandShoreDistance(x,z)<-20 && riverDistance(x,z)>64);
+    if(i)assert.ok(Math.abs(h-row[i-1])<=105);
+    if(j)assert.ok(Math.abs(h-p.rows[j-1][i])<=105);
+    if(!i||!j)continue;
+    cells++;
+    for(const q of [...ib.patches,...apron,old.patches[1]]){
+      if(q===p)continue;
+      const u=Math.floor((x-2.5-q.x)/q.step),v=Math.floor((z-2.5-q.z)/q.step);
+      assert.ok(![0,1].every(r=>[0,1].every(c=>q.rows[v+r]?.[u+c]>-32768)));
+    }
+  }
+  assert.equal(cells,4*(86+27+160));
 });
