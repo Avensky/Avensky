@@ -4,7 +4,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
-import { equipmentBatch } from "./equipmentBatch.ts";
+import { attachEquipment, equipmentBatch } from "./equipmentBatch.ts";
 
 type P = [number,number,number];
 const steel=0xc9d4d6, zinc=0x84929b, iron=0x414f58, black=0x192229, tire=0x21272b;
@@ -190,17 +190,10 @@ function fitted(root:Object3D,id:string) {
 export function mountLandscaping(root:Object3D,id:string){
   const host=fitted(root,id);
   if(!host)return;
-  const group=new Group();
-  group.name=kitName;
-  const meshes=draw();
-  group.add(...meshes);
-  host.add(group);
-  let active=true;
-  return {group,dispose(){
-    if(!active)return;
-    active=false;
-    group.removeFromParent();
-    for(const m of meshes){m.geometry.dispose();m.material.dispose();}
-    group.clear();
-  }};
+  return attachEquipment(host,kitName,()=>{
+    const group=new Group();
+    group.name=kitName;
+    group.add(...draw());
+    return group;
+  });
 }

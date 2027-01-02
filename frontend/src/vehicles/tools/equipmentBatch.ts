@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, type Quaternion } from "three";
+import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, type Object3D, type Quaternion } from "three";
 
 type P = [number,number,number];
 type Piece = (g:BufferGeometry, c:number, pos:P, turn?:Quaternion) => void;
@@ -34,4 +34,28 @@ export function equipmentBatch() {
     return mesh;
   }
   return {add,finish};
+}
+
+// The active garage, parked and driver copies have different transforms.
+// Keep one set of immutable buffers per kit until the last copy detaches.
+const activeKits=new Map<string,{model:Group; users:number}>();
+export function attachEquipment(parent:Object3D,key:string,build:()=>Group) {
+  const entry=activeKits.get(key) ?? {model:build(),users:0};
+  activeKits.set(key,entry);
+  entry.users++;
+  const group=entry.model.clone();
+  parent.add(group);
+  let attached=true;
+  function dispose(){
+    if(!attached)return;
+    attached=false;
+    group.removeFromParent();
+    if(--entry.users!==0)return;
+    activeKits.delete(key);
+    for(const mesh of entry.model.children)if(mesh instanceof Mesh) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+  }
+  return {group,dispose};
 }

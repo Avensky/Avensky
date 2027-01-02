@@ -3,7 +3,7 @@ import {
   TubeGeometry, Vector3, type Object3D,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { equipmentBatch } from "./equipmentBatch.ts";
+import { attachEquipment, equipmentBatch } from "./equipmentBatch.ts";
 import { workServices } from "../cosmetics/workServices.ts";
 
 type Point = [number,number,number];
@@ -274,18 +274,12 @@ function assemble(tall:boolean,service:string) {
   return group;
 }
 
-// Copies share immutable buffers and materials, never hinge state. Keep no
-// assets resident after the last copy leaves the scene.
-const kits=new Map<string,{model:Group; users:number}>();
 export function mountTradeGear(root:Object3D,id:string,service:string) {
   if(!workServices(id).some(s=>s.id===service && s.equipment))return;
   const tall=id==="review-sprinter-2006";
   if(root.getObjectByName(name) || !accepts(root,tall))return;
-  const entry=kits.get(service) ?? {model:assemble(tall,service),users:0};
-  kits.set(service,entry);
-  entry.users++;
-  const group=entry.model.clone(), lid=group.children[2];
-  root.add(group);
+  const {group,dispose:detach}=attachEquipment(root,service,()=>assemble(tall,service));
+  const lid=group.children[2];
   let live=true;
   function set(t:number) {
     if(!live)return;
@@ -295,14 +289,7 @@ export function mountTradeGear(root:Object3D,id:string,service:string) {
     if(!live)return;
     set(0);
     live=false;
-    group.removeFromParent();
-    if(--entry.users===0) {
-      kits.delete(service);
-      for(const mesh of entry.model.children)if(mesh instanceof Mesh) {
-        mesh.geometry.dispose();
-        mesh.material.dispose();
-      }
-    }
+    detach();
   }
   return {group,set,dispose};
 }

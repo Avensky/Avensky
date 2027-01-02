@@ -41,6 +41,39 @@ test("landscaping and a cover replace each other in one draft and preserve previ
   assert.equal(mountLandscaping(new Group(),ford),undefined);
 });
 
+test("two landscaping loads share only the immutable resources and free them once",()=>{
+  const root=new Group(),host=new Group();
+  host.name="F150_Single_Cab";
+  root.add(host);
+  for(const [name,vertices,indices] of [["F150_Graphite",67722,195867],["F150_Body",35636,157620],["F150_Smoke_Glass",2846,10410]]){
+    const mesh=new Mesh();
+    mesh.name=name;
+    mesh.geometry.setAttribute("position",new Float32BufferAttribute(new Float32Array(vertices*3),3));
+    mesh.geometry.setIndex(new Array(indices).fill(0));
+    host.add(mesh);
+  }
+  const other=root.clone(),a=mountLandscaping(root,ford),b=mountLandscaping(other,ford);
+  assert.ok(a && b);
+  assert.equal(mountLandscaping(root,ford),undefined);
+  assert.equal(a.group.children.length,2);
+  let releases=0;
+  for(const [i,mesh] of a.group.children.entries()){
+    const copy=b.group.children[i];
+    assert.notEqual(mesh,copy);
+    for(const key of ["geometry","material"]){
+      assert.equal(mesh[key],copy[key]);
+      mesh[key].addEventListener("dispose",()=>releases++);
+    }
+  }
+  a.group.position.y=1;
+  assert.equal(b.group.position.y,0);
+  a.dispose();a.dispose();
+  assert.equal(releases,0);
+  assert.equal(b.group.parent,other.children[0]);
+  b.dispose();b.dispose();
+  assert.equal(releases,4);
+});
+
 // Minimal signature fixtures exercise guards and lifecycle in public CI.
 // The private tests below also use the full donor and the real panel search.
 function fixture(id) {
