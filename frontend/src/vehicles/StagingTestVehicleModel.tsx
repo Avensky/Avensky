@@ -28,7 +28,7 @@ import { useRallyEquipment } from "./cosmetics/useRallyEquipment";
 import { useStreetPickup } from "./cosmetics/useStreetPickup";
 import { hasPickupOptics } from "./tools/pickupRoadOptics";
 import { isReverseGear } from "../store/session/vehicleConfigStore";
-import { streetPickup } from "./cosmetics/streetParts";
+import { usesCabLampFrame } from "./tools/reviewLamps";
 import { useTrialPaint } from "./cosmetics/useTrialPaint";
 import { hasCargoFit } from "./nitrousFits";
 import { useKits } from "./nitrousInventory.ts";
@@ -247,7 +247,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (draw && trailer) draw.mesh.material.uniforms.semiParked = trailer.parked;
     return draw;
   }, [fit, root, vehicle.id, trailer]);
-  const pickupPosition = isEmsVan(vehicle.id) || streetPickup(vehicle.id) || hasPickupOptics(vehicle.id) || vehicle.id === valleyServiceId || vehicle.id === tacticalId || vehicle.id === "review-s730-2016" ? root.position : undefined;
+  const pickupPosition = isEmsVan(vehicle.id) || usesCabLampFrame(vehicle.id) || hasPickupOptics(vehicle.id) || vehicle.id === valleyServiceId || vehicle.id === tacticalId || vehicle.id === "review-s730-2016" ? root.position : undefined;
   useLayoutEffect(() => bindLampFit(entityId, vehicle.id, lamps?.mesh.geometry,
     trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0, pickupPosition), [entityId, vehicle.id, lamps, trophy, pickupPosition]);
   useLayoutEffect(() => () => lamps?.dispose(), [lamps]);

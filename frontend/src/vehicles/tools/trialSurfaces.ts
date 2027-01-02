@@ -7,6 +7,7 @@ import { prepareUtilityAlloys } from "./utilityAlloyFinish.ts";
 import { prepareS730Surfaces } from "../s730/surfaces.ts";
 import { prepareValleySurfaces } from "./valleyAppearance.ts";
 import { prepareLightbody } from "../lightbody/runtime.mjs";
+import { usesTacomaCab } from "../stagingTestVehicles.ts";
 import { pickupOptics } from "./pickupRoadOptics.ts";
 import { fitStreetGrille } from "./streetGrille.ts";
 import { miataFitId } from "../miataBase.ts";
@@ -270,7 +271,7 @@ function prepareTrialFinishes(id: string, ...roots: Object3D[]) {
   }
   const normalized = id.startsWith("review-");
   const baja = id === "review-tacoma-baja" && roots.some(root => root.getObjectByName("TT27_Sprung"));
-  const singleCab = id === "review-tacoma-single-cab" || id === "review-tacoma-baja-sprint" || id === "review-strand-rescue-08";
+  const singleCab = usesTacomaCab(id);
   const tacoma = id === "review-tacoma-trd-pro-2024" || baja || singleCab;
   // Inspect the original export before the lamp or paint passes replace
   // materials. Driving scenes keep the moving hubs in a separate group.
