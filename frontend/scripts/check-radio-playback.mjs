@@ -92,7 +92,7 @@ try {
       const path = "/__staging-assets/" + id + "/models/radio/" + file + ".bin";
       const fetched = performance.getEntriesByName(location.origin + path).some(t => t.initiatorType === "fetch");
       if (!fetched || !state.playing || state.credits?.id !== track.id || !audio?.currentSrc.startsWith("blob:")) {
-        throw Error("Playback failed for " + file + " " + (audio?.error?.message || state.message || "gateway request missing"));
+        throw Error("Playback failed for " + file + " " + JSON.stringify({fetched, playing:state.playing, message:state.message, error:audio?.error?.message}));
       }
       const format = file.split(".").pop();
       const start = audio.currentTime;

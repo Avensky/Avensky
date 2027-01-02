@@ -9,6 +9,10 @@ test("radio range follows the local listener independently of the HUD and camera
   let server, uninstall, speaker;
   try {
     for (const [key, value] of Object.entries({
+      fetch: async url => {
+        assert.match(url, /^\/__staging-assets\/[a-f0-9]{64}\/models\/radio\/[^/]+\.(mp3|m4a)\.bin$/);
+        return new Response("recording");
+      },
       window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
       navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement,
       Audio: class {

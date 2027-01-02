@@ -11,6 +11,10 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
   const dom = new JSDOM("<main></main>", { url: "http://localhost/", pretendToBeVisual: true });
   const old = new Map();
   for (const [key, value] of Object.entries({
+    fetch: async url => {
+      assert.match(url, /^\/__staging-assets\/[a-f0-9]{64}\/models\/radio\/[^/]+\.(mp3|m4a)\.bin$/);
+      return new Response("recording");
+    },
     window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
     navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
   })) {

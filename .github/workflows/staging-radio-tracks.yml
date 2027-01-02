@@ -47,9 +47,11 @@ jobs:
           for batch in {0..5}; do python3 scripts/assets/radio_tracks.py check "$batch"; done
       - run: npm --prefix frontend ci --prefer-offline
       - name: Test tuning, playback controls, previews and transitions
+        id: player
         working-directory: frontend
         run: node --test --test-concurrency=1 tests/radio-*.test.mjs
       - name: Check playback and seeking through the staging gateway in Chrome
+        if: ${{ !cancelled() && (steps.player.outcome == 'success' || steps.player.outcome == 'failure') }}
         working-directory: frontend
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
