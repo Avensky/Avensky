@@ -1,8 +1,11 @@
 import { usePreferencesStore } from "../../../store/preferences/preferencesStore";
 import { IgnitionSwitch } from "../IgnitionSwitch";
-import { RadioCatalog } from "../RadioCatalog";
+import { lazy, Suspense } from "react";
+import { MenuLoadingStatus } from "../../../components/menus/MenuLoadingStatus";
 import { RadioPanel } from "../RadioPanel";
 import { HudVisibilityToggle } from "./HudVisibilityToggle";
+
+const RadioCatalog = lazy(() => import("../RadioCatalog").then(module => ({ default: module.RadioCatalog })));
 
 /** The cockpit page stays usable when its driving widget is hidden. Keep the
  * visibility shortcut outside the actual radio/key so previews never hide it. */
@@ -11,7 +14,9 @@ export function RadioPage() {
   return (
     <div className="cockpit-radio-page">
       <RadioPanel />
-      <RadioCatalog />
+      <Suspense fallback={<MenuLoadingStatus>Loading radio catalog…</MenuLoadingStatus>}>
+        <RadioCatalog />
+      </Suspense>
       <div className="cockpit-hud-options">
         <HudVisibilityToggle id="display" label="Radio on driving HUD" />
         <HudVisibilityToggle id="missions" label="Missions on driving HUD" />

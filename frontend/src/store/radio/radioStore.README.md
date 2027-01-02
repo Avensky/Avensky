@@ -31,7 +31,7 @@ A new confirmed mission completion interrupts the program briefly. A future race
 
 ## Harbor programming
 
-The K-pop, Japan, Smooth jazz and Talk radio choices each play two [instrumentals](../../../scripts/radio-originals/README.md). Each new station interleaves five recurring English-language shows with five installments each from [harborShows.json](harborShows.json). Keep the same episode count in each series. A station advances only after its last exchange. A separate career-wide rotation visits all 500 [sponsor lines](sponsors.json) before repeating. Each of the 50 fictional businesses has ten spots. Keep the rows equally sized.
+The K-pop, Japan, Smooth jazz and Talk radio collections each include two [original instrumentals](../../../scripts/radio-originals/README.md). Each new station interleaves five recurring English-language shows with five installments each from [harborShows.json](harborShows.json). Keep the same episode count in each series. A station advances only after its last exchange. A separate career-wide rotation visits all 500 [sponsor lines](sponsors.json) before repeating. Each of the 50 fictional businesses has ten spots. Keep the rows equally sized.
 
 Open Line uses shorter breaks. With ambient dialogue and character voices enabled it can read the scripts using installed local English speech synthesis. Without a suitable voice, turn on dialogue subtitles to read along. Spanish shows use local Spanish voices where available. The news and scripts take a break for conversations, menus and muted playback. No microphone input, player names or private chat go on air.
 
@@ -59,7 +59,7 @@ When the server reports that the occupied road vehicle has gone into water, the 
 
 ## Station browsing and overlap
 
-Use **All stations** to browse one lineup without changing playback. **Tune in** starts or resumes its rotation. On staging each preview has one editorial station assignment in addition to its permanent Discovery position. Some specialty shows include related styles. Only Discovery keeps sequential order and updates its saved audition number. All 90 full songs stay available outside staging. The 14 regular stations each play six or seven full recordings.
+Use **Full tracks** for the original collections and **Stations → All stations** for the broadcast lineup. Browsing leaves playback untouched. Full collections reference the original track objects and reuse the same rotation, player and saved station key. Changing a collection never changes the program of a broadcast station. **Tune in** starts or resumes its rotation. On staging each preview has one editorial station assignment in addition to its permanent Discovery position. Some specialty shows include related styles. Only Discovery keeps sequential order and updates its saved audition number. All 90 full songs stay available outside staging. The 14 regular stations each play six or seven full recordings.
 
 Station playback prepares one upcoming recording in the final ten seconds. When supported it starts at zero gain about three seconds before the end and uses an equal-power curve tied to the outgoing playback clock. The title and vote target switch at handoff. Manual changes cancel the incoming deck. Both decks share volume, mute and presenter ducking. Long calls pause music. Browsers without writable volume or permission for a second stream fall back to ordinary track changes. Local files keep sequential playback. This does not match tempos.
 

@@ -79,9 +79,27 @@ try {
     const api = await import("/src/store/radio/radioStore.ts");
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const seeked = new Set();
-    let played = 0;
+    const context = new AudioContext();
+    await context.resume();
+    const meter = context.createAnalyser();
+    const samples = new Float32Array(meter.fftSize);
+    let connected;
+    const hasSignal = async () => {
+      if (connected !== audio) {
+        context.createMediaElementSource(audio).connect(meter);
+        meter.connect(context.destination);
+        connected = audio;
+      }
+      for (let i = 0; i < 35; i++) {
+        await sleep(40);
+        meter.getFloatTimeDomainData(samples);
+        if (samples.some(v => Math.abs(v) > 0.0001)) return true;
+      }
+      return false;
+    };
+    let played = 0, signal = 0;
     for (const file of files) {
-      const station = api.radioStations.find(s => s.tracks.some(t => t.file === file));
+      const station = api.fullCollections.find(s => s.tracks.some(t => t.file === file));
       const track = station?.tracks.find(t => t.file === file);
       if (!track) throw Error("Unassigned track " + file);
       await api.tuneRadioStation(station.id, track.id);
@@ -90,26 +108,49 @@ try {
       if (!state.playing || state.credits?.id !== track.id || !audio || new URL(audio.currentSrc).pathname !== path) {
         throw Error("Playback failed for " + file + " " + (audio?.error?.message || state.message));
       }
+      if (audio.muted || audio.volume <= 0 || state.stationId !== station.id || state.previews !== "idle") {
+        throw Error("Full track requested previews or did not reach the mixer");
+      }
       const format = file.split(".").pop();
       const start = audio.currentTime;
       for (let i = 0; i < 100 && audio.currentTime <= start; ++i) await sleep(25);
       if (!(audio.currentTime > start && Number.isFinite(audio.duration) && audio.duration > 0)) {
         throw Error("Media clock stalled for " + file);
       }
-      if (!seeked.has(format)) {
+      // Some masters begin in silence. Verify decoded PCM here or at the midpoint.
+      const heard = await hasSignal();
+      if (!heard || !seeked.has(format)) {
         const midpoint = audio.duration / 2;
         audio.currentTime = midpoint;
         for (let i = 0; i < 120 && (audio.seeking || audio.currentTime <= midpoint); ++i) await sleep(25);
         if (audio.seeking || audio.currentTime <= midpoint || audio.paused) throw Error("Cannot seek " + file);
         seeked.add(format);
       }
+      if (!heard && !await hasSignal()) throw Error("No decoded signal for " + file);
+      signal++;
       played++;
     }
+    if (performance.getEntriesByType("resource").some(r => r.name.includes("/store/radio/previews.json"))) {
+      throw Error("Full-track playback fetched preview metadata");
+    }
+    if (!await api.ensureRadioPreviews()) throw Error("Cannot load mixed programming");
+    // A normal station must still resolve every file to the same player and route.
+    for (const file of files) {
+      const station = api.radioStations.find(s => s.tracks.some(t => t.file === file));
+      const track = station?.tracks.find(t => t.file === file);
+      if (!track) throw Error("Missing from station rotation " + file);
+      await api.tuneRadioStation(station.id, track.id);
+      const state = api.useRadioStore.getState();
+      if (!state.playing || state.credits?.id !== track.id || state.previews !== "ready" ||
+          !audio.currentSrc.endsWith("/models/radio/" + file + ".bin")) throw Error("Station failed " + file);
+    }
     await api.setRadioPower(false);
+    await context.close();
     if (!audio.paused) throw Error("Power off failed");
-    return {played, seeked: [...seeked].sort()};
+    return {played, signal, broadcast: files.length, seeked: [...seeked].sort()};
   }, {id: release.id, files: selected.map(row => row.file)});
   assert.equal(result.played, selected.length);
+  assert.equal(result.signal, selected.length);
   assert.equal(requested.size, selected.length);
   assert.ok(ranges > 0);
   console.log(JSON.stringify({...result, ranges, release: release.id, browser: browser.version()}));

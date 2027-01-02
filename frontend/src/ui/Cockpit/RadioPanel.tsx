@@ -1,9 +1,11 @@
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
+import { catalogTrack } from "../../store/radio/lineup";
 import { isPreview, previewNumber } from "../../store/radio/review";
 import { RadioIcon } from "./RadioIcon";
 import { memo, useEffect, useId, useRef, useState } from "react";
 import { useMissionRadioStore } from "../../store/missions";
 import {
+  ensureRadioPreviews,
   loadRadioFiles,
   nextRadioTrack,
   previousRadioTrack,
@@ -86,20 +88,36 @@ function SongVotes({ summary = false }: { summary?: boolean }) {
   </div>;
 }
 
-function ListenerTotals() {
+const ListenerTotals = memo(function ListenerTotals() {
   const ratings = useSocialStore(s => s.view?.radio_ratings);
+  const [open, setOpen] = useState(false);
   if (!ratings) return null;
-  const tracks = new Map(radioStations.flatMap(s => s.tracks.map(t => [t.id, t] as const)));
-  const rated = [...tracks.values()].filter(t => ratings[t.id]).sort((a,b) => ratings[b.id].hearts - ratings[a.id].hearts);
-  return <details className="radio-totals"><summary>Listener ratings</summary>
-    {rated.length === 0 && <small>No votes yet</small>}
+  return <details className="radio-totals" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Listener ratings</summary>
+    {open && <RatedTracks />}
+  </details>;
+});
+
+function RatedTracks() {
+  const ratings = useSocialStore(s => s.view?.radio_ratings);
+  const status = useRadioStore(s => s.previews);
+  const needsPreviews = !!ratings && Object.keys(ratings).some(id => id.startsWith("review-"));
+  useEffect(() => {
+    if (needsPreviews && status === "idle") void ensureRadioPreviews();
+  }, [needsPreviews, status]);
+  if (!ratings) return null;
+  const rated = Object.keys(ratings).map(catalogTrack).filter(t => t !== undefined)
+    .sort((a,b) => ratings[b.id].hearts - ratings[a.id].hearts);
+  return <>
+    {needsPreviews && status === "failed" && <button type="button" onClick={() => void ensureRadioPreviews()}>Retry previews</button>}
+    {rated.length === 0 && <small>{needsPreviews && (status === "idle" || status === "loading") ? "Loading ratings…" : "No votes yet"}</small>}
     {rated.map(t => <div key={t.id}><span>{t.title} · {t.artist}</span>
       <span aria-label="Hearts">♥ {ratings[t.id].hearts}</span>
       <span aria-label="Dislikes">↓ {ratings[t.id].dislikes}</span>
       {ratings[t.id].mine !== 0 && <button type="button" aria-label={`Clear rating for ${t.title}`}
         onClick={() => void rateSong(0, t.id)}>Clear {ratings[t.id].mine === 1 ? "heart" : "dislike"}</button>}
     </div>)}
-  </details>;
+  </>;
 }
 
 export function RadioPanel({
