@@ -86,19 +86,56 @@ pub(super) fn prepared_shapes(asset: &RoadAsset, size: [f32;3]) -> Shapes {
     let mut cache = CACHE.get_or_init(|| Mutex::new(HashMap::new())).lock().expect("road shape cache");
     let key = (asset.id.clone(),size.map(f32::to_bits));
     if let Some(shapes) = cache.get(&key) { return shapes.clone(); }
-    let shapes = cook_shapes(asset,size);
+    let shapes = road_shapes(asset, size, asset.id == "road_narrow");
     // Bounded cache; common repeated modules reuse cooked BVHs across chunks.
     if cache.len() < 256 { cache.insert(key,shapes.clone()); }
     shapes
 }
 
+// The stock narrow road is exported in strips. Adjacent ends can round
+// to different positions along the road, leaving no triangle under a strut.
+// Adjust only the longitudinal coordinate of matching, full flat rows.
+// Each side can move at most 0.25 mm after scaling, the coastal probe radius.
+// Preserve the outside edges, road width, elevations, curb and paving meshes.
+fn join_narrow_strips(vertices: &mut [Point<Real>]) {
+    const HALF_GAP: f32 = 0.00025;
+    const ROW_WIDTH: usize = 11; // vertices across a full stock asphalt strip
+    let mut order: Vec<_> = (0..vertices.len()).collect();
+    order.sort_unstable_by(|&a, &b| {
+        vertices[a].z.total_cmp(&vertices[b].z)
+            .then_with(|| vertices[a].x.total_cmp(&vertices[b].x))
+    });
+    let rows: Vec<_> = order.chunk_by(|&a, &b| vertices[a].z == vertices[b].z).collect();
+    if rows.len() < 4 { return; }
+    for pair in rows[1..rows.len() - 1].windows(2) {
+        let (left, right) = (pair[0], pair[1]);
+        if left.len() != ROW_WIDTH || right.len() != ROW_WIDTH { continue; }
+        let (a, b) = (vertices[left[0]].z, vertices[right[0]].z);
+        if b - a > 2. * HALF_GAP { continue; }
+        if !left.iter().zip(right).all(|(&i, &j)| {
+            vertices[i].y == 0. && vertices[j].y == 0.
+                && (vertices[i].x - vertices[j].x).abs() <= HALF_GAP
+        }) { continue; }
+        let z = (a + b) * 0.5;
+        for &i in left.iter().chain(right) {
+            vertices[i].z = z;
+        }
+    }
+}
+
 /// Private room assets do not participate in the global stock shape cache.
 pub(super) fn cook_shapes(asset: &RoadAsset, size:[f32;3]) -> Shapes {
+    road_shapes(asset, size, false)
+}
+
+fn road_shapes(asset: &RoadAsset, size: [f32; 3], narrow_stock: bool) -> Shapes {
     let scale = [size[0]/asset.size[0],size[1]/asset.size[1],size[2]/asset.size[2]];
     let shapes: Shapes = asset.colliders.iter().map(|mesh| {
-        let vertices = mesh.vertices.iter().map(|v| point![v[0]*scale[0],v[1]*scale[1],v[2]*scale[2]]).collect();
-        // Remove internal-edge ghost contacts without filling rounded corners,
-        // openings, or the small seams that exist in the authored source.
+        let mut vertices: Vec<_> = mesh.vertices.iter().map(|v| point![v[0]*scale[0],v[1]*scale[1],v[2]*scale[2]]).collect();
+        if narrow_stock && mesh.role == "surface" {
+            join_narrow_strips(&mut vertices);
+        }
+        // Keep rounded corners, openings and authored curb edges intact.
         let shape = SharedShape::trimesh_with_flags(vertices,mesh.indices.clone(),TriMeshFlags::FIX_INTERNAL_EDGES);
         (mesh.role.clone(),shape)
     }).collect();
@@ -121,6 +158,45 @@ mod tests {
         let ray=Ray::new(point![x,100.0,z],vector![0.0,-1.0,0.0]);
         colliders.iter().filter_map(|(_,c)|c.shape().cast_ray(c.position(),&ray,200.0,true)).min_by(f32::total_cmp).map(|t|100.0-t)
     }
+    #[test]
+    fn coastal_straight_has_no_submillimetre_holes_under_either_rear_tire() {
+        let mut item = object("road_narrow");
+        // The two-player coastal fixture's eastern approach, in metres.
+        item.position = [272., 7., 40.];
+        item.size = [18.63566, 0.1996426, 96.05011];
+        item.yaw = 90.;
+        let (_, colliders) = spawn(&item, [0.; 3]);
+        // Sweep both rear tracks around the two adjacent quantized rows.
+        // The original mesh misses rays near x=300.90043.
+        for z in [41.14698, 42.92698] {
+            for n in -32..=32 {
+                let x = 300.90043 + n as f32 / 32768.;
+                let y = height(&colliders, x, z);
+                assert!(y.is_some_and(|v| (v - 7.).abs() < 0.0001), "{x} {z}: {y:?}");
+            }
+        }
+        // No support is invented beyond the end of the 96 m approach.
+        assert!(height(&colliders, 320.01, 42.).is_none());
+    }
+
+    #[test]
+    fn strip_repair_leaves_real_openings_steps_and_incomplete_rows_alone() {
+        let rows = |gap: f32, rise: f32, width: usize| {
+            let mut points = Vec::new();
+            for (z, y) in [(-1., 0.), (0., 0.), (gap, rise), (1., 0.)] {
+                for x in 0..width {
+                    points.push(point![x as f32, y, z]);
+                }
+            }
+            points
+        };
+        for mut points in [rows(0.001, 0., 11), rows(0.0002, 0.001, 11), rows(0.0002, 0., 10)] {
+            let previous = points.clone();
+            join_narrow_strips(&mut points);
+            assert_eq!(points, previous);
+        }
+    }
+
     #[test]
     fn installed_road_district_has_no_guessed_boxes_hidden_floor_or_duplicate_tiles() {
         let file=load_block_collider_file(format!("{}/src/assets/blocks/road_precision_colliders.json",env!("CARGO_MANIFEST_DIR"))).unwrap();

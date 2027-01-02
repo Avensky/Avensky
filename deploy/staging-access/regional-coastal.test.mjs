@@ -187,7 +187,18 @@ test("two BRZs use coastal rest stops, recover a failed sector, reconnect and ph
           roadElevationByDriver[index][0] = Math.min(roadElevationByDriver[index][0], support.y);
           roadElevationByDriver[index][1] = Math.max(roadElevationByDriver[index][1], support.y);
           assert.ok(clearance > .55 && clearance < 1.3, "Road clearance " + clearance + ": " + at);
-          assert.equal(car.wheels.filter(wheel => wheel.grounded).length, 4, "Lost four-wheel contact: " + at);
+          const grounded = car.wheels.filter(wheel => wheel.grounded).length;
+          if (grounded !== 4) {
+            console.error("Coastal wheel contact", JSON.stringify({
+              tick: snapshot.data.tick, observerIndex, index, position: car.position, rotation: car.rotation,
+              wheels: car.wheels.map((wheel, mount) => ({
+                mount, grounded: wheel.grounded, position: wheel.position, radius: wheel.radius,
+                compression: wheel.compression, tireContact: wheel.tire_contact,
+                support: measureCoastalSupport(route.supportAt, wheel.position[0], wheel.position[2]),
+              })),
+            }));
+          }
+          assert.equal(grounded, 4, "Lost four-wheel contact: " + at);
           for (const [wheelIndex, wheel] of car.wheels.entries()) {
             const wheelAt = `wheel ${wheelIndex} at ${JSON.stringify(wheel.position)}: ${at}`;
             const surfaceProbe = measureCoastalSupport(route.supportAt, wheel.position[0], wheel.position[2]), road = surfaceProbe.support;
