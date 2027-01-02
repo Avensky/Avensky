@@ -20,6 +20,7 @@ mod palm;
 mod crossing;
 mod teleport;
 mod ib_shore;
+mod ib_workshops;
 mod street_ground;
 mod ib_eighth;
 mod cays_bay;
@@ -353,6 +354,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
         crossing::install(&mut catalog, groups)?;
         street_ground::install(&mut catalog, groups)?;
         ib_shore::install(&mut catalog, groups)?;
+        ib_workshops::floors(&mut catalog,groups)?;
         ib_eighth::install(&mut catalog, groups)?;
         cays_bay::install(&mut catalog, groups)?;
     }
@@ -360,6 +362,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
     let mut world = PhysicsWorld::from_editor_document(file).map_err(|e| e.to_string())?;
     if race && approved == POINT_LOMA_MANIFEST {
         crossing::structures(&mut world, groups);
+        ib_workshops::structures(&mut world,groups)?;
     }
     // Count the actual static geometry (a primitive consumes one inventory
     // slot, a triangle mesh consumes its face count) plus the two stock cars.
@@ -468,6 +471,7 @@ impl MixedRoom {
                 receipt["palm_exit4"] = json!(1);
                 receipt["palm_bend_points"] = teleport::bend_points();
                 receipt["ib_shore_roads"] = json!(1);
+                receipt["ib_workshops"] = json!(1);
                 receipt["palm_station"] = json!(1);
                 receipt["palm_station_point"] = teleport::station_point();
                 receipt["baja_trail"] = json!(1);
@@ -1053,6 +1057,17 @@ mod tests {
         crossing::install(&mut catalog, groups).unwrap();
         street_ground::install(&mut catalog, groups).unwrap();
         ib_shore::install(&mut catalog, groups).unwrap();
+        ib_workshops::floors(&mut catalog,groups).unwrap();
+        ib_workshops::structures(&mut w,groups).unwrap();
+        for (handle,c) in w.colliders.iter(){
+            if room.structures.iter().any(|(old,_,_)| *old==handle){continue;}
+            if let Some(parent)=c.parent(){
+                if w.bodies[parent].is_fixed(){
+                    room.structures.push((handle,c.clone(),*w.bodies[parent].position()));
+                    room.reserve+=1;
+                }
+            }
+        }
         ib_eighth::install(&mut catalog, groups).unwrap();
         room.swap(&mut w, &Keys::new()).unwrap();
         room.ring = MixedRing::new(catalog);

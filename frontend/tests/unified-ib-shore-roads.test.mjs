@@ -1,3 +1,7 @@
+import {workshopInstances} from "../src/world/ibWorkshops.ts";
+import {ibWorkshopInstallations} from "../src/world/regionalSurface.ts";
+import {BoxGeometry,MeshStandardMaterial,Matrix4} from "three";
+import workshops from "../../avenlab-server/src/world/ibWorkshops.json" with {type:"json"};
 import assert from "node:assert/strict";
 import test from "node:test";
 import {execFileSync} from "node:child_process";
@@ -193,4 +197,33 @@ test("IB entry follows displayed asphalt across cell seams, eviction and return"
     assert.ok(ready(x,z));
     stream.update(0,0);
   }
+});
+
+test("IB workshops share native transforms, leave drive lanes open and release on downgrade",()=>{
+  execFileSync(process.execPath,["scripts/gis/ib-workshops.mjs","--check"],{cwd:fileURLToPath(new URL("../../",import.meta.url))});
+  const live={...native,ib_ground:1,ib_eighth:1,palm_crossing:1,palm_avenue:2,palm_north:1,palm_streets:1,palm_west:1,ib_shore_roads:1,ib_workshops:1};
+  const m=bindPalmInstallation(manifest,{native:live});
+  assert.ok(ibWorkshopInstallations.has(m));
+  for(const change of [{halted:true},{ib_workshops:0},{ib_workshops:true},{ib_shore_roads:0}])
+    assert.ok(!ibWorkshopInstallations.has(bindPalmInstallation(m,{native:{...live,...change}})));
+  const cube=new BoxGeometry(),material=new MeshStandardMaterial(),matrix=new Matrix4();
+  assert.equal(workshops.length,3);
+  for(const site of workshops){
+    const batch=workshopInstances(site,cube,material);
+    assert.equal(batch.count,site.boxes.length);
+    for(const [i,part] of site.boxes.entries()){
+      batch.getMatrixAt(i,matrix);
+      for(let j=0;j<3;j++){
+        assert.ok(Math.abs(matrix.elements[j*5]-part.size[j])<.0001);
+        assert.ok(Math.abs(matrix.elements[12+j]+batch.position.getComponent(j)-part.center[j])<.0001);
+      }
+      if(!part.solid)continue;
+      for(const [x,,z] of mesh.vertices){
+        assert.ok(Math.abs(x/1000-part.center[0])>part.size[0]/2 ||
+          Math.abs(z/1000-part.center[2])>part.size[2]/2,"street obstruction "+site.name);
+      }
+    }
+    batch.dispose();
+  }
+  cube.dispose();material.dispose();
 });

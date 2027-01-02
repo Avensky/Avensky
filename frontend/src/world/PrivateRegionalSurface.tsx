@@ -1,3 +1,5 @@
+import { workshopStream } from "./ibWorkshops";
+import { ibWorkshopInstallations } from "./regionalSurface";
 import { archiveTreeMeshes } from "./palmPlacements.ts";
 import { bayLampBatches } from "./bayLampInstances";
 import { createStationFleet } from "./stationFleet";
@@ -77,6 +79,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
     const fleet = palmCrossings.has(manifest) ? createStationFleet(root,life.signal) : undefined;
     const planting = palmCrossings.has(manifest) || usesCoastalFrame(manifest)
       ? createPalmVegetation(root,life.signal) : undefined;
+    const workshops=ibWorkshopInstallations.has(manifest)?workshopStream(root):undefined;
     const hotel = usesCoastalFrame(manifest) ? createHotelDelLandmark(root) : undefined;
     const loaded = new Map<string, Mesh[]>();
     const bayLamps=usesCoastalFrame(manifest) ? bayLampBatches(root,materials) : undefined;
@@ -110,6 +113,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       if (now - lastUpdate >= 180) {
         lastUpdate = now;
         road.update(x, z);
+        workshops?.update(x,z);
       }
       fleet?.tick(x,z);
       const snapshot = useNetworkStore.getState().snapshot;
@@ -131,6 +135,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
         root.remove(mountains.mesh);
         mountains.dispose();
       }
+      workshops?.dispose();
       hotel?.dispose();
       life.abort();
       bayLamps?.dispose();
