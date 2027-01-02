@@ -351,7 +351,9 @@ fn apply_ride(mut c: VehicleConfig, r: Ride) -> Result<VehicleConfig, String> {
     // the ride-height adjustment, on either side of any named preset.
     let conventional = r.air_preset.is_none() && r.hydraulic_preset.is_none();
     if let Some(pickup) = c.pickup.as_mut().filter(|_| conventional) {
-        if let Some(limit) = pickup.droop_limit {
+        // A factory reset or a tire/damper edit must preserve the original
+        // stops exactly. Millimetre profiles and metre limits can round apart.
+        if let Some(limit) = pickup.droop_limit.filter(|_| height != 0. || r.spring != 0) {
             // Each raised perch step adds 5 mm of unladen reach, until
             // the strap runs out. A lifted body already uses part of the
             // shell's droop allowance. Damping edits never move either stop.

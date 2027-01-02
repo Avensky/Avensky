@@ -116,3 +116,49 @@ fn changing_mass_never_selects_a_different_suspension_or_admits_an_unknown_model
         assert!(staging_road_config(row).is_none());
     }
 }
+
+#[test]
+fn regional_refits_preserve_manual_suspension_until_factory_reset() {
+    use crate::vehicle_tuning::regional_ride;
+    use serde_json::json;
+
+    let mut world = crate::support::tests::blank_world();
+    let body = world.bodies.insert(RigidBodyBuilder::dynamic().build());
+    let mut mounted = |c: VehicleConfig| {
+        world.register_vehicle(body, c);
+        let mounts = world.wheels[&body]
+            .iter()
+            .map(|w| (w.offset, w.radius, w.rest_length, w.max_length, w.stiffness, w.damping))
+            .collect::<Vec<_>>();
+        (mounts, c.suspension_sag, c.damper_scale, c.arb_front, c.arb_rear,
+            c.pickup.map(|p| (p.droop_offset, p.landing_damper, p.helper_rate)))
+    };
+    for id in road_test_fleet().chain(workshop_truck_ids()) {
+        let factory = config_for_vehicle(id)
+            .or_else(|| staging_test_config(id))
+            .or_else(|| workshop_truck_config(id))
+            .unwrap();
+        let fit = |ride: Option<&serde_json::Value>| regional_ride(factory, ride).unwrap_or_else(|err| panic!("{id}: {err}"));
+        let stock = mounted(factory);
+        let mut ride = json!({"height":1, "spring":2, "compression":-1, "rebound":2,
+            "front":-2, "rear":1, "stages":{"suspension":1}});
+        let custom = fit(Some(&ride));
+        assert!((custom.nominal_chassis_y(0.) - factory.nominal_chassis_y(0.) - 0.01).abs() < 1e-5, "{id}");
+        assert_eq!(custom.damper_scale, [0.9, 1.2], "{id}");
+        assert_eq!(custom.arb_front, factory.arb_front * 0.8, "{id}");
+        assert_eq!(custom.arb_rear, factory.arb_rear * 1.1, "{id}");
+        assert!((custom.suspension_damping_ratio / factory.suspension_damping_ratio - 1.08).abs() < 1e-5, "{id}");
+        let tuned = mounted(custom);
+        for (before, after) in stock.0.iter().zip(&tuned.0) {
+            assert!((after.4 / before.4 - 1.2).abs() < 1e-5, "{id}: spring rate");
+        }
+        assert_eq!(mounted(fit(Some(&ride))), tuned, "{id}: reapply");
+        ride["tire_setup"] = json!({"compound":"mud", "pressure":-1});
+        let tire_change = fit(Some(&ride));
+        assert_ne!(tire_change.tire_setup, custom.tire_setup, "{id}");
+        assert_eq!(mounted(tire_change), tuned, "{id}: tire change");
+        assert_eq!(mounted(fit(None)), stock, "{id}: factory reset");
+        assert_eq!(mounted(fit(Some(&json!({"tire_setup":{"compound":"rain"}})))), stock,
+            "{id}: stock suspension with new tires");
+    }
+}
