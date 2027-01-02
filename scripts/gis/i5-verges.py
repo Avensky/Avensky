@@ -49,11 +49,14 @@ def main(cache):
                 continue
             if len(set(labels[i-2:i+3]))!=1 or abs(n[0])<.75:
                 continue
-            if avoid.query([x,z])[0]<38:
+            # Screen actual root clearance independently of the centreline.
+            # A parallel frontage street can be on the opposite bank.
+            if avoid.query([x,z])[0]<22:
                 continue
             n = n*sign
             tangent = np.array([-n[1],n[0]])*sign
-            for j,(along,out) in enumerate(((-6,19),(-3,21),(0,19),(3,22),(6,20))):
+            for j,(along,out) in enumerate(((-9,20),(-6,19),(-3,21),(0,19),(3,22),(6,20),(9,21),
+                                            (-7,23),(-4,24),(1,23),(5,24))):
                 root = np.array([x,z])+tangent*along+n*out
                 if avoid.query(root)[0]<17:
                     continue
