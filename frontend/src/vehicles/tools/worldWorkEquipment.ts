@@ -1,4 +1,5 @@
-import { mountBedPallet } from "./bedPallet.ts";
+import { forkliftId, type ForkTransfer } from "../../net/workSnapshot.ts";
+import { forkHeight, mountBedPallet } from "./bedPallet.ts";
 import { MathUtils, type Object3D } from "three";
 import { cargoEquipment } from "./cargoEquipment.ts";
 import { serviceEquipment } from "./serviceEquipment.ts";
@@ -7,7 +8,7 @@ import { centennialPatrolId } from "../cosmetics/pickupPatrol.ts";
 import { removeCentennialCamper } from "../cosmetics/pickupEquipment.ts";
 import { supportsParkedEquipment } from "./workVehicles.ts";
 
-type Pose = { id: string; vehicle_id?: string | null; work_pose?: number; bed_load?: number; player_mask?: number };
+type Pose = { id: string; vehicle_id?: string | null; work_pose?: number; bed_load?: number; fork_transfer?: ForkTransfer; player_mask?: number };
 type Rig = NonNullable<ReturnType<typeof cargoEquipment | typeof serviceEquipment>>;
 
 // Interpolation can land between bytes. Map each interval to the actual rig
@@ -22,6 +23,26 @@ function travel(byte: number, rig: Rig) {
 // This is the per-entity model clone. Never bind the garage command or
 // change the shared snapshot, collision shape or cached source geometry.
 export function worldWorkEquipment(root: Object3D, vehicle: string, entity: string) {
+  if (vehicle === forkliftId) {
+    const carriage = root.getObjectByName("ForkCarriage");
+    if (!carriage) return;
+    let pumps: ReturnType<typeof mountBedPallet>;
+    function reset() {
+      pumps?.dispose();
+      pumps = undefined;
+    }
+    function update(pose: Pose, distanceSq: number) {
+      const fork = pose.fork_transfer;
+      if (!fork || pose.id !== entity || pose.vehicle_id !== vehicle) return reset();
+      carriage!.position.y = forkHeight(fork[0]);
+      // During the crossing the bed owns the single moving mesh, even on
+      // the way back. Only the latched endpoint may show it on the lift.
+      if (!fork[1] || fork[2] === "moving" || !(distanceSq <= (pumps ? 90 : 75) ** 2)) return reset();
+      pumps ??= mountBedPallet(root, true);
+      pumps?.set(fork[0]);
+    }
+    return { update, reset };
+  }
   if (!supportsParkedEquipment(vehicle)) return;
   const pickup = vehicle === centennialPatrolId;
   let refit: (() => void) | undefined;
@@ -72,7 +93,7 @@ export function worldWorkEquipment(root: Object3D, vehicle: string, entity: stri
       const load = pose.bed_load ?? 0;
       if (load === 255 || (byte === 255 && load > 0 && load < 255)) {
         pallet ??= mountBedPallet(root);
-        pallet?.set(load);
+        pallet?.set(load, pose.fork_transfer?.[2] === "moving");
         if (load < 255) current = undefined; // Seat the gate before the first runner arrives.
       } else if (pallet) clearPallet();
     }

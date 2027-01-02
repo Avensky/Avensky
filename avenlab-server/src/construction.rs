@@ -26,7 +26,13 @@ const COMMANDS: u16 =
     RAISE | LOWER | RETRACT | EXTEND | CURL | DUMP | GRIP | SWING_LEFT | SWING_RIGHT;
 const APRON: f32 = 0.12;
 const LIFT_MAX: f32 = 1.72;
-const FORK_Y: f32 = 0.07 - 1.42;
+pub(crate) const FORK_Y: f32 = 0.07 - 1.42;
+pub(crate) const FORK_X: f32 = -0.10;
+pub(crate) const FORK_Z: f32 = 1.47;
+
+pub(crate) fn fork_height(lift: f32, mask: u16, dt: f32) -> f32 {
+    (lift + axis(mask, RAISE, LOWER) * 0.9 * dt).clamp(0., LIFT_MAX)
+}
 const PAYLOAD: [f32; 3] = [0.58, 0.52, 0.49];
 const DUMP_ANGLE: f32 = -0.25;
 
@@ -532,7 +538,7 @@ impl PhysicsWorld {
         }
         tool.grip_held = grip;
 
-        let lift = (tool.lift + axis(mask, RAISE, LOWER) * 0.9 * dt).clamp(0., LIFT_MAX);
+        let lift = fork_height(tool.lift, mask, dt);
         if let Some(load) = &tool.load {
             let pallet = &cargo[load.index];
             let target = pose * Isometry::translation(0., lift, 0.) * load.offset;
@@ -583,7 +589,7 @@ impl PhysicsWorld {
         let mut candidates = cargo.iter().enumerate().filter_map(|(index, cargo)| {
             let body = &self.bodies[cargo.body];
             let local = pose.inverse_transform_point(&Point::from(*body.translation()));
-            let difference = local - point![-0.10, FORK_Y + tool.lift + PAYLOAD[1], 1.47];
+            let difference = local - point![FORK_X, FORK_Y + tool.lift + PAYLOAD[1], FORK_Z];
             // Keep lift sockets close to the two fork blades and allow approach
             // from either end of the pallets. Sideways grabs do not engage.
             let parallel = (pose.rotation * Vector::z())

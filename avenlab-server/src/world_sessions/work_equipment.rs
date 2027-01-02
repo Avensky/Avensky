@@ -4,12 +4,12 @@ use crate::physics::SIMULATION_HZ;
 
 pub(crate) const CENTENNIAL: &str = "review-silverado-centennial";
 
-const RESET: u16 = 1 << 5;
-const DEPLOY: u16 = 1 << 6;
-const RETURN: u16 = 1 << 7;
+pub(super) const RESET: u16 = 1 << 5;
+pub(super) const DEPLOY: u16 = 1 << 6;
+pub(super) const RETURN: u16 = 1 << 7;
 const FLOOR: u8 = 158;
 
-const GRIP: u16 = 1 << 12;
+pub(super) const GRIP: u16 = 1 << 12;
 const LOAD_TICKS: u8 = 90;
 
 /// A yard practice pallet belongs to this chassis. A transfer is reversible
@@ -19,6 +19,7 @@ pub(crate) struct BedLoad {
     position: u8,
     secured: bool,
     armed: bool,
+    pub(super) assisted: bool,
 }
 
 impl BedLoad {
@@ -33,6 +34,7 @@ impl BedLoad {
     }
 
     pub(crate) fn cancel(&mut self) {
+        self.assisted = false;
         self.position = if self.secured { LOAD_TICKS } else { 0 };
         self.armed = false;
     }

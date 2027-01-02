@@ -1,3 +1,4 @@
+import { forkliftId, type ForkTransfer } from "../net/workSnapshot";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { canDrive } from "../controls/inputRouting";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
@@ -96,7 +97,7 @@ function ParkedWorkControls() {
   const control = useMotionView(useShallow(s => {
     const me = s.connected && s.getMe();
     if (!me || me.id !== s.playerId || me.room_id !== s.room_id ||
-        (me.work_pose === undefined && !me.trailer && !me.parked_semi) || passengerBus(s)) return;
+        (me.work_pose === undefined && !me.fork_transfer && !me.trailer && !me.parked_semi) || passengerBus(s)) return;
     const semi = semiControls(me, stagingTestVehicle(me.vehicle_id)?.originY);
     if (semi) return { ...semi, kind: "semi" as const, player: me.id, room: me.room_id };
     if (me.parked_semi || me.trailer) return;
@@ -118,6 +119,7 @@ function useReleaseEquipment(parked: boolean) {
       input.setHeldPlayerFlag(source, PlayerFlags.EQUIPMENT_RAISE, false);
       input.setHeldPlayerFlag(source, PlayerFlags.EQUIPMENT_LOWER, false);
       input.setHeldPlayerFlag(source, PlayerFlags.CARGO_GRIP, false);
+      input.setHeldPlayerFlag(source, PlayerFlags.STICK_OUT, false);
     }
   }, [parked]);
 }
@@ -179,31 +181,58 @@ function SemiPanel(s: SemiPanelState) {
   </section>;
 }
 
-function WorkPanel({id, pose, stable, parked, brake, load, transferring}: NonNullable<ReturnType<typeof workControls>> & {brake: boolean}) {
-  const tool = workTool(id, pose);
+const guidance: Record<ForkTransfer[2], string> = {
+  idle: "Line up behind a Silverado on level ground.",
+  align: "Center the forks behind the bed. Face the same direction.",
+  approach: "Ease the forklift closer to the tailgate.",
+  back_up: "Back the forklift away a little.",
+  park: "Stop both vehicles and set both parking brakes.",
+  open: "Open the Silverado bed all the way.",
+  raise: "Raise the forks to bed height.",
+  level: "Move both vehicles onto level ground.",
+  blocked: "Clear the space between the pallet and the bed.",
+  empty: "Both empty. Load the pumps from the Silverado first.",
+  full: "Both loaded. Clear the bed first.",
+  to_bed: "To bed · Hold O on the forklift and J in the Silverado.",
+  to_forks: "To forks · Hold O on the forklift and J in the Silverado.",
+  moving: "Keep holding together for 1.5 s. Release either control to cancel.",
+  release: "Release both controls before another transfer.",
+};
+
+function WorkPanel({id, pose, stable, parked, brake, load, transferring, fork, paired, solo}: NonNullable<ReturnType<typeof workControls>> & {brake: boolean}) {
+  const lift = id === forkliftId;
+  const tool = lift ? { title: "Forklift", deploy: "Raise forks", stow: "Lower forks",
+    position: (fork?.[1] ? "320 kg · " : "") + Math.round(pose * 110.5 / 255) + " cm" } : workTool(id, pose);
   useReleaseEquipment(parked);
   const pallet = load !== undefined && pose === 255;
+  const grip = stable && (solo || (lift && paired));
+  const accept = stable && paired && pallet;
   useEffect(() => {
-    if (pallet && stable) return;
     for (const source of ["touch-actions", "keyboard"] as const) {
-      useInputStore.getState().setHeldPlayerFlag(source, PlayerFlags.CARGO_GRIP, false);
+      const input = useInputStore.getState();
+      if (!grip) input.setHeldPlayerFlag(source, PlayerFlags.CARGO_GRIP, false);
+      if (!accept) input.setHeldPlayerFlag(source, PlayerFlags.STICK_OUT, false);
     }
-  }, [pallet, stable]);
-  if (!parked && !stable && !pose) return null;
+  }, [grip, accept]);
+  const message = fork && (lift || fork[2] !== "idle") ? guidance[fork[2]] : undefined;
+  if (!parked && !stable && (!pose || lift) && !message) return null;
   return <section className="construction-controls work-controls" data-driving-controls aria-label={tool.title}>
     <h2>{tool.title}{parked && <span> · {tool.position ?? Math.round(pose / 2.55) + "%"}</span>}</h2>
-    {!parked ? pose ? <p role="status">Stowing… Release the accelerator before driving.</p> :
-      <button type="button" onClick={() => requestParkingStrength(3)}>Set parking brake</button>
+    {!parked ? pose && !lift ? <p role="status">Stowing… Release the accelerator before driving.</p> :
+      <>{message && <p role="status">{message}</p>}
+        {(!lift || stable) && <button type="button" onClick={() => requestParkingStrength(3)}>Set parking brake</button>}</>
     : <>
       <div className="construction-controls__buttons">
-        <HoldEquipment flag={PlayerFlags.EQUIPMENT_RAISE} label={tool.deploy} keyHint="I" disabled={!stable || pose === 255}/>
-        <HoldEquipment flag={PlayerFlags.EQUIPMENT_LOWER} label={tool.stow} keyHint="K" disabled={pose === 0 || transferring}/>
-        {pallet && <HoldEquipment flag={PlayerFlags.CARGO_GRIP} keyHint="O" disabled={!stable}
+        <HoldEquipment flag={PlayerFlags.EQUIPMENT_RAISE} label={tool.deploy} keyHint="I" disabled={!stable || pose === 255 || transferring}/>
+        <HoldEquipment flag={PlayerFlags.EQUIPMENT_LOWER} label={tool.stow} keyHint="K" disabled={pose === 0 || transferring || (lift && (!stable || pose <= 23))}/>
+        {paired && <HoldEquipment flag={lift ? PlayerFlags.CARGO_GRIP : PlayerFlags.STICK_OUT}
+          keyHint={lift ? "O" : "J"} disabled={!stable} label={transferring ? "Transferring" : fork?.[1] ? "Load bed" : "Take pallet"}/>}
+        {solo && load !== undefined && <HoldEquipment flag={PlayerFlags.CARGO_GRIP} keyHint="O" disabled={!stable}
           label={transferring ? "Pallet " + Math.round(load / 2.55) + "%" : load === 255 ? "Unload pumps" : "Load & secure"}/>}
-        {brake && !pose && <button type="button" onClick={() => requestParkingStrength(0)}>Release brake</button>}
+        {brake && (!pose || (lift && !transferring)) && <button type="button" onClick={() => requestParkingStrength(0)}>Release brake</button>}
       </div>
       <p role="status">{!stable ? "Stop on level ground with all wheels down." :
-        transferring ? "Keep holding to finish. Release to cancel." :
+        message ? message : transferring ? "Keep holding to finish. Release to cancel." :
         load === 255 ? (pallet ? "320 kg secured. Hold to unload." : "320 kg secured.") :
         pallet ? "Practice load · 320 kg pumps. Hold for 1.5 s." :
         id === "stage-medium-truck" && pose === 158 ? "Release and hold again to continue." :

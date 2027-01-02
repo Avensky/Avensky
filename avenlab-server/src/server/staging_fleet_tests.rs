@@ -157,6 +157,98 @@ fn marina_work_equipment_centennial_carries_one_pallet_and_recovers_empty_sag() 
 }
 
 #[test]
+fn marina_work_equipment_two_drivers_transfer_one_pump_on_the_flat_apron() {
+    use crate::physics::construction::FORKLIFT;
+    use crate::world_sessions::{fork_transfer::{Hint, view}, work_equipment::CENTENNIAL};
+    use rapier3d::prelude::*;
+    const OFFER: u16 = 1 << 12;
+    const ACCEPT: u16 = 1 << 9;
+    // Real bodies and player mailboxes on a level test surface. Do not install
+    // the yard's crane, crates or construction input handler in Free Drive.
+    let (mut room, truck) = marina();
+    let (tx, _events) = crate::outbox::channel();
+    let (frame, _frames) = watch::channel(None);
+    let (operator, mailbox) = watch::channel(None);
+    room.join("lift", tx, frame, mailbox, Some(crate::spawn::Team::Red), 2);
+    let mut spawn = |id: &str, model: &str, x: f32, z: f32| {
+        let config = crate::world::regional_mixed_room::palm_vehicle_config(model).unwrap();
+        let h = room.physics.launch_staging_craft(id, model, "red", config, None).unwrap();
+        room.attach_spawned_vehicle(id, model, h);
+        let pose = Isometry::new(vector![x, config.nominal_chassis_y(0.12), z],
+            vector![0., std::f32::consts::FRAC_PI_2, 0.]);
+        room.physics.bodies[h].set_position(pose, true);
+        h
+    };
+    let bed = spawn("pilot", CENTENNIAL, -409.99, -294.);
+    let lift = spawn("lift", FORKLIFT, -415., -294.10);
+    room.physics.vehicles.get_mut("lift").unwrap().forks = Some(Default::default());
+    let mut packet: InputPacket = serde_json::from_value(json!({
+        "type":"input", "seq":1, "dt":0.0167, "throttle":0, "steer":0, "brake":1,
+        "handbrake":0, "vehicleMask":1, "playerMask":0, "cockpit_mask":193
+    })).unwrap();
+    packet.parking_brake = Some(1.);
+    let mut run = |room: &mut WorldRuntime, cab: u16, hands: Option<u16>, ticks: usize| {
+        for _ in 0..ticks {
+            packet.seq += 1;
+            packet.playerMask = cab;
+            truck.send_replace(Some(packet.clone()));
+            if let Some(bits) = hands {
+                packet.playerMask = bits;
+                operator.send_replace(Some(packet.clone()));
+            }
+            room.tick(0.);
+        }
+    };
+    let load = |room: &WorldRuntime| room.physics.vehicles["pilot"].bed_load.reading();
+    let mass = |room: &WorldRuntime| (room.physics.bodies[bed].mass(), room.physics.bodies[lift].mass());
+    let status = |room: &WorldRuntime| view(&room.physics, &room.physics.vehicles["lift"], false).unwrap();
+    run(&mut room, 0, Some(0), 150);
+    let empty = mass(&room);
+    run(&mut room, 64, Some(64), 150);
+    run(&mut room, 0, Some(0), 4);
+    assert_eq!(status(&room), (255, false, Hint::Empty), "bed {:?} lift {:?}",
+        room.physics.bodies[bed].position(), room.physics.bodies[lift].position());
+    run(&mut room, OFFER, Some(0), 90);
+    run(&mut room, 0, Some(0), 60);
+    assert_eq!(status(&room).2, Hint::ToForks);
+    let full = mass(&room);
+    assert!((full.0 - empty.0 - 320.).abs() < 0.02);
+    run(&mut room, 0, Some(OFFER), 100);
+    assert_eq!(load(&room), 255, "one driver's hold alone cannot transfer");
+    run(&mut room, ACCEPT, Some(OFFER), 30);
+    assert_eq!(status(&room).2, Hint::Moving);
+    assert_eq!(view(&room.physics, &room.physics.vehicles["pilot"], true), Some(status(&room)));
+    assert!((1..255).contains(&load(&room)));
+    assert_eq!(mass(&room), full);
+    run(&mut room, ACCEPT, None, 45);
+    assert_eq!(load(&room), 255, "missing operator sample cancels");
+    run(&mut room, ACCEPT, Some(OFFER), 95);
+    assert_eq!(load(&room), 255, "both must release before resuming");
+    run(&mut room, 0, Some(0), 3);
+    run(&mut room, ACCEPT, Some(OFFER), 110);
+    let carried = mass(&room);
+    assert_eq!(load(&room), 0);
+    assert!(status(&room).1);
+    assert!((carried.0 - empty.0).abs() < 0.02 && (carried.1 - empty.1 - 320.).abs() < 0.02);
+    let high = room.physics.bodies[lift].mass_properties().local_mprops.local_com.y;
+    run(&mut room, OFFER, Some(128), 105);
+    assert_eq!(load(&room), 0, "no duplicate practice pallet");
+    assert!(room.physics.bodies[lift].mass_properties().local_mprops.local_com.y < high - 0.01);
+    run(&mut room, 0, Some(64), 95);
+    run(&mut room, 0, Some(0), 10);
+    assert_eq!(status(&room).2, Hint::ToBed);
+    run(&mut room, ACCEPT, Some(OFFER), 40);
+    run(&mut room, 0, Some(OFFER), 1);
+    assert_eq!(load(&room), 0);
+    assert!(status(&room).1);
+    run(&mut room, 0, Some(0), 3);
+    run(&mut room, ACCEPT, Some(OFFER), 90);
+    assert_eq!(load(&room), 255);
+    assert!(!status(&room).1);
+    assert_eq!(mass(&room), full);
+}
+
+#[test]
 fn marina_accepts_ground_fleet_and_preserves_the_active_body() {
     let (mut room, _input) = marina();
     let body = launch(&mut room, "hornet-quadcopter");

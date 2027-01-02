@@ -103,6 +103,49 @@ test("only a pickup with advertised bed hardware can carry a pallet, including d
   assert.equal(validWorkPose({vehicle_id:id,work_pose:255,bed_load:0}),false);
 });
 
+test("fork signals bind only to the two participating rows and never persist across deltas",()=>{
+  const wire=structuredClone(fixture.keyframe);
+  wire.data[3][0][2]="stage-forklift";
+  wire.data[3][1][2]=pickup;
+  const meta=wire.data[6], ready=[255,false,"to_forks"];
+  meta.bed_poses=[[1,255]];
+  meta.bed_loads=[[1,255]];
+  meta.fork_transfers=[[0,ready],[1,ready]];
+  const decoder=new SnapshotDecoder(), first=decoder.decode(wire).data;
+  assert.deepEqual(first.entities.map(e=>e.fork_transfer),[ready,ready,undefined]);
+  assert.ok(!("fork_transfers" in first.server_timing));
+  const sample={...meta,fork_transfers:[[0,[23,true,"idle"]]],bed_loads:[[1,0]]};
+  const delta=decoder.decode({...fixture.delta,patch:[1,64,0,[0,sample]]});
+  assert.equal(delta.data.entities[1].fork_transfer,undefined);
+  assert.deepEqual(decoder.decode({...fixture.return_delta,patch:null}).data.entities[1].fork_transfer,ready);
+  for(const rows of [null,{},[[0,ready],[0,ready]],[[1,[255,true,"to_bed"]]],[[2,ready]],[[0,[0,false]]],
+      [[0,[256,false,"idle"]]],[[0,[0,1,"idle"]]],[[0,[0,false,"fake"]]],[[1,[0,true,"moving"]]]]) {
+    meta.fork_transfers=rows;
+    assert.equal(decodeCompactSnapshot(wire),null);
+  }
+  assert.ok(readWorkPose({vehicle_id:pickup,bed_pose:255,bed_load:255,fork_transfer:ready}));
+  assert.equal(readWorkPose({vehicle_id:pickup,bed_pose:255,fork_transfer:ready}),false);
+  assert.equal(readWorkPose({vehicle_id:"stage-forklift",work_pose:0,fork_transfer:ready}),false);
+});
+
+test("the two operators must use separate holds with no fallback to solo grip",()=>{
+  const fork_transfer=[255,false,"to_forks"];
+  const truck={...box,vehicle_id:pickup,work_pose:255,bed_load:255,fork_transfer};
+  const lift={...box,vehicle_id:"stage-forklift",work_pose:undefined,fork_transfer};
+  assert.equal(workBinding(truck,"KeyJ").flag,1<<9);
+  assert.equal(workBinding(truck,"KeyO"),undefined);
+  assert.equal(workBinding(lift,"KeyJ"),undefined);
+  assert.equal(workBinding(lift,"KeyO").flag,1<<12);
+  assert.equal(workBinding({...lift,fork_transfer:undefined},"KeyI"),undefined);
+  assert.equal(workBinding({...lift,fork_transfer:[23,true,"idle"]},"KeyI").flag,64);
+  for(const patch of [{wheels:[]},{speed:1},{cockpit_mask:0},{fork_transfer:[255,true,"release"]}]) {
+    assert.equal(workBinding({...lift,...patch},"KeyO"),undefined);
+    assert.equal(workBinding({...truck,...patch},"KeyJ"),undefined);
+  }
+  for(const me of [truck,lift]) for(const code of ["KeyK","KeyI"])
+    assert.equal(workBinding({...me,fork_transfer:[255,false,"moving"]},code),undefined);
+});
+
 test("O uses cargo grip only on an open supported pickup and interlocks the gate",()=>{
   const me={...box,vehicle_id:pickup,work_pose:255,bed_load:0};
   for(const patch of [{bed_load:undefined},{work_pose:254},{cockpit_mask:0},{wheels:[]},{speed:1},{vehicle_id:id}])
@@ -245,6 +288,16 @@ test("work panel waits for confirmation, releases input on exit and blends repli
   assert.match(main.textContent,/Unload pumps.*320 kg secured/);
   await update({...open,work_pose:251,bed_load:255});
   assert.equal(input.getState().input.playerMask & 4096,0);
+  const pair={...open,bed_load:255,fork_transfer:[255,false,"to_forks"]};
+  await update(pair);
+  assert.match(main.textContent,/Take pallet.*To forks/);
+  await act(async()=>main.querySelectorAll("button")[2].dispatchEvent(new dom.window.KeyboardEvent("keydown",{bubbles:true,code:"Space"})));
+  await update({...pair,bed_load:150,fork_transfer:[255,false,"moving"]});
+  assert.equal(input.getState().input.playerMask & 512,512);
+  await update({...pair,bed_load:0,fork_transfer:[255,true,"release"]});
+  assert.equal(input.getState().input.playerMask & 512,0);
+  await update({vehicle_id:"stage-forklift",work_pose:undefined,fork_transfer:[255,true,"to_bed"]});
+  assert.match(main.textContent,/Forklift.*320 kg.*Load bed/);
   await update({vehicle_id:"review-sprinter-2006"});
   assert.match(main.textContent,/Cargo doors/);
   await fire("keydown");

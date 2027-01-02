@@ -147,6 +147,7 @@ export interface PhysicsEntitySnapshot {
   work_pose?: number;
   /** Server-owned pallet travel, from empty (0) to strapped (255). */
   bed_load?: number;
+  fork_transfer?: import("../../net/workSnapshot").ForkTransfer;
   emergency?: import("../../vehicles/emergency/emergencySnapshot").EmergencyReading;
   bus_riders?: import("../../net/busSnapshot").BusSeat[];
   sail_trim?: import("../../net/smallCraftSnapshot").SailTrim;

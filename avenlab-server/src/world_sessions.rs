@@ -17,6 +17,7 @@ use tokio::sync::{watch};
 
 mod regional;
 pub(crate) mod work_equipment;
+pub(crate) mod fork_transfer;
 
 #[derive(Debug, Clone)]
 pub struct RoundPlayerSnapshot {
@@ -515,9 +516,15 @@ impl WorldRuntime {
         self.game.collect_input_packets();
         self.service_kayak_bows();
         let mut debug = DebugFlags::NONE;
+        // Resolve the two drivers together, after both input packets are applied.
+        let paired = self.physics.vehicles.len() == 2 && self.physics.vehicles.values().any(|car| car.forks.is_some());
+        let mut operator = None;
+        let mut receiver = None;
         for entity in self.game.entities.values_mut() {
             let pickup = entity.vehicle_id.as_deref() == Some(work_equipment::CENTENNIAL);
-            if entity.emergency.is_some() || pickup {
+            let forklift = entity.vehicle_id.as_deref() == Some(crate::physics::construction::FORKLIFT);
+            let mut permitted = true;
+            if entity.emergency.is_some() || pickup || forklift {
                 let blocked = self.round.is_some() || !self.game.clients.contains_key(&entity.id)
                     || entity.awaiting_control_release || self.game.bus_rides.contains_key(&entity.id)
                     || self.game.kayak_bows.values().any(|bow| bow == &entity.id)
@@ -526,6 +533,10 @@ impl WorldRuntime {
                     || self.physics.vehicles.get(&entity.id).is_none_or(|v| v.body != entity.body_handle
                         || v.yard_custody || v.carried_by.is_some());
                 if blocked {
+                    permitted = false;
+                    if forklift && let Some(forks) = self.physics.vehicles.get_mut(&entity.id).and_then(|car| car.forks.as_mut()) {
+                        forks.interrupt();
+                    }
                     if let Some(signal) = &mut entity.emergency {
                         signal.set(crate::emergency_vehicle::Mode::Off, self.game.tick);
                     }
@@ -582,13 +593,13 @@ impl WorldRuntime {
                     .apply_player_input_packet(&entity.id, packet);
                 self.physics.combat_tick(&entity.id,packet.seq,packet.combat.as_ref());
             }
-            if let Some(tool) = &mut entity.work
-                && let Some(car) = self.physics.vehicles.get_mut(&entity.id)
+            if (entity.work.is_some() || forklift)
+                && let Some(car) = self.physics.vehicles.get(&entity.id)
             {
                 // Road inputs are cached across ticks. A lost release must not
                 // drive a lift indefinitely or count as releasing a floor stop.
                 let mask = entity.last_packet.as_ref()
-                    .filter(|_| self.game.clients.contains_key(&entity.id)
+                    .filter(|_| permitted && self.game.clients.contains_key(&entity.id)
                         && self.game.tick.saturating_sub(entity.last_input_tick) < 30)
                     .map(|input| input.playerMask);
                 let supported = car.tires.request.is_none()
@@ -599,22 +610,29 @@ impl WorldRuntime {
                             && (body.rotation() * rapier3d::prelude::Vector::y()).y >= 0.9
                     });
                 let parked = car.cockpit.parked();
-                let ready = pickup && tool.pose() == 255 && parked && supported
+                let ready = permitted && parked && supported
                     && car.body == entity.body_handle && car.throttle.abs() < 0.05
                     && self.round.is_none() && self.club.team_race.is_none()
                     && !self.club.trials.contains_key(&entity.id)
                     && !car.delivery_pallet && car.freight.is_none();
-                let changed = pickup && car.bed_load.advance(mask, ready);
-                // Hold the gate fully down while the pallet crosses the sill,
-                // including when an interrupted transfer is reversing.
-                if car.bed_load.moving() || tool.advance(mask, parked, supported, car.throttle) {
-                    car.throttle = 0.;
-                    car.brake = 1.;
-                }
-                if changed {
-                    crate::server::freight::refresh_mass(&mut self.physics, &entity.id);
+                let driver = fork_transfer::Driver { id: &entity.id, mask, parked, supported, ready };
+                if car.forks.is_some() {
+                    if paired {
+                        operator = Some(driver);
+                    } else {
+                        fork_transfer::step(&mut self.physics, Some(driver), None);
+                    }
+                } else if let Some(tool) = &mut entity.work {
+                    if pickup && paired {
+                        receiver = Some((driver, tool));
+                    } else {
+                        fork_transfer::step_tool(&mut self.physics, driver, tool, pickup);
+                    }
                 }
             }
+        }
+        if operator.is_some() || receiver.is_some() {
+            fork_transfer::step(&mut self.physics, operator, receiver);
         }
         if (self.game.tick+1)%crate::snapshot_wire::AUX_DIVISOR!=0 {debug=DebugFlags::NONE;}
         self.physics.set_debug_flags(debug);

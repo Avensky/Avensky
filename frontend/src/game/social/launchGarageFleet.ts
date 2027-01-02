@@ -35,7 +35,7 @@ export function enterStagingFleet(map: string) {
 export function garageTrialWorld(view: SocialView | null | undefined, id?: string) {
   if(id === AMBULANCE_ID) return emsTrialAllowed(view) ? regionalGarageWorld(view) : undefined;
   const baja = id === "review-tacoma-baja";
-  if (baja || isElectraGlide(id) || (id && roadFleet.includes(id)) || (id && (workFleet.includes(id) || id === "stage-supra-1998") && view?.regional_world_id != null)) {
+  if (baja || isElectraGlide(id) || (id && roadFleet.includes(id)) || (id && (workFleet.includes(id) || id === "stage-supra-1998" || id === "stage-forklift") && view?.regional_world_id != null)) {
     const main = regionalGarageWorld(view);
     if (!main) return;
     if (baja) {

@@ -111,6 +111,8 @@ pub struct PhysicsEntitySnapshot<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bed_load: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) fork_transfer: Option<crate::world_sessions::fork_transfer::ForkView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) emergency: Option<crate::emergency_vehicle::Signal>,
     pub room_id: usize,
     pub team: &'a str,
@@ -844,6 +846,7 @@ impl SharedGameState {
                 work_pose,
                 bed_pose,
                 bed_load: bed_pose.map(|_| vehicle.bed_load.reading()),
+                fork_transfer: crate::world_sessions::fork_transfer::view(physics, vehicle, bed_pose.is_some()),
                 emergency: ent.emergency.map(|mut signal| {
                     if physics.is_defeated(player_id) || vehicle.yard_custody || vehicle.carried_by.is_some()
                         || !self.clients.contains_key(player_id) { signal.set(crate::emergency_vehicle::Mode::Off, self.tick); }

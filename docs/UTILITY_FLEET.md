@@ -36,9 +36,20 @@ Leaving Park with the brake released stows the equipment. Drive stays locked unt
 
 With the gate fully down, release **I** and hold **O** or **Load & secure** for 1.5 seconds. The 320 kg pump pallet slides onto the liner and two straps secure it over the rear axle. Close with **K** and release the accelerator before driving. To unload, park again, open fully and hold **O** or **Unload pumps**. Let go early in either direction to return to the previous state. The gate stays down until the pallet settles.
 
-The server adds the weight and inertia once the straps engage and removes them on completed unloading. Both camper and open-bed trucks use the same load. This practice pallet stays with the current vehicle and clears on vehicle replacement. It does not start a freight job, award currency or take a pallet from the construction yard. On-foot and forklift transfers are outside this exercise.
+The server adds the weight and inertia once the straps engage and removes them on completed unloading. Both camper and open-bed trucks use the same load. This practice pallet stays with the current vehicle and clears on vehicle replacement. It does not start a freight job, award currency or take a pallet from the construction yard.
 
 On staging, compare the driver and a nearby observer during cancellation, loading, closure, braking, unloading, reset and reconnect. Check that rear suspension settles under load and recovers after unloading. Older servers omit the loading control.
+
+### Move the pallet with a second driver
+
+Use the Silverado and the industrial forklift in the same Free Drive room. Load the practice pumps in the pickup first. The marina keeps its own construction crates.
+
+1. Leave the Silverado parked with the bed open. Approach from behind, facing the same way. Center the forks and follow the distance prompts.
+2. Park the lift and hold **I** until the carriage reaches the upper stop. Release all tool controls. Both drivers must see the same destination.
+3. Hold **O** on the lift and **J** in the Silverado together for 1.5 seconds. Either driver can cancel before the latch closes. Release both keys before trying again.
+4. Lower the loaded forks with **K** for transport. To return the pallet, line up, park, raise the forks and repeat the two holds. Close the tailgate after the straps engage.
+
+Check both views for one pallet during cancellation and completion. Repeat with and without the camper. The vehicle carrying the load takes its weight. Replacing that vehicle ends the practice load.
 
 ## Shared alloy finish
 
