@@ -59,8 +59,15 @@ for (const [path, source] of sources("frontend/src", /\.[mc]?[jt]sx?$/)) {
   const dependencies = [];
   imports.set(path, dependencies);
   function visit(node) {
+    // An archive can describe a diagnostic LapReport without importing
+    // the driver. Follow only runtime edges, including lazy imports.
+    const clause = ts.isImportDeclaration(node) ? node.importClause : undefined;
+    const bindings = clause?.namedBindings;
+    const typeOnly = clause?.isTypeOnly || ts.isExportDeclaration(node) && node.isTypeOnly ||
+      (!clause?.name && bindings && ts.isNamedImports(bindings) && bindings.elements.length > 0 &&
+        bindings.elements.every(item => item.isTypeOnly));
     const spec = ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
-      ? node.moduleSpecifier
+      ? typeOnly ? undefined : node.moduleSpecifier
       : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
         ? node.arguments[0] : undefined;
     if (spec && ts.isStringLiteralLike(spec) && spec.text.startsWith(".")) {
@@ -127,7 +134,6 @@ function reachable(entry) {
   }
   return active;
 }
-assert(!reachable("frontend/src/App.tsx").has(lapHarness), "The staging lap driver must stay outside normal gameplay.");
 if (verbose) {
   const active = reachable("frontend/src/main.tsx");
   console.log("Static reach from main", active.size);
@@ -158,3 +164,4 @@ for (const [action, owner] of commands) {
   assert.deepEqual(paths, ["frontend/src/" + owner], action + " must be sent through " + owner);
   console.log(action, ...paths);
 }
+assert(!reachable("frontend/src/App.tsx").has(lapHarness), "The staging lap driver must stay outside normal gameplay.");

@@ -405,8 +405,10 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
       await reset();
       await button(5);
       assert.equal(document.activeElement.getAttribute("aria-label"), "Back to character selection");
-      await button(5);
-      assert.equal(document.activeElement.getAttribute("aria-label"), "Career");
+      for (const name of ["Character", "Profile", "Career"]) {
+        await button(5);
+        assert.equal(document.activeElement.getAttribute("aria-label"), name);
+      }
       assert.equal(ui.getState().screen, "main");
       await button(13);
       assert.ok(document.activeElement.closest("[data-station-anchor]"));
@@ -798,7 +800,7 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
       },
     );
     await t.test(
-      "view distance and interpolation share saved mouse, keyboard and controller controls with Debugger",
+      "Debugger opens the same Display settings for mouse, keyboard and controller",
       async () => {
         const { useDebugViewStore: debug } = await load(
           "store/presentation/debugViewStore.ts",
@@ -833,6 +835,12 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
         assert.equal(debug.getState().interpolationEnabled, false);
         await reset("sandbox", "debug_menu");
         await click(tab("Rendering"));
+        assert.equal(row("interpolation"), null, "Debugger delegates display settings");
+        assert.equal(row("city-view-distance"), null);
+        await click(row("display-settings"));
+        assert.equal(ui.getState().overlay, "settings");
+        assert.equal(ui.getState().settingsParent, "debug_menu");
+        assert.equal(tab("Display").getAttribute("aria-selected"), "true");
         assert.match(row("interpolation").textContent, /Off/);
         assert.match(row("city-view-distance").textContent, /1000 m/);
         await click(row("interpolation"));
