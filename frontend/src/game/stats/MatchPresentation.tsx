@@ -1,7 +1,7 @@
 import {memo,type ReactNode} from 'react';
 import {CollapsibleMenuPanel} from '../../components/menus/CollapsibleMenuPanel';
 import {HEROES} from '../../store/alpha/alphaStore';
-import {MATCH_TEAM_FILTERS,type MatchView,type MatchTeamFilter} from '../../store/hud/scoreboardStore';
+import {MATCH_TEAM_FILTERS,type MatchTeamFilter} from '../../store/hud/scoreboardStore';
 import {SecondaryTabRow} from '../../components/menus/SecondaryTabRow';
 import {HeroPortrait} from '../alpha/HeroPortrait';
 import {formatStat,killDeathRatio,type ScoreboardPlayer} from './scoreboardData';
@@ -26,14 +26,6 @@ function playerStatus(player:ScoreboardPlayer){
  if(player.status)return {selecting:'CHOOSING',ready:'HERO SELECTED',active:'DEPLOYED',defeated:'DEFEATED',reconnecting:'RECONNECTING',completed:'MATCH COMPLETE'}[player.status];
  return player.waiting?'AWAITING VEHICLE':player.defeated?'DEFEATED':'DEPLOYED';
 }
-export function MatchViewTabs({view,onChange,integrated=false,panelId}:{view:MatchView;onChange:(view:MatchView)=>void;integrated?:boolean;panelId?:string}){
- return <nav className="match-view-tabs" role="tablist" aria-label="Match view" data-controller-row={integrated?undefined:true}>
-  {(['composition','table'] as const).map((item,index)=><button key={item} type="button" role="tab" className="menu-control" aria-selected={view===item} aria-controls={panelId} data-match-view={item} onClick={()=>onChange(item)} onKeyDown={event=>{
-   if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();event.stopPropagation();const next=item==='table'?'composition':'table';onChange(next);event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-match-view="${next}"]`)?.focus();}
-  }}><span aria-hidden="true">{index===0?'◫':'▤'}</span>{index===0?'TEAM':'STATS'}</button>)}
- </nav>;
-}
-
 /** LT/RT is the secondary tab row; TEAM/STATS retains LB/RB ownership. */
 export function MatchTeamFilterTabs({filter,onChange}:{filter:MatchTeamFilter;onChange:(filter:MatchTeamFilter)=>void}){
  return <SecondaryTabRow className="match-team-filter-tabs" aria-label="Team composition filter" data-controller-row>
