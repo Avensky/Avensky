@@ -4,7 +4,7 @@ import test from "node:test";
 import { Box3, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from "three";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { auditF150Bed } from "./helpers/f150-bed-clearance.mjs";
-import { crewFits } from "../src/vehicles/cosmetics/crewPatrolFit.ts";
+import { crewFits, includeCrewPatrolBounds } from "../src/vehicles/cosmetics/crewPatrolFit.ts";
 import { crewEquipment, needsCrewEquipment } from "../src/vehicles/cosmetics/crewEquipment.ts";
 import { hidePickupProps, pickupEquipment, togglePickupProp } from "../src/vehicles/cosmetics/pickupEquipment.ts";
 import { coloradoPatrolId as z71, centennialPatrolId as silverado, crewPatrolId as crew,
@@ -138,11 +138,20 @@ function check(t,id,root,real=false) {
 
 function policeFixture() {
   const source=new Group();
-  for (const [group,materials] of [["CrewPoliceGuard",["CrewGuardFrame"]],
-    ["CrewPoliceLightbar",["CrewBarHousing","CrewLensRed","CrewLensBlue"]]]) {
+  for (const [group,materials] of [
+    ["CrewPoliceGuard",[["CrewGuardFrame",2828,7206],["CrewGuardMount",887,1536]]],
+    ["CrewPoliceLightbar",[["CrewBarHousing",2779,4782],["CrewBarPads",442,768],
+      ["CrewLensRed",2525,3921],["CrewLensBlue",2543,3804],["CrewBarOptics",228,1176]]],
+  ]) {
     const part=new Group();
     part.name=group;
-    for (const name of materials) part.add(new Mesh(undefined,new MeshStandardMaterial({name})));
+    for (const [name,n,count] of materials) {
+      const mesh=new Mesh(undefined,new MeshStandardMaterial({name}));
+      mesh.name=name+"Part";
+      mesh.geometry.setAttribute("position",new Float32BufferAttribute(3*n,3));
+      mesh.geometry.setIndex(Array(count).fill(0));
+      part.add(mesh);
+    }
     source.add(part);
   }
   return source;
@@ -159,6 +168,8 @@ function lenses(root) {
 function checkPolice(t,root,source) {
   const labels=labelsFor(t), stock=root.getObjectByName("F150_Body").material;
   const original=lenses(source), initial=original.map(m=>m.emissiveIntensity);
+  const envelope=new Box3(new Vector3(-1.23,0,-3.02),new Vector3(1.23,1.937,3.017));
+  includeCrewPatrolBounds(envelope,crew);
   for (const graphics of [0,1,2]) for (const guard of [0,1,2]) for (const bar of [0,1,2]) {
     const parts={graphics:!!graphics,guard:!!guard,lightbar:!!bar,...(graphics===2 && {policeGraphics:true}),
       ...(guard===2 && {policeGuard:true}),...(bar===2 && {policeLightbar:true})};
@@ -173,7 +184,9 @@ function checkPolice(t,root,source) {
     assert.equal(labels.filter(text=>text==="62").length,graphics===2?2:0);
     for (const [name,enabled] of [["Border brush guard",guard===1],["Patrol lightbar",bar===1],
       ["CrewPoliceGuard",guard===2],["CrewPoliceLightbar",bar===2]]) {
-      assert.equal(!!root.getObjectByName(name),enabled,name);
+      const node=root.getObjectByName(name);
+      assert.equal(!!node,enabled,name);
+      if (node) assert.ok(envelope.containsBox(new Box3().setFromObject(node,true)),name);
     }
     assert.equal(kit.update(0,true,false),!!bar);
     let released=0;
@@ -220,6 +233,60 @@ test("Raptor crew fits donor or Ridge parts independently, preserving paint and 
   second.update(0,true,true);
   assert.ok(lenses(parked).every(m=>m.emissiveIntensity>0));
   second.dispose();
+});
+
+test("crew patrol hardware follows its supports and stops flashing when unseated",()=>{
+  const source=policeFixture(), root=fixture(crew), body=root.getObjectByName("F150_Body");
+  const parts={graphics:false,guard:true,lightbar:true,policeGuard:true,policeLightbar:true};
+  const mount=()=>mountPickupPatrol(root,crew,parts,source);
+  body.position.y=.02;
+  assert.equal(mount(),undefined);
+  body.position.y=0;
+  const kit=mount(), guard=root.getObjectByName("CrewPoliceGuard"), bar=root.getObjectByName("CrewPoliceLightbar");
+  const pad=bar.getObjectByName("CrewBarPadsPart");
+  const check=(front,roof)=>{
+    assert.equal(kit.update(0,true,false),roof);
+    assert.equal(guard.visible,front);
+    assert.equal(bar.visible,roof);
+    assert.ok(lenses(root).every(m=>(m.emissiveIntensity>0)===roof));
+  };
+  check(true,true);
+  pad.position.z=.02;
+  check(true,false);
+  pad.position.z=0;
+  guard.rotation.x=.3;
+  check(false,true);
+  guard.rotation.x=0;
+  body.visible=false;
+  check(false,false);
+  body.visible=true;
+  const shell=body.parent;
+  body.removeFromParent();
+  check(false,false);
+  shell.add(body);
+  check(true,true);
+  kit.dispose();
+
+  source.getObjectByName("CrewLensRedPart").removeFromParent();
+  const guardOnly=mount();
+  assert.ok(root.getObjectByName("CrewPoliceGuard"));
+  assert.equal(root.getObjectByName("CrewPoliceLightbar"),undefined);
+  assert.equal(guardOnly.update(0,true,false),false);
+  guardOnly.dispose();
+  source.getObjectByName("CrewGuardMountPart").scale.x=2;
+  assert.equal(mount(),undefined);
+});
+
+test("Raptor preview covers both kits without shrinking larger models or reframing other cabs",()=>{
+  const stock=new Box3(new Vector3(-1.23,0,-3.02),new Vector3(1.23,1.937,3.017));
+  const box=stock.clone();
+  includeCrewPatrolBounds(box,"review-cars3-ford-f-150-raptor");
+  assert.deepEqual(box,stock);
+  includeCrewPatrolBounds(box,crew);
+  assert.ok(box.containsPoint(new Vector3(0,2.054,3.241)));
+  box.max.set(1.23,2.5,3.5);
+  includeCrewPatrolBounds(box,crew);
+  assert.deepEqual(box.max.toArray(),[1.23,2.5,3.5]);
 });
 
 if(process.env.AVENSKY_RAPTOR_EQUIPMENT_GLB) {

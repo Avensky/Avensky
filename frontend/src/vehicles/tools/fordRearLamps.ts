@@ -10,6 +10,15 @@ const signals: Pane[] = [
   [6,18723,18789, .85631, .93743, .89160, .90751,-2.46786,-2.35132],
   [7,19110,19176,-.92185,-.83764, .89133, .90760,-2.47389,-2.35681],
 ];
+// The two front indicators and their fender repeaters share a clear cover
+// with the instruments. Both crew tiers retain the same four index ranges.
+// These inserts are in cab coordinates, without the bed's index or Z offset.
+const crewFront: Pane[] = [
+  [6,171,189, .77850, .84746,1.00040,1.08030,2.59597,2.66126],
+  [7,756,774,-.85892,-.79025,1.00154,1.08154,2.59189,2.65751],
+  [6,444,756, 1.00263, 1.02789,.91589,.93525,2.52463,2.55399],
+  [7,1029,1341,-1.03901,-1.01388,.91732,.93670,2.51983,2.54931],
+];
 // The Crew Cab already measures its reverse pair in pickupRoadOptics.
 const reverse: Pane[] = [
   [11,8748,8772, .86304, .88549,.92659,1.00683,-2.49235,-2.47521],
@@ -46,17 +55,18 @@ function highStop(root: Object3D, local: Matrix4, crew: boolean) {
 // remove the working headlights and stacked red lamps or light shared trim.
 export function addFordRearLamps(root: Object3D, local: Matrix4, tail: Mesh, crew: boolean,
     xyz: number[], roles: number[], faces: number[]) {
-  const { index, attributes:{position} } = tail.geometry;
-  const frame = new Matrix4().multiplyMatrices(local,tail.matrixWorld);
   const p = new Vector3(), bounds = new Box3();
-  const addPair = (panes: Pane[]) => {
-    if (!index) return false;
+  const addPair = (panes: Pane[], mesh = tail) => {
+    const { index, attributes:{position} } = mesh.geometry;
+    if (!index || position?.itemSize !== 3) return false;
+    const frame = new Matrix4().multiplyMatrices(local,mesh.matrixWorld);
+    const movedBed = crew && mesh === tail;
     const start = roles.length, count = faces.length;
     for (const [role,first,end,x,X,y,Y,z,Z] of panes) {
       const remap = new Map<number,number>();
       bounds.makeEmpty();
       for (let i=first; i<end; i++) {
-        const v=index.getX(i+(crew ? 36 : 0));
+        const v=index.getX(i+(movedBed ? 36 : 0));
         if (!remap.has(v)) {
           p.fromBufferAttribute(position,v).applyMatrix4(frame);
           bounds.expandByPoint(p);
@@ -66,7 +76,7 @@ export function addFordRearLamps(root: Object3D, local: Matrix4, tail: Mesh, cre
         }
         faces.push(remap.get(v)!);
       }
-      const dz = crew ? .39 : 0;
+      const dz = movedBed ? .39 : 0;
       if (!(bounds.min.distanceTo(p.set(x,y,z-dz)) < .003 && bounds.max.distanceTo(p.set(X,Y,Z-dz)) < .003)) {
         xyz.length = start*3;
         roles.length = start;
@@ -77,6 +87,17 @@ export function addFordRearLamps(root: Object3D, local: Matrix4, tail: Mesh, cre
     return true;
   };
   const turns = addPair(signals), backup = crew || addPair(reverse);
+  if (crew) {
+    const lens = tail.parent?.getObjectByName("F150_Lens");
+    if (lens instanceof Mesh && !(lens instanceof InstancedMesh || lens instanceof SkinnedMesh) &&
+        lens.parent === tail.parent && lens.visible && !Array.isArray(lens.material) &&
+        lens.material.visible && lens.material.name === "Lens" &&
+        lens.geometry.attributes.position?.count === 528 && lens.geometry.index?.count === 1341 &&
+        !lens.geometry.drawRange.start && lens.geometry.drawRange.count >= 1341) {
+      // All four or none. Keep the normal edge fallback if a lens has moved.
+      addPair(crewFront,lens);
+    }
+  }
   const strip = highStop(root,local,crew);
   if (strip) {
     const a = roles.length;

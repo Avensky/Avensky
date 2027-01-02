@@ -8,7 +8,7 @@ import { mountTrxPatrol } from "./mesa38.ts";
 import { crewPatrolId, f450PatrolId, trxPatrolId, patrolSelected, pickupPatrol, type PickupPatrol } from "../cosmetics/pickupPatrol.ts";
 import { needsCrewEquipment } from "../cosmetics/crewEquipment.ts";
 import { mountCrewPoliceHardware } from "./crewPoliceHardware.ts";
-import { crewFits, crewMounts, type CrewFit, type GuardFit, type RoofFit } from "../cosmetics/crewPatrolFit.ts";
+import { crewFits, crewMounts, seated, type CrewFit, type GuardFit, type RoofFit } from "../cosmetics/crewPatrolFit.ts";
 import { fitPatrolLightbar } from "./patrolKit.ts";
 
 // Paired artwork covers 4.2 m by 1.05 m on each flank. Draw the stripes in
@@ -209,9 +209,16 @@ export function mountPickupPatrol(root:Object3D,id:string,parts:PickupPatrol,equ
   return {
     update(time:number,on:boolean,reduced:boolean) {
       if (!active) return false;
+      if (mounts?.cabReady) {
+        frame.visible=mounts.cabReady() && seated(frame,shell);
+        if (guard) guard.visible=frame.visible && seated(guard,frame);
+        if (lights) lights.visible=frame.visible && seated(lights,frame);
+      }
       if (guard && mounts?.guardReady) guard.visible=mounts.guardReady();
       if (lights && mounts?.barReady) lights.visible=mounts.barReady();
-      return police?.update(time,on,reduced) ?? bar?.update(time,on && !!lights?.visible,reduced) ?? false;
+      // A donor guard and a Ridge lightbar can be installed together.
+      const flashing=police?.update(time,on,reduced);
+      return bar?.update(time,on && !!lights?.visible,reduced) ?? flashing ?? false;
     },
     dispose() {
       if (!active) return;
