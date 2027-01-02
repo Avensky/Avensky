@@ -21,6 +21,7 @@ import {useNetworkStore} from '../store/session/networkStore';
 import {toggleTankScope,resetTurretOrientation,cycleTankWeapon,toggleTurretOrientationLock,setWeaponHeld,releaseWeaponSource} from '../combat/turretControls';
 import { aimCombat, combatIntent, useCombatStore } from "../combat/combatStore";
 import { useGameStore } from "../store/presentation/gameStore";
+import { useSelectionStore } from "../store/selection/selectionStore";
 import { leaveInspection } from "../store/presentation/inspectionActions";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useTextKeyboardStore } from "../store/text/keyboardStore";
@@ -152,15 +153,19 @@ export function GameController() {
         state.isModeLoading !== previous.isModeLoading
       )
         resetMenuInput();
-      if (!canDrive()) release();
+      if (state.screen !== previous.screen || !canDrive()) release();
+    };
+    const resetForTransfer = () => {
+      resetMenuInput();
+      release();
     };
     const unsubscribeGame = useGameStore.subscribe((state, previous) => {
-      // Inspection transfers control ownership; an ordinary camera or
-      // presentation preference change must keep held pedals and steering.
-      if (state.editor !== previous.editor || state.screen !== previous.screen ||
-          state.selectedVehicle !== previous.selectedVehicle || state.selectedMap !== previous.selectedMap) {
-        resetMenuInput(); release();
-      }
+      if (state.editor !== previous.editor) resetForTransfer();
+    });
+    const unsubscribeSelection = useSelectionStore.subscribe((state, previous) => {
+      // Catalog refreshes can move a map to a different index without a player selection.
+      const changedMap = state.catalogRevision === previous.catalogRevision && state.mapIndex !== previous.mapIndex;
+      if (changedMap || state.vehicleIndex !== previous.vehicleIndex) resetForTransfer();
     });
     const unsubscribeUI = useUIStore.subscribe(releaseIfBlocked);
     const unsubscribeHubTransition = useHubTransitionStore.subscribe(() => {
@@ -653,6 +658,7 @@ export function GameController() {
       document.removeEventListener("visibilitychange", onVisibility);
       document.removeEventListener("focusin", onFocusIn);
       unsubscribeGame();
+      unsubscribeSelection();
       unsubscribeUI();
       unsubscribeHubTransition();
       unsubscribePerformance();

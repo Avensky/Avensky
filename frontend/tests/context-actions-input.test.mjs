@@ -82,7 +82,7 @@ test("Actions owns actual keyboard/controller input through nested menus and bac
         resetHub(); hubControls.resetHubControls();
         hub.setState({ world: 4, actors: {}, walkingVehicles: ["brz"], selected: null, nearby: null, pending: null });
         combat.setState({ enabled: false, scope: false }); recorder.getState().minimize();
-        game.setState({ camera: "DEFAULT", editor: false, selectedVehicle: "brz", selectedMap: "harbor_gate", screen: "sandbox" });
+        game.setState({ camera: "DEFAULT", editor: false });
         preferences.getState().update({ inputDevice: "browser", bindings: { ...DEFAULT_BINDINGS }, controllerDeadzone: .12, steeringSensitivity: 1, invertSteering: false });
         network.setState({ connected: true, playerId: "me", room_id: 4,
           snapshot: { tick: 1, received_at_ms: performance.now(), entities: [{ id: "me", kind: "car", room_id: 4,
