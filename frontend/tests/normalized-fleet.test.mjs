@@ -158,8 +158,12 @@ test('only measured workshop vehicles join the released garage fleet and stay ou
   const filter={mode:'Class',group:'Work pickups',query:'work truck',access:'trial',anchor:0};
   const utility=workshopResults(entries,'trucks',filter);
   const ford = "review-cars3-ford-f-150-raptor";
-  assert.equal(utility.results.length,8);
-  assert.equal(utility.groups.find(row=>row.value===filter.group).count,8);
+  const crew = "review-f150-raptor-crew";
+  assert.ok(ids.has(ford) && ids.has(crew), "both wheelbases remain registered");
+  assert.equal(utility.results.length,7);
+  assert.equal(utility.groups.find(row=>row.value===filter.group).count,7);
+  const raptors=group=>group.filter(id=>id===ford || id===crew);
+  assert.deepEqual(raptors(utility.results.map(row=>row.id)),[ford]);
   const valley = "review-valley-32";
   assert.equal(entries.filter(item=>item.id===valley).length,1);
   assert.equal(entries.find(item=>item.id===valley).category,"suvs");
@@ -183,7 +187,8 @@ test('only measured workshop vehicles join the released garage fleet and stay ou
   for(const id of ids) {
     if (id===valley || id===transport || id===tractor || id==="review-vito-ambulance" || id==="review-shvan-92") continue;
     const group = workshopResults(entries,'trucks',filter,id).results.map(row=>row.id);
-    assert.ok(group.includes(id) && group.includes(ford));
+    assert.ok(group.includes(id));
+    assert.deepEqual(raptors(group),[id===crew?crew:ford]);
   }
   assert.equal(workshopResults(entries,'cars',filter).results.length,0);
   delete paths[previews[0].craft.url];
