@@ -1,3 +1,4 @@
+import { applyStockRubber } from "./stockRubber.ts";
 import { fitBrzFuelDoor } from "./brzFuelDoor.ts";
 import { prepareRegisteredAlloys } from "./factoryAlloyFinish.ts";
 import { isBrzFactoryRim } from "./brzRimFinish.ts";
@@ -244,7 +245,9 @@ export function prepareVehicleVisual(scene: Group, model: string, options?: { de
   const releaseCharger70 = fitCharger70Surfaces(model, root);
   const releaseMirrors = fitVehicleMirrors(root, model);
   const releaseAlloys = prepareRegisteredAlloys(model, [root]);
+  const releaseRubber = applyStockRubber(root,model);
   return { root, materials, glassMaterials, dispose: () => {
+    releaseRubber();
     releaseAlloys?.();
     releaseMirrors?.();
     releaseCharger70?.();

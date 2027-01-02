@@ -33,8 +33,12 @@ function plan(header) {
   check(doc.buffers.length === 1 && !doc.buffers[0].uri && !doc.images?.some(image => image.uri) &&
     doc.scenes.length === 1 && !doc.animations?.length && !doc.skins?.length && !doc.cameras?.length,
     'requires a self-contained static BRZ');
-  check(['HOOD', 'ENGINE', 'WHEEL_FL', 'Mesh128_black1_0'].every(name =>
-    doc.nodes.some(node => node.name === name && node.mesh !== undefined)), 'unsupported BRZ layout');
+  const hasMesh = name => doc.nodes.some(node => node.name === name && node.mesh !== undefined);
+  const wheel = doc.nodes.find(node => node.name === 'WHEEL_FL');
+  const packedWheel = wheel?.children?.some(i =>
+    doc.nodes[i]?.name === 'WHEEL_FL_Detail' && doc.nodes[i].mesh !== undefined);
+  check(['HOOD', 'ENGINE', 'Mesh128_black1_0'].every(hasMesh) &&
+    (hasMesh('WHEEL_FL') || packedWheel), 'unsupported BRZ layout');
   const owners = doc.bufferViews.map(() => cabin);
   const own = (i, level) => {
     check(Number.isInteger(i) && i >= 0 && i < owners.length, 'unknown view');

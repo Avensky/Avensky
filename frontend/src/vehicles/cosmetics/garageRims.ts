@@ -5,6 +5,7 @@ import {
 } from "three";
 import { normalizeWheels, tireSlots, type Setup } from "../../game/heroes/wheelStudio.ts";
 import { fittedWheel } from "./fittedWheel.ts";
+import { instanceFittedWheels } from "./fittedWheelInstances.ts";
 import { fitRimToHub } from "../tools/wheelAxis.ts";
 import { brzRimSeat } from "../tools/brzWheelRig.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -144,6 +145,7 @@ function mount(mesh: Mesh, inverseRoot: Matrix4, geometry: BufferGeometry, mater
   wheel.layers.mask = mesh.layers.mask;
   // Inherit steering, spin and suspension even for single-mesh rim pivots.
   mesh.add(wheel);
+  if (wheel.matrixAutoUpdate) wheel.updateMatrix();
   return wheel;
 }
 
@@ -184,16 +186,19 @@ export function applyGarageRims(root: Object3D, model: string, rimStyle = "facto
     // Live wheel carriers are siblings of the moving body. Use that body's
     // centreline even when it has travelled and turned far from world zero.
     const inverse = frame.matrixWorld.clone().invert();
-    for (const mesh of anchors) wheels.push(mount(mesh, inverse, geometry, [metal, highlight]));
+    const materials = [metal, highlight];
+    for (const mesh of anchors) wheels.push(mount(mesh, inverse, geometry, materials));
     // Hide only the old primitive. Its animated node and children stay live.
     for (const mesh of slots) mesh.material = hidden;
   } else {
     for (const mesh of slots) mesh.material = metal;
   }
+  const releaseInstances = instanceFittedWheels(root, wheels);
   let released = false;
   return () => {
     if (released) return;
     released = true;
+    releaseInstances();
     slots.forEach((mesh, i) => { mesh.material = originals[i]; });
     for (const wheel of wheels) wheel.removeFromParent();
     geometry?.dispose();
@@ -288,10 +293,12 @@ function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
   const placeholder=new BufferGeometry();
   const mounts:Mesh[]=[], sets=new Map<string,ReturnType<typeof fittedWheel>>();
   const originals=slots.map(m=>m.material);
+  let releaseInstances=noop;
   let released=false;
   const release=()=>{
     if (released) return;
     released=true;
+    releaseInstances();
     slots.forEach((m,i)=>{m.material=originals[i];});
     mounts.forEach(m=>m.removeFromParent());
     sets.forEach(set=>set.dispose());
@@ -333,25 +340,29 @@ function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
     if (!(outer>1 && outer<2 && depth>.45 && depth<2 && Math.abs(mid+.5)<.4)) {
       release();return noop;
     }
-    const key=axle+[outer,depth,mid].map(x=>x.toFixed(3)).join('/');
+    const scale = model === "cx30" && axle === "rear" ? .76 : shell?.width ?? 1;
+    // Map each saved slider independently onto the space between the
+    // inner hardware and the fender. Never rewrite the saved wheel.
+    const wheel = setup[axle];
+    const width = model === "brz" ? (v:number) => 100 + (v-100)*.24
+      : model === "camaro" ? (v:number) => depth*100 + (v-100)*(axle === "front" ? .35 : .65)
+      : model === "ae86" ? (v:number) => 75 + (v-75)/2
+      : model === "timecar" && axle === "front" ? (v:number) => 75 + (v-75)*.8
+      : model === "enforcer" && axle === "front" ? (v:number) => 100 + (v-100)*.2 : null;
+    // Both lips sit inside the shoulder. The Charger has little room
+    // beyond stock at full travel, especially along the front links.
+    const chargerWidth = (v: number) => v <= 100 ? v : 100 + (v - 100) * (axle === "front" ? .20 : .24);
+    const fitted = model === "charger70" ? { ...wheel,
+      tireWidth: chargerWidth(wheel.tireWidth), rimWidth: chargerWidth(wheel.rimWidth) * depth * .86 }
+      : model === "mini" || model === "sierra" ? { ...wheel, rimWidth: wheel.rimWidth * depth * .94 }
+      : width ? { ...wheel, tireWidth:width(wheel.tireWidth), rimWidth:width(wheel.rimWidth) } : wheel;
+    // Reuse the same measured set across matching axles. Keep the existing
+    // 0.001 tolerance for exported mesh noise, including depth-derived widths
+    // expressed in percent. Distinct finishes, width fits and tires stay separate.
+    const key = JSON.stringify([scale, outer.toFixed(3), depth.toFixed(3), mid.toFixed(3),
+      { ...fitted, tireWidth:fitted.tireWidth.toFixed(1), rimWidth:fitted.rimWidth.toFixed(1) }]);
     let set=sets.get(key);
     if (!set) {
-      const scale = model === "cx30" && axle === "rear" ? .76 : shell?.width ?? 1;
-      // Map each saved slider independently onto the space between the
-      // inner hardware and the fender. Never rewrite the saved wheel.
-      const wheel = setup[axle];
-      const width = model === "brz" ? (v:number) => 100 + (v-100)*.24
-        : model === "camaro" ? (v:number) => depth*100 + (v-100)*(axle === "front" ? .35 : .65)
-        : model === "ae86" ? (v:number) => 75 + (v-75)/2
-        : model === "timecar" && axle === "front" ? (v:number) => 75 + (v-75)*.8
-        : model === "enforcer" && axle === "front" ? (v:number) => 100 + (v-100)*.2 : null;
-      // Both lips sit inside the shoulder. The Charger has little room
-      // beyond stock at full travel, especially along the front links.
-      const chargerWidth = (v: number) => v <= 100 ? v : 100 + (v - 100) * (axle === "front" ? .20 : .24);
-      const fitted = model === "charger70" ? { ...wheel,
-        tireWidth: chargerWidth(wheel.tireWidth), rimWidth: chargerWidth(wheel.rimWidth) * depth * .86 }
-        : model === "mini" || model === "sierra" ? { ...wheel, rimWidth: wheel.rimWidth * depth * .94 }
-        : width ? { ...wheel, tireWidth:width(wheel.tireWidth), rimWidth:width(wheel.rimWidth) } : wheel;
       set=fittedWheel(fitted,outer,depth,mid,scale);
       sets.set(key,set);
     }
@@ -360,5 +371,6 @@ function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
   }
   if (corners.size!==4) {release();return noop;}
   slots.forEach(m=>{m.material=hidden;});
+  releaseInstances=instanceFittedWheels(root,mounts);
   return release;
 }

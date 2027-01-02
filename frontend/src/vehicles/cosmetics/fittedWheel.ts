@@ -1,10 +1,11 @@
 import {
-  CanvasTexture, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Mesh, MeshStandardMaterial,
-  Path, RepeatWrapping, Shape, Vector2, type BufferGeometry,
+  CylinderGeometry, ExtrudeGeometry, LatheGeometry, Mesh, MeshStandardMaterial,
+  Path, Shape, Vector2, type BufferGeometry,
 } from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {counts, grooves} from '../../game/heroes/wheelPatterns.ts';
-import {treadOf, type Wheel} from '../../game/heroes/wheelStudio.ts';
+import {counts} from '../../game/heroes/wheelPatterns.ts';
+import {applyTireSurface} from './tireSurface.ts';
+import type {Wheel} from '../../game/heroes/wheelStudio.ts';
 
 const turn = Math.PI * 2;
 // Points run from the center cap to the outer lip, in the sketch's 35-unit radius.
@@ -65,22 +66,6 @@ function faceGeometry(style:Wheel['rim']) {
 function lathe(points:number[][]) {
   return new LatheGeometry(points.map(([r,z])=>new Vector2(r,z)),64).rotateX(Math.PI/2);
 }
-function treadMap(w:Wheel) {
-  const tread=treadOf(w);
-  if (typeof document==='undefined'||typeof Path2D==='undefined'||tread==='slick') return null;
-  const canvas=document.createElement('canvas');
-  canvas.width=256;canvas.height=56;
-  const ctx=canvas.getContext('2d');
-  if (!ctx) return null;
-  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,256,56);
-  ctx.scale(4,4);ctx.strokeStyle='#292929';ctx.lineWidth=tread==='mud'?5:2;
-  ctx.stroke(new Path2D(grooves[tread]));
-  const map=new CanvasTexture(canvas);
-  map.wrapT=RepeatWrapping;
-  map.repeat.y=44;
-  return map;
-}
-
 // Local radius and depth are both one. The hub transform supplies the actual
 // model scale. Keep the rolling radius and midpoint fixed as widths change.
 export function fittedWheel(w:Wheel, outer:number, depth:number, center:number, widthScale=1) {
@@ -101,7 +86,12 @@ export function fittedWheel(w:Wheel, outer:number, depth:number, center:number, 
   const shoulder=outer-(outer-radius)*.18;
   const wall=(sign:number)=>[[radius*.98,sign*lip*.96],[radius,sign*lip],
     [(radius+shoulder)/2,sign*(half+lip)*.515],[shoulder,sign*half],[outer,sign*half*.84]];
-  add(mergeGeometries([lathe(wall(-1)),lathe(wall(1).reverse())]).translate(0,0,center),'#27282b',0,.86);
+  const outside=lathe(wall(1).reverse());
+  // Reverse the winding for the other face, but keep both maps bead-to-shoulder.
+  const wallUv=outside.attributes.uv;
+  for (let i=0;i<wallUv.count;i++) wallUv.setY(i,1-wallUv.getY(i));
+  add(mergeGeometries([lathe(wall(-1)),outside]).translate(0,0,center),'#27282b',0,.86);
+  const sidewall=materials[materials.length-1];
   if (w.wall!=='black') {
     const t=w.wall==='white'?.32:.08;
     const band=[1-t,1,1+t].map(v=>[radius+(shoulder-radius)*v/2,
@@ -113,10 +103,11 @@ export function fittedWheel(w:Wheel, outer:number, depth:number, center:number, 
   const uv=road.attributes.uv;
   for (let i=0;i<uv.count;i++) uv.setXY(i,uv.getY(i),uv.getX(i));
   add(road,'#303134',0,.86);
-  materials[materials.length-1].map=treadMap(w);
+  const release=applyTireSurface(w,materials[materials.length-1],sidewall);
   const geometry=mergeGeometries(parts,true);
   return {mesh:new Mesh(geometry,materials), dispose(){
     geometry.dispose();
-    for (const material of materials) { material.map?.dispose();material.dispose(); }
+    release();
+    for (const material of materials) material.dispose();
   }};
 }
