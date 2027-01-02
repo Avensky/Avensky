@@ -1,6 +1,6 @@
 import { requestVehicleSpawn } from "../../net/vehicleSpawn";
 import { socket } from "../../net/rustSocket";
-import { requestSocial } from "../../net/socialClient";
+import { refreshSocial, requestSocial, selectSessionHero } from "../../net/socialClient";
 import { useSocialStore } from "../../store/social/socialStore";
 import { useAlphaStore, HEROES, canonicalGameMode, isMatchMode, isPlannedMode, modeTeamSize } from "../../store/alpha/alphaStore";
 import { useSelectionStore } from "../../store/selection/selectionStore";
@@ -65,7 +65,7 @@ export async function joinSelectedMode() {
       return {view:{...current.view,alpha:{...alpha,active,queue}}};
     });
     useUIStore.getState().setScreen("queue");
-    if(refreshAmbiguousSeat)void requestSocial('refresh').catch(()=>{/* Queue retry remains available if transport recovery fails. */});
+    if(refreshAmbiguousSeat)void refreshSocial().catch(()=>{/* Queue retry remains available if transport recovery fails. */});
   }
   return result;
 }
@@ -107,7 +107,7 @@ export async function deploySelectedHero(departure?: GarageDeparture) {
   spawning = true;
   try {
     if (active && (!departure || active.world_id === departure.worldId) && active.hero !== hero.id)
-      await requestSocial("hero_select", { hero: hero.id });
+      await selectSessionHero(hero.id);
     if (departure && !departure.current()) return;
     const { origin, walking } = await requestVehicleSpawn(connection, {
       map, vehicle: hero.vehicle, mode: departure ? "sandbox" : active?.mode ?? selected.mode,

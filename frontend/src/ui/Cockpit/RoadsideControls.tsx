@@ -9,7 +9,7 @@ import { HUD_STALE_MS, useVehicleTelemetryStore } from "../../store/telemetry/ve
 import { roadsidePrompt } from "./roadsidePrompt";
 import { isPatrol, type Patrol } from "../../store/missions/dispatchModel";
 import { requestDispatch } from "../../store/missions/dispatchStore";
-import { requestSocial } from "../../net/socialClient";
+import { requestRoadside, type RoadsideControl as Command } from "../../net/roadside";
 import { useNetworkStore } from "../../store/session/networkStore";
 
 const phases = ["idle", "waiting", "attaching", "pulling", "helping"] as const;
@@ -39,7 +39,6 @@ type Status = {
   overturned?: boolean;
   righting?: { ticket: string; meters: number } | null;
 };
-type Command = "status" | "road" | "air_down" | "call" | "hail" | "assist" | "cancel" | "right";
 
 function confirmed(value: Record<string, unknown>): value is Status {
   if (value.fitted !== undefined && !validFit(value.fitted)) return false;
@@ -92,7 +91,7 @@ function useRoadside(world: number, opened: boolean) {
     pending.current = ticket;
     if (command !== "status") setBusy(true);
     try {
-      const result = await requestSocial("roadside", { world, command, ...(command === "right" ? { id } : {}) });
+      const result = await requestRoadside(world, command === "right" ? { command, id: id ?? "" } : { command });
       if (pending.current !== ticket) return;
       if (!confirmed(result)) throw new Error("Unable to confirm roadside status.");
       setState(result);

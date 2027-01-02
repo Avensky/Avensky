@@ -4,7 +4,7 @@ import { announceGarageOrigin } from "../preview/garageOrigin";
 import type { GarageDepartureTarget } from "../preview/garageDepartureTarget";
 import { worldEntrySession } from "./tools/worldEntryReadiness";
 import { publishSnapshotForRender } from "../../net/rustSocket";
-import { requestSocial } from "../../net/socialClient";
+import { regionalInstallation } from "../../net/regionalInstallation";
 import { useNetworkStore, type PhysicsEntitySnapshot } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { useUIStore } from "../../store/menus/uiStore";
@@ -55,7 +55,7 @@ export default function RegionalRoadCamera({target}: {target: GarageDepartureTar
     async function verify() {
       try {
         if (!ctx || !revision) throw Error();
-        const receipt = await requestSocial("regional_installation_get", {world_id:target.worldId});
+        const receipt = await regionalInstallation(target.worldId, revision);
         if (signal.aborted) return;
         if (receipt.main_world_id !== target.worldId || worldEntrySession(target) !== "ready") throw Error();
         if (!road) road = await openRoadViewSurface(receipt, target.worldId, revision, signal);

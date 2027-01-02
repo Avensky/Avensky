@@ -2,7 +2,7 @@ import { crewedKayak } from "../social/kayakSeat";
 import { canDrive } from "../../controls/inputRouting";
 import { greetingChoice, greetingPeer, nextGreeting, type GreetingKind } from "./hubGreetings";
 import { socket } from "../../net/rustSocket";
-import { requestSocial } from "../../net/socialClient";
+import { requestRoadside } from "../../net/roadside";
 import { useInputStore } from "../../store/input/inputStore";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
@@ -214,7 +214,7 @@ async function helpFlipCar(world: number, target: string) {
   useHubStore.setState({ pending: id, notice: null });
   let notice = "";
   try {
-    const { righting } = await requestSocial("roadside", { world, command: "right_status", target });
+    const { righting } = await requestRoadside(world, { command: "right_status", target });
     const current = useHubStore.getState();
     const focus = current.selected ?? current.nearby;
     if (current.pending !== id || current.world !== world || hubMode() !== "foot" || !canDrive()
@@ -224,7 +224,7 @@ async function helpFlipCar(world: number, target: string) {
       notice = "Stand still beside the car. The driver needs an open tow call.";
       return;
     }
-    const result = await requestSocial("roadside", { world, command: "right", id: righting.ticket });
+    const result = await requestRoadside(world, { command: "right", id: righting.ticket });
     notice = result.righted === true ? "Car upright. Damage remains." : "Could not confirm recovery.";
   } catch (error) {
     notice = error instanceof Error ? error.message : "Unable to reach roadside assistance.";

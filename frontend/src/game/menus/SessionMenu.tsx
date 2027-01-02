@@ -4,7 +4,7 @@ import { CharacterHeaderProfile } from "../characters/CharacterHeaderProfile";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ControllerAction } from "../../components/controller";
 import { connectRustServer, disconnectRustServer } from "../../net/rustSocket";
-import { requestSocial } from "../../net/socialClient";
+import { cancelSessionMode } from "../../net/socialClient";
 import { useSocialStore } from "../../store/social/socialStore";
 import { useUIStore } from "../../store/menus/uiStore";
 import type { MenuAction } from "../../controls/inputRouting";
@@ -28,7 +28,7 @@ export function SessionMenu() {
         // Explicit leave releases the seat before reconnect; a network drop
         // instead receives the server's reconnect reservation.
         if (useSocialStore.getState().available)
-          await requestSocial("mode_cancel");
+          await cancelSessionMode();
         disconnectRustServer();
         useUIStore.getState().setScreen("main");
         connectRustServer();

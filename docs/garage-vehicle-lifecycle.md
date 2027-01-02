@@ -32,7 +32,19 @@ Use this map when changing a feature. Paths in the client column start at `front
 | Modes and results | `game/alpha/sessionActions.ts`, `store/alpha/alphaStore.ts`, server `server/alpha_sessions.rs` and `server/matches.rs` | Matchmaking chooses eligible play. Practice, editor tests and match recovery reuse deployment. They retain different map, queue and recovery checks. |
 | Saved builds and equipment | `net/rideSetup.ts`, `net/garageGearSync.ts`, server `server/garage_gear.rs` and `vehicle_setup.rs` | Use the equipped copy's validated setup. Preview changes, orders, claims, favorites and paid application are separate player decisions. Never create a second parts catalog to admit a car. |
 | Parking, travel and recovery | `net/parking.ts`, `game/hub/longbed.ts`, server `server/parking.rs`, `hub/travel.rs`, `rescue/rejoin.rs` and `rescue/delivery.rs` | Reservation, on-foot delivery, seated relocation, towing and recovery differ in ownership and physical state. Retain solo regional guards and multiplayer denial. They do not bypass ordinary entry. |
-| Jobs, transit and combat | `game/hub/worldTransportRequests.ts`, `store/missions`, `combat`, server `server/dispatch.rs`, `server/bus.rs`, `server/rideshare.rs`, `vehicle_health.rs` and `vehicle_life.rs` | Keep dispatch, passenger, damage and revival rules on the server. HUDs and target previews can present state and request actions. They cannot change who occupies a car. |
+| Jobs, transit and combat | `store/missions/dispatchStore.ts`, `game/hub/JobsBoard.tsx`, `combat`, server `server/dispatch.rs`, `server/bus.rs`, `server/rideshare.rs`, `vehicle_health.rs` and `vehicle_life.rs` | Keep dispatch, passenger, damage and revival rules on the server. HUDs and target previews can present state and request actions. They cannot change who occupies a car. |
+
+## Other competing paths
+
+| Former overlap | Current owner and boundary |
+| --- | --- |
+| Old scene wrappers, arrow selectors, loading screen, demonstration roster and revolving camera | `game/GameUI.tsx` mounts `game/modes/WorldContents.tsx`, `game/alpha/HeroSelection.tsx`, `game/modes/sandbox/SandboxSetup.tsx` and `game/ModeLoadingScreen.tsx` for their respective states. `effects/Cameras.tsx` chooses the live view. Removed the orphan components and exports, including the garage-only hint dismiss button. Keep optional prompts in active controls. |
+| Taxi phone and dispatch vehicle release | `game/hub/vehicleReclaim.ts` derives one action from the current server board. The walking and driving views share the label, eligibility, pending lock and dispatch command. Taxi destination selection stays on the phone. The Harbor home visit retains its room and walker. |
+| Rollover assistance, cockpit service and map recovery | `net/roadside.ts` owns command fields and validates world and ticket. The server distinguishes a helper's target, confirmed righting, a road rejoin and ordinary reset. |
+| Surface and camera installation lookups | `net/regionalInstallation.ts` shares an in-flight receipt for one connection, account, career, world, revision and overview choice. Successful and failed reads are released. Each consumer checks whether its own scene is still active. The chart's road overview stays distinct. |
+| Player profile, session hero and queue | `net/socialClient.ts` validates the display name and owns rename, refresh, hero selection and mode cancellation. Keep the editor's hero choice and the queue's Back action. A cleared hero and an abandoned room are different requests. |
+| Editor and coastal test drive | `worldBuilder/document/editorApplyRequest.ts` owns the apply command and byte calculation, using `net/socialPacket.ts` for the same envelope as the transport. Preserve prepublished coastal bytes, the installed base checks and authored map limits. |
+| Independent callers outside gameplay | The dedicated staging lap driver tests the wire protocol separately. The app graph check keeps it out of normal play. `game/hub/worldTransportRequests.ts` models planning fixtures only. Offline geometry, wardrobe thumbnails, diagnostics, sign-in entry points and saved-map recipes can be absent from the game graph and still have legitimate callers. |
 
 ## How to repeat the audit
 
@@ -42,10 +54,10 @@ With Node 24 and frontend dependencies installed, run from the repository root.
 node frontend/scripts/garage-ownership.mjs --audit
 npm --prefix frontend run typecheck
 cd frontend
-node --test --test-concurrency=1 tests/garage-drive-controls.test.mjs tests/garage-drive-admission.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-boarding-shutter.test.mjs tests/garage-audio-continuity.test.mjs tests/garage-world-reveal.test.mjs tests/social-worlds.test.mjs tests/session-recovery.test.mjs
+node --test --test-concurrency=1 tests/garage-drive-controls.test.mjs tests/garage-drive-admission.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-boarding-shutter.test.mjs tests/garage-audio-continuity.test.mjs tests/garage-world-reveal.test.mjs tests/social-worlds.test.mjs tests/session-recovery.test.mjs tests/harbor-dispatch.test.mjs tests/menu-interactions.test.mjs tests/startup-menu.test.mjs
 ```
 
-The ownership check rejects extra or missing client definitions for the listed commands and identifiers from the retired controllers. Audit mode reports static imports, literal actions, protocol references, preview consumers and equal TypeScript block bodies of at least 320 normalized characters. Review each candidate against its callers before deletion. Dynamic dispatch, conditional code, native behavior and differently written algorithms require separate review. The Rust scan reports protocol references. Rust tests exercise authority.
+The ownership check rejects extra or missing client definitions for the listed commands and identifiers from the retired controllers. Audit mode reports static imports, literal actions, protocol references, preview consumers and equal client function bodies of at least 320 normalized characters. Review each candidate against its callers before deletion. Dynamic dispatch, conditional code, native behavior and differently written algorithms require separate review. The Rust scan reports protocol references. Rust tests exercise authority.
 
 The initial exact matches were in world authoring. Keep the frozen yacht club recipe for saved layouts. The road and canal in `libraryCatalog.ts` now share one generator for rock and collision geometry. `unified-mountain-study.test.mjs` pins both cell grids, the bed and the non-solid water. Use saved-layout fixtures before consolidating any frozen recipe.
 

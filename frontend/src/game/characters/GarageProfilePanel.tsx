@@ -4,7 +4,7 @@ import { GameButton } from "../../components/GameButton";
 import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
 import { openStagingAccount, type RosterAccountSession } from "../../net/stagingAccount";
 import { MenuLoadingStatus } from "../../components/menus/MenuLoadingStatus";
-import { requestSocial } from "../../net/socialClient";
+import { DISPLAY_NAME_LIMIT, renamePlayer } from "../../net/socialClient";
 import { playerDisplayName, useSocialStore } from "../../store/social/socialStore";
 import { AccountActionForm, AccountEditForm, AccountFeedback, AccountSecurity, AccountSubmit } from "./AccountSettings";
 import { maskAccountEmail, useAccountSettings } from "./useAccountSettings";
@@ -49,11 +49,9 @@ export function GarageProfilePanel({ ref, onBack, accountSession }: {
   function saveName(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (name === undefined || !connected) return;
-    const value = String(new FormData(event.currentTarget).get("displayName") ?? "").trim();
+    const value = String(new FormData(event.currentTarget).get("displayName") ?? "");
     void settings.run(async () => {
-      if (!value || Array.from(value).length > 24 || /\p{Cc}/u.test(value))
-        throw new Error("Use 1–24 characters for your display name.");
-      await requestSocial("rename", { name: value });
+      await renamePlayer(value);
       return { message: "Display name saved." };
     });
   }
@@ -84,7 +82,7 @@ export function GarageProfilePanel({ ref, onBack, accountSession }: {
     </div>}
     {row("name", "Display name", "profile", name !== undefined ? <AccountEditForm onSubmit={saveName} busy={busy}>
       <label data-controller-row>Account display name
-        <input name="displayName" autoComplete="nickname" defaultValue={name} maxLength={48} required disabled={busy} />
+        <input name="displayName" autoComplete="nickname" defaultValue={name} maxLength={DISPLAY_NAME_LIMIT * 2} required disabled={busy} />
       </label>
       <AccountSubmit label="Save name" busy={busy || !connected} />
     </AccountEditForm> : <p>The game server needs an update to show your account display name.</p>, name ?? "Unavailable")}

@@ -6,6 +6,13 @@ on:
       - "avenlab-server/src/server/parking/continuity.rs"
       - "avenlab-server/src/social/world_resume.rs"
       - "frontend/src/net/worldMembership.ts"
+      - "frontend/src/net/roadside.ts"
+      - "frontend/src/net/socialPacket.ts"
+      - "frontend/src/net/regionalInstallation.ts"
+      - "frontend/src/game/hub/vehicleReclaim.ts"
+      - "frontend/src/game/hub/useTaxiTab.ts"
+      - "frontend/src/game/hub/useDispatchTab.tsx"
+      - "frontend/tests/harbor-dispatch.test.mjs"
       - "frontend/src/net/vehicleSpawn.ts"
       - "frontend/src/net/fleetSelection.ts"
       - "frontend/scripts/garage-*.mjs"
@@ -69,6 +76,7 @@ on:
       - "frontend/tests/fixtures/installedWorldCatalog.mjs"
       - "frontend/tests/social-worlds.test.mjs"
       - "frontend/tests/scene-ambience.test.mjs"
+      - "frontend/tests/menu-interactions.test.mjs"
       - "frontend/tests/garage-save-routing.test.mjs"
       - "frontend/src/theme/vehicleStudio.css"
       - "frontend/scripts/pending-fleet.json"
@@ -209,7 +217,10 @@ jobs:
       - run: npm --prefix frontend ci --prefer-offline
       - name: Exercise garage cleanup, cancellation and input ownership
         working-directory: frontend
-        run: node --test --test-concurrency=1 tests/scene-ambience.test.mjs tests/social-worlds.test.mjs tests/garage-drive-controls.test.mjs tests/game-boundary.test.mjs tests/menu-routing.test.mjs tests/pose-pack-import.test.mjs
+        run: >-
+          node --test --test-concurrency=1 tests/scene-ambience.test.mjs tests/social-worlds.test.mjs
+          tests/harbor-dispatch.test.mjs tests/garage-drive-controls.test.mjs tests/game-boundary.test.mjs
+          tests/menu-routing.test.mjs tests/pose-pack-import.test.mjs tests/menu-interactions.test.mjs
       - name: Verify navigation, previews, saves and open world departures
         working-directory: frontend
         run: |

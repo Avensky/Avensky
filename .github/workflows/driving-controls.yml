@@ -69,7 +69,6 @@ on:
       - "frontend/src/ui/GameplayHeader.tsx"
       - "frontend/src/ui/gameplayHeader.css"
       - "frontend/src/ui/DrivingExitControl.tsx"
-      - "frontend/src/ui/DrivingHintDismiss.tsx"
       - "frontend/src/ui/ControlsPanel.tsx"
       - "frontend/src/ui/Cockpit/styles/layout.css"
       - "frontend/src/ui/hud/UtilityDock.tsx"

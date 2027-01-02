@@ -196,6 +196,65 @@ test("social requests, world transitions and assisted text have independent owne
         assert.equal(by("PLAYER NAME").value, ";Q");
       },
     );
+    await t.test("regional reads share a pending receipt only within the current connection and career", async () => {
+      const { regionalInstallation } = await load("net/regionalInstallation.ts");
+      const original = social.getState().view;
+      const sent = [];
+      const connect = () => client.setSocialConnection({
+        readyState: WebSocket.OPEN, send: raw => sent.push(JSON.parse(raw)),
+      });
+      const reply = packet => client.receiveSocialResult({ request_id: packet.request_id, ok: true, data: { world_id: 7 } });
+      connect();
+      try {
+        social.setState({ view });
+        const surface = regionalInstallation(7, "v1");
+        assert.equal(surface, regionalInstallation(7, "v1"));
+        const chart = regionalInstallation(7, "v1", true);
+        const next = regionalInstallation(7, "v2");
+        const otherWorld = regionalInstallation(8, "v1");
+        social.setState({ view: { ...view, profile: { ...view.profile, active_character_id: "two" } } });
+        const career = regionalInstallation(7, "v1");
+        assert.deepEqual(sent.map(p => [p.world_id, p.road_overview]), [
+          [7, undefined], [7, true], [7, undefined], [8, undefined], [7, undefined],
+        ]);
+        sent.forEach(reply);
+        await Promise.all([surface, chart, next, otherWorld, career]);
+        const old = regionalInstallation(7, "v1");
+        const rejected = assert.rejects(old, /connection closed/);
+        connect();
+        const fresh = regionalInstallation(7, "v1");
+        await rejected;
+        assert.equal(fresh, regionalInstallation(7, "v1"));
+        assert.equal(sent.length, 7);
+        reply(sent.at(-1));
+        assert.deepEqual(await fresh, { world_id: 7 });
+      } finally {
+        client.setSocialConnection(null);
+        social.setState({ view: original });
+      }
+    });
+    await t.test("roadside status, righting and return preserve distinct server checks", async () => {
+      const { requestRoadside } = await load("net/roadside.ts");
+      const sent = [];
+      client.setSocialConnection({ readyState: WebSocket.OPEN, send: text => sent.push(JSON.parse(text)) });
+      try {
+        assert.throws(() => requestRoadside(null, { command: "rejoin" }), /Reconnect/);
+        assert.throws(() => requestRoadside(7, { command: "right", id: "" }), /offer/);
+        const actions = [{ command: "status" }, { command: "right_status", target: "car" },
+          { command: "right", id: "ticket" }, { command: "rejoin" }];
+        for (const action of actions) {
+          const result = requestRoadside(7, action);
+          const { request_id, ...body } = sent.at(-1);
+          assert.deepEqual(body, { type: "social_request", action: "roadside", world: 7, ...action });
+          client.receiveSocialResult({ request_id, ok: true, data: {} });
+          await result;
+        }
+        assert.equal(sent.length, actions.length);
+        await assert.rejects(client.renamePlayer(" "), /1–24/);
+        await assert.rejects(client.renamePlayer("a".repeat(25)), /1–24/);
+        assert.equal(sent.length, actions.length, "invalid names never leave the client");
+      } finally { client.setSocialConnection(null); }
+    });
     await t.test(
       "request IDs resolve their own response and disconnect rejects pending work",
       async () => {
