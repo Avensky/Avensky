@@ -1,3 +1,4 @@
+import { mountBedPallet } from "./bedPallet.ts";
 import { MathUtils, type Object3D } from "three";
 import { cargoEquipment } from "./cargoEquipment.ts";
 import { serviceEquipment } from "./serviceEquipment.ts";
@@ -6,7 +7,7 @@ import { centennialPatrolId } from "../cosmetics/pickupPatrol.ts";
 import { removeCentennialCamper } from "../cosmetics/pickupEquipment.ts";
 import { supportsParkedEquipment } from "./workVehicles.ts";
 
-type Pose = { id: string; vehicle_id?: string | null; work_pose?: number; player_mask?: number };
+type Pose = { id: string; vehicle_id?: string | null; work_pose?: number; bed_load?: number; player_mask?: number };
 type Rig = NonNullable<ReturnType<typeof cargoEquipment | typeof serviceEquipment>>;
 
 // Interpolation can land between bytes. Map each interval to the actual rig
@@ -26,7 +27,13 @@ export function worldWorkEquipment(root: Object3D, vehicle: string, entity: stri
   let refit: (() => void) | undefined;
   let rig: Rig | undefined, current: number | undefined;
   let incompatible = false;
+  let pallet: ReturnType<typeof mountBedPallet>;
+  function clearPallet() {
+    pallet?.dispose();
+    pallet = undefined;
+  }
   function close() {
+    clearPallet();
     rig?.reset();
     rig = undefined;
     current = undefined;
@@ -55,10 +62,19 @@ export function worldWorkEquipment(root: Object3D, vehicle: string, entity: stri
       }
     }
     // Keep the rig across small camera movements at the detail boundary.
-    const range = rig ? 90 : 75;
+    const range = rig || pallet ? 90 : 75;
     if (!(distanceSq >= 0 && distanceSq <= range * range)) {
       close();
       return;
+    }
+    // A secured load travels even when the hinges are fully stowed.
+    if (pickup) {
+      const load = pose.bed_load ?? 0;
+      if (load === 255 || (byte === 255 && load > 0 && load < 255)) {
+        pallet ??= mountBedPallet(root);
+        pallet?.set(load);
+        if (load < 255) current = undefined; // Seat the gate before the first runner arrives.
+      } else if (pallet) clearPallet();
     }
     if (!rig) {
       if (byte === 0) {

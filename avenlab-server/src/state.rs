@@ -107,6 +107,9 @@ pub struct PhysicsEntitySnapshot<'a> {
     /// Older clients reject the whole frame for an unknown work vehicle.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bed_pose: Option<u8>,
+    /// Empty at zero, strapped at 255. Omitted on vehicles without bed cargo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bed_load: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) emergency: Option<crate::emergency_vehicle::Signal>,
     pub room_id: usize,
@@ -840,6 +843,7 @@ impl SharedGameState {
                 bus_riders: self.bus_manifest(&ent.id),
                 work_pose,
                 bed_pose,
+                bed_load: bed_pose.map(|_| vehicle.bed_load.reading()),
                 emergency: ent.emergency.map(|mut signal| {
                     if physics.is_defeated(player_id) || vehicle.yard_custody || vehicle.carried_by.is_some()
                         || !self.clients.contains_key(player_id) { signal.set(crate::emergency_vehicle::Mode::Off, self.tick); }
@@ -987,6 +991,8 @@ mod tests {
             let legacy = serde_json::to_value(&snap).unwrap();
             assert!(legacy["entities"][0].get("work_pose").is_none());
             assert_eq!(legacy["entities"][0]["bed_pose"], 0);
+            assert_eq!(legacy["entities"][0]["bed_load"], 0);
+            assert!(legacy["entities"][1].get("bed_load").is_none());
             assert!(legacy["entities"][1].get("bed_pose").is_none());
             let encoded = compact(&snap);
             assert_eq!(encoded["data"][6]["bed_poses"], json!([[0,0]]));
@@ -994,10 +1000,16 @@ mod tests {
         }
         let bed = room.game.entities.get_mut("a").unwrap().work.as_mut().unwrap();
         for _ in 0..132 { bed.advance(Some(1 << 6), true, true, 0.); }
+        let load = &mut room.physics.vehicles.get_mut("a").unwrap().bed_load;
+        load.advance(Some(0), true);
+        for _ in 0..90 { load.advance(Some(1 << 12), true); }
         {
             let mut snap = room.game.build_snapshot(&room.physics);
             assert_eq!(compact(&snap)["data"][6]["bed_poses"], json!([[0,255]]));
+            assert_eq!(compact(&snap)["data"][6]["bed_loads"], json!([[0,255]]));
+            assert_eq!(serde_json::to_value(&snap).unwrap()["entities"][0]["bed_load"], 255);
             snap.entities.remove(0);
+            assert!(compact(&snap)["data"][6].get("bed_loads").is_none());
             assert!(compact(&snap)["data"][6].get("bed_poses").is_none());
             assert_eq!(compact(&snap)["data"][6]["work_poses"], json!([[0,158]]));
         }

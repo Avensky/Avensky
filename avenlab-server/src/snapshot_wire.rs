@@ -124,6 +124,7 @@ struct FrameMetadata<'a>{
     #[serde(skip_serializing_if="Vec::is_empty")] bus_riders: Vec<(usize, &'a str, u8, bool)>,
     #[serde(skip_serializing_if="Vec::is_empty")] work_poses: Vec<(usize, u8)>,
     #[serde(skip_serializing_if="Vec::is_empty")] bed_poses: Vec<(usize, u8)>,
+    #[serde(skip_serializing_if="Vec::is_empty")] bed_loads: Vec<(usize, u8)>,
     #[serde(skip_serializing_if="Vec::is_empty")] emergency_signals: Vec<(usize, crate::emergency_vehicle::Signal)>,
     #[serde(skip_serializing_if="Vec::is_empty")] semi_states: Vec<(usize,Option<[f32;7]>,Option<&'static str>)>,
     #[serde(skip_serializing_if="Vec::is_empty")] semi_hitches: Vec<(usize,[f32;3])>,
@@ -181,14 +182,16 @@ impl Compact for PhysicsSnapshot<'_> {
         }).collect();
         let mut work_poses = Vec::new();
         let mut bed_poses = Vec::new();
+        let mut bed_loads = Vec::new();
         for (row, entity) in self.entities.iter().enumerate() {
             if let Some(pose) = entity.work_pose { work_poses.push((row, pose)); }
             if let Some(pose) = entity.bed_pose { bed_poses.push((row, pose)); }
+            if let Some(load) = entity.bed_load { bed_loads.push((row, load)); }
         }
         let emergency_signals = self.entities.iter().enumerate()
             .filter_map(|(row, entity)| entity.emergency.map(|signal| (row, signal))).collect();
         row!(s; self.tick, self.simulation_time_s, self.tick_dt_s,
-            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{road_parts,hood,drafting,paddle_crews,bus_riders,work_poses,bed_poses,emergency_signals,semi_states,semi_hitches,trailers,trailer_owners,paddle_strokes,sail_trims,timing:self.server_timing,logan_trolley:self.logan_trolley,drawbridge:self.drawbridge,storm_works:self.storm_works,construction:self.construction.as_ref()})
+            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{road_parts,hood,drafting,paddle_crews,bus_riders,work_poses,bed_poses,bed_loads,emergency_signals,semi_states,semi_hitches,trailers,trailer_owners,paddle_strokes,sail_trims,timing:self.server_timing,logan_trolley:self.logan_trolley,drawbridge:self.drawbridge,storm_works:self.storm_works,construction:self.construction.as_ref()})
     }
 }
 pub fn encode(world_id: usize, data: &PhysicsSnapshot<'_>) -> String {

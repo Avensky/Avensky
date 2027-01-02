@@ -82,6 +82,81 @@ fn check_parked_equipment(id: &str) {
 }
 
 #[test]
+fn marina_work_equipment_centennial_carries_one_pallet_and_recovers_empty_sag() {
+    use crate::world_sessions::work_equipment::CENTENNIAL;
+    let (mut room, sender) = marina();
+    let config = crate::world::regional_mixed_room::palm_vehicle_config(CENTENNIAL).unwrap();
+    let h = room.physics.launch_staging_craft("pilot", CENTENNIAL, "red", config, None).unwrap();
+    room.attach_spawned_vehicle("pilot", CENTENNIAL, h);
+    let mut packet: InputPacket = serde_json::from_value(json!({
+        "type":"input", "seq":1, "dt":0.0167, "throttle":0, "steer":0,
+        "brake":1, "handbrake":0, "vehicleMask":1, "playerMask":0, "cockpit_mask":193
+    })).unwrap();
+    let mut run = |room: &mut WorldRuntime, mask: u16, ticks: usize, park: bool, throttle: f32| {
+        packet.parking_brake = Some(if park { 1. } else { 0. });
+        packet.playerMask = mask;
+        packet.throttle = throttle;
+        packet.brake = if throttle == 0. { 1. } else { 0. };
+        for _ in 0..ticks {
+            packet.seq += 1;
+            sender.send_replace(Some(packet.clone()));
+            room.tick(0.);
+        }
+    };
+    let sample = |room: &WorldRuntime| {
+        let wheels = &room.physics.wheels[&h];
+        assert!(wheels.iter().all(|w| w.grounded && w.compression < config.suspension_max_length - 0.01));
+        let axle = &wheels[2..];
+        let rear = axle.iter().map(|w| w.normal_force).sum::<f32>();
+        let compression = axle.iter().map(|w| w.compression).sum::<f32>() / 2.;
+        let body = &room.physics.bodies[h];
+        (body.mass(), rear, compression, body.mass_properties().local_mprops.local_com.z)
+    };
+    let pose = |room: &WorldRuntime| room.game.entities["pilot"].work.as_ref().unwrap().pose();
+    let load = |room: &WorldRuntime| room.physics.vehicles["pilot"].bed_load.reading();
+    const GRIP: u16 = 1 << 12;
+    run(&mut room, 0, 150, true, 0.);
+    let empty = sample(&room);
+    run(&mut room, GRIP, 100, true, 0.);
+    assert_eq!(load(&room), 0, "closed gate");
+    run(&mut room, 64, 146, true, 0.);
+    assert_eq!(pose(&room), 255);
+    run(&mut room, GRIP, 36, true, 0.);
+    assert!((1..255).contains(&load(&room)));
+    run(&mut room, 128, 6, true, 0.);
+    assert_eq!(pose(&room), 255, "never close across a moving pallet");
+    run(&mut room, 0, 50, true, 0.);
+    assert_eq!(load(&room), 0);
+    assert_eq!(room.physics.bodies[h].mass(), empty.0);
+    run(&mut room, GRIP, 260, true, 0.);
+    assert_eq!(load(&room), 255);
+    assert!(room.physics.vehicles["pilot"].freight.is_none());
+    assert!(!room.physics.vehicles["pilot"].delivery_pallet);
+    let full = sample(&room);
+    println!("Centennial (kg, rear N, rear compression m, COM z) empty {empty:?} secured {full:?}");
+    assert!((full.0 - empty.0 - 320.).abs() < 0.02);
+    assert!(full.1 > empty.1 + 2000. && full.2 > empty.2 + 0.003 && full.3 < empty.3 - 0.1);
+    run(&mut room, 0, 1, true, 0.);
+    run(&mut room, GRIP, 22, true, 0.);
+    run(&mut room, 0, 160, false, 1.);
+    assert_eq!((load(&room), pose(&room)), (255, 0));
+    assert_eq!(room.physics.vehicles["pilot"].throttle, 0.);
+    run(&mut room, 0, 10, false, 0.);
+    run(&mut room, 64, 155, true, 0.);
+    run(&mut room, GRIP, 100, true, 0.);
+    run(&mut room, 0, 150, true, 0.);
+    assert_eq!(load(&room), 0);
+    let restored = sample(&room);
+    assert!((restored.0 - empty.0).abs() < 0.02 && (restored.2 - empty.2).abs() < 0.005);
+    assert_eq!(room.physics.vehicles["pilot"].config.suspension_sag, config.suspension_sag);
+    run(&mut room, GRIP, 100, true, 0.);
+    assert_eq!(load(&room), 255);
+    let new_body = launch(&mut room, "stage-medium-truck");
+    assert_eq!(new_body, h);
+    assert_eq!(load(&room), 0, "replacement must forget its predecessor's cargo");
+}
+
+#[test]
 fn marina_accepts_ground_fleet_and_preserves_the_active_body() {
     let (mut room, _input) = marina();
     let body = launch(&mut room, "hornet-quadcopter");

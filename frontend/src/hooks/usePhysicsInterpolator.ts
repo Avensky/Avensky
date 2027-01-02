@@ -247,6 +247,9 @@ export class PhysicsInterpolationBuffer {
       position, rotation,
       ...(a.pose.work_pose !== undefined && b.pose.work_pose !== undefined
         ? { work_pose: a.pose.work_pose + (b.pose.work_pose - a.pose.work_pose) * t } : {}),
+      ...(a.pose.work_pose === 255 && b.pose.work_pose === 255 &&
+          a.pose.bed_load !== undefined && b.pose.bed_load !== undefined
+        ? { bed_load: a.pose.bed_load + (b.pose.bed_load - a.pose.bed_load) * t } : {}),
       ...(a.pose.paddle_stroke && b.pose.paddle_stroke ? { paddle_stroke: blendStroke(a.pose.paddle_stroke, b.pose.paddle_stroke, t) } : {}),
       ...(a.pose.paddle_crew && b.pose.paddle_crew ? { paddle_crew: blendCrew(a.pose.paddle_crew, b.pose.paddle_crew, t) } : {}),
       ...(a.pose.trailer && b.pose.trailer ? {trailer:lerpVec3(a.pose.trailer,b.pose.trailer,t)} : {}),

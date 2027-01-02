@@ -117,6 +117,7 @@ function useReleaseEquipment(parked: boolean) {
       const input = useInputStore.getState();
       input.setHeldPlayerFlag(source, PlayerFlags.EQUIPMENT_RAISE, false);
       input.setHeldPlayerFlag(source, PlayerFlags.EQUIPMENT_LOWER, false);
+      input.setHeldPlayerFlag(source, PlayerFlags.CARGO_GRIP, false);
     }
   }, [parked]);
 }
@@ -178,21 +179,33 @@ function SemiPanel(s: SemiPanelState) {
   </section>;
 }
 
-function WorkPanel({id, pose, stable, parked, brake}: NonNullable<ReturnType<typeof workControls>> & {brake: boolean}) {
+function WorkPanel({id, pose, stable, parked, brake, load, transferring}: NonNullable<ReturnType<typeof workControls>> & {brake: boolean}) {
   const tool = workTool(id, pose);
   useReleaseEquipment(parked);
+  const pallet = load !== undefined && pose === 255;
+  useEffect(() => {
+    if (pallet && stable) return;
+    for (const source of ["touch-actions", "keyboard"] as const) {
+      useInputStore.getState().setHeldPlayerFlag(source, PlayerFlags.CARGO_GRIP, false);
+    }
+  }, [pallet, stable]);
   if (!parked && !stable && !pose) return null;
-  return <section className="construction-controls work-controls" aria-label={tool.title}>
+  return <section className="construction-controls work-controls" data-driving-controls aria-label={tool.title}>
     <h2>{tool.title}{parked && <span> · {tool.position ?? Math.round(pose / 2.55) + "%"}</span>}</h2>
     {!parked ? pose ? <p role="status">Stowing… Release the accelerator before driving.</p> :
       <button type="button" onClick={() => requestParkingStrength(3)}>Set parking brake</button>
     : <>
       <div className="construction-controls__buttons">
         <HoldEquipment flag={PlayerFlags.EQUIPMENT_RAISE} label={tool.deploy} keyHint="I" disabled={!stable || pose === 255}/>
-        <HoldEquipment flag={PlayerFlags.EQUIPMENT_LOWER} label={tool.stow} keyHint="K" disabled={pose === 0}/>
+        <HoldEquipment flag={PlayerFlags.EQUIPMENT_LOWER} label={tool.stow} keyHint="K" disabled={pose === 0 || transferring}/>
+        {pallet && <HoldEquipment flag={PlayerFlags.CARGO_GRIP} keyHint="O" disabled={!stable}
+          label={transferring ? "Pallet " + Math.round(load / 2.55) + "%" : load === 255 ? "Unload pumps" : "Load & secure"}/>}
         {brake && !pose && <button type="button" onClick={() => requestParkingStrength(0)}>Release brake</button>}
       </div>
       <p role="status">{!stable ? "Stop on level ground with all wheels down." :
+        transferring ? "Keep holding to finish. Release to cancel." :
+        load === 255 ? (pallet ? "320 kg secured. Hold to unload." : "320 kg secured.") :
+        pallet ? "Practice load · 320 kg pumps. Hold for 1.5 s." :
         id === "stage-medium-truck" && pose === 158 ? "Release and hold again to continue." :
         "Hold to move. Release to stop."}</p>
     </>}

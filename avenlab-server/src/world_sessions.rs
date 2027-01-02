@@ -516,7 +516,8 @@ impl WorldRuntime {
         self.service_kayak_bows();
         let mut debug = DebugFlags::NONE;
         for entity in self.game.entities.values_mut() {
-            if let Some(signal) = &mut entity.emergency {
+            let pickup = entity.vehicle_id.as_deref() == Some(work_equipment::CENTENNIAL);
+            if entity.emergency.is_some() || pickup {
                 let blocked = self.round.is_some() || !self.game.clients.contains_key(&entity.id)
                     || entity.awaiting_control_release || self.game.bus_rides.contains_key(&entity.id)
                     || self.game.kayak_bows.values().any(|bow| bow == &entity.id)
@@ -524,7 +525,14 @@ impl WorldRuntime {
                     || self.physics.is_defeated(&entity.id)
                     || self.physics.vehicles.get(&entity.id).is_none_or(|v| v.body != entity.body_handle
                         || v.yard_custody || v.carried_by.is_some());
-                if blocked { signal.set(crate::emergency_vehicle::Mode::Off, self.game.tick); }
+                if blocked {
+                    if let Some(signal) = &mut entity.emergency {
+                        signal.set(crate::emergency_vehicle::Mode::Off, self.game.tick);
+                    }
+                    if pickup && let Some(car) = self.physics.vehicles.get_mut(&entity.id) {
+                        car.bed_load.cancel();
+                    }
+                }
             }
             if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(&entity.id)) {
                 entity.last_packet = None;
@@ -590,9 +598,21 @@ impl WorldRuntime {
                         body.linvel().norm() < 0.5 && body.angvel().norm() < 0.5
                             && (body.rotation() * rapier3d::prelude::Vector::y()).y >= 0.9
                     });
-                if tool.advance(mask, car.cockpit.parked(), supported, car.throttle) {
+                let parked = car.cockpit.parked();
+                let ready = pickup && tool.pose() == 255 && parked && supported
+                    && car.body == entity.body_handle && car.throttle.abs() < 0.05
+                    && self.round.is_none() && self.club.team_race.is_none()
+                    && !self.club.trials.contains_key(&entity.id)
+                    && !car.delivery_pallet && car.freight.is_none();
+                let changed = pickup && car.bed_load.advance(mask, ready);
+                // Hold the gate fully down while the pallet crosses the sill,
+                // including when an interrupted transfer is reversing.
+                if car.bed_load.moving() || tool.advance(mask, parked, supported, car.throttle) {
                     car.throttle = 0.;
                     car.brake = 1.;
+                }
+                if changed {
+                    crate::server::freight::refresh_mass(&mut self.physics, &entity.id);
                 }
             }
         }

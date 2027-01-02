@@ -46,23 +46,25 @@ pub(crate) struct Offer {
     size: [f32; 3],
 }
 
-pub(crate) const OFFERS: [Offer; 3] = [
-    Offer {
-        id: "pumps",
-        title: "Drainage pumps",
-        destination: "High Bridge approach",
-        kg: 320.,
-        avb: 65,
-        drop: [108., 0., -289.],
-        dock: Dock {
-            width: 5.4,
-            length: 10.,
-            reverse_m: 3.,
-            angle_deg: 18.,
-        },
-        center: [0., 0.50, -1.48],
-        size: [1.14, 0.74, 0.94],
+const PUMP_PALLET: Offer = Offer {
+    id: "pumps",
+    title: "Drainage pumps",
+    destination: "High Bridge approach",
+    kg: 320.,
+    avb: 65,
+    drop: [108., 0., -289.],
+    dock: Dock {
+        width: 5.4,
+        length: 10.,
+        reverse_m: 3.,
+        angle_deg: 18.,
     },
+    center: [0., 0.50, -1.48],
+    size: [1.14, 0.74, 0.94],
+};
+
+pub(crate) const OFFERS: [Offer; 3] = [
+    PUMP_PALLET,
     Offer {
         id: "cable",
         title: "Power cable",
@@ -307,8 +309,7 @@ fn parked(room: &WorldRuntime, v: &Vehicle, [x, y, z]: [f32; 3]) -> bool {
             .is_some_and(|ws| ws.iter().filter(|w| w.grounded).count() == 4)
 }
 
-fn refresh_mass(room: &mut WorldRuntime, player: &str) {
-    let world = &mut room.physics;
+pub(crate) fn refresh_mass(world: &mut crate::physics::PhysicsWorld, player: &str) {
     let v = &world.vehicles[player];
     let mut mass = v.config.delivery_mass(v.delivery_pallet);
     if let Some(job) = v
@@ -317,6 +318,13 @@ fn refresh_mass(room: &mut WorldRuntime, player: &str) {
         .filter(|job| job.loaded && !job.offer.flatbed())
     {
         mass += job.offer.mass();
+    } else if v.bed_load.secured() {
+        // Low runners place the pump frame 1.105 m above ground on the
+        // Centennial. Keep this local to the body as the suspension moves.
+        let mut load = PUMP_PALLET;
+        load.center[1] += 1.105 - 1.499435;
+        load.center[2] = v.config.rear_axle_z;
+        mass += load.mass();
     }
     let body = &mut world.bodies[v.body];
     body.set_additional_mass_properties(mass, true);
@@ -461,7 +469,7 @@ impl Server {
                 job.last = last;
                 job.remaining = ((drop[0] - last[0]).hypot(drop[2] - last[1]) - REACH - 2.).max(0.);
                 if !offer.flatbed() {
-                    refresh_mass(&mut room, player);
+                    refresh_mass(&mut room.physics, player);
                 }
             }
             "freight_cancel" => {
@@ -471,7 +479,7 @@ impl Server {
                 let handle = v.body;
                 room.physics.detach_trailer(handle);
                 room.physics.vehicles.get_mut(player).unwrap().freight = None;
-                refresh_mass(&mut room, player);
+                refresh_mass(&mut room.physics, player);
             }
             "freight_deliver" => {
                 if !job.deliverable(&room, v) {
@@ -510,7 +518,7 @@ impl Server {
                         v.freight = None;
                         let handle = v.body;
                         room.physics.detach_trailer(handle);
-                        refresh_mass(&mut room, player);
+                        refresh_mass(&mut room.physics, player);
                     }
                 }
                 self.publish().await;
