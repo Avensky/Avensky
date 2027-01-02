@@ -1,3 +1,4 @@
+import { worldJoin } from "../../net/worldMembership";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import type { SocialWorld } from "../../store/social/socialStore";
@@ -55,7 +56,7 @@ function garageAdmission(signal?: AbortSignal, admissionMs?: number) {
       signal?.throwIfAborted();
       world = worldId;
       try {
-        const reply = await requestSocial("world_join", {world_id:worldId, garage_departure:token}, admissionMs);
+        const reply = await requestSocial(...worldJoin({ world_id: worldId, garage_departure: token }), admissionMs);
         provisioned = reply.garage_departure === token;
         return reply;
       } catch (error) {

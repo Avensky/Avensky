@@ -1,3 +1,4 @@
+import { JOIN_WORLD } from "./worldMembership.ts";
 import { bindGearTransport, flushGearSaves } from "./garageGearSync.ts";
 import type { CharacterVoiceId, VoicePace } from "../game/dialogue/characterVoices";
 import { returnToStagingSignIn } from "./stagingAccount";
@@ -93,7 +94,7 @@ export function requestSocial(
   fields: Record<string, unknown> = {},
   timeoutMs = 12000,
 ): Promise<Record<string, unknown>> {
-  if (["world_join","garage_order","garage_build_claim","character_select","character_create",
+  if ([JOIN_WORLD,"garage_order","garage_build_claim","character_select","character_create",
       "character_create_styled","account_logout"].includes(action)) flushGearSaves();
   const socket = connection;
   if (!socket || socket.readyState !== WebSocket.OPEN)

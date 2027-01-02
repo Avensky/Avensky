@@ -1,3 +1,4 @@
+import { LEAVE_WORLD } from "../../net/worldMembership";
 import { fleetSelection } from "../../net/fleetSelection";
 import { ControllerAction } from "../../components/controller";
 import { useAlphaStore } from "../../store/alpha/alphaStore";
@@ -8,7 +9,7 @@ import { AssistedInput } from "../../components/text/AssistedInput";
 import { PendingForm } from "../../components/menus/PendingForm";
 import { refreshInstalledWorlds, useWorldCatalog } from "../../store/selection/worldCatalog";
 import { worldTemplateGroups } from "../../store/selection/worldTemplates";
-import { enterWorld } from "./navigation";
+import { enterWorld, joinLobby } from "./navigation";
 import { inviteCodeFromUrl, worldInviteUrl } from "./invitationLinks";
 import {
   useSocialStore,
@@ -68,14 +69,7 @@ export function WorldsPage({
       setJoinPassword("");
       return;
     }
-    const result = await command(
-      "world_join",
-      {
-        ...(target ? { world_id: target.id } : { code: code.trim() }),
-        password: joinPassword,
-      },
-      "World joined",
-    );
+    const result = await joinLobby(command, target?.id ?? code, joinPassword);
     if (result) {
       setJoinPassword("");
       useSocialStore.setState({ entryCode: "" });
@@ -100,11 +94,8 @@ export function WorldsPage({
     );
     if (!created) return;
     setPassword("");
-    const joined = await command(
-      "world_join",
-      { world_id: created.world_id },
-      "World joined",
-    );
+    if (typeof created.world_id !== "number") { onStatus("The server did not confirm your new world."); return; }
+    const joined = await joinLobby(command, created.world_id);
     if (joined) enterWorld(joined);
   };
   const share = async (world: SocialWorld) => {
@@ -150,7 +141,7 @@ export function WorldsPage({
               <button
                 type="button"
                 className="menu-control"
-                onClick={() => void command("world_leave", {}, "World left")}
+                onClick={() => void command(LEAVE_WORLD, {}, "World left")}
               >
                 LEAVE WORLD
               </button>

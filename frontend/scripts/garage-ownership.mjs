@@ -2,14 +2,19 @@
 // Run from any directory with node frontend/scripts/garage-ownership.mjs --audit.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const verbose = process.argv.includes("--audit");
+const imports = new Map();
+const writes = new Map();
 const owners = new Map();
 const authority = new Map([
+  ["world_join", "net/worldMembership.ts"],
+  ["world_leave", "net/worldMembership.ts"],
+  ["input", "net/inputSender.ts"],
   ["spawn_request", "net/vehicleSpawn.ts"],
   ["staging_fleet_select", "net/fleetSelection.ts"],
   ["garage_departure_finish", "game/social/garageAdmission.ts"],
@@ -22,7 +27,7 @@ const retired = new Set(["installFleetDoor", "GarageDriveOverlay", "moveGarageCa
 const implementations = new Map();
 const refs = new Map();
 const protocol = /^(?:world_join|world_leave|spawn_request|garage_departure_finish|staging_fleet_select|hub_[\w_]+|vehicle_[\w_]+|parking_[\w_]+|input|player_input|change_vehicle)$/;
-const garage = /\b(?:useGarageParking|useGarageDrive|garageParking\w*|GarageParking\w*|GarageDrive\w*|garageDrive\w*|GarageDeparture\w*|garageDeparture\w*|garageBoarding|GarageBoarding\w*|GarageExitApron|boardGarageCar|[a-z]+ParkingInput|startGarageVehicle|driveIntoOpenWorld|launchGarageFleet|enterStagingFleet|moveGarageCar|GarageWorldReveal|garageBayMotion|garageFleetDoor|garageSunlight|garage-boarding-shutter|garage-drive-controls)\b/g;
+const garage = /\b(?:useGarageParking|useGarageDrive|garageParking\w*|GarageParking\w*|GarageDrive\w*|garageDrive\w*|GarageDeparture\w*|garageDeparture\w*|garageBoarding|GarageBoarding\w*|GarageExitApron|boardGarageCar|[a-z]+ParkingInput|startGarageVehicle|driveIntoOpenWorld|launchGarageFleet|enterStagingFleet|moveGarageCar|GarageWorldReveal|garageBayMotion|garageFleetDoor|garageSunlight|approachBay|rearClearOfBays|GarageCarPose|garageParkingPose|LoadingScreen|GameScene|SelectionUI|SelectionScreen|DrivingHintDismiss|drivingHints|RotatingCamera|VehicleRotatingCamera|selection-wrapper|garage-boarding-shutter|garage-drive-controls)\b/g;
 
 function add(table, key, site) {
   if (!table.has(key)) table.set(key, new Set());
@@ -40,11 +45,34 @@ function* sources(dir, extensions) {
 let client = 0, server = 0;
 for (const [path, source] of sources("frontend/src", /\.tsx?$/)) {
   client++;
-  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest);
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+  const dependencies = [];
+  imports.set(path, dependencies);
   function visit(node) {
-    if (ts.isStringLiteralLike(node) && protocol.test(node.text)) {
-      add(owners, node.text, path);
-      if (authority.has(node.text)) {
+    if (verbose) {
+      const spec = ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
+        ? node.moduleSpecifier
+        : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+          ? node.arguments[0] : undefined;
+      if (spec && ts.isStringLiteralLike(spec) && spec.text.startsWith(".")) {
+        dependencies.push(posix.join(posix.dirname(path), spec.text).replace(/\.tsx?$/, ""));
+      }
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) &&
+          /^(requestSocial|command)$/.test(node.expression.text) && node.arguments.length &&
+          ts.isStringLiteralLike(node.arguments[0])) {
+        add(writes, node.arguments[0].text, path);
+      }
+    }
+    if (ts.isStringLiteralLike(node)) {
+      if (protocol.test(node.text)) add(owners, node.text, path);
+      // The word input also names an HTML element and an event.
+      let value = node;
+      while (ts.isAsExpression(value.parent)) value = value.parent;
+      const property = value.parent;
+      const packet = ts.isPropertyAssignment(property) && property.initializer === value &&
+        property.name.getText(file).replace(/["']/g, "") === "type";
+      if (packet && /^[a-z_]+$/.test(node.text)) add(writes, node.text, path);
+      if (authority.has(node.text) && (node.text !== "input" || packet)) {
         const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
         add(senders, node.text, path + "#" + line);
       }
@@ -80,9 +108,22 @@ for (const [message, owner] of authority) {
   console.log(message, ...sites);
 }
 if (verbose) {
+  // Static reachability is diagnostic. Standalone previews, workers and
+  // offline tools can legitimately have roots outside the game.
+  const active = new Set(["frontend/src/main.tsx"]);
+  for (const path of active) for (const spec of imports.get(path) ?? []) {
+    const resolved = [".ts", ".tsx", "/index.ts", "/index.tsx"]
+      .map(ext => spec + ext).find(name => imports.has(name));
+    if (resolved) active.add(resolved);
+  }
+  console.log("Static reach from main", active.size);
+  for (const path of imports.keys()) {
+    if (!active.has(path)) console.log("outside", path);
+  }
+  for (const [key, sites] of [...writes].sort()) console.log("command", key, ...sites);
   for (const [key, sites] of [...owners].sort()) console.log("message", key, ...sites);
   for (const dir of ["frontend/tests", "frontend/scripts", "frontend/previews", ".github/workflows"]) {
-    for (const [path, source] of sources(dir, /\.(?:[mc]?[jt]sx?|yml|html)$/)) {
+    for (const [path, source] of sources(dir, /\.(?:[mc]?[jt]sx?|css|yml|html)$/)) {
       if (path.endsWith("/garage-ownership.mjs")) continue;
       for (const name of source.match(garage) ?? []) add(refs, path, name);
     }

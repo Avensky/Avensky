@@ -1,4 +1,4 @@
-// Low-speed bicycle kinematics in garage metres, with the vehicle's nose on +Z.
+// Static display placement and clearance checks in garage metres. The nose faces +Z.
 import { GARAGE_BAY_DOORS, garageDoorWallPanels } from "./garageDoorLayout.ts";
 import { GARAGE_FLOOR_BOUNDS, GARAGE_PARKING, GARAGE_PARKING_OBSTACLES, garageFootprintsOverlap, type GarageParkingObstacle } from "./garageServiceLayout.ts";
 

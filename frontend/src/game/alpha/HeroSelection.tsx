@@ -1,3 +1,4 @@
+import { LEAVE_WORLD } from "../../net/worldMembership";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { useConnectionView } from "../../store/session/networkViews";
 import {useScoreboardStore} from '../../store/hud/scoreboardStore';
@@ -139,7 +140,7 @@ export function HeroSelection({ overlay = false }: { overlay?: boolean } = {}) {
     pending.current = true;
     setBusy(true);
     try {
-      await requestSocial(parent === "main" ? "world_leave" : "mode_cancel");
+      await requestSocial(parent === "main" ? LEAVE_WORLD : "mode_cancel");
       useUIStore.getState().setScreen(parent);
     } catch (error) {
       setStatus((error as Error).message);

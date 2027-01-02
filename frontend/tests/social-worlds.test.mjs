@@ -549,10 +549,23 @@ test("social requests, world transitions and assisted text have independent owne
       } finally {
         globalThis.fetch = originalFetch;
       }
-      assert.equal(ui.getState().screen, "main", "admission alone cannot interrupt the boarding shot");
+      assert.equal(ui.getState().screen, "main", "admission alone cannot reveal an unconfirmed world");
       assert.equal(parking.getState().departurePhase, "arriving");
       await act(async () => parking.getState().cancelDeparture());
       assert.equal(ui.getState().mainWorldJoining, false);
+    });
+    await t.test("invites, room codes and saved worlds share the lobby command without a garage ticket", async () => {
+      const { joinLobby } = await load("game/social/navigation.ts");
+      const calls = [];
+      const command = async (...args) => { calls.push(args); return { world_id: 77 }; };
+      assert.deepEqual(await joinLobby(command, 77, "guest"), { world_id: 77 });
+      await joinLobby(command, "  blue  ", "locked");
+      await joinLobby(command, 77);
+      assert.deepEqual(calls, [
+        ["world_join", { world_id: 77, password: "guest" }, "World joined"],
+        ["world_join", { code: "blue", password: "locked" }, "World joined"],
+        ["world_join", { world_id: 77 }, "World joined"],
+      ]);
     });
     await t.test("new saved worlds use curated templates while existing blue canal lobbies remain joinable", async () => {
       const { WorldsPage } = await load("game/social/WorldsPage.tsx");
