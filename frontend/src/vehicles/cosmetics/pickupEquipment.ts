@@ -1,5 +1,6 @@
 import type { Object3D } from "three";
-import { centennialPatrolId, coloradoPatrolId, pickupPatrol } from "./pickupPatrol.ts";
+import { removeF450Spare } from "../tools/f450Spare.ts";
+import { f450PatrolId, centennialPatrolId, coloradoPatrolId, pickupPatrol } from "./pickupPatrol.ts";
 
 // Persist only slot names. Mesh and group names always come from this list.
 export type PickupProp = "guard" | "bedBar" | "steps" | "cargo" | "spots" | "rack" | "spare" | "winch";
@@ -9,6 +10,10 @@ const equipment = new Map<string, readonly Fit[]>([
     {slot:"guard", title:"Front guard", node:"LB85_Guard"},
     {slot:"bedBar", title:"Bed bar + lights", node:"LB85_Bed_Bar"},
     {slot:"steps", title:"Side steps", node:"LB85_Steps"},
+  ]],
+  [f450PatrolId, [
+    {slot:"spare", title:"Spare tire", node:"Rack_Spare"},
+    {slot:"rack", title:"Roof rack", node:"F450_Spare_Rack"},
   ]],
   [coloradoPatrolId, [
     {slot:"spots", title:"Roof spots", node:"Colorado_Roof_Bar"},
@@ -50,12 +55,14 @@ export function togglePickupProp(removed:readonly PickupProp[] = [], slot:Pickup
 
 export function hidePickupProps(root:Object3D, id:string, removed:readonly PickupProp[]) {
   const hidden:Object3D[]=[];
+  const restoreSpare=id===f450PatrolId && removed.includes("spare") && !removed.includes("rack")
+    ? removeF450Spare(root) : undefined;
   for (const fit of pickupEquipment(id)) {
-    if (!removed.includes(fit.slot)) continue;
+    if (!removed.includes(fit.slot) || (id===f450PatrolId && fit.slot==="spare")) continue;
     const node=root.getObjectByName(fit.node);
     if (!node?.visible) continue;
     node.visible=false;
     hidden.push(node);
   }
-  return ()=>{ for (const node of hidden) node.visible=true; };
+  return ()=>{ restoreSpare?.(); for (const node of hidden) node.visible=true; };
 }

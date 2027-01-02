@@ -1,5 +1,5 @@
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES, type WindowTone } from "../../game/preview/windowTones.ts";
-import { pickupPatrol, validPickupPatrol, type PickupPatrol } from "./pickupPatrol.ts";
+import { f450PatrolId, pickupPatrol, validPickupPatrol, type PickupPatrol } from "./pickupPatrol.ts";
 import { validRemovedProps, type PickupProp } from "./pickupEquipment.ts";
 import { finishes, type TrialStyle } from "./trialFinish.ts";
 
@@ -49,6 +49,7 @@ export function parseStreetLook(raw:string | null, id?:string):StreetLook | unde
     const patrol = parts.patrol;
     if (patrol !== undefined && (!validPickupPatrol(patrol,id) || (id && !pickupPatrol(id)))) return;
     if (parts.removed !== undefined && !validRemovedProps(id,parts.removed)) return;
+    if (id===f450PatrolId && patrol?.lightbar && parts.removed?.includes("rack")) return;
     if (Object.keys(parts).length !== streetSlots.length + 1 + Number(!!patrol) + Number(!!parts.removed) ||
         !streetSlots.every(slot => typeof parts[slot] === "boolean") || !streetRims.includes(parts.rims) ||
         typeof paint.color !== "string" || !/^(?:#[0-9a-f]{6})?$/i.test(paint.color) ||

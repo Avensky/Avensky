@@ -448,6 +448,32 @@ test("garage previews stay separate from installed parts, paint, portraits and o
       assert.deepEqual(state.preview,{...before,patrol:fullPatrol});
       assert.deepEqual(state.paint,pickupPatrol(id).paint);
       assert.deepEqual(readStreetParts(id),before);
+      if(id==="review-f450-platinum"){
+        const rack="[data-pickup-prop=rack]", bar="[data-border-part=lightbar]";
+        const open=async selector=>{
+          const group=get(selector).closest("details");
+          if(!group.open)await act(async()=>group.querySelector("summary").click());
+        };
+        assert.deepEqual(before.removed,["spare"]);
+        const storedPortrait=state.portrait;
+        await open(rack);
+        assert.match(get(rack).textContent,/Removes bar/);
+        await click(rack);
+        assert.deepEqual(state.preview.removed,["spare","rack"]);
+        assert.deepEqual(state.preview.patrol,{...fullPatrol,lightbar:false});
+        assert.deepEqual(state.paint,pickupPatrol(id).paint);
+        await open(bar);
+        assert.match(get(bar).textContent,/\+ Rack/);
+        await click(bar);
+        assert.deepEqual(state.preview,{...before,patrol:fullPatrol});
+        await open(rack);
+        await click(rack);
+        await open(bar);
+        await click("[data-border-set]");
+        assert.deepEqual(state.preview,{...before,patrol:fullPatrol});
+        assert.equal(state.portrait,storedPortrait);
+        assert.deepEqual(readStreetParts(id),before);
+      }
       await click("[data-border-part=guard]");
       await click("[data-border-part=lightbar]");
       await click("[data-street-apply]");

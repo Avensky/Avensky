@@ -27,11 +27,18 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
   const kit = streetPackage(id);
   const patrol = pickupPatrol(id);
   const {parts,paint} = look;
-  const update = (patch:Partial<StreetLook["parts"]>) => {
+  const rackMissing = id===f450PatrolId && parts.removed?.includes("rack");
+  const update = (patch:Partial<StreetLook["parts"]>, finish=paint) => {
     const next={...parts,...patch};
+    // The Sierra 45 bar bolts to the rack. Preserve the separate spare,
+    // graphics and guard choices when either support changes.
+    if (id===f450PatrolId && next.removed?.includes("rack") && next.patrol?.lightbar) {
+      if (patch.patrol?.lightbar) next.removed=togglePickupProp(next.removed,"rack");
+      else next.patrol={...next.patrol,lightbar:false};
+    }
     // Keep reset state identical in memory and after a JSON round trip.
     if (!next.removed) delete next.removed;
-    editor.preview({...look,parts:next});
+    editor.preview({...look,paint:finish,parts:next});
   };
   const equipment=pickupEquipment(id);
   const trail=equipment.length>0 && <details name="trial-finish" className="work-print street-kit">
@@ -40,7 +47,9 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
       <KitGrid label={kitLayers.trail}>
         {equipment.map(({slot,title})=>{
           const needsRack=slot==="spare" && parts.removed?.includes("rack");
-          return <KitCard key={slot} data-pickup-prop={slot} label={title} badge={needsRack ? "+ Rack" : undefined}
+          const dropsBar=id===f450PatrolId && slot==="rack" && parts.patrol?.lightbar;
+          return <KitCard key={slot} data-pickup-prop={slot} label={title}
+            badge={needsRack ? "+ Rack" : dropsBar ? "Removes bar" : undefined}
             picture={<PickupPropArt slot={slot}/>} aria-pressed={!needsRack && !parts.removed?.includes(slot)}
             onPress={()=>update({removed:togglePickupProp(parts.removed,slot)})}/>;
         })}
@@ -120,13 +129,14 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
     <summary data-controller-row style={{minHeight:44}}><KitThumb>{marked}</KitThumb>{borderPatrolLabel} · {patrol.label}</summary>
     <div>
       <KitGrid label={borderPatrolLabel}>
-        <KitCard label="Patrol kit" data-border-set={id} picture={marked}
+        <KitCard label="Patrol kit" data-border-set={id} picture={marked} badge={rackMissing ? "+ Rack" : undefined}
           aria-pressed={patrolSlots.every(slot=>patrolSelected(gear,slot)) && samePaint(patrol.paint)}
-          onPress={()=>editor.preview({...look,paint:patrol.paint,parts:{...parts,patrol:fullPatrol}})}/>
+          onPress={()=>update({patrol:fullPatrol},patrol.paint)}/>
         <KitCard label="Remove gear" badge="Keep paint" data-border-clear aria-pressed={!patrolSlots.some(slot=>gear[slot])}
           picture={profile(paint.color || patrol.stock || "#a2b3c1")}
           onPress={()=>update({patrol:undefined})}/>
         {patrolSlots.map(slot=><KitCard key={slot} data-border-part={slot} label={patrolLabels[slot]}
+          badge={rackMissing && slot==="lightbar" ? "+ Rack" : undefined}
           picture={<TrialPart part={slot} color={patrol.paint.color} desert={desert}/>}
           aria-pressed={patrolSelected(gear,slot)} onPress={()=>update({patrol:togglePatrolPart(gear,slot)})}/>)}
         <KitCard label="Patrol paint" data-border-paint aria-pressed={samePaint(patrol.paint)}
