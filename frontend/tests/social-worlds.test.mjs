@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { installedWorldCatalog } from "./fixtures/installedWorldCatalog.mjs";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
 import { act, createElement as h, Fragment, useState, Profiler } from "react";
@@ -522,7 +522,7 @@ test("social requests, world transitions and assisted text have independent owne
       });
       await render(h(MainMenu));
       assert.deepEqual(calls, [], "previewing a garage station cannot join a server");
-      const catalog = await readFile(new URL("../public/world-builder/catalog.json", import.meta.url), "utf8");
+      const catalog = await installedWorldCatalog();
       const originalFetch = globalThis.fetch;
       globalThis.fetch = async () => new Response(catalog);
       try {
@@ -580,7 +580,12 @@ test("social requests, world transitions and assisted text have independent owne
       await act(async () => useWorldCatalog.setState({maps:mapCatalog}));
       const select = by("MAP");
       const options = () => [...select.options].map(option => option.value);
-      const regular = ["binational_practice","mini_san_diego","harbor_canal_fleet"];
+      assert.deepEqual(options(), ["binational_practice"]);
+      assert.equal(select.form.querySelector('[aria-pressed]'), null);
+      // Older installations without the regional map still expose the native
+      // templates and their explicit test switch. Preserve that recovery path.
+      await act(async () => useWorldCatalog.setState({maps: mapCatalog.filter(map => map.id !== "binational_practice")}));
+      const regular = ["mini_san_diego","harbor_canal_fleet"];
       assert.deepEqual(options(),regular);
       const toggle = () => select.form.querySelector('[aria-pressed]');
       await act(async () => toggle().click());
@@ -589,7 +594,9 @@ test("social requests, world transitions and assisted text have independent owne
       assert.equal(select.value,"road_precision");
       await act(async () => toggle().click());
       assert.deepEqual(options(),regular);
-      assert.equal(select.value,"binational_practice");
+      assert.equal(select.value,"mini_san_diego");
+      await act(async () => useWorldCatalog.setState({maps:mapCatalog}));
+      assert.deepEqual(options(), ["binational_practice"]);
       await act(async () => select.form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})));
       assert.equal(calls[0][0],"world_create");
       assert.equal(calls[0][1].map,"binational_practice");

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import RAPIER from "@dimforge/rapier3d-compat";
 import {makeWorld} from "./fixtures/threeCityCollisionWorld.mjs";
-import {emptyLayout,parseLayout} from "../src/worldBuilder/document/layoutDocument.ts";
+import {emptyLayout,parseLayout,pieceById} from "../src/worldBuilder/document/layoutDocument.ts";
 import {buildDrivingMap} from "../src/navigation/lanes/drivingLanes.ts";
 import {mountainStudy,mountainSites} from "../src/worldBuilder/generation/mountainStudy.ts";
 import {lengthXZ,lerp} from "../src/worldBuilder/generation/railCrossings.ts";
@@ -51,4 +51,34 @@ test("ridge lift and grade cap are adjustable within finite bounds",()=>{
   assert.ok(study.stats.maxGrade<=.085001);
   for(const [boost,grade] of [[NaN,.12],[1.51,.12],[1,Infinity],[1,.01]])
     assert.throws(()=>mountainStudy("helix",boost,grade),/grade/);
+});
+
+// Each row is a six-bit occupancy mask along Z, ordered by height then X.
+// Pin the complete 12 m rock grid from each original fabrication recipe.
+test("shared rock generation preserves the tunnel, canal bed and non-solid water", () => {
+  const layouts = {
+    "mountain-canal-cut": [63,63,0,0,63,63, 30,63,63,63,63,30, 0,12,30,30,12,0],
+    "mountain-curved-tunnel": [15,15,3,1,32,60, 62,62,62,62,60,0, 24,60,60,24,0,0],
+  };
+  for (const [id, expected] of Object.entries(layouts)) {
+    const parts = pieceById(id).parts;
+    const rock = id === "mountain-canal-cut" ? parts.slice(0,-2) : parts;
+    if (rock !== parts) {
+      assert.deepEqual(parts.slice(-2).map(p => [p.position, p.size, p.solid !== false]), [
+        [[0,.045,0],[.34,.09,1],true], [[0,.17,0],[.33,.015,1],false],
+      ]);
+    }
+    const rows = Array(18).fill(0);
+    for (const {position:[x,y,z], size:[width,height,length], solid} of rock) {
+      assert.deepEqual([width,height,solid !== false],[1/6,1/3,true]);
+      const row = Math.floor(3*y)*6 + Math.round(x*6+2.5);
+      const start = Math.round(6*(z+.5-length/2));
+      for (let i=start; i<start+Math.round(6*length); i++) {
+        const bit = 1 << (5-i);
+        assert.equal(rows[row] & bit, 0, "overlapping rock cells");
+        rows[row] |= bit;
+      }
+    }
+    assert.deepEqual(rows, expected, id);
+  }
 });

@@ -28,6 +28,7 @@ Build and validation
 - For performance changes, supply a reproducible baseline, measurements, parity checks and environmental limits.
 Reuse across the app
 
+- Use the [gameplay ownership map](docs/garage-vehicle-lifecycle.md) when changing gameplay. Run `node frontend/scripts/garage-ownership.mjs --audit` after changing an owner. Trace active game, tool, test and saved-version callers before retiring code. Keep the map, callers and regression checks together.
 - Before adding behavior, find the existing handler, state owner, asset, menu action and tests. Extend that path or extract a shared implementation and migrate the callers. Remove redundant options, listeners and obsolete branches in the same change. Do not ship a second implementation behind a different screen, controller or vehicle name.
 - Verify one input owner, one action per intent and one live instance of each shared scene. Cover keyboard, touch and gamepad through the same action. Check cancellation, retries, repeated visits and cleanup as well as the successful path.
 
@@ -41,7 +42,7 @@ Garage presentation
 - Use the shared angled header components and theme styles for menu changes. Center the brand in the painted tab face, give joined tabs a continuous themed top edge and a single themed divider, and preserve the larger mobile touch target. Check both orientations when a shared header changes.
 - Keep the two corner tabs prominent and the inner tabs shorter. Use the shared face heights, spacing and safe-area padding across the roster, Profile and creator. The A-shaped brand mark supplies the initial letter. Profile transitions retain the selected actor and its current gesture. Show pending work in the UI layer.
 - Reuse the shared branded Back tab. At a given viewport and text scale, the full chevron and Avensky wordmark have one width across screens. Use the shared compact chevron and A mark when space is tight. Pin Back beside the horizontally scrollable section tabs on a single line. If both header groups compete for space, put the right group above that intact left row. Check focus visibility and Back width across screens at phone widths.
-- For the installed walkable main world, sign-in and customization are previews only. Continue the saved career in the real room. Keep the same actor, vehicle, input, physics, scene and connection through the garage door. Never grant the driver's seat from a menu or start a second parking simulation.
+- Sign-in and customization are previews only. Use the same Enter World action and server admission for all rooms. Continue the saved career in the installed walkable main world. Keep the same actor, vehicle, input, physics, scene and connection through the garage door. Never grant the driver's seat from a menu or start a second parking simulation.
 - Revalidate the career, map, vehicle copy and both poses on the server. Keep the last safe checkpoint on failed admission. Require a walk to the door, allow interruption until seating completes and test proximity, stale actions, blocked space and cancellation on cold and warm loads.
 - Keep new workshop props editable and their labels and collision footprints attached to their placements. Preserve the open center and the drive lane in default layouts. See the layout and handoff checks in the menu guide.
 Characters and appearance

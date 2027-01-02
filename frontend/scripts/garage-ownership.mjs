@@ -15,6 +15,7 @@ const authority = new Map([
   ["world_join", "net/worldMembership.ts"],
   ["world_leave", "net/worldMembership.ts"],
   ["input", "net/inputSender.ts"],
+  ["input template", "store/input/inputStore.ts"],
   ["spawn_request", "net/vehicleSpawn.ts"],
   ["staging_fleet_select", "net/fleetSelection.ts"],
   ["garage_departure_finish", "game/social/garageAdmission.ts"],
@@ -22,7 +23,7 @@ const authority = new Map([
   ["hub_interact", "game/hub/hubControls.ts"],
 ]);
 const senders = new Map();
-const retired = new Set(["installFleetDoor", "GarageDriveOverlay", "moveGarageCar", "setParkingInput",
+const retired = new Set(["createGarageSunlight", "installFleetDoor", "GarageDriveOverlay", "moveGarageCar", "setParkingInput",
   "parkingDriveInput", "GarageDepartureDrive", "GarageBoardingPerformance", "startGarageDepartureAudio"]);
 const implementations = new Map();
 const refs = new Map();
@@ -71,10 +72,14 @@ for (const [path, source] of sources("frontend/src", /\.tsx?$/)) {
       const property = value.parent;
       const packet = ts.isPropertyAssignment(property) && property.initializer === value &&
         property.name.getText(file).replace(/["']/g, "") === "type";
-      if (packet && /^[a-z_]+$/.test(node.text)) add(writes, node.text, path);
+      // The store initializes a neutral InputPacket. Only inputSender assembles
+      // timed packets for the wire. Check both responsibilities independently.
+      const template = node.text === "input" && packet && ts.findAncestor(node,
+        parent => ts.isVariableDeclaration(parent) && parent.name.getText(file) === "inputRef");
+      if (packet && !template && /^[a-z_]+$/.test(node.text)) add(writes, node.text, path);
       if (authority.has(node.text) && (node.text !== "input" || packet)) {
         const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
-        add(senders, node.text, path + "#" + line);
+        add(senders, template ? "input template" : node.text, path + "#" + line);
       }
     }
     if (ts.isIdentifier(node) && retired.has(node.text)) {
@@ -101,12 +106,6 @@ for (const [path, source] of sources("avenlab-server/src", /\.rs$/)) {
   }
 }
 console.log("Scanned", client, "client and", server, "server sources");
-for (const [message, owner] of authority) {
-  const sites = [...(senders.get(message) ?? [])];
-  assert.deepEqual(sites.map(site => site.split("#")[0]), ["frontend/src/" + owner],
-    message + " must have one owner in " + owner + ". Found " + sites.join(", "));
-  console.log(message, ...sites);
-}
 if (verbose) {
   // Static reachability is diagnostic. Standalone previews, workers and
   // offline tools can legitimately have roots outside the game.
@@ -132,4 +131,10 @@ if (verbose) {
   for (const [body, sites] of implementations) {
     if (sites.size > 1) console.log("candidate", body.length, ...sites);
   }
+}
+for (const [message, owner] of authority) {
+  const sites = [...(senders.get(message) ?? [])];
+  assert.deepEqual(sites.map(site => site.split("#")[0]), ["frontend/src/" + owner],
+    message + " must have one owner in " + owner + ". Found " + sites.join(", "));
+  console.log(message, ...sites);
 }
