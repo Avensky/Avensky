@@ -19,7 +19,17 @@ import {
   useLayoutStore,
 } from "../src/worldBuilder/state/layoutStore";
 import { exampleLayout } from "../src/worldBuilder/document/layoutDocument";
-import source from "../../avenlab-server/src/assets/blocks/streaming_endless_city_colliders.json";
+
+const fixture = new URLSearchParams(location.search).get("map");
+const cityExample = fixture !== "road_precision" && fixture !== "workshop_yard";
+const { default: source } = await (
+  fixture === "road_precision"
+    ? import("../../avenlab-server/src/assets/blocks/road_precision_colliders.json")
+    : fixture === "workshop_yard"
+      ? import("../../avenlab-server/src/assets/blocks/workshop_yard_colliders.json")
+      : import("../../avenlab-server/src/assets/blocks/streaming_endless_city_colliders.json")
+);
+
 configurePreviewStorage();
 configureLayoutPreview();
 const doc = parseMapDocument(source);
@@ -54,10 +64,10 @@ useUIStore.setState({
 });
 useBuilderStore
   .getState()
-  .load(doc, "OFFLINE PREVIEW · Current map source · No Rust simulation");
+  .load(doc, `OFFLINE PREVIEW · ${doc.map_id} · No Rust simulation`);
 useLayoutStore
   .getState()
-  .initialize(doc.map_id, exampleLayout(doc.map_id, doc.surface.road_y));
+  .initialize(doc.map_id, cityExample ? exampleLayout(doc.map_id, doc.surface.road_y) : doc.authored_layout);
 const root = createRoot(document.getElementById("root")!);
 root.render(
   <>
@@ -66,6 +76,9 @@ root.render(
         dpr={[1, 1.5]}
         camera={{ position: [60, 60, 60], fov: 42 }}
         gl={{ antialias: true }}
+        onCreated={({ gl, scene, camera }) => {
+          if (!cityExample) Object.assign(window, { roadRenderQA: { gl, scene, camera } });
+        }}
         fallback={<div>Choose Plan to edit without WebGL.</div>}
       >
         <Suspense fallback={null}>
