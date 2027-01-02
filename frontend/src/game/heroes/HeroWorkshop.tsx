@@ -342,8 +342,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   return ()=>useVehicleBrowsePreview.setState({fleetVehicle:null,fleetIllustration:false,fleetPhase:"card",fleetSpec:undefined});
  },[trial,illustrated,requested3D]);
  useLayoutEffect(()=>{
-  if(page!=="heroes")useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
-  return ()=>useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
+  if(page==="heroes")return ()=>useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
+  useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
  },[page]);
  useLayoutEffect(()=>{
   if(inspecting){
