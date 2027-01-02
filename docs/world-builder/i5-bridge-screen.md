@@ -77,3 +77,24 @@ A Census trace can miss the actual lane. The 25 m spacing can also skip short
 gaps. Review flagged areas against authored overlays, especially the Palm
 crossing. These counts cannot establish lane continuity, shoulder width, deck
 clearance or a successful drive.
+
+## Lateral check from 10 to 14 km
+
+Check 160 stations per trace, with a 25 m window centred on each one.
+Interpolate the public trace at 2.5 m station intervals. At each of eleven
+cuts check the centre, both wheel offsets (0.85 m) and both edges (1.60 m).
+Try constant lateral shifts in 1 m steps up to 6 m either way. Reject multiple
+levels under a probe, a centre height change over 35 cm per step, or a
+crossfall exceeding 8 cm plus 8 percent of lateral distance.
+
+- **Aligned** means the original window passed.
+- **Shifted** means a parallel strip passed only after a lateral shift.
+- **Stacked** means no strip passed and the middle cut saw multiple elevations.
+- **Interrupted** means a strip fit the middle cut but failed elsewhere.
+- **Partial** means some pavement was present but no strip fit the middle cut.
+- **Absent** means no middle-cut probe found base pavement within the search.
+
+Counts cover 500 m bins. These are independent screening windows. Adjacent
+windows can choose different offsets. A frontage road or ramp can still pass,
+and a narrow bend can fail. Inspect route ownership and authored surfaces
+before using a flag to move a lane or add pavement.

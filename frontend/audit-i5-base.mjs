@@ -8,7 +8,7 @@ const bin=x=>Math.floor(x/16);
 const key=(i,j)=>i*65536+j;
 const offsets=[0,-.85,.85,-3,3,-6,6];
 
-export function sampleBase(bytes,rows) {
+function readLevels(bytes,rows,distances) {
   if(bytes.toString("ascii",0,8)!=="AVMIX001")throw Error("Unexpected pack");
   const bins=new Map();
   const samples=rows.map((row,i)=>{
@@ -16,7 +16,7 @@ export function sampleBase(bytes,rows) {
     const after=rows[i+1]?.[0]===row[0]?rows[i+1]:row;
     const dx=after[2]-before[2],dz=after[3]-before[3],length=Math.hypot(dx,dz);
     if(!(length>0))throw Error("Missing trace direction");
-    return offsets.map(d=>{
+    return distances.map(d=>{
       const x=row[2]-dz*d/length,z=row[3]+dx*d/length;
       const p={x,z,levels:[]},id=key(bin(x),bin(z));
       if(!bins.has(id))bins.set(id,[]);
@@ -67,7 +67,11 @@ export function sampleBase(bytes,rows) {
     }
   }
   if(cursor+16*bytes.readUInt32LE(28)!==bytes.length)throw Error("Unexpected pack length");
-  return samples.map(levels=>{
+  return samples;
+}
+
+export function sampleBase(bytes,rows) {
+  return readLevels(bytes,rows,offsets).map(levels=>{
     if(!levels[0].length)return "missing";
     if(levels.some(h=>h.length>1))return "multiple";
     const h=levels[0][0];
@@ -75,6 +79,55 @@ export function sampleBase(bytes,rows) {
     if(!levels.slice(0,3).every(supported))return "wheelGap";
     return levels.every(supported)?"wide":"limited";
   });
+}
+
+
+// Check a 25 m window around each station without jumping between parallel
+// roads. Each candidate keeps the same lateral offset for all eleven cuts.
+const shifts=[0,-1,1,-2,2,-3,3,-4,4,-5,5,-6,6];
+const footprint=[0,-.85,.85,-1.6,1.6];
+const distances=shifts.flatMap(x=>footprint.map(d=>x+d));
+
+export function classifyWindow(cuts) {
+  if(cuts.length!==11)throw Error("Incomplete station window");
+  let central=false,any=false,stacked=false;
+  for(const [i,shift] of shifts.entries()){
+    let last,continuous=true;
+    for(const [j,cut] of cuts.entries()){
+      const band=cut.slice(i*footprint.length,(i+1)*footprint.length);
+      if(band.length!==footprint.length)throw Error("Incomplete lateral cut");
+      if(j===5){
+        any ||= band.some(h=>h.length);
+        stacked ||= band.some(h=>h.length>1);
+      }
+      const h=band[0][0];
+      const fits=band.every((ys,k)=>ys.length===1&&Math.abs(ys[0]-h)<=.08+.08*Math.abs(footprint[k]));
+      if(j===5 && fits)central=true;
+      if(!fits || (last!==undefined && Math.abs(last-h)>.35))continuous=false;
+      last=h;
+    }
+    if(continuous)return shift===0?"aligned":"shifted";
+  }
+  if(stacked)return "stacked";
+  if(central)return "interrupted";
+  return any?"partial":"absent";
+}
+
+export function screenAlignment(bytes,rows){
+  const dense=[],stations=[];
+  for(let i=0;i<rows.length;i++){
+    const [side,s,x,z]=rows[i],next=rows[i+1];
+    if(s>=10000 && s<14000){
+      if(rows[i-1]?.[0]!==side || next?.[0]!==side)throw Error("Missing survey context");
+      stations.push({side,s,index:dense.length});
+    }
+    if(next?.[0]!==side)continue;
+    if(next[1]!==s+25)throw Error("Broken station interval");
+    if(s<9975 || s>13975)continue;
+    for(let k=0;k<10;k++)dense.push([side,s+2.5*k,x+(next[2]-x)*k/10,z+(next[3]-z)*k/10]);
+  }
+  const samples=readLevels(bytes,dense,distances);
+  return stations.map(({side,s,index})=>({side,s,label:classifyWindow(samples.slice(index-5,index+6))}));
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
@@ -91,5 +144,14 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
     groups.get(id)[result[i]]++;
   });
   for(const [id,counts] of groups)console.log("I5 base",id,JSON.stringify(counts));
+  const alignment=screenAlignment(bytes,rows);
+  const bins=new Map();
+  for(const {side,s,label} of alignment){
+    const id=side+" "+Math.floor(s/500)*500+"m";
+    if(!bins.has(id))bins.set(id,{aligned:0,shifted:0,interrupted:0,partial:0,absent:0,stacked:0});
+    bins.get(id)[label]++;
+  }
+  if(bins.size!==16 || alignment.length!==320)throw Error("Invalid survey coverage");
+  for(const [id,counts] of bins)console.log("I5 alignment",id,JSON.stringify(counts));
   if(result.every(x=>x==="missing"))throw Error("No trace overlap");
 }

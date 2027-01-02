@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {sampleBase} from "../audit-i5-base.mjs";
+import {sampleBase,screenAlignment,classifyWindow} from "../audit-i5-base.mjs";
 
 const rows=[["west",0,0,10],["west",25,0,-15]];
 function pack(width,levels=[2],flags=2) {
@@ -33,4 +33,24 @@ test("I-5 cross sections distinguish coincident seams, stacked decks, missing wh
   invalid.writeUInt32LE(99,100);
   assert.throws(()=>sampleBase(invalid,rows),/Invalid face/);
   assert.throws(()=>sampleBase(pack(7).subarray(0,90),rows),/Incomplete/);
+});
+
+test("I-5 alignment looks to both sides without following a crossing or switching decks",()=>{
+  const trace=x=>Array.from({length:162},(_,i)=>["east",9975+25*i,x,25-25*i]);
+  assert.equal(screenAlignment(pack(2),trace(0)).length,160);
+  const check=(width,x,levels)=>screenAlignment(pack(width,levels),trace(x))[0].label;
+  assert.equal(check(2,0),"aligned");
+  assert.equal(check(2,5),"shifted");
+  assert.equal(check(2,-5),"shifted");
+  assert.equal(check(.9,0),"partial");
+  assert.equal(check(2,12),"absent");
+  assert.equal(check(3,0,[2,7]),"stacked");
+  const cuts=Array.from({length:11},()=>Array.from({length:65},()=>[2]));
+  cuts[3]=cuts[3].map(()=>[7]);
+  assert.equal(classifyWindow(cuts),"interrupted");
+  cuts[3]=cuts[3].map((_,i)=>i<5?[2]:[]);
+  cuts[7]=cuts[7].map((_,i)=>i>=5?[2]:[]);
+  assert.equal(classifyWindow(cuts),"interrupted");
+  assert.throws(()=>classifyWindow(cuts.slice(1)),/Incomplete/);
+  assert.throws(()=>screenAlignment(pack(2),trace(0).slice(1)),/context/);
 });
