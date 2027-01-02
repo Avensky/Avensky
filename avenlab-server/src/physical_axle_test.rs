@@ -184,6 +184,86 @@ mod drive {
     }
 
     #[test]
+    fn two_locked_pairs_keep_separate_wheel_demands_and_braking_limits() {
+        let ctx = SolveContext { engine_force: 8000., driven_wheels: 4., ..CTX };
+        for brake in [0., 0.2] {
+            let input = ControlInput { throttle: 1., brake, ..Default::default() };
+            let mut patches: [ContactPatch; 4] = std::array::from_fn(tire);
+            for (p, load) in patches.iter_mut().zip([1500., 3500., 3200., 1000.]) {
+                p.drive = true;
+                p.normal_force = load;
+            }
+            let result = crate::trail_drive::solve_locked(
+                Lock::Both, &ctx, &input, &mut patches, [0.5; 4], &mut [Rotor::default(); 4],
+                Differential::Independent, 0.,
+            );
+            let grip = result.traction(&ctx, &patches);
+            if brake == 0. {
+                assert_eq!(result.demand, [1500., 2500., 3000., 1000.]);
+                assert!(!grip.saturated);
+            } else {
+                // The lock does not reassign propulsion under simultaneous braking.
+                assert_eq!(result.demand, [2000.; 4]);
+                assert!(grip.saturated);
+            }
+        }
+    }
+
+    #[test]
+    fn locked_split_grip_reports_only_unspent_drive_and_keeps_mount_order() {
+        let config = staging_fleet_config("stage-garbage-truck").unwrap();
+        for tcs in [false, true] {
+            for sign in [-1., 1.] {
+                for weak in [0, 1] {
+                    let ctx = SolveContext { engine_force: 4000., tcs_enabled: tcs, ..CTX };
+                    let input = ControlInput { throttle: sign, ..Default::default() };
+                    let mut pair = [tire(4), tire(5)];
+                    pair[weak].normal_force = 1500.;
+                    pair[1 - weak].normal_force = 3500.;
+                    for p in &mut pair {
+                        p.v_long *= sign;
+                        p.vel_world[2] *= sign;
+                        p.brake_dir[2] *= sign;
+                    }
+                    // Only the second rear pair has support. Its local RL/RR
+                    // outputs must not be written to the missing first pair.
+                    let run = |lock, engine_force| {
+                        let mut patches = pair;
+                        let mut rotors = [Rotor::default(); MAX_WHEELS];
+                        let solved = axle_forces::solve(
+                            &config, &SolveContext { engine_force, ..ctx }, &input, 0.,
+                            &mut patches, [4, 5].into_iter(), [0.5; 4], &mut rotors,
+                            Differential::Open, lock, 0.,
+                        );
+                        (solved, rotors)
+                    };
+                    let (open, _) = run(Lock::Off, 4000.);
+                    assert!(open.traction.saturated);
+                    assert_eq!(open.traction.control_active, tcs);
+                    let (locked, rotors) = run(Lock::Rear, 4000.);
+                    assert!(locked.traction.grounded);
+                    assert!(!locked.traction.saturated && !locked.traction.control_active);
+                    assert_eq!(locked.demand[..4], [0.; 4]);
+                    let low = if tcs { 1275. } else { 1500. };
+                    for (side, force) in [(weak, low), (1 - weak, 4000. - low)] {
+                        assert!((locked.demand[4 + side] - sign * force).abs() < 0.01);
+                        let applied = locked.impulses[side].impulse[2] / ctx.dt;
+                        assert!((applied - sign * force).abs() < 0.01);
+                        assert_eq!(rotors[4 + side].slip_speed(0.5), 0.);
+                    }
+                    let (excess, spinning) = run(Lock::Both, 6500.);
+                    if tcs {
+                        assert!(excess.traction.control_active);
+                    } else {
+                        assert!(excess.traction.saturated);
+                        assert!(spinning[4 + weak].slip_speed(0.5).abs() > 0.);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn physical_axles_follow_split_grip_load_and_ray_misses_in_both_directions() {
         let config = staging_fleet_config("stage-garbage-truck").unwrap();
         for sign in [1., -1.] {

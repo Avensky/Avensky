@@ -1,7 +1,7 @@
 //! Driver-selected transfer case. Settings live with the spawned vehicle.
 use crate::aven_tire::{ContactPatch, ControlInput, Impulse, SolveContext, v_dot, v_mag,
     brush_lite::{BrushLiteConfig, solve_brush_lite}, differential::Differential,
-    rotation::Rotor, solve::solve_axle_with_drag};
+    rotation::Rotor, solve::{DriveTraction, solve_axle_with_drag}};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -73,15 +73,41 @@ fn split(half: f32, left: f32, right: f32) -> [f32; 2] {
     [half - shift, half + shift]
 }
 
-pub fn solve_locked(
+pub(crate) struct LockedDrive {
+    pub impulses: Vec<Impulse>,
+    /// Signed newtons per local WheelId, after the lock moves unused torque.
+    pub demand: [f32; 4],
+}
+
+impl LockedDrive {
+    pub fn traction(&self, ctx: &SolveContext, contacts: &[ContactPatch]) -> DriveTraction {
+        let mut out = DriveTraction {
+            demand_n: 0., grounded: false, saturated: false, control_active: false,
+        };
+        for p in contacts.iter().filter(|p| p.drive && p.grounded && p.normal_force >= 50.) {
+            let force = self.demand[p.wheel.index()].abs();
+            let grip = p.normal_force * p.mu_long;
+            // Moving the exact surplus to the partner can round a few ULPs
+            // above capacity. Ignore sub-centinewton error at that boundary.
+            out.grounded = true;
+            out.demand_n = out.demand_n.max(force);
+            out.saturated |= force > grip + 0.01;
+            out.control_active |= ctx.tcs_enabled && force > grip * ctx.tcs_limit + 0.01;
+        }
+        out
+    }
+}
+
+pub(crate) fn solve_locked(
     lock: Lock, ctx: &SolveContext, input: &ControlInput, contacts: &mut [ContactPatch],
     radii: [f32; 4], rotors: &mut [Rotor; 4], differential: Differential, drag: f32,
-) -> Vec<Impulse> {
+) -> LockedDrive {
     // Registration order is front then rear, including when a ray misses.
     let front_count = contacts.partition_point(|p| p.wheel.is_front());
     let (front, rear) = contacts.split_at_mut(front_count);
     let previous = std::mem::take(rotors);
     let mut out = Vec::with_capacity(4);
+    let mut demand = [ctx.engine_force * input.throttle / ctx.driven_wheels; 4];
     for (axle, patches) in [front, rear].into_iter().enumerate() {
         let start = 2 * axle;
         if axle == 0 && lock == Lock::Rear {
@@ -110,6 +136,7 @@ pub fn solve_locked(
             let mut state = previous;
             let mut wheel = *ctx;
             if throttle > 0.001 && input.brake <= 0.001 && input.handbrake <= 0.001 {
+                demand[index] = input.throttle.signum() * forces[i];
                 wheel.engine_force = forces[i] * ctx.driven_wheels / throttle;
             }
             let result = solve_axle_with_drag(&wheel, input, std::slice::from_mut(p), radii,
@@ -133,5 +160,5 @@ pub fn solve_locked(
             }
         }
     }
-    out
+    LockedDrive { impulses: out, demand }
 }
