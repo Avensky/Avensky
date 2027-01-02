@@ -70,8 +70,9 @@ def main(cache):
         if np.isfinite(levels).all() and min(levels)>.5 and np.ptp(levels)<.85:
             beds.append([*site,round(levels[0],2)])
     print("Eligible low plant roots",len(beds))
-    for start in range(0,len(beds),20):
-        print("BEDS",json.dumps(beds[start:start+20],separators=(",",":")))
+    path = HERE.parents[1]/"frontend/src/world/i5Verge.json"
+    if beds != json.loads(path.read_text()):
+        raise ValueError("Recheck the I-5 verge control positions before changing the inventory")
 
 
 if __name__ == "__main__":

@@ -141,3 +141,11 @@ export function hidePlantProxies(layers: Iterable<Layer>, replaced: ReadonlySet<
     index.needsUpdate = true;
   }
 }
+
+/** Keep low beds in the same instance pass, including sectors without a lamp. */
+export function attachVerge(layers:{layer:number;geometry:BufferGeometry}[],plants:PlantPlacement[]) {
+  if(!layers.length)layers.push({layer:12,geometry:new BufferGeometry()
+    .setAttribute("position",new BufferAttribute(new Float32Array(0),3))});
+  const anchor=layers[0].geometry;
+  direct.set(anchor,[...(direct.get(anchor)??[]),...plants]);
+}
