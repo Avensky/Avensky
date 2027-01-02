@@ -239,6 +239,8 @@ fn at_pump(p: Vector<f32>, [x, y, z]: [f32; 3]) -> bool {
     (p.x - x).hypot(p.z - z) <= 12. && (p.y - y).abs() < 2.
 }
 
+// One driver and two nearby challengers, within the installed collision budget.
+const GARAGE_CAPACITY: usize = 3;
 const LOGAN_STREET: [f32; 4] = [2964., 29.86, 1644., -std::f32::consts::FRAC_PI_2];
 
 pub(crate) struct MixedRoom {
@@ -360,13 +362,15 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
         crossing::structures(&mut world, groups);
     }
     // Count the actual static geometry (a primitive consumes one inventory
-    // slot, a triangle mesh consumes its face count) plus the two stock cars.
+    // slot, a triangle mesh consumes its face count) and reserve the same per-car
+    // allowance for every participant. Other trials retain their two-car limit.
+    let capacity = if race && approved == POINT_LOMA_MANIFEST { GARAGE_CAPACITY } else { 2 };
     let reserve = world
         .colliders
         .iter()
         .map(|(_, c)| c.shape().as_trimesh().map_or(1, |m| m.num_triangles()))
         .sum::<usize>()
-        + 16;
+        + 8 * capacity;
     let mut structures = Vec::new();
     for (handle, collider) in world.colliders.iter() {
         let body = collider

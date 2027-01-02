@@ -332,7 +332,7 @@ Aim near a car or tap it on a phone to select it. Touch can also select scenery.
 
 The installed walkable regional main world advertises physical garage support. It saves the last supported location per career, including a separate parked pose while walking. The server checks the world, active vehicle copy, current home assignment, ground and occupied space before using a checkpoint. An unavailable spot falls back to a supported stance or normal home arrival. A cancelled join cannot replace the previous location.
 
-An on-foot player must reach the stationary car. Interrupt an entry with movement, Escape, controller B or the touch cancel action. Nearby players may explicitly contest it at the door. The server checks reach through completion, counts each player once and weighs health and remaining grip. Equal opponents have a 50% chance each. Extra opponents add their effort, subject to the existing room capacity. Leaving range or cancelling clears the attempt.
+An on-foot player must reach the stationary car. Interrupt an entry with movement, Escape, controller B or the touch cancel action. Nearby players may explicitly contest it at the door. The server checks reach through completion, counts each player once and weighs health and remaining grip. Equal opponents have a 50% chance each. Extra opponents add their effort, with up to three road vehicles in the installed room. The third arrival still needs an open bay or street, full tire support and an available collision window. Leaving range or cancelling clears the attempt.
 
 ### Animated vehicle handoff
 

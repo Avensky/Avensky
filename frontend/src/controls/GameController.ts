@@ -527,7 +527,7 @@ export function GameController() {
       const beganMoving = moved && !movingStick;
       movingStick = moved;
       if (hubTransitionLocked()) {
-        if (edges[1] || edges[3] || edges[0] || beganMoving) cancelBoarding();
+        if (edges[1] || edges[3] || beganMoving) cancelBoarding();
         release(); return;
       }
       if (mode === "foot" && edges[1] && cancelHubConversation()) return;

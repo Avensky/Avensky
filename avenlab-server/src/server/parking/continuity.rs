@@ -30,7 +30,7 @@ impl WorldRuntime {
             || self.in_taxi(id) || self.club.team_race.is_some() || self.club.trials.contains_key(id) { return None; }
         let vehicle = self.game.entities.get(id)?.vehicle_id.clone()?;
         let copy = self.physics.vehicles.get(id)?.tires.garage_copy?;
-        let car = self.mixed_live.as_ref()?.parked_pose(&self.physics, id)?;
+        let car = self.mixed_live.as_ref().filter(|live| live.walkable())?.parked_pose(&self.physics, id)?;
         let hub = self.hub.as_ref()?;
         let walking = hub.walking(id);
         let [x,y,z,yaw] = if walking { hub.standing_checkpoint(id, &self.physics)? } else { car };
@@ -43,18 +43,26 @@ impl WorldRuntime {
         point.valid().then_some(point)
     }
 
-    pub(in crate::server) fn garage_arrival(&self, data: &SocialData, owner: &str, vehicle: &str,
-        resume: bool) -> Option<GarageArrival> {
+    /// A single routing decision for stock, customized and fleet vehicles.
+    pub(in crate::server) fn garage_site(&self, data: &SocialData, owner: &str, vehicle: &str,
+        resume: bool) -> SpawnSite {
+        let home = self.garage_departure_site(data, owner);
+        if self.hub.is_none() || !self.mixed_live.as_ref().is_some_and(|live| live.walkable())
+            || data.regional_entry() != Some(self.game.room_id) || data.authored.main_world != Some(self.game.room_id)
+            || !data.profile(owner).is_ok_and(|p| p.active_character.as_ref().is_some_and(|id| p.characters.contains_key(id))) {
+            return SpawnSite::Home(home);
+        }
+        let resume = resume.then(|| self.resume_trip(data, owner, vehicle, home)).flatten();
+        SpawnSite::Physical(GarageArrival { home, resume })
+    }
+
+    fn resume_trip(&self, data: &SocialData, owner: &str, vehicle: &str,
+        home: Option<([f32; 4], &'static str)>) -> Option<WorldResume> {
         let world = self.game.room_id;
         let profile = data.profile(owner).ok()?;
-        let career = profile.active_character.as_ref()?;
-        if !profile.characters.contains_key(career) || self.hub.is_none() ||
-            !self.mixed_live.as_ref()?.walkable() || data.regional_entry() != Some(world)
-            || data.authored.main_world != Some(world) { return None; }
-        let home = self.garage_departure_site(data, owner);
         let map = self.physics.active_map_id()?;
-        let checkpoint = profile.world_resumes.get(career).filter(|p| {
-            if !resume || !p.for_world(world, map) { return false; }
+        data.world_resume_for(profile).filter(|p| {
+            if !p.for_world(world, map) { return false; }
             let Some(trip) = &p.trip else { return false; };
             if trip.vehicle != vehicle || trip.copy != profile.progression.running_gear_copy(vehicle) { return false; }
             // A sale or a move can withdraw the bay since logout. Revalidate
@@ -66,8 +74,7 @@ impl WorldRuntime {
                     && home.is_none_or(|(grid, _)| !near(grid[0], grid[2])) { return false; }
             }
             true
-        }).cloned();
-        Some(GarageArrival { home, resume: checkpoint })
+        }).cloned()
     }
 
     pub(crate) fn arrive_in_garage(&mut self, id: &str, model: &str, team: &str,

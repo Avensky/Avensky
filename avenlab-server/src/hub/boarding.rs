@@ -56,8 +56,8 @@ impl Hub {
         });
         let (feet, yaw) = restored.or_else(|| {
             // Start a few paces down the same side, facing the door. Tight
-            // bays can use the supported exit stance, never the driver's seat.
-            [-2.35, 2.35, 0.].into_iter().find_map(|along| {
+            // bays still need room to approach the door.
+            [-2.35, 2.35, -1.9, 1.9].into_iter().find_map(|along| {
                 [1., -1.].into_iter().find_map(|side| {
                     let (p, facing) = supported_stance(w, id, side, false, along)?;
                     free(p).then_some((p, facing + if along > 0. { std::f32::consts::PI } else { 0. }))
@@ -65,6 +65,7 @@ impl Hub {
             })
         }).ok_or("There is no clear standing space beside this car. Try another bay.")?;
         self.walkers.insert(id.into(), Walker::standing(feet, yaw, true));
+        set_rider(w, id, false);
         park(w, id);
         Ok(())
     }

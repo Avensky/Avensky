@@ -172,7 +172,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
     {showMissions && <UtilityDock walking />}
     <HubUriHud walking={walking} />
     <HubQuestHud walking={walking} />
-    {walking && touch && !locked && !seated && <MoveStick />}
+    {walking && touch && (!locked || boarding) && !seated && <MoveStick />}
     {dead && <p className="hub-target" role="alert">Fatal fall · Recovering at your last safe ground.</p>}
     {!dead && vaulting && <p className="hub-target" role="status">
       Vaulting a low fence or rail · Landing must remain clear.

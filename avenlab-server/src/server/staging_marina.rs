@@ -272,7 +272,10 @@ impl Server {
                 }
             }
             let mut reply = json!({"world_id":world_id,"vehicle":requested});
-            if work { reply["garage_origin"] = json!("retained"); }
+            if work {
+                reply["garage_origin"] = json!("retained");
+                reply["walking"] = json!(room.hub_walking(player));
+            }
             return Ok(reply);
         }
         let team = entity.team;
@@ -280,14 +283,14 @@ impl Server {
         let handle = if work {
             let site = {
                 let data = self.data.lock().await;
-                room.garage_arrival(&data, &actor, requested, request["garage_start"] == "continue")
-                    .map(Ok).unwrap_or_else(|| Err(room.garage_departure_site(&data, &actor)))
+                room.garage_site(&data, &actor, requested, request["garage_start"] == "continue")
             };
             let room = &mut *room;
             let (handle, origin) = match site {
-                Ok(arrival) => room.arrive_in_garage(player, requested, team.as_str(), config, &arrival)?,
-                Err(home) => room.mixed_live.as_mut().ok_or("Free Drive is unavailable.")?
+                SpawnSite::Physical(arrival) => room.arrive_in_garage(player, requested, team.as_str(), config, &arrival)?,
+                SpawnSite::Home(home) => room.mixed_live.as_mut().ok_or("Free Drive is unavailable.")?
                     .spawn_fitted_garage_vehicle(&mut room.physics, player, requested, team.as_str(), home, config)?,
+                _ => return Err("The garage is unavailable.".into()),
             };
             reply["walking"] = json!(room.hub_walking(player));
             if let Some(car) = room.physics.vehicles.get_mut(player) { car.tires.garage_copy = copy; }

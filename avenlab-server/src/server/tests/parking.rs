@@ -1157,6 +1157,43 @@ async fn switched_driver() -> (Server, String, Value, usize, Value, String) {
 }
 
 #[tokio::test]
+async fn physical_garage_logout_survives_sqlite_and_stays_with_the_selected_career() {
+    use crate::social::world_resume::{ResumeKind, Trip, WorldResume};
+    let (s, player, identity, _, _, career) = switched_driver().await;
+    s.handle(&player, json!({"action":"world_leave"})).await.unwrap();
+    let account = identity["profile_id"].as_str().unwrap();
+    let (world, first) = {
+        let mut data = s.data.lock().await;
+        let first = data.profiles[account].world_resumes[account].clone();
+        data.ensure_regional_entry().unwrap();
+        let world = data.regional_entry().unwrap();
+        data.authored.main_world = Some(world);
+        (world, first)
+    };
+    let mut point = WorldResume {
+        world_id: world, world_map: "binational_practice".into(), district_id: "world".into(),
+        position: [5., 1., 250.], yaw: 0.8, garage_id: None, kind: ResumeKind::Street, revision: 0,
+        trip: Some(Trip { vehicle: "brz".into(), copy: 1, parked: Some([4., 1., 275., -1.]) }),
+    };
+    s.save_location(account, point.clone()).await.unwrap();
+    s.save_location(account, point.clone()).await.unwrap();
+    let mut stale = point.clone();
+    stale.world_map = "another_map".into();
+    s.save_location(account, stale).await.unwrap();
+    point.revision = 1;
+    let cold = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    let profile = &cold.profiles[account];
+    assert_eq!(profile.world_resumes[account], first);
+    assert_eq!(profile.world_resumes[&career], point);
+    assert_eq!(cold.world_resume_for(profile), Some(&point));
+    let select = |slot: &str| json!({"action":"character_select","character_id":slot});
+    assert_eq!(s.handle(&player, select(&career)).await.unwrap()["world_resume"], json!(point));
+    assert!(s.handle(&player, select(account)).await.unwrap()["world_resume"].is_null());
+    assert_eq!(s.handle(&player, select(&career)).await.unwrap()["world_resume"], json!(point));
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn parking_replacement_after_character_switch_retires_only_the_old_bay() {
     let (s, player, identity, id, revision, career) = switched_driver().await;
     let account = identity["profile_id"].as_str().unwrap();

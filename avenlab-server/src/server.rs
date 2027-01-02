@@ -724,6 +724,13 @@ impl Server {
         let practice = allow_ride && room.round.is_none();
         // Never apply a general practice build to a streamed room. The normal
         // regional home departure filters the chosen chassis settings below.
+        // A generic spawn request must not let a signed-in Free Drive player
+        // bypass the walk to their car. Named solo diagnostics stay separate.
+        let start = if initial && practice && matches!(start, GarageStart::Team)
+            && room.mixed_live.as_ref().is_some_and(|live| live.walkable())
+            && current == Some(room.game.room_id) && profile.is_some() && character.is_some() {
+            GarageStart::Home { resume: true }
+        } else { start };
         let home_ride = ride;
         let ride = ride.filter(|_| practice && !room.streamed_trial());
         let server_default = if room.streamed_trial() { None } else { server_default };
@@ -767,10 +774,7 @@ impl Server {
                             }
                         }
                     }
-                    let site = room.garage_arrival(&data, actor, vehicle, resume)
-                        .map(SpawnSite::Physical)
-                        .unwrap_or_else(|| SpawnSite::Home(room.garage_departure_site(&data, actor)));
-                    (site, Some(driver.progression.running_gear_copy(vehicle)))
+                    (room.garage_site(&data, actor, vehicle, resume), Some(driver.progression.running_gear_copy(vehicle)))
                 } else { (SpawnSite::Team, None) }
             };
             if let Some(copy) = copy && let Some(car) = room.physics.vehicles.get(player)

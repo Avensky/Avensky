@@ -189,23 +189,23 @@ fn supported_stance(physics: &PhysicsWorld, player: &str, side: f32, animated: b
         return None;
     }
     let shape = Capsule::new_y(HALF_SEGMENT, RADIUS);
-        let offset = body.rotation() * Vector::new(side * (vehicle.config.chassis_half_extents[0] + 0.55), 0.6, along + if animated { -0.65 } else { -0.18 });
-        let origin = Point::from(*body.translation() + offset);
-        let filter = QueryFilter::default().exclude_sensors().exclude_rigid_body(vehicle.body);
-        let Some((_, hit)) = physics.query_pipeline.cast_ray_and_get_normal(&physics.bodies, &physics.colliders,
-            &Ray::new(origin, -Vector::y()), 2.7_f32.max(vehicle.config.chassis_half_extents[1] + 2.), false, filter) else { return None; };
-        if hit.normal.y < 0.68 || hit.time_of_impact < 0.1 { return None; }
-        let feet = origin.coords - Vector::y() * (hit.time_of_impact - 0.025);
-        let center = Isometry::translation(feet.x, feet.y + CENTER, feet.z);
-        if physics.query_pipeline.intersection_with_shape(&physics.bodies, &physics.colliders, &center, &shape,
-            QueryFilter::default().exclude_sensors()).is_none() {
-            // These two separated-panel assets have an approximately one-metre
-            // front door. Reserve its complete outward sweep, not only the
-            // endpoint capsule. The parked car itself is the sole exclusion.
-            if animated && !door_clear(physics, player, side, feet) { return None; }
-            let forward = body.rotation() * Vector::z();
-            return Some((feet, forward.x.atan2(forward.z)));
-        }
+    let offset = body.rotation() * Vector::new(side * (vehicle.config.chassis_half_extents[0] + 0.55), 0.6, along + if animated { -0.65 } else { -0.18 });
+    let origin = Point::from(*body.translation() + offset);
+    let filter = QueryFilter::default().exclude_sensors().exclude_rigid_body(vehicle.body);
+    let Some((_, hit)) = physics.query_pipeline.cast_ray_and_get_normal(&physics.bodies, &physics.colliders,
+        &Ray::new(origin, -Vector::y()), 2.7_f32.max(vehicle.config.chassis_half_extents[1] + 2.), false, filter) else { return None; };
+    if hit.normal.y < 0.68 || hit.time_of_impact < 0.1 { return None; }
+    let feet = origin.coords - Vector::y() * (hit.time_of_impact - 0.025);
+    let center = Isometry::translation(feet.x, feet.y + CENTER, feet.z);
+    if physics.query_pipeline.intersection_with_shape(&physics.bodies, &physics.colliders, &center, &shape,
+        QueryFilter::default().exclude_sensors()).is_none() {
+        // These two separated-panel assets have an approximately one-metre
+        // front door. Reserve its complete outward sweep, not only the
+        // endpoint capsule. The parked car itself is the sole exclusion.
+        if animated && !door_clear(physics, player, side, feet) { return None; }
+        let forward = body.rotation() * Vector::z();
+        return Some((feet, forward.x.atan2(forward.z)));
+    }
     None
 }
 
@@ -423,7 +423,7 @@ impl Hub {
             return health.road_wear.hood.handle(&mut health.road_parts, target == Some("hood_tie"));
         }
         let entering = self.walkers.contains_key(id);
-        let timed = animated || (entering && self.physical_garage && !vehicle.config.motorcycle);
+        let timed = animated || (entering && self.physical_garage);
         let mut chosen = None;
         if let Some(actor) = self.walkers.get(id) {
             if actor.transition.is_some() { return Err("Finish getting in or out of your car first."); }
@@ -493,12 +493,7 @@ impl Hub {
             actor.motion = Motion::default(); actor.last_input = None; actor.speed = 0.0; actor.vertical = 0.0;
         }
         if let Some(walker) = self.walkers.get_mut(id) { walker.taxi = None; }
-        if vehicle.config.motorcycle {
-            let mass = crate::vehicle_setup::electra_glide::rider_mass(vehicle.config, entering);
-            let body = &mut physics.bodies[vehicle.body];
-            body.set_additional_mass_properties(mass, true);
-            body.recompute_mass_properties_from_colliders(&physics.colliders);
-        }
+        if !timed { set_rider(physics, id, entering); }
         park(physics, id);
         Ok(())
     }
@@ -509,8 +504,8 @@ impl Hub {
     }
 
     pub(crate) fn step_with_readiness(&mut self, physics: &PhysicsWorld, tick: u64,
-        mut permitted: impl FnMut(&str, [f32; 3], [f32; 3], f32) -> bool) {
-        if self.walkers.is_empty() { return; }
+        mut permitted: impl FnMut(&str, [f32; 3], [f32; 3], f32) -> bool) -> Vec<String> {
+        if self.walkers.is_empty() { return Vec::new(); }
         let controller = KinematicCharacterController::default();
         let shape = Capsule::new_y(HALF_SEGMENT, RADIUS);
         let dt = SIMULATION_DT;
@@ -1171,8 +1166,9 @@ impl Hub {
                 walker.vertical = 0.0;
             }
         }
-        for id in entered { self.walkers.remove(&id); }
+        for id in &entered { self.walkers.remove(id); }
         self.greetings.advance(&self.walkers, physics, tick);
+        entered
     }
 
     pub fn frame(&mut self, world: usize, tick: u64, connected: impl Fn(&str) -> bool) -> Option<String> {
@@ -1239,6 +1235,16 @@ impl Hub {
         self.characters_frame = Some(frame.clone());
         frame
     }
+}
+
+// Only committing the seat adds the rider. The approach and an interrupted
+// entry keep the same unoccupied mass as a parked motorcycle.
+pub(crate) fn set_rider(physics: &mut PhysicsWorld, id: &str, seated: bool) {
+    let Some(vehicle) = physics.vehicles.get(id).filter(|v| v.config.motorcycle) else { return; };
+    let mass = crate::vehicle_setup::electra_glide::rider_mass(vehicle.config, seated);
+    let body = &mut physics.bodies[vehicle.body];
+    body.set_additional_mass_properties(mass, true);
+    body.recompute_mass_properties_from_colliders(&physics.colliders);
 }
 
 pub fn park(physics: &mut PhysicsWorld, id: &str) {

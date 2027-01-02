@@ -85,7 +85,7 @@ impl MixedRoom {
         {
             return Err("This vehicle requires the current Free Drive installation.".into());
         }
-        if w.vehicles.contains_key(id) || w.vehicles.len() >= 2 {
+        if w.vehicles.contains_key(id) || w.vehicles.len() >= GARAGE_CAPACITY {
             return Err("Leave your current drive or wait for a free slot in Free Drive.".into());
         }
         Ok(())
@@ -111,6 +111,8 @@ impl MixedRoom {
                 Err(_) => {}
             }
         }
+        // Do not introduce a new spawn point. Occupied bays and streets keep
+        // their protection. A third player can join once a driver moves away.
         self.spawn_fitted_at(w, id, model, team, LOGAN_STREET, true, config)
             .map(|body| (body, "logan_street"))
     }
@@ -147,7 +149,7 @@ impl MixedRoom {
     pub(crate) fn parked_pose(&self, w: &PhysicsWorld, id: &str) -> Option<[f32; 4]> {
         let car = w.vehicles.get(id)?;
         let body = w.bodies.get(car.body)?;
-        if !self.walkable() || !body.is_enabled() || car.yard_custody || car.carried_by.is_some()
+        if !body.is_enabled() || car.yard_custody || car.carried_by.is_some()
             || w.is_defeated(id) || (body.rotation() * Vector::y()).y < 0.9
             || wheel_support(w, car.config, *body.position()).fixed != car.config.wheels { return None; }
         let ([x, hint, z], yaw) = drop_pose(w, id, *body.position());
@@ -466,6 +468,43 @@ mod tests {
             assert!(room.before_step(&mut w), "{id}");
             w.despawn_vehicle_for_player("driver");
         }
+    }
+
+    #[test]
+    fn physical_garage_supports_a_driver_and_two_walkers_without_replacing_their_cars() {
+        let (mut w, mut room) = recovery_fixture();
+        let mut hub = crate::hub::Hub::default();
+        let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+        let players = ["driver", "left", "right"];
+        assert_eq!(players.len(), GARAGE_CAPACITY);
+        let mut bodies = Vec::new();
+        for (index, id) in players.into_iter().enumerate() {
+            let at = [4., 1., 250. + 13. * index as f32, 0.];
+            let body = room.spawn_fitted_at(&mut w, id, "brz", "red", at, false, config).unwrap();
+            bodies.push((id, body, at));
+            hub.arrive(id, &mut w, None, |_| true).unwrap();
+            assert!(hub.walking(id));
+            assert!(hub.interact(id, Some(id), "brz", 0, &mut w).is_err());
+        }
+        for _ in 0..60 {
+            assert!(room.before_step_with_walkers(&mut w, hub.walker_positions()));
+            w.step(SIMULATION_DT);
+            room.after_step(&mut w);
+        }
+        for (id, handle, [x, y, z, _]) in bodies {
+            assert_eq!(w.vehicles[id].body, handle);
+            let [px, py, pz, _] = room.parked_pose(&w, id).unwrap();
+            assert!((px-x).hypot(pz-z) < 0.5 && (py-y).abs() < 0.05);
+            assert!(hub.standing_checkpoint(id, &w).is_some());
+        }
+        let saved = room.parked_pose(&w, "driver").unwrap();
+        assert!(room.spawn_fitted_at(&mut w, "fourth", "brz", "red", saved, false, config).is_err());
+        let standing = hub.standing_checkpoint("driver", &w).unwrap();
+        hub.remove("driver");
+        w.despawn_vehicle_for_player("driver");
+        room.spawn_fitted_at(&mut w, "driver", "brz", "red", saved, false, config).unwrap();
+        hub.arrive("driver", &mut w, Some(standing), |_| true).unwrap();
+        assert_eq!(hub.standing_checkpoint("driver", &w), Some(standing));
     }
 
     #[test]

@@ -341,7 +341,7 @@ export function Keyboard() {
       }
       const mode = hubMode();
       if (hubTransitionLocked()) {
-        if (!event.repeat && ["Escape", "KeyF", "KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(event.code) && cancelBoarding()) {
+        if (!event.repeat && ["Escape", "KeyF", "KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code) && cancelBoarding()) {
           event.preventDefault(); return;
         }
         if (event.code !== "Escape") { release(); event.preventDefault(); return; }

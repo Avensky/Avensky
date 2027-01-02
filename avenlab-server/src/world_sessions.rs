@@ -160,7 +160,9 @@ impl WorldRuntime {
     fn authorize_hub_target(&self, id: &str, target: Option<&str>) -> Result<(), &'static str> {
         // Standing changes no vehicle or room. Never strand a seated player
         // because another player started an event or the parked car moved.
-        if target == Some("bench:stand") { return Ok(()); }
+        if target == Some("bench:stand") || target.is_some_and(|t| t.starts_with("cancel-entry:")) {
+            return Ok(());
+        }
         if target.is_some_and(|t| t.starts_with("bench:"))
             && (self.round.is_some() || !self.mixed_live.as_ref().is_some_and(|live| live.walkable())) {
             return Err("These benches are available at Palm Avenue station.");
@@ -653,9 +655,10 @@ impl WorldRuntime {
         self.service_regional_delivery();
         if let Some(hub) = &mut self.hub {
             hub.service_taxis(&self.physics, self.game.tick, |id| self.yard.at_overflow(id));
-            hub.step_with_readiness(&self.physics, self.game.tick,
+            let entered = hub.step_with_readiness(&self.physics, self.game.tick,
                 |id, from, to, radius| self.mixed_live.as_ref().is_none_or(|live| live.walker_ready(to))
                     && self.regional.check_walker(id, from, to, radius));
+            for id in entered { crate::hub::set_rider(&mut self.physics, &id, true); }
             if (self.game.tick % 4 == 0 || self.game.hub_frame.is_none())
                 && let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id))
             {
