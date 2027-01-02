@@ -53,6 +53,7 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
   mini: ["MINI", "City driving", "Track day"],
   cx30: ["Mazda", "City driving", "Weekend trips"],
   landcruiser: ["Toyota", "Off-road", "Weekend trips"],
+  "review-hummer-h1": ["Hummer", "Off-road"],
   fortuner: ["Toyota", "Off-road", "Weekend trips"],
   sierra: ["GMC", "Off-road", "Weekend trips"],
   "review-tacoma-single-cab": ["Toyota", "Weekend trips"],
