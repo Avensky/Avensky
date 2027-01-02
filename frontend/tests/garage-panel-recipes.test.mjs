@@ -240,12 +240,21 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     assert.equal(garage[4].wheels.front.tread,"mud");
     assert.deepEqual(installedGear("brz"),fitted);
 
-    await t.test("BRZ factory reset explains and preserves each copy’s interior colors", async () => {
-      const { useBrzCabinStudio } = await load("game/heroes/vehicleStudioStore.ts");
+    await t.test("Whole-car reset restores every cabin color and fitted upgrade only on the selected copy", async () => {
+      const {ridePayload,saveRide} = await load("net/rideSetup.ts");
+      const { useBrzCabinStudio, useVehicleStudioStore } = await load("game/heroes/vehicleStudioStore.ts");
+      const { savedTune, commitTune } = await load("vehicles/tuning/store.ts");
+      const { zero } = await load("vehicles/tuning/geometry.ts");
+      const { drivetrainProfileFor } = await load("game/heroes/vehicleDrivetrainOptions.ts");
+      const { useKits, customize } = await load("vehicles/nitrousInventory.ts");
+      const tune={...zero,front:{...zero.front,offset:10},brakes:115,bias:51,surface:"Carbon"};
       const { useCabinLayout, setCabinLayout } = await load("game/heroes/cabinLayout.ts");
       const choose = number => setGarageCopyContext(profile,slot,{brz:number});
       const colors = () => useBrzCabinStudio.getState().colors;
-      const first = {"seat-fabric":"#be1732","steering-trim":"#958e85"};
+      const { BRZ_CABIN_PARTS } = await load("game/preview/brzCabin.ts");
+      const first = Object.fromEntries(BRZ_CABIN_PARTS.map(part=>[part.id,"#be1732"]));
+      const recipesBefore=localStorage.getItem(key);
+      const inventoryBefore=structuredClone(useSocialStore.getState().view.profile.progression);
       const second = {"seat-fabric":"#193d74","steering-trim":"#eddabe"};
       const restore = '[data-look="restore"]';
       const description = () => document.getElementById(get(apply).getAttribute("aria-describedby")).textContent;
@@ -253,17 +262,33 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
         for (const [copy, trim] of [[2,second],[1,first]]) {
           choose(copy);
           for (const [part, color] of Object.entries(trim)) useBrzCabinStudio.getState().setColor(part,color);
-          setCabinLayout("brz","empty");
+          setCabinLayout("brz",copy===1?"bottle":"empty");
+          customize("brz",{color:"Jade",size:"Compact"});
+          commitTune("brz",tune);
+          useVehicleStudioStore.getState().setTransmission("brz","automatic");
+          saveBuild("brz",{gearbox:"sport",induction:"twin",stages:{engine:2,turbo:1,nitrous:1,tires:2,suspension:1}});
+          saveTires("brz",{compound:"rain",front:-1,rear:-2});
+          saveRide("brz",ridePresets.Circuit);
         }
       });
+      const bottles=structuredClone(useKits.getState().brz);
+      const original = ridePayload("brz");
+      assert.equal(original.ride.gearbox,"sport");
+      assert.equal(original.ride.stages.engine,2);
+      assert.ok(original.ride.nitrous_bottle);
       await layer(null);
       await click("[data-look-back]");
       await click(restore);
       assert.match(description(), /seat layout/);
-      assert.match(description(), /custom interior colors won’t change/i);
+      assert.match(description(), /car #1.*seat and steering wheel colors/i);
+      assert.equal(get(apply).textContent,"Reset whole car");
+      assert.ok(!get("[data-reset-cabin],[data-reset-except-colors]"));
       await click(discard);
       assert.equal(document.activeElement,get(restore));
-      assert.equal(useCabinLayout.getState().brz,"empty");
+      assert.equal(useCabinLayout.getState().brz,"bottle");
+      assert.deepEqual(ridePayload("brz"),original);
+      assert.deepEqual(savedTune("brz"),tune);
+      assert.equal(useVehicleStudioStore.getState().transmissions.brz,"automatic");
       assert.deepEqual(colors(),first);
 
       await click(restore);
@@ -271,16 +296,77 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
       assert.equal(document.activeElement,get(restore));
       assert.equal(garage[4].trailKit,"factory");
       assert.equal(useCabinLayout.getState().brz,"seat");
-      assert.deepEqual(colors(),first);
+      assert.deepEqual(ridePayload("brz"),{});
+      assert.deepEqual(buildFor("brz"),{gearbox:"stock",stages:{}});
+      assert.deepEqual(colors(),{});
+      assert.deepEqual(useBrzCabinStudio.getState().savedColors,{});
+      assert.deepEqual(savedTune("brz"),zero);
+      assert.equal(useVehicleStudioStore.getState().transmissions.brz,drivetrainProfileFor("brz").defaultTransmission);
+      assert.deepEqual(useKits.getState().brz,bottles);
+      assert.deepEqual(useSocialStore.getState().view.profile.progression,inventoryBefore);
+      assert.equal(localStorage.getItem(key),recipesBefore);
       await act(async () => choose(2));
       assert.equal(useCabinLayout.getState().brz,"empty");
       assert.deepEqual(colors(),second);
+      assert.deepEqual(savedTune("brz"),tune);
+      assert.equal(useVehicleStudioStore.getState().transmissions.brz,"automatic");
+      const other = ridePayload("brz");
+      assert.equal(other.ride.gearbox,"sport");
+      assert.equal(other.ride.stages.engine,2);
       await act(async () => choose(1));
-      assert.deepEqual(colors(),first);
+      assert.deepEqual(ridePayload("brz"),{});
+      assert.deepEqual(colors(),{});
+
+      // A successful server response can arrive after another numbered
+      // car has become active. Neither appearance nor setup may leak to it.
+      const {HeroSaveQueue,takeConfirmedReset} = await load("game/heroes/HeroSaveQueue.ts");
+      const {restoreFactoryEquipment} = await load("game/heroes/factoryReset.ts");
+      const {garageCopyKey} = await load("net/garageCopyContext.ts");
+      for (const remount of ["none","before receipt","after receipt"]) {
+        const gate=Promise.withResolvers();
+        const queue=new HeroSaveQueue(()=>gate.promise,()=>assert.fail("stale appearance ack"),()=>{},10000);
+        try {
+          await act(async()=>{
+            choose(1);
+            useBrzCabinStudio.getState().setColor("seat-fabric","#bf5322");
+            setCabinLayout("brz","bottle");
+            saveBuild("brz",{gearbox:"low",stages:{engine:2}});
+            saveRide("brz",ridePresets.Circuit);
+          });
+          const key=garageCopyKey("brz","avensky.confirmed-reset.v1.brz");
+          const finish=()=>restoreFactoryEquipment("brz",()=>{});
+          queue.enqueue({hero:"brz",vehicle:"brz",copy:1,appearance:normalize({},"brz"),
+            makeDefault:false,afterReset:finish});
+          const pending=queue.flush();
+          await act(async()=>choose(2));
+          if(remount==="before receipt")queue.dispose();
+          gate.resolve();
+          assert.equal(await pending,false);
+          assert.equal(window.sessionStorage.getItem(key),"all");
+          assert.equal(takeConfirmedReset("brz"),undefined);
+          assert.deepEqual(ridePayload("brz"),other);
+          assert.deepEqual(colors(),second);
+          if(remount==="after receipt")queue.dispose();
+          await act(async()=>choose(1));
+          if(remount!=="none") {
+            const resume=await load("game/heroes/HeroSaveQueue.ts?newWorkshop");
+            let stop;
+            await act(async()=>{stop=resume.watchConfirmedReset("brz",finish);});
+            stop();
+            assert.equal(resume.takeConfirmedReset("brz"),undefined);
+          }
+          assert.equal(window.sessionStorage.getItem(key),null);
+          assert.deepEqual(ridePayload("brz"),{});
+          assert.deepEqual(colors(),{});
+          await act(async()=>choose(2));
+          assert.deepEqual(ridePayload("brz"),other);
+          assert.deepEqual(colors(),second);
+        } finally {queue.dispose();}
+      }
 
       await act(async () => root.render(h(Workshop,{key:"camaro-restore",copy:1})));
       await click(restore);
-      assert.doesNotMatch(description(), /interior colors/i);
+      assert.doesNotMatch(description(), /steering wheel colors/i);
       await click(discard);
     });
   } finally {

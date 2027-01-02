@@ -378,7 +378,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     const paintKey='avensky.trialPaint.1.browse-driver.review-strand-rescue-08';
     assert.equal(JSON.parse(localStorage.getItem(paintKey)).finish,'Satin');
     assert.equal(localStorage.getItem('avensky.trialPaint.1.browse-driver.review-tacoma-single-cab'),null);
-    await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Restore factory').click());
+    await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Reset paint').click());
     assert.equal(localStorage.getItem(paintKey),null);
     await control('back');
     await click('#hero-workshop-role-tab-air');

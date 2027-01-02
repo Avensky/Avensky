@@ -115,6 +115,65 @@ test("a second car, its crystal paint and its receipts stay on the selected care
     assert.equal(inventory().garage_collection.veyrite,4);
     assert.equal(inventory().cash,56000);
 
+    await t.test("a late factory reset updates the reopened workshop only for the original car", async t => {
+      const {buildFor,saveBuild}=await load("net/rideSetup.ts");
+      for(const [timing,expected,revision,engine] of [
+        ["reopened","factory",1,undefined],
+        ["closed","factory",1,undefined],
+        ["other copy","#405060",0,2],
+        ["newer paint","#987654",2,undefined],
+        ["rejected","#123456",0,3],
+      ]){
+        await t.test(timing,async()=>{
+          await act(async()=>root.render(null));
+          await career("reset-"+timing);
+          const choose=(number,body,cosmetics_revision=0)=>{
+            const view=store.getState().view;
+            const garage_collection={...collection,active:{supra:number},finishes:{supra:["tideglass"]}};
+            const hero_loadouts={supra:{body}};
+            const progression={...inventory(),garage_collection,hero_loadouts,cosmetics_revision};
+            store.setState({view:{...view,profile:{...view.profile,progression}}});
+            useHeroLoadouts.getState().adopt("driver","supra",hero_loadouts);
+          };
+          choose(1,"#405060");
+          saveBuild("supra",{stages:{engine:2}});
+          choose(2,"#123456");
+          saveBuild("supra",{stages:{engine:3}});
+          await act(async()=>root.render(h(HeroWorkshop)));
+          const start=sent.length;
+          await click("[data-vehicle-customize]");
+          await click('[data-look="restore"]');
+          await click(".look-commit [role=button]:last-child");
+          const save=sent.at(-1);
+          assert.equal(save.action,"hero_loadout_save");
+          assert.equal(save.garage_copy,2);
+          assert.equal(save.appearance.body,"factory");
+          await act(async()=>root.render(null));
+          const other=timing==="other copy", newer=timing==="newer paint", rejected=timing==="rejected";
+          if(other)choose(1,"#405060");
+          if(newer)choose(2,"#987654",2);
+          if(timing!=="closed")await act(async()=>root.render(h(HeroWorkshop)));
+          assert.equal(buildFor("supra").stages.engine,other?2:3);
+          if(rejected)await act(async()=>client.receiveSocialResult({request_id:save.request_id,ok:false,message:"Declined"}));
+          else await reply({cosmetics_revision:1,default_hero:"supra",hero_loadouts:{supra:save.appearance}});
+          if(timing==="closed")await act(async()=>root.render(h(HeroWorkshop)));
+          assert.equal(inventory().hero_loadouts.supra.body,expected);
+          assert.equal(useHeroLoadouts.getState().loadouts.supra.body,expected);
+          assert.equal(inventory().cosmetics_revision,revision);
+          assert.deepEqual(inventory().garage_collection.finishes.supra,["tideglass"]);
+          assert.equal(inventory().cash,56000);
+          assert.equal(buildFor("supra").stages.engine,engine);
+          assert.equal(sent.length,start+1,"never replay the paint write");
+          await act(async()=>root.render(null));
+          choose(other?2:1,other?"factory":"#405060",2);
+          await act(async()=>root.render(h(HeroWorkshop)));
+          assert.equal(buildFor("supra").stages.engine,other?undefined:2);
+        });
+      }
+      await act(async()=>root.render(null));
+      await career("two");
+    });
+
     await t.test("buying the tactical transport adds one base title on the current character", async () => {
       const id="review-tactical-44", card="[data-showroom-car="+id+"]";
       const {GarageCollection}=await load("game/heroes/GarageCollection.tsx");

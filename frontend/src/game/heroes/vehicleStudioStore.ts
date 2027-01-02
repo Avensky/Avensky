@@ -10,24 +10,42 @@ export type MarineLamp="navigation"|"searchlights";
 const CLOSED:VehicleStudioPartState={"door-left":false,"door-right":false,hood:false,trunk:false,headlights:false};
 const DARK={navigation:false,searchlights:false};
 const cabinKey=()=>garageCopyKey("brz","avensky-brz-cabin-colors-v1");
-const cabinColors=new Map<string,BrzCabinColors>();
+const cabinColors=new Map<string,{savedColors:BrzCabinColors;sessionOnly:boolean}>();
 type Transmission="manual"|"automatic";
 const transmissions=new Map<string,Map<string,Transmission>>();
 function readCabinColors():BrzCabinColors {
  try { return validBrzCabinColors(JSON.parse(readGarageValue(cabinKey())??"null")); }
  catch { return {}; }
 }
+// Only committed colors belong in the per-car cache. The live model reads
+// colors, so previewing a swatch needs no second scene or storage write.
+function cabinState() {
+ const saved=cabinColors.get(cabinKey()) ?? {savedColors:readCabinColors(),sessionOnly:false};
+ return {...saved,colors:saved.savedColors};
+}
+function saveCabinColors(colors:BrzCabinColors) {
+ const key=cabinKey();
+ let sessionOnly=false;
+ try { localStorage.setItem(key,JSON.stringify(colors)); } catch { sessionOnly=true; }
+ cabinColors.set(key,{savedColors:colors,sessionOnly});
+ return {colors,savedColors:colors,sessionOnly};
+}
+type ColorEdit=(part:keyof BrzCabinColors,color?:string)=>void;
 export const useBrzCabinStudio=create<{
- colors:BrzCabinColors; wipersReady:boolean; sweep:number;
- setColor:(part:keyof BrzCabinColors,color?:string)=>void; requestSweep:()=>void;
-}>((set)=>( {
- colors:readCabinColors(),wipersReady:false,sweep:0,
- setColor:(part,color)=>set(state=>{
+ colors:BrzCabinColors; savedColors:BrzCabinColors; sessionOnly:boolean;
+ wipersReady:boolean; sweep:number;
+ setColor:ColorEdit; previewColor:ColorEdit; applyColors:()=>void; discardColors:()=>void; resetColors:()=>void;
+ requestSweep:()=>void;
+}>((set)=>({
+ ...cabinState(),wipersReady:false,sweep:0,
+ setColor:(part,color)=>set(state=>saveCabinColors(validBrzCabinColors({...state.savedColors,[part]:color}))),
+ previewColor:(part,color)=>set(state=>{
   const colors=validBrzCabinColors({...state.colors,[part]:color});
-  cabinColors.set(cabinKey(),colors);
-  try { localStorage.setItem(cabinKey(),JSON.stringify(colors)); } catch { /* Keep the preview usable with browser storage disabled. */ }
-  return {colors};
+  return {colors:JSON.stringify(colors)===JSON.stringify(state.savedColors)?state.savedColors:colors};
  }),
+ applyColors:()=>set(state=>state.colors===state.savedColors?state:saveCabinColors(state.colors)),
+ discardColors:()=>set(state=>state.colors===state.savedColors?state:{colors:state.savedColors}),
+ resetColors:()=>set(saveCabinColors({})),
  requestSweep:()=>set(state=>state.wipersReady?{sweep:state.sweep+1}:state),
 }));
 export const useVehicleStudioStore=create<{
@@ -67,7 +85,7 @@ export const useVehicleStudioStore=create<{
  reset:()=>set({detail:null,editDetail:null,parts:CLOSED,marineLights:DARK,availableVehicle:null,availableParts:[]}),
 }));
 subscribeGarageCopies(changed=>{
- if(changed("brz")) useBrzCabinStudio.setState({colors:cabinColors.get(cabinKey())??readCabinColors()});
+ if(changed("brz")) useBrzCabinStudio.setState(cabinState());
  if(!transmissions.size)return;
  const modes:Record<string,Transmission>={};
  for(const [id,history] of transmissions) {

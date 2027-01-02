@@ -17,6 +17,13 @@ flowchart TD
   Preview -->|A · Customize| Studio["Available parts and builds"]
   Studio --> Visual["Visual"]
   Studio --> Performance["Performance"]
+  Visual -->|Interior · BRZ| Cabin["Choose a cabin part"]
+  Cabin --> Colors["Preview a color or factory finish"]
+  Colors -->|Back with preview| Cabin
+  Cabin -->|Apply or discard| InteriorFinish["Current car on this device"]
+  Visual -->|Factory reset| Reset["Review the selected car number"]
+  Reset -->|Reset whole car| Factory["Stock appearance, interior and running gear"]
+  Reset -->|Cancel| Visual
   Visual -->|Body kits| Kits["Picture cards"]
   Kits -->|Variants| Builds["Choose a complete build · stay on variants"]
   Builds -->|BRZ · FR-S · GT86| Coast["Base model or Widebody"]
@@ -135,6 +142,12 @@ On the **Lightbody Pickup ’85**, choose **Customize → Visual → Off-road eq
 On the **F-150 Raptor Crew Cab**, open **Customize → Visual → Police equipment**. Tap **Push bar** or **Police lightbar** to fit it. Tap again to remove it. Each part replaces only the matching Ridge 62 part and keeps your paint and side graphics. Choose **Border Patrol → Patrol kit** to restore the complete Ridge 62 package or **Factory truck** to return to stock. Apply saves the preview on the same truck. Police equipment grants no police abilities.
 
 Paint, tint, rim finish and parts stay on this device for the selected character and numbered truck. The same copy keeps its paint and tint in Baja Sprint and No. 27. Switch back to the road truck to restore its street parts. Full-garage review fits last for the session. The twin turbos change the local engine sound. These visual and audio changes leave handling and power unchanged and do not replicate to other players.
+
+On the staging BRZ, open **Customize → Visual → Interior**. Pick a part and try a shade, a custom color or **Factory** for that part. **Back** returns to the part card with the preview intact. **Apply** saves all pending interior colors for this copy on this device. **Clear preview** returns just the selected part to its installed color. **Discard** or leaving Interior cancels unapplied colors. The paint and kit editors can also clear their own preview while keeping edits to other parts. Use **Cockpit** to inspect the preview from the seat.
+
+On a road hero or the 1998 Supra, open **Customize → Visual → Factory reset** and check the car number. **Reset whole car** restores the original paint, tint, fitted parts, wheels, seat layout, cabin colors and cargo, including the BRZ seat and steering wheel colors. It removes fitted tires, suspension changes, gearbox upgrades, engine tuning and nitrous where supported. It also restores the original transmission mode and tuning settings. You keep owned items, saved presets and all other copies. Backing out leaves the car unchanged. **Reset paint** changes only paint. The factory chassis preset still changes only the chassis.
+
+For a hero car, the garage waits for the appearance save to succeed before resetting local equipment. If you change cars or close the workshop first, the same tab finishes that reset for the original character and car when you return. A reopened workshop can also receive a late confirmation. Session storage preserves confirmed resets through a reload. The 1998 Supra uses its existing local paint and tint saves. Both editors use the same equipment reset and running gear writer.
 
 Open **Customize → Body kits**. Tap **Variants** to switch complete builds on supported cars. On the BRZ, **Variants → Base model** selects BRZ, FR-S or GT86. **Variants → Widebody** offers stock and the two Rocket Bunny fits. Back returns to Variants with the preview intact. On a truck or other fleet vehicle the complete builds appear directly under **Body kits**. Switching a build keeps the picker open and moves focus to the selected picture. Each Wrangler uses its complete chassis. The factory GR Supra uses the A91 exterior and shares its slot with the earlier A91 trial when both are installed. Solana Apex keeps its own wide body. Choose a picture to preview a part. Back returns to its card and keeps pending changes. The highlighted card shows the preview and a check marks the installed option. Use **Apply** or **Discard** before leaving Body kits. **Add to garage** is an explicit, free claim for the active character on private staging. Display only installed builds listed in `garage-builds.json` for a base the character already owns. Wait for the server to confirm the inventory change. Keep the current preview and main vehicle unchanged. Full-garage reviewers can compare builds without making claims. Each build retains its own driving eligibility.
 

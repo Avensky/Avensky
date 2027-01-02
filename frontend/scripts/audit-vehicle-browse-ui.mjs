@@ -354,6 +354,41 @@ vite=await createServer({root:frontend,
    assert(await page.locator(trail).evaluate(el=>el===document.activeElement),name+' returns focus to off-road equipment');
    await press('[data-look-back]');
    assert(await page.locator('[data-look=kits]').evaluate(el=>el===document.activeElement),name+' returns focus to Body kits');
+   await press('[data-look=interior]');
+   const checkCabin=async section=>{
+    const stats=await page.locator('.brz-cabin').evaluate(cabin=>{
+     const panel=cabin.closest('.vehicle-studio-panel-content');
+     const controls=[...cabin.querySelectorAll('[role=button],input')];
+     const undersized=controls.filter(el=>{
+      const r=el.getBoundingClientRect();
+      return r.width<44 || r.height<44;
+     }).map(el=>el.getAttribute('aria-label')||el.textContent);
+     const clipped=[...cabin.querySelectorAll('[data-cabin-part]')].filter(card=>{
+      const art=card.querySelector('.vehicle-choice-art svg'), label=card.querySelector('.vehicle-choice-name');
+      return !art?.checkVisibility() || art.getBoundingClientRect().height<20 ||
+        label.scrollWidth>label.clientWidth+1 || card.scrollHeight>card.clientHeight+1;
+     }).map(el=>el.dataset.cabinPart);
+     return {width:panel.clientWidth,height:panel.clientHeight,content:panel.scrollHeight,
+       fits:panel.scrollWidth<=panel.clientWidth+1 && panel.scrollHeight<=panel.clientHeight+1,
+       undersized,clipped};
+    });
+    views.push({name,section,...stats});
+    await page.screenshot({path:output+'/'+name+'-'+section+'.png'});
+    console.log(name,section,JSON.stringify(stats));
+   };
+   assert.equal(await page.locator('[data-cabin-part]').count(),11);
+   await checkCabin('interior');
+   const trim='[data-cabin-part=steering-trim]';
+   await press(trim);
+   await press('[data-cabin-shade=Cognac]');
+   await checkCabin('interior-colors');
+   await press('[data-look-back]');
+   assert(await page.locator(trim).evaluate(el=>el===document.activeElement && el.hasAttribute('data-preview')),name+' returns to the previewed trim');
+   await checkCabin('interior-preview');
+   await press('[data-cabin-discard]');
+   assert.equal(await page.locator('[data-cabin-part][data-preview]').count(),0);
+   await press('[data-look-back]');
+   assert(await page.locator('[data-look=interior]').evaluate(el=>el===document.activeElement),name+' returns focus to Interior');
    await page.evaluate(()=>window.fixturePanels(true));
    await press('[data-look=panels]');
    await press('[data-bodywork=hood]');
@@ -512,8 +547,13 @@ vite=await createServer({root:frontend,
   views.push({name,retry:retryBounds});
   await page.close();
  }
+ const cabinViews=views.filter(view=>view.section?.startsWith('interior'));
+ for(const {name,section,fits,undersized,clipped} of cabinViews){
+  assert(fits && !undersized.length && !clipped.length,name+' '+section+' must fit with 44px targets and visible part art');
+ }
  assert.deepEqual(failures,[]);assert.deepEqual(models,[],'static chooser must not request a full model');
  const sources=['src/game/heroes/VehicleBrowser.tsx','src/game/heroes/workshopGroups.ts','src/game/heroes/workshopCatalog.ts','src/game/heroes/HeroWorkshop.tsx','src/game/heroes/VehicleStudio.tsx','src/game/heroes/VehicleAppearance.tsx','src/theme/vehicleStudio.css','src/game/heroes/heroWorkshop.css','src/game/characters/characterTabs.ts','src/game/preview/vehicleBrowsePreviewStore.ts'];
+ sources.push('src/game/heroes/BrzCabinColors.tsx','src/game/heroes/BrzCabinProfile.tsx','src/game/heroes/brzCabinColors.css','src/game/heroes/vehicleStudioStore.ts');
  sources.push('src/vehicles/grSupraInstalled.ts','src/game/preview/RosterPortrait.tsx','src/game/preview/vehiclePortraitFrame.ts','src/game/alpha/HeroPortrait.tsx','src/game/heroes/FleetProfile.tsx','src/game/heroes/VehicleActions.tsx','src/game/heroes/HoldMainButton.tsx','src/game/heroes/VehicleLayers.tsx','src/game/heroes/vehicleMenuFlow.ts','src/game/heroes/vehicleFilters.css',
   'src/game/preview/PreviewZoom.tsx','src/game/preview/PreviewZoomSlider.tsx','src/game/preview/previewZoomSlider.css');
  const sourceSha256=Object.fromEntries(await Promise.all(sources.map(async path=>[path,createHash('sha256').update(await readFile(resolve(frontend,path))).digest('hex')])));

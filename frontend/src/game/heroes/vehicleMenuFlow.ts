@@ -6,6 +6,9 @@ export const borderPatrolLabel = "Border Patrol";
 export const policeEquipmentLabel = "Police equipment";
 export const streetKitLabel = "Mexican GTR";
 export const collectionLabel = "My cars";
+export const interiorLabel = "Interior";
+export const factoryResetLabel = "Factory reset";
+export const resetWholeCarLabel = "Reset whole car";
 // Each available entry opens exactly one portrait grid. Use the same route
 // names in the mobile controls, controller history and generated flowchart.
 export const kitLayers = {

@@ -87,10 +87,12 @@ import {useGarageDrive} from "../preview/garageDriveStore";
 import type {CharacterChoice} from "../characters/characterCatalog";
 import {ControllerAction} from "../../components/controller";
 import {useMenuInputDevice} from "../../components/controller/useMenuInputDevice";
-import {HeroSaveQueue,type HeroSaveStatus} from "./HeroSaveQueue";
+import {HeroSaveQueue,watchConfirmedReset,type HeroSaveJob,type HeroSaveStatus} from "./HeroSaveQueue";
+import {garageCopyNumber} from "../../net/garageCopyContext";
 import { notifyVehicleCommitted, notifyVehiclePaintCommitted } from "../dialogue/garageDialogueRuntime";
 import { BodyworkControls } from "./BodyworkControls";
 import { VehicleAppearance, VehicleLookSummary } from "./VehicleAppearance";
+import { restoreFactoryEquipment } from "./factoryReset";
 import { VehicleStudio, VehicleStudioTabIcon } from "./VehicleStudio";
 import { VEHICLE_APPEARANCE_TABS, VEHICLE_STUDIO_TABS, vehicleStudioSection, STOCK_VEHICLE_SUMMARY, type VehiclePerformanceSummary, type VehicleStudioTab } from "./vehicleStudioTabs";
 import {HULL_PAINT_PRESETS,VEHICLE_PAINT_PRESETS} from "./vehiclePaintPresets";
@@ -422,6 +424,16 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  },[setupVehicle,trialShop]);
  const drivingOut=useGarageDrive(s=>s.stage!=="idle");
  const {tone:glassStyle,save:setGlassStyle}=useWindowTint(vehicle);
+ // A confirmed response may outlive the workshop. Resume local equipment only
+ // on return to the original character and numbered vehicle in this tab.
+ useLayoutEffect(()=>{
+  if(!vehicle||trial||reviewHero||!owner||!profileReady||!characterSlot||!collection||
+     garageCopyNumber(vehicle)!==copyNumber)return;
+  return watchConfirmedReset(vehicle,()=>{
+   restoreFactoryEquipment(vehicle,setGlassStyle);
+   setVehicleModStages(previous=>({...previous,[lookKey]:{}}));
+  });
+ },[vehicle,trial,reviewHero,owner,profileReady,characterSlot,collection,copyNumber,lookKey,setGlassStyle]);
  const marineLights=useVehicleStudioStore(s=>s.marineLights);
  const toggleMarineLamp=useVehicleStudioStore(s=>s.toggleMarineLamp);
  const setStudioFooterContent=useCallback((content:ReactNode|null)=>setStudioFooter(content),[]);
@@ -430,30 +442,42 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    if(vehicleSystems(vehicle)==="road")saveBuild(vehicle,{stages});
    setVehicleModStages(previous=>({...previous,[lookKey]:stages}));
  }},[vehicle,lookKey]);
- const queue=useMemo(()=>new HeroSaveQueue(async job=>{
-  const session=useSocialStore.getState();
-  if(!owner||session.view?.profile.id!==owner||selectCharacterSlot(session)!==characterSlot)throw Error("Connect with your player profile to save.");
-  if(job.copy && job.copy!==(session.view.profile.progression?.garage_collection?.active[job.vehicle]??1))throw Error("Select this car again before saving.");
-  return requestSocial("hero_loadout_save",{hero:job.hero,...(job.copy?{garage_copy:job.copy}:{}),appearance:job.appearance,make_default:job.makeDefault,...(characterSlot?{character_slot_id:characterSlot}:{})});
- },(job,result)=>{
-  const session=useSocialStore.getState();
-  if(!owner||session.view?.profile.id!==owner||selectCharacterSlot(session)!==characterSlot||useHeroLoadouts.getState().ownerId!==owner)return;
-  if(job.copy && job.copy!==(session.view.profile.progression?.garage_collection?.active[job.vehicle]??1))return;
-  const previous = useHeroLoadouts.getState();
-  useSocialStore.getState().acknowledgeProgression(owner,progression=>({
-   ...progression,
-   default_hero:job.makeDefault?job.hero:progression.default_hero,
-   hero_loadouts:{...progression.hero_loadouts,[job.vehicle]:job.appearance},
-  }),result);
-  const progression=useSocialStore.getState().view?.profile.progression;
-  if(progression) {
-    useHeroLoadouts.getState().adopt(owner,progression.default_hero,progression.hero_loadouts);
+ const queue=useMemo(()=>{
+  // Server receipts belong to this profile even if its workshop has closed.
+  // Keep the old view's controls and notifications out of that path.
+  const adopt=(job:HeroSaveJob,result:Record<string,unknown>)=>{
+   const session=useSocialStore.getState();
+   if(!owner||session.view?.profile.id!==owner||selectCharacterSlot(session)!==characterSlot||useHeroLoadouts.getState().ownerId!==owner)return;
+   if(job.copy && job.copy!==(session.view.profile.progression?.garage_collection?.active[job.vehicle]??1))return;
+   const previous = useHeroLoadouts.getState();
+   session.acknowledgeProgression(owner,progression=>({
+    ...progression,
+    default_hero:job.makeDefault?job.hero:progression.default_hero,
+    hero_loadouts:{...progression.hero_loadouts,[job.vehicle]:job.appearance},
+   }),result);
+   const progression=useSocialStore.getState().view?.profile.progression;
+   if(!progression)return;
+   useHeroLoadouts.getState().adopt(owner,progression.default_hero,progression.hero_loadouts);
+   return previous;
+  };
+  return new HeroSaveQueue(async job=>{
+   const session=useSocialStore.getState();
+   if(!owner||session.view?.profile.id!==owner||selectCharacterSlot(session)!==characterSlot)throw Error("Connect with your player profile to save.");
+   if(job.copy && job.copy!==(session.view.profile.progression?.garage_collection?.active[job.vehicle]??1))throw Error("Select this car again before saving.");
+   return requestSocial("hero_loadout_save",{hero:job.hero,...(job.copy?{garage_copy:job.copy}:{}),appearance:job.appearance,make_default:job.makeDefault,...(characterSlot?{character_slot_id:characterSlot}:{})});
+  },(job,result)=>{
+   const previous=adopt(job,result);
+   if(previous){
     const current = useHeroLoadouts.getState();
+    job.afterReset?.();
     if (job.makeDefault && current.defaultHero === job.hero && previous.defaultHero !== current.defaultHero)
       notifyVehicleCommitted(previous.defaultHero, current.defaultHero);
     else notifyVehiclePaintCommitted(previous.loadouts[job.vehicle]?.body ?? FACTORY_APPEARANCE.body, current.loadouts[job.vehicle]?.body);
-  }
- },(status,message,drafts,hero)=>setSaveState({scope,status,message,drafts,hero})),[owner,characterSlot,scope]);
+   }
+  },(status,message,drafts,hero)=>setSaveState({scope,status,message,drafts,hero}),undefined,(job,result)=>{
+   if(Number.isSafeInteger(result.cosmetics_revision))adopt(job,result);
+  });
+ },[owner,characterSlot,scope]);
  useLayoutEffect(()=>()=>queue.dispose(),[queue]);
  useEffect(()=>{if(connected)queue.resume();},[connected,queue]);
  useEffect(()=>{root.current?.focus();},[]);
@@ -643,7 +667,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   if(useAlphaStore.getState().previewHero!==hero||useVehicleBrowsePreview.getState().fleetVehicle)return;
   queue.enqueue({hero,vehicle,...(collection?{copy:copyNumber}:{}),appearance:queue.pending(vehicle)??appearance,makeDefault:true});
  };
- const edit=(patch:Partial<HeroAppearance>)=>{
+ const edit=(patch:Partial<HeroAppearance>,afterReset?:()=>void)=>{
   if(!hero||!vehicle||trial)return;
   if(reviewHero){
    setReviewLooks(previous=>({...previous,[vehicle]:{...(previous[vehicle]??FACTORY_APPEARANCE),...patch}}));
@@ -652,7 +676,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   if(!owner||!profileReady)return;
   if(patch.wrap&&patch.wrap!=="factory")setLastWrap({owner,vehicle,id:patch.wrap});
   const next={...(queue.pending(vehicle)??appearance),...patch};
-  queue.enqueue({hero,vehicle,...(collection?{copy:copyNumber}:{}),appearance:next,makeDefault:false});
+  queue.enqueue({hero,vehicle,...(collection?{copy:copyNumber}:{}),appearance:next,makeDefault:false,afterReset});
+  if(afterReset)void queue.flush();
  };
  const leaveCharacter=async(next:()=>void|Promise<void>)=>{
   if(leaving.current)return;
@@ -674,7 +699,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    }
   if(refining){root.current?.querySelector<HTMLElement>("[data-layer-back]")?.click();return;}
   if(inspecting){
-   const open=root.current?.querySelector<HTMLDetailsElement>(".fleet-customizer .work-print[open]:has(.kit-grid)");
+   const open=root.current?.querySelector<HTMLDetailsElement>(".fleet-customizer .work-print[open]:has(.kit-grid),.fleet-customizer [data-factory-reset][open]");
    if(open){
     const trigger=open.querySelector("summary");
     open.open=false;
@@ -985,7 +1010,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
       </details>}
        {equipmentAvailable&&<WorkEquipmentControls id={trial.id} reduced={reducedMotion}/>}
        {artAvailable&&<WorkPrintControls id={trial.id}/>}
-       {finishAvailable&&<TrialPaint id={trial.id} builds={builds} familyBuilds={conversion?undefined:familyBuilds}/>}
+       {finishAvailable&&<TrialPaint id={trial.id} canReset={canFitTrial&&registered&&connected&&!!characterSlot&&!reviewHero} builds={builds} familyBuilds={conversion?undefined:familyBuilds}/>}
        {!familyBuilds&&!collectionOptions&&!equipmentAvailable&&!artAvailable&&!finishAvailable&&<p>Factory appearance · Preview only</p>}
       </>:<>
        <p className="fleet-stock-stats" aria-label="Stock specifications">{Math.round(trial.maxSpeed*2.236936)} MPH · {Math.round(trial.mass*2.204623).toLocaleString("en-US")} lbs</p>
@@ -1016,13 +1041,17 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     </div>}
     {studioTab==="performance"&&<VehicleMods navigation={upgradeNavigation}
       nitrous={{appearance,draft:lookDraft,tryLook,apply:edit,canSave:canCustomize,previewOnly:!!reviewHero}} key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[lookKey]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
-    {styled&&<VehicleAppearance vehicle={definition.vehicle} onStagesChange={updateVehicleModStages} key={lookKey} navigation={lookNavigation} appearance={appearance}
+    {styled&&<VehicleAppearance vehicle={definition.vehicle} onStagesChange={updateVehicleModStages}
+      confirmReset={reviewHero?undefined:finish=>edit(FACTORY_APPEARANCE,()=>{
+       finish();
+       setVehicleModStages(previous=>({...previous,[lookKey]:{}}));
+      })} key={lookKey} navigation={lookNavigation} appearance={appearance}
       draft={lookDraft} tryLook={tryLook} apply={edit} canSave={canCustomize} profile={reviewHero?null:owner} family={familyBuilds} initialVariants={!!variantTarget && variantTarget===hero} cars={collectionOptions}
       variantPicture={selectedEntry && <VehiclePortrait item={selectedEntry} appearance={shownAppearance}/>} presets={paintPresets} skins={unlocked} glass={glassStyle} builds={builds}
       portrait={<HeroPortrait hero={definition.id} appearance={appearance} className="vehicle-studio-portrait" windowTone={glassStyle}/>}
       panels={<BodyworkControls available={availableParts} opened={openedParts} ready={detailedVehicleAvailable}
         disabled={drivingOut} wipers={BRZ_GARAGE_ENABLED && definition.vehicle==="brz" ? wipersReady : undefined}/>}
-      cabin={definition.vehicle!=="brz"?<p>This model uses factory upholstery.</p>:BRZ_GARAGE_ENABLED?<BrzCabinColorControls/>:
+      cabin={definition.vehicle!=="brz"?<p>This model uses factory upholstery.</p>:BRZ_GARAGE_ENABLED?BrzCabinColorControls:
         <label data-controller-row>Seat request<select aria-label="Hero seat color request" disabled={!canCustomize} value={appearance.seats}
           onChange={event=>edit({seats:event.target.value as HeroAppearance["seats"]})}>
           <option value="factory">Factory</option><option value="black">Black · mapping pending</option><option value="red">Red · mapping pending</option>
