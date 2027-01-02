@@ -1,3 +1,4 @@
+import { createPortraitSubscriptions } from "../preview/portraitSubscriptions";
 import type { PortraitJob, CharacterPortraitResult } from "./characterPortraitJob";
 import { assetReleaseId } from "../../assets/runtimeAssets";
 import { catalogHairImage } from "./catalogHairImage";
@@ -5,17 +6,14 @@ import { catalogHairImage } from "./catalogHairImage";
 type PendingPortrait = { result: Promise<string>; abort: AbortController; viewers: number };
 const portraits = new Map<string, string>();
 const pendingPortraits = new Map<string, PendingPortrait>();
-const listeners = new Set<() => void>();
+const updates = createPortraitSubscriptions();
 const CACHE_SIZE = 24;
 // One transient WebGL context across all menu portraits. Waiting requests hold
 // their saved looks only and can be canceled before they load any model.
 let workerAvailable = Promise.resolve();
 
 export const peekCharacterPortrait = (key: string) => portraits.get(key) ?? null;
-export function subscribeCharacterPortrait(listener: () => void) {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeCharacterPortrait = updates.subscribe;
 
 function startPortrait(key: string, input: PortraitJob): PendingPortrait {
   const abort = new AbortController();
@@ -46,9 +44,10 @@ function startPortrait(key: string, input: PortraitJob): PendingPortrait {
       const [oldKey, oldSrc] = portraits.entries().next().value!;
       portraits.delete(oldKey);
       URL.revokeObjectURL(oldSrc);
+      updates.notify(oldKey);
     }
     portraits.set(key, src);
-    for (const listener of listeners) listener();
+    updates.notify(key);
     return src;
   });
   return { result, abort, viewers: 0 };
