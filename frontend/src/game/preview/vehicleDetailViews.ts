@@ -102,6 +102,13 @@ export function vehicleDetailViews(bounds: Box3, support: Box3, model?:string, h
   };
 }
 
+// Keep about a quarter of a tire diameter in front of the sidewall. The
+// fixed wheel camera looks across the driver on long trucks. Its framed
+// height is 1.64 diameters even when the garage scales a truck to fit.
+export function rimInspectionNear(near: number, distance: number, framedHeight: number) {
+  return Math.max(near, distance - framedHeight * .16);
+}
+
 export function detailZoom(shot: Shot, fov: number, canvasHeight: number, width: number, height: number) {
   const projected = 2 * Math.tan(fov * Math.PI / 360) * shot.eye.distanceTo(shot.at);
   return projected / canvasHeight * Math.min(width / shot.span, height / shot.rise);
