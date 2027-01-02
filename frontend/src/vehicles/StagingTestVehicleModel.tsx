@@ -58,7 +58,8 @@ import { driverCabinProfile } from "./cockpit/brzWheelPosition";
 import { prepareCabinTrim } from "./cockpit/cabinTrim";
 import { DrivingModel } from "./DrivingModel";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
-import { lightbodyId, tacticalId, valleyServiceId, type StagingTestVehicle } from "./stagingTestVehicles";
+import { coloradoId, lightbodyId, tacticalId, valleyServiceId, type StagingTestVehicle } from "./stagingTestVehicles";
+import { bindColoradoSpots, bindColoradoSuspension } from "./tools/coloradoZ71.ts";
 import { bindShvanSuspension } from "./ambulance/shvanSuspension.ts";
 import { bindS730Suspension } from "./s730/suspension.ts";
 import { bindLightbodySuspension } from "./lightbody/suspension.mjs";
@@ -205,15 +206,18 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   const bodyKit = useRef<ReturnType<typeof fitMiataBody>>(undefined);
   const cabinRig = useRef<ReturnType<typeof fitMiataCabin>>(undefined);
   const popups = useRef<ReturnType<typeof fitFleetPopups>>(undefined);
+  const coloradoSpots = useRef<ReturnType<typeof bindColoradoSpots>>(undefined);
   const suspension = useRef<ReturnType<typeof bindLightbodySuspension>>(undefined);
   useLayoutEffect(() => {
     if (vehicle.motion !== "ground") return;
     // Prepare the per-copy linkage and frame before finishing the metal.
     // Restore the finish before releasing the geometry it borrowed.
     const rig = vehicle.id === lightbodyId ? bindLightbodySuspension(root, rolling)
+      : vehicle.id === coloradoId ? bindColoradoSuspension(root, rolling)
       : vehicle.id === "review-shvan-92" ? bindShvanSuspension(root, rolling)
       : vehicle.id === "review-s730-2016" ? bindS730Suspension(root, rolling) : undefined;
     const restoreSurfaces = prepareTrialSurfaces(vehicle.id, root, steering);
+    if (vehicle.id === coloradoId) coloradoSpots.current = bindColoradoSpots(root);
     popups.current = fitFleetPopups(vehicle.id, root, entityId);
     if (popups.current && isMiata(vehicle.id)) {
       cabinRig.current = fitMiataCabin(vehicle.id, root);
@@ -222,6 +226,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     suspension.current = rig;
     return () => {
       suspension.current = undefined;
+      coloradoSpots.current?.dispose();
+      coloradoSpots.current = undefined;
       bodyKit.current?.dispose();
       bodyKit.current = undefined;
       cabinRig.current?.dispose();
@@ -288,6 +294,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
         Boolean(net.connected && pose),performance.now(),steadyPatrolLights()));
     }
     body.current.visible = Boolean(pose);
+    coloradoSpots.current?.update(pose?.cluster_mask ?? 0);
     if (!pose) {
       roadLamps.current?.update(0,0,clock.elapsedTime);
       work?.reset();

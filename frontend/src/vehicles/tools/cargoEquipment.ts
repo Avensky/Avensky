@@ -71,6 +71,10 @@ export function equipmentBounds(bounds: Box3, id: string) {
     box.max.y += 2.1;
     box.max.x += .45;
     box.min.x -= .45;
+  } else if (id === "review-colorado-z71") {
+    // Canyon 71 guard and lightbar on top of the removable roof rack.
+    box.max.z = Math.max(box.max.z, 3.16);
+    box.max.y = Math.max(box.max.y, 2.32);
   } else if (id === "stage-garbage-truck") box.min.z -= 1.1;
   else if (id === "stage-medium-truck") box.min.z -= 1.6;
   else if (id === "stage-heavy-truck-01") box.min.z -= 1.3;
