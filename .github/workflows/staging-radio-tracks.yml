@@ -1,0 +1,112 @@
+name: Verify and store the staging radio catalog
+on:
+  pull_request:
+    paths:
+      - .github/workflows/staging-radio-tracks.yml
+      - scripts/assets/radio_tracks.py
+      - frontend/scripts/radio-media.json
+      - frontend/scripts/prepare-radio.mjs
+  push:
+    branches: [main]
+    paths:
+      - scripts/assets/radio_tracks.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify all sources and the exact session batches without AWS
+        run: |
+          node frontend/scripts/prepare-radio.mjs
+          for batch in {0..5}; do python3 scripts/assets/radio_tracks.py check "$batch"; done
+
+  staging-role:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.role.outputs.arn }}
+    steps:
+      - id: role
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$ ]]
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: staging-role
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        batch: [0, 1, 2, 3, 4, 5]
+    env:
+      BATCH: ${{ matrix.batch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          lfs: false
+          sparse-checkout: |
+            frontend/scripts
+            frontend/src/store/radio
+            scripts/assets
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Fetch and verify this batch before requesting write access
+        id: source
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          python3 -m pip install --disable-pip-version-check 'boto3==1.40.76'
+          node --input-type=module <<'JS'
+          import { prepareRadio } from "./frontend/scripts/prepare-radio.mjs";
+          await prepareRadio((_, index) => index % 6 === Number(process.env.BATCH));
+          JS
+          python3 scripts/assets/radio_tracks.py check "$BATCH"
+          policy=$(python3 scripts/assets/radio_tracks.py scope "$BATCH")
+          [[ -n "$policy" ]]
+          printf 'policy=%s\n' "$policy" >> "$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        id: writer
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: staging-radio-${{ github.run_id }}-${{ matrix.batch }}
+          inline-session-policy: ${{ steps.source.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Create missing digest objects and verify every full readback
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.writer.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.writer.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.writer.outputs.aws-session-token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: python3 -u scripts/assets/radio_tracks.py publish "$BATCH"
