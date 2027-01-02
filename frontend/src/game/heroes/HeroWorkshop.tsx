@@ -86,10 +86,11 @@ import {useGarageDrive} from "../preview/garageDriveStore";
 import type {CharacterChoice} from "../characters/characterCatalog";
 import {ControllerAction} from "../../components/controller";
 import {useMenuInputDevice} from "../../components/controller/useMenuInputDevice";
-import {HeroSaveQueue,type HeroSaveStatus} from "./HeroSaveQueue";
+import {HeroSaveQueue,takeConfirmedReset,type HeroSaveStatus} from "./HeroSaveQueue";
+import {garageCopyNumber} from "../../net/garageCopyContext";
 import { notifyVehicleCommitted, notifyVehiclePaintCommitted } from "../dialogue/garageDialogueRuntime";
 import { BodyworkControls } from "./BodyworkControls";
-import { VehicleAppearance, VehicleLookSummary } from "./VehicleAppearance";
+import { VehicleAppearance, VehicleLookSummary, restoreFactoryEquipment } from "./VehicleAppearance";
 import { VehicleStudio, VehicleStudioTabIcon } from "./VehicleStudio";
 import { VEHICLE_APPEARANCE_TABS, VEHICLE_STUDIO_TABS, vehicleStudioSection, STOCK_VEHICLE_SUMMARY, type VehiclePerformanceSummary, type VehicleStudioTab } from "./vehicleStudioTabs";
 import {HULL_PAINT_PRESETS,VEHICLE_PAINT_PRESETS} from "./vehiclePaintPresets";
@@ -427,6 +428,16 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  },[setupVehicle,trialShop]);
  const drivingOut=useGarageDrive(s=>s.stage!=="idle");
  const {tone:glassStyle,save:setGlassStyle}=useWindowTint(vehicle);
+ // A confirmed response may outlive the workshop. Resume local equipment only
+ // on return to the original character and numbered vehicle in this tab.
+ useLayoutEffect(()=>{
+  if(!vehicle||trial||reviewHero||!owner||!profileReady||!characterSlot||!collection||
+     garageCopyNumber(vehicle)!==copyNumber)return;
+  const includeCabin=takeConfirmedReset(vehicle);
+  if(includeCabin===undefined)return;
+  restoreFactoryEquipment(vehicle,includeCabin,setGlassStyle);
+  setVehicleModStages(previous=>({...previous,[lookKey]:{}}));
+ },[vehicle,trial,reviewHero,owner,profileReady,characterSlot,collection,copyNumber,lookKey,setGlassStyle]);
  const marineLights=useVehicleStudioStore(s=>s.marineLights);
  const toggleMarineLamp=useVehicleStudioStore(s=>s.toggleMarineLamp);
  const setStudioFooterContent=useCallback((content:ReactNode|null)=>setStudioFooter(content),[]);
@@ -632,7 +643,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   if(useAlphaStore.getState().previewHero!==hero||useVehicleBrowsePreview.getState().fleetVehicle)return;
   queue.enqueue({hero,vehicle,...(collection?{copy:copyNumber}:{}),appearance:queue.pending(vehicle)??appearance,makeDefault:true});
  };
- const edit=(patch:Partial<HeroAppearance>,afterReset?:()=>void)=>{
+ const edit=(patch:Partial<HeroAppearance>,afterReset?:()=>void,resetCabin?:boolean)=>{
   if(!hero||!vehicle||trial)return;
   if(reviewHero){
    setReviewLooks(previous=>({...previous,[vehicle]:{...(previous[vehicle]??FACTORY_APPEARANCE),...patch}}));
@@ -641,7 +652,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   if(!owner||!profileReady)return;
   if(patch.wrap&&patch.wrap!=="factory")setLastWrap({owner,vehicle,id:patch.wrap});
   const next={...(queue.pending(vehicle)??appearance),...patch};
-  queue.enqueue({hero,vehicle,...(collection?{copy:copyNumber}:{}),appearance:next,makeDefault:false,afterReset});
+  queue.enqueue({hero,vehicle,...(collection?{copy:copyNumber}:{}),appearance:next,makeDefault:false,afterReset,resetCabin});
   if(afterReset)void queue.flush();
  };
  const leaveCharacter=async(next:()=>void|Promise<void>)=>{
@@ -1007,10 +1018,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     {studioTab==="performance"&&<VehicleMods navigation={upgradeNavigation}
       nitrous={{appearance,draft:lookDraft,tryLook,apply:edit,canSave:canCustomize,previewOnly:!!reviewHero}} key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[lookKey]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
     {styled&&<VehicleAppearance vehicle={definition.vehicle} onStagesChange={updateVehicleModStages}
-      confirmReset={reviewHero?undefined:finish=>edit(FACTORY_APPEARANCE,()=>{
+      confirmReset={reviewHero?undefined:(finish,includeCabin)=>edit(FACTORY_APPEARANCE,()=>{
        finish();
        setVehicleModStages(previous=>({...previous,[lookKey]:{}}));
-      })} key={lookKey} navigation={lookNavigation} appearance={appearance}
+      },includeCabin)} key={lookKey} navigation={lookNavigation} appearance={appearance}
       draft={lookDraft} tryLook={tryLook} apply={edit} canSave={canCustomize} profile={reviewHero?null:owner} family={familyBuilds} cars={collectionOptions}
       variantPicture={selectedEntry && <VehiclePortrait item={selectedEntry} appearance={shownAppearance}/>} presets={paintPresets} skins={unlocked} glass={glassStyle} builds={builds}
       portrait={<HeroPortrait hero={definition.id} appearance={appearance} className="vehicle-studio-portrait" windowTone={glassStyle}/>}

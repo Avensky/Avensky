@@ -1,9 +1,34 @@
-import { garageCopyNumber, subscribeGarageCopies } from "../../net/garageCopyContext.ts";
+import { garageCopyKey, garageCopyNumber, subscribeGarageCopies } from "../../net/garageCopyContext.ts";
 import { heroAppearanceForSave, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts.ts";
 
-export type HeroSaveJob = {copy?:number;hero:string;vehicle:string;appearance:HeroAppearance;makeDefault:boolean;afterReset?:()=>void};
+export type HeroSaveJob = {copy?:number;hero:string;vehicle:string;appearance:HeroAppearance;makeDefault:boolean;afterReset?:()=>void;resetCabin?:boolean};
 export type HeroSaveStatus = "idle"|"pending"|"saving"|"saved"|"error";
 type SaveListener = (status:HeroSaveStatus,message:string|undefined,drafts:Readonly<Record<string,HeroAppearance>>,hero:string) => void;
+
+// A server success for a newly inactive copy must not replay its appearance
+// request or run local installation code on the now-selected car. Keep just
+// the authorized completion in this tab, keyed by career, chassis and copy.
+const receiptKey = (vehicle:string) => garageCopyKey(vehicle, "avensky.confirmed-reset.v1."+vehicle);
+const receipts = new Map<string,boolean>();
+function deferReset(key:string, includeCabin:boolean) {
+ try {
+  window.sessionStorage.setItem(key,includeCabin?"all":"gear");
+  receipts.delete(key);
+ } catch { receipts.set(key,includeCabin); }
+}
+export function takeConfirmedReset(vehicle:string) {
+ const key=receiptKey(vehicle);
+ let includeCabin=receipts.get(key);
+ try {
+  const saved=window.sessionStorage.getItem(key);
+  if(saved==="all"||saved==="gear"){
+   includeCabin ??= saved==="all";
+   window.sessionStorage.removeItem(key);
+  }
+ } catch { /* session memory */ }
+ receipts.delete(key);
+ return includeCabin;
+}
 
 const saveKey = (vehicle:string, copy = 1) => JSON.stringify([vehicle,copy]);
 const selected = (job:HeroSaveJob) => job.copy === undefined || job.copy === garageCopyNumber(job.vehicle);
@@ -13,6 +38,7 @@ const selected = (job:HeroSaveJob) => job.copy === undefined || job.copy === gar
 export class HeroSaveQueue<Result = void> {
  private jobs = new Map<string,HeroSaveJob>();
  private drafts = new Map<string,HeroSaveJob>();
+ private completed = new Map<string,HeroSaveJob>();
  private errors = new Map<string,string>();
  private unsubscribe:(()=>void)|undefined;
  private timer:ReturnType<typeof setTimeout>|undefined;
@@ -36,7 +62,7 @@ export class HeroSaveQueue<Result = void> {
   }else{
    this.status(saved&&selected(saved)?"saved":"idle",undefined,looks,saved?.hero??"");
   }
-  if(!this.drafts.size)this.stopWatching();
+  if(!this.drafts.size&&!this.completed.size)this.stopWatching();
  }
  private stopWatching(){
   this.unsubscribe?.();
@@ -48,6 +74,12 @@ export class HeroSaveQueue<Result = void> {
  enqueue(job:HeroSaveJob){
   if(job.copy!==undefined && !this.unsubscribe){
    this.unsubscribe=subscribeGarageCopies(changed=>{
+    for(const [key,done] of this.completed){
+     if(!changed(done.vehicle)||key!==receiptKey(done.vehicle)||!selected(done))continue;
+     this.completed.delete(key);
+     if(takeConfirmedReset(done.vehicle)!==undefined)done.afterReset?.();
+    }
+    if(!this.drafts.size&&!this.completed.size)this.stopWatching();
     if(![...this.drafts.values()].some(draft=>changed(draft.vehicle)))return;
     this.notify();
     // An applied edit can still be waiting for the debounce when the server
@@ -65,7 +97,7 @@ export class HeroSaveQueue<Result = void> {
   this.jobs.set(key,{
    ...job,hero:previous?.makeDefault?previous.hero:job.hero,
    // Coalescing a later paint edit must not lose an already confirmed reset.
-   ...(previous?.afterReset && !job.afterReset ? {afterReset:previous.afterReset} : {}),
+   ...(previous?.afterReset && !job.afterReset ? {afterReset:previous.afterReset,resetCabin:previous.resetCabin} : {}),
    appearance:heroAppearanceForSave(job.appearance,job.vehicle),
    makeDefault:job.makeDefault||Boolean(previous?.makeDefault),
   });
@@ -96,10 +128,17 @@ export class HeroSaveQueue<Result = void> {
    this.errors.delete(key);
    this.notify();
    try{
+    const receipt=job.afterReset ? receiptKey(job.vehicle) : undefined;
     const result=await this.send(job);
     if(generation!==this.generation)return false;
-    if(selected(job))this.ack(job,result);
-    else confirmed=false;
+    if(selected(job) && (!receipt || receipt===receiptKey(job.vehicle)))this.ack(job,result);
+    else {
+     confirmed=false;
+     if(receipt) {
+      deferReset(receipt,!!job.resetCabin);
+      this.completed.set(receipt,job);
+     }
+    }
     if(!this.jobs.has(key))this.drafts.delete(key);
     if(!this.next())this.notify(job);
    }catch(e){
@@ -124,6 +163,7 @@ export class HeroSaveQueue<Result = void> {
   this.stopWatching();
   this.jobs.clear();
   this.drafts.clear();
+  this.completed.clear();
   this.errors.clear();
   this.running=null;
  }

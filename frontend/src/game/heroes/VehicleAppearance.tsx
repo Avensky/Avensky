@@ -110,7 +110,7 @@ type GalleryProps = Look & {
   draft: HeroAppearance | null;
   tryLook: (next: HeroAppearance | null) => void;
   apply: (next: HeroAppearance) => void;
-  confirmReset?: (finish: () => void) => void;
+  confirmReset?: (finish: () => void, includeCabin: boolean) => void;
   canSave: boolean;
   profile: string | null;
   family: ReactNode;
@@ -219,6 +219,13 @@ function CoastControls({ current, preview, canSave, layer, applied }: {
     </KitGrid>
     {layer==="wing" && <WingReadout vehicle="brz" current={current}/>}
   </>;
+}
+
+export function restoreFactoryEquipment(vehicle:string, includeCabin:boolean, saveTint:(tone:WindowTone)=>void) {
+  setCabinLayout(vehicle, "seat");
+  saveTint(DEFAULT_WINDOW_TONE);
+  if (supportsTires(vehicle)) restoreRoadBuild(vehicle);
+  if (vehicle==="brz" && includeCabin) useBrzCabinStudio.getState().resetColors();
 }
 
 export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, confirmReset, canSave, profile, family, variantPicture, cars, builds, skins, previousWrap, panels, lights, portrait, cabin, onStagesChange}: GalleryProps) {
@@ -781,12 +788,9 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             // connected workshop wait for the selected copy's appearance receipt.
             const finish = () => {
               if (!profile || !currentCopy()) return;
-              setCabinLayout(vehicle, "seat");
-              saveTint(DEFAULT_WINDOW_TONE);
-              if (roadBuild) restoreRoadBuild(vehicle);
-              if (vehicle==="brz" && includeCabin) useBrzCabinStudio.getState().resetColors();
+              restoreFactoryEquipment(vehicle, includeCabin, saveTint);
             };
-            if (confirmReset) confirmReset(finish);
+            if (confirmReset) confirmReset(finish, includeCabin);
             else { apply({...FACTORY_APPEARANCE}); finish(); }
             back();
             return;

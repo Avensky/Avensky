@@ -231,3 +231,31 @@ test('whole-car reset waits for its own successful receipt on the selected copy'
     assert.deepEqual(seen,['#be1732','factory','factory']);
   } finally { q.dispose();setGarageCopyContext(null,null,{}); }
 });
+
+test('a successful late reset finishes once on return without a second save or a stale profile ack',async()=>{
+ const {setGarageCopyContext,garageCopyNumber}=await import('../src/net/garageCopyContext.ts');
+ const {takeConfirmedReset}=await import('../src/game/heroes/HeroSaveQueue.ts');
+ const select=(copy,slot='one')=>setGarageCopyContext('driver',slot,{brz:copy});
+ const gate=Promise.withResolvers(),finished=[],sent=[],acked=[];
+ const q=new HeroSaveQueue(async j=>{sent.push(j.copy);await gate.promise;},j=>acked.push(j.copy),()=>{},10000);
+ try {
+  select(1);
+  q.enqueue({...job('brz','factory'),copy:1,resetCabin:true,afterReset:()=>finished.push(garageCopyNumber('brz'))});
+  const pending=q.flush();
+  select(2);
+  gate.resolve();
+  assert.equal(await pending,false);
+  assert.equal(takeConfirmedReset('brz'),undefined);
+  assert.deepEqual(finished,[]);
+  assert.deepEqual(acked,[]);
+  select(1,'other');
+  assert.deepEqual(finished,[]);
+  select(1);
+  assert.deepEqual(finished,[1]);
+  assert.equal(takeConfirmedReset('brz'),undefined);
+  select(2);select(1);
+  assert.ok(await q.flush());
+  assert.deepEqual(finished,[1]);
+  assert.deepEqual(sent,[1]);
+ } finally { q.dispose();setGarageCopyContext(null,null,{}); }
+});

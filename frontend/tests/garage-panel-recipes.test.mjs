@@ -303,6 +303,52 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
       await act(async () => choose(1));
       assert.deepEqual(colors(),{});
 
+      // A successful server response can arrive after another numbered
+      // car has become active. Neither appearance nor setup may leak to it.
+      const {HeroSaveQueue,takeConfirmedReset} = await load("game/heroes/HeroSaveQueue.ts");
+      const {restoreFactoryEquipment} = await load("game/heroes/VehicleAppearance.tsx");
+      const {garageCopyKey} = await load("net/garageCopyContext.ts");
+      for (const remount of [false,true]) {
+        const gate=Promise.withResolvers();
+        const queue=new HeroSaveQueue(()=>gate.promise,()=>assert.fail("stale appearance ack"),()=>{},10000);
+        try {
+          await act(async()=>{
+            choose(1);
+            useBrzCabinStudio.getState().setColor("seat-fabric","#bf5322");
+            setCabinLayout("brz","bottle");
+            saveBuild("brz",{gearbox:"low",stages:{engine:2}});
+            saveRide("brz",ridePresets.Circuit);
+          });
+          const key=garageCopyKey("brz","avensky.confirmed-reset.v1.brz");
+          const finish=()=>restoreFactoryEquipment("brz",true,()=>{});
+          queue.enqueue({hero:"brz",vehicle:"brz",copy:1,appearance:normalize({},"brz"),
+            makeDefault:false,afterReset:finish,resetCabin:true});
+          const pending=queue.flush();
+          await act(async()=>choose(2));
+          gate.resolve();
+          assert.equal(await pending,false);
+          assert.equal(window.sessionStorage.getItem(key),"all");
+          assert.equal(takeConfirmedReset("brz"),undefined);
+          assert.deepEqual(ridePayload("brz"),other);
+          assert.deepEqual(colors(),second);
+          if(remount)queue.dispose();
+          await act(async()=>choose(1));
+          if(remount) {
+            const resume=await load("game/heroes/HeroSaveQueue.ts?newWorkshop");
+            const includeCabin=resume.takeConfirmedReset("brz");
+            assert.equal(includeCabin,true);
+            await act(async()=>restoreFactoryEquipment("brz",includeCabin,()=>{}));
+            assert.equal(resume.takeConfirmedReset("brz"),undefined);
+          }
+          assert.equal(window.sessionStorage.getItem(key),null);
+          assert.deepEqual(ridePayload("brz"),{});
+          assert.deepEqual(colors(),{});
+          await act(async()=>choose(2));
+          assert.deepEqual(ridePayload("brz"),other);
+          assert.deepEqual(colors(),second);
+        } finally {queue.dispose();}
+      }
+
       await act(async () => root.render(h(Workshop,{key:"camaro-restore",copy:1})));
       await click(restore);
       assert.doesNotMatch(description(), /interior colors/i);
