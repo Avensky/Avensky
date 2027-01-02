@@ -1236,7 +1236,10 @@ impl PhysicsWorld {
                         steering: wheel.steer, drive: wheel.drive, rotation: wheel.world_rotation,
                         wheel_speed: wheel.wheel_speed, steer_angle: wheel.steer_angle,
                         v_long, v_lat, slip_angle, slip_ratio,
-                        tire: (self.tire_thermals && vehicle.config.wheeled_ground()).then_some([wheel.thermal.temp_c,wheel.thermal.psi]),
+                        tire: (self.tire_thermals && vehicle.config.wheeled_ground()).then(|| {
+                            let temp = wheel.thermal.temp_c;
+                            [temp, vehicle.config.tire_setup.gauge_psi(temp, vehicle.tires.aired_down)]
+                        }),
                     });
                 }
                 if wheel.grounded {
@@ -1387,6 +1390,34 @@ mod tests {
         let q = wheel_pose_rotation(chassis, expected * Vector::z(), None, steer);
         let q = Rotation::from_quaternion(rapier3d::na::Quaternion::new(q[3], q[0], q[1], q[2]));
         assert!((q.inverse() * expected).angle() < 1.0e-5);
+    }
+
+    #[test]
+    fn wheel_debug_tracks_each_tire_temperature_through_air_down_and_return() {
+        let mut world = PhysicsWorld::new();
+        world.select_map("road_precision").unwrap();
+        let h = world.spawn_vehicle_for_player("driver".into(), [0.; 3], "brz", "red").unwrap();
+        world.debug_flags = DebugFlags::WHEELS;
+        world.set_tire_thermals(true);
+        world.vehicles.get_mut("driver").unwrap().config.tire_setup =
+            serde_json::from_value(serde_json::json!({"pressure": 2})).unwrap();
+        world.wheels.get_mut(&h).unwrap()[0].thermal.temp_c = 80.;
+        for (aired, cold, hot) in [(false, 42., 52.460), (true, 20., 26.401), (false, 42., 52.460)] {
+            world.vehicles.get_mut("driver").unwrap().tires.aired_down = aired;
+            world.debug_overlay.clear();
+            world.refresh_vehicle_wheel_snapshots();
+            let wheels = &world.debug_overlay.wheels;
+            assert_eq!(wheels.len(), 4);
+            for (i, wheel) in wheels.iter().enumerate() {
+                let [temp, psi] = wheel.tire.unwrap();
+                assert_eq!(temp, if i == 0 { 80. } else { 25. });
+                assert!((psi - if i == 0 { hot } else { cold }).abs() < 0.001);
+            }
+        }
+        world.set_tire_thermals(false);
+        world.debug_overlay.clear();
+        world.refresh_vehicle_wheel_snapshots();
+        assert!(world.debug_overlay.wheels.iter().all(|wheel| wheel.tire.is_none()));
     }
 
     #[test]
