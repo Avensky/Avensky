@@ -133,11 +133,10 @@ test("the workshop keeps one card per family and selects the exact build", async
       assert.equal(filtered.accessModes[0].count,1);
     });
 
-    await t.test("the Ninja and W09 retain each exact build on a single card, including Favorites", async () => {
+    await t.test("the Ninja retains each exact build on a single card, including Favorites", async () => {
       const { groupFleet, buildLabel, fleetFamilyLabel } = await load("vehicles/fleetFamilies.ts");
       for (const [head,other,title,version,access] of [
         ["review-kawasaki-ninja-zx-6r","review-kawasaki-ninja-cyberpunk","Kawasaki Ninja","Cyberpunk","trial"],
-        ["review-w09-wrecker","review-w09-trx-recovery","W09 Recovery","TRX Recovery","preview"],
       ]) {
         const rows = workshopBuilds(other);
         assert.deepEqual(new Set(rows.map(row=>row.id)),new Set([head,other]));
@@ -152,6 +151,44 @@ test("the workshop keeps one card per family and selects the exact build", async
         assert.deepEqual(favorites(head,[other]),[other]);
         assert.deepEqual(favorites(other,[head]),[head]);
         assert.deepEqual(workshopBuilds(head,rows.filter(row=>row.id===other)).map(row=>row.id),[other]);
+      }
+    });
+
+    await t.test("Red Wrecker and TRX Recovery are independent Utility vehicles, including saved favorites", async () => {
+      const { groupFleet, fleetFamilyId, fleetFamilyLabel } = await load("vehicles/fleetFamilies.ts");
+      const wrecker = "review-w09-wrecker", trx = "review-w09-trx-recovery";
+      const ids = [wrecker, trx];
+      const rows = entries.filter(row => ids.includes(row.id));
+      assert.equal(rows.length, 2);
+      for (const id of ids) {
+        assert.equal(fleetFamilyId(id), id);
+        assert.equal(fleetFamilyLabel(id), undefined);
+        assert.deepEqual(workshopBuilds(id).map(row => row.id), [id]);
+        assert.equal(rows.find(row => row.id === id).access, "preview");
+        assert.equal(hasFleetTrial(id), false, "separating the cards must not grant driving access");
+      }
+      for (const order of [rows, [...rows].reverse()]) for (const active of ids)
+        assert.deepEqual(new Set(groupFleet(order, active).map(row => row.id)), new Set(ids));
+      const results = (active, query = "", favorites = null) => workshopResults(rows, "trucks", {
+        ...initialCatalogPosition(), query, favoritesOnly: favorites !== null,
+      }, active, favorites ?? []).results.map(row => row.id);
+      for (const active of ids) {
+        assert.deepEqual(new Set(results(active)), new Set(ids));
+        assert.deepEqual(new Set(results(active, "", ids)), new Set(ids));
+        assert.deepEqual(results(active, "Red Wrecker"), [wrecker]);
+        assert.deepEqual(results(active, "TRX Recovery"), [trx]);
+        assert.deepEqual(results(active, "", [wrecker]), [wrecker]);
+        assert.deepEqual(results(active, "", [trx]), [trx]);
+      }
+      for (const id of ids) {
+        await act(async () => root.render(h(HeroWorkshop, { key: id, reviewHero: HEROES[0].id, reviewTrial: id })));
+        const card = get('[data-fleet-reference][aria-pressed="true"]');
+        assert.equal(card?.dataset.fleetReference, id, "the selected card keeps its own preview identity");
+        assert.equal(card.dataset.access, "preview");
+        assert.equal(card.hasAttribute("data-fleet-craft"), false, "the card is not a trial vehicle");
+        assert.equal(preview.getState().fleetVehicle?.id, id);
+        assert.equal(get("[data-family-build]"), null, "no shared recovery build picker on the catalog");
+        await act(async () => root.render(null));
       }
     });
 

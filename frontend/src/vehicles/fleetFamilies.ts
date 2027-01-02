@@ -48,10 +48,8 @@ const families: readonly Family[] = [
     ["review-kawasaki-ninja-zx-6r", "ZX-6R"],
     ["review-kawasaki-ninja-cyberpunk", "Cyberpunk"],
   ]],
-  ["W09 Recovery", [
-    ["review-w09-wrecker", "Red Wrecker"],
-    ["review-w09-trx-recovery", "TRX Recovery"],
-  ]],
+  // Red Wrecker and TRX Recovery have different cabins/chassis. Their
+  // registered IDs remain independent cards, not interchangeable body kits.
   ["Toyota AE86", [
     ["ae86", "Factory"],
     ["review-trueno-ae86-1985", "Trueno 1985"],
