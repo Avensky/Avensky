@@ -1,3 +1,4 @@
+import { weatherAt, weatherPeriod } from "../src/world/weather.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BoxGeometry, Color, Group, Matrix4, MeshStandardMaterial, ShaderLib, Texture } from "three";
@@ -50,9 +51,9 @@ function scene(t) {
   };
   t.after(()=>{life.abort();shape.dispose();mat.map.dispose();mat.dispose();});
   const find = id=>root.getObjectByName("palm-avenue-"+id);
-  const tick=(x,z,now)=>{
+  const tick=(x,z,now,seconds)=>{
     const before=views.length;
-    const change=planting.tick(x,z,now,gl);
+    const change=planting.tick(x,z,now,gl,seconds);
     assert.ok(views.length-before<=1);
     assert.equal(gl.autoClear,true);
     assert.equal(gl.target,saved);
@@ -159,7 +160,11 @@ test("The nearest sycamores retain each primitive, and the rest use their own ex
   s.tick(0,0,100);
   assert.deepEqual(s.root.children.map(m=>m.count),[9,9,3]);
   assert.equal(s.gl.views[0].draws,2);
-  assert.deepEqual(s.root.children[1].instanceMatrix.array,s.root.children[0].instanceMatrix.array);
+  assert.equal(s.root.children[1].instanceMatrix,s.root.children[0].instanceMatrix);
+  assert.notEqual(s.root.children[2].instanceMatrix,s.root.children[0].instanceMatrix);
+  const shader={...ShaderLib.standard,uniforms:{}};
+  s.root.children[0].material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.plantArrival.value,1);
   assert.equal(visible(layers),0);
   const start=Array.from({length:9},(_,i)=>axis(s.find("sycamore"),i));
   s.tick(155,0,300);
@@ -252,4 +257,67 @@ test("Budget changes release old slots without flashing, duplicating roots or ex
   assert.equal(near.count,9);
   assert.equal(far.count,9);
   assert.equal(axis(near)[12],51);
+});
+
+test("Atlas queue never flashes full trees at distance and both tiers fade together",t=>{
+  const s=scene(t), b=gardenBrush(81);
+  b.tree([0,0,0],7);
+  b.tree([240,0,0],8);
+  const layers=b.finish();
+  t.after(()=>layers.forEach(l=>l.geometry.dispose()));
+  s.replace(key,layers);
+  s.requests[0].load("rose");
+  s.requests[0].load("sycamore",3);
+  s.tick(0,0,0);
+  assert.equal(s.find("sycamore").count,0);
+  s.tick(0,0,16);
+  const near=s.find("sycamore"),far=s.find("sycamoreFar");
+  assert.equal(near.count,1);
+  assert.equal(far.count,1);
+  const primitives=s.root.children.filter(m=>m.name===near.name);
+  assert.equal(primitives.length,3);
+  assert.equal(new Set(primitives.map(m=>m.instanceMatrix)).size,1);
+  const shader=mesh=>{
+    const program={...ShaderLib.standard,uniforms:{}};
+    mesh.material.onBeforeCompile(program);
+    assert.match(program.fragmentShader,/samplePlant >= plantArrival/);
+    return program.uniforms.plantArrival;
+  };
+  const arrival=shader(near);
+  assert.equal(shader(far),arrival);
+  assert.equal(arrival.value,0);
+  const version=near.instanceMatrix.version;
+  s.tick(0,0,156);
+  assert.equal(arrival.value,.5);
+  assert.equal(near.instanceMatrix.version,version+1);
+  s.tick(0,0,296);
+  assert.equal(arrival.value,1);
+  assert.equal(s.gl.views.length,2);
+});
+
+test("Same storm bends a tree in the same direction from two cameras and tab ages",t=>{
+  const s=scene(t),b=gardenBrush(42);
+  b.tree([6159,7,9164],9);
+  const layers=b.finish();
+  t.after(()=>layers.forEach(l=>l.geometry.dispose()));
+  s.replace(key,layers);
+  s.requests[0].load("sycamore");
+  let samples=0;
+  for(let sec=0;sec<weatherPeriod*2;sec+=7){
+    const wind=weatherAt(sec,6160,9168);
+    if(wind.storm<.95 || wind.windMps<1)continue;
+    const now=1000+sec*1000;
+    s.tick(6159,9164,now,sec);
+    for(let k=1;k<=6;k++)s.tick(6159,9164,now+k*50,sec);
+    const near=axis(s.find("sycamore"));
+    s.tick(6360,9164,now+4000,sec);
+    const far=axis(s.find("sycamoreFar"));
+    for(const i of [4,5,6,12,13,14])assert.equal(near[i],far[i]);
+    assert.equal(far[12],6159);
+    assert.equal(far[14],9164);
+    assert.ok(near[4]*wind.windX+near[6]*wind.windZ>0);
+    assert.ok(Math.abs(near[4]*wind.windZ-near[6]*wind.windX)<.0001);
+    if(++samples===4)break;
+  }
+  assert.equal(samples,4);
 });

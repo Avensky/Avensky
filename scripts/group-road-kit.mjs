@@ -24,7 +24,7 @@ for(const id of ['road_narrow','road_wide','intersection']){
   const node={...source,name:source.name+'_'+material+'_'+pi,mesh:mi};delete node.children;nodes[parent].children.push(nodes.push(node)-1);
  }}
  const originalBinaryHash=crypto.createHash('sha256').update(bin).digest('hex');
- json.nodes=nodes;json.meshes=meshes;json.scenes=[{name:'AvenLab road module',nodes:[0]}];json.scene=0;
+ json.nodes=nodes;json.meshes=meshes;json.scenes=[{name:'Avensky road module',nodes:[0]}];json.scene=0;
  json.asset={...json.asset,extras:{...json.asset.extras,avenlab_source_sha256:crypto.createHash('sha256').update(raw).digest('hex')}};
  const text=Buffer.from(JSON.stringify(json)),padded=Buffer.concat([text,Buffer.alloc((4-text.length%4)%4,32)]),header=Buffer.alloc(12),jhead=Buffer.alloc(8),bhead=Buffer.alloc(8);header.write('glTF');header.writeUInt32LE(2,4);header.writeUInt32LE(12+8+padded.length+8+bin.length,8);jhead.writeUInt32LE(padded.length);jhead.write('JSON',4);bhead.writeUInt32LE(bin.length);bhead.write('BIN\0',4);
  const result=Buffer.concat([header,jhead,padded,bhead,bin]),file=id+'_grouped.glb';fs.writeFileSync(path.join(output,file),result);

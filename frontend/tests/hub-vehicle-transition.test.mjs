@@ -96,7 +96,7 @@ test("world transitions validate bounded actor metadata, retain authority locks,
       const socket = transport.connectRustServer();
       network.setState({ playerId: "owner", connected: true, room_id: 7, snapshot: { tick: 1, entities: [{ id: "owner", kind: "vehicle", room_id: 7,
         vehicle_id: "brz", position: [0, 0, 0], rotation: [0, 0, 0, 1], speed: 0, gear: 1, rpm: 0 }] } });
-      ui.setState({ screen: "sandbox", overlay: null, isModeLoading: false }); game.setState({ editor: false, screen: "sandbox" });
+      ui.setState({ screen: "sandbox", overlay: null, isModeLoading: false }); game.setState({ editor: false });
       resetHub(); hub.setState({ world: 7, actors: {} });
       const originalTimer = window.setTimeout, deadlines = [];
       window.setTimeout = (callback, delay) => { if (delay === 3000) { deadlines.push(callback); return 0; } return originalTimer(callback, delay); };

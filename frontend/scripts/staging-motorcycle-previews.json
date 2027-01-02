@@ -1,0 +1,15 @@
+[
+  {
+    "id": "review-suzuki-gsxr-750",
+    "label": "Suzuki GSX-R 750",
+    "kind": "Motorcycle",
+    "dimensions": [
+      0.77651,
+      1.13388,
+      2.01987
+    ],
+    "url": "/models/staging-detail/motorcycles/suzuki-gsxr-750.glb",
+    "sha256": "9b65bdb1e8ac3eae46011221558dc7389abcf5901e7074430e3b927db7b179ce",
+    "size": 2617440
+  }
+]

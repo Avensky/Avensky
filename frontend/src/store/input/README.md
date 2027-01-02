@@ -18,7 +18,7 @@ transient hold, returns START to ON, and preserves pending OFF/ACC/ON commands.
 This requires cockpit version 6; update Rust, the config parser and telemetry
 mask limit together when adding a protocol capability.
 
-See [all state owners](../README.md) and the [project guide](../../../../docs/PROJECT_GUIDE.md).
+See [all state owners](../README.md).
 
 `setParkingBrake(fraction)` validates a 0–1 deliberate cable latch for cockpit v7. It writes `parking_brake` independently of other packed commands, using the existing sender. releaseControls clears transient input while preserving this latch. The HUD and cockpit use the same progressive control; explicit zero releases it. `touch-parking` remains an available analog source for older/experimental momentary controls. Keyboard/controller analog handbrake still merges separately using maximum force.
 

@@ -140,7 +140,7 @@ try {
     network.setState({ connected: true, playerId: 'me', room_id: 4, team: 'blue' }); world.setState({ map });
     social.setState({ available: true, view: { profile: { id: 'career', name: 'Audit Driver', active_character_id: 'career' }, worlds: [] } });
     ui.setState({ screen: 'sandbox', overlay: null, isModeLoading: false });
-    game.setState({ screen: 'sandbox', selectedVehicle: 'brz', selectedMap: 'harbor_gate', camera: 'DEFAULT', editor: false });
+    game.setState({ camera: 'DEFAULT', editor: false });
     preferences.setState(DEFAULT_PREFERENCES); preferences.getState().update({ inputDevice: touch ? 'touch' : 'keyboard', characterVoices: false });
     panels.setState({ map: true, radio: true, climate: true, displayTab: 'missions' });
     hub.setState({ world: 4, walkingVehicles: ['brz'], actors: walking ? { me: { id: 'me', feet: [30, 0, 0], yaw: 0, speed: 0, grounded: true } } : {}, nearby: null, selected: null });

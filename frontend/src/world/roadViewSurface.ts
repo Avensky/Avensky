@@ -1,4 +1,4 @@
-import { ibShoreBlocks } from "./ibShoreRoads.ts";
+import { ibRoadReady, ibShoreBlocks } from "./ibShoreRoads.ts";
 import { eighthBlocks } from "./ibEighth.ts";
 import { ibEighthInstallations, ibShoreInstallations } from "./regionalSurface.ts";
 import type { BufferGeometry } from "three";
@@ -241,6 +241,7 @@ export function streamRoadSectors(
     },
     ready(x: number, z: number) {
       if (signal.aborted || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+      if (ibRoadReady(loaded,shore?.active,x,z) || ibRoadReady(loaded,eighth?.active,x,z)) return true;
       if (caysBay && loaded.has("cays-bay-repair") && onCaysBay(x,z,caysExtended)) return true;
       if (crossing && loaded.has("palm-crossing") && onPalmDeck(x,z)) return true;
       if (station && loaded.has("palm-station") && onPalmStation(x,z)) return true;

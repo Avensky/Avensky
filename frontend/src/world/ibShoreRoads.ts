@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute } from "three";
+import { BufferGeometry, Float32BufferAttribute, Ray, Vector3 } from "three";
 import mesh from "../../../avenlab-server/src/world/ibShoreRoads.json" with {type:"json"};
 import { streetBlockIndex } from "../worldBuilder/roads/streetBlockStream.ts";
 
@@ -38,4 +38,32 @@ export function ibShoreBlocks(){
     index.add((a[0]+b[0]+c[0])/3000,(a[2]+b[2]+c[2])/3000,{surface,face});
   }
   return index.blocks;
+}
+
+// Entry can be on a generated road outside the frozen sector bounds.
+// Test the active draw itself. A block key alone also covers empty lots,
+// and a face across a streaming seam belongs to its centroid's block.
+export function ibRoadReady(
+  loaded:ReadonlyMap<string,readonly {layer:number,geometry:BufferGeometry}[]>,
+  active:ReadonlyMap<string,boolean>|undefined,x:number,z:number,
+){
+  if(!active?.size || !Number.isFinite(x) || !Number.isFinite(z))return false;
+  const ray=new Ray(new Vector3(x,0,z),new Vector3(0,-1,0));
+  const a=new Vector3(),b=new Vector3(),c=new Vector3(),hit=new Vector3();
+  for(const key of active.keys())for(const {layer,geometry} of loaded.get(key)??[]){
+    if(layer!==2)continue;
+    if(!geometry.boundingBox)geometry.computeBoundingBox();
+    const box=geometry.boundingBox;
+    if(!box||x<box.min.x||x>box.max.x||z<box.min.z||z>box.max.z)continue;
+    ray.origin.y=box.max.y+1;
+    const positions=geometry.getAttribute("position"),index=geometry.index;
+    const count=index?.count??positions.count;
+    for(let i=0;i<count;i+=3){
+      a.fromBufferAttribute(positions,index?index.getX(i):i);
+      b.fromBufferAttribute(positions,index?index.getX(i+1):i+1);
+      c.fromBufferAttribute(positions,index?index.getX(i+2):i+2);
+      if(ray.intersectTriangle(a,b,c,false,hit))return true;
+    }
+  }
+  return false;
 }

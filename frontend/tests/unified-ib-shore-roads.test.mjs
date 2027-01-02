@@ -11,7 +11,9 @@ import {riverDistance} from "../src/world/regionalRivers.ts";
 import old from "../../avenlab-server/src/world/streetGround.json" with {type:"json"};
 import ib from "../../avenlab-server/src/world/ibGround.json" with {type:"json"};
 import trace from "../src/worldBuilder/roads/palmShoreTrace.json" with {type:"json"};
-import {ibShoreBlocks} from "../src/world/ibShoreRoads.ts";
+import {streetBlockWindow} from "../src/worldBuilder/roads/streetBlockStream.ts";
+import {eighthBlocks} from "../src/world/ibEighth.ts";
+import {ibRoadReady,ibShoreBlocks} from "../src/world/ibShoreRoads.ts";
 import {bindPalmInstallation,ibShoreInstallations} from "../src/world/regionalSurface.ts";
 
 const manifest = {
@@ -160,5 +162,35 @@ test("Elm walk and residential driveway interiors have continuous concrete cover
       [[2913.04,15369.59],[3113.8,15371.5],[3315.51,15371.86],[3533.35,15372.45]]]){
       check(line,blocks,[3010,3200,3420]);
     }
+  }
+});
+
+test("IB entry follows displayed asphalt across cell seams, eviction and return",()=>{
+  for(const [blocks,x,z] of [[ibShoreBlocks(),3200,15048.97],[eighthBlocks(),4345,15003.15]]){
+    const loaded=new Map();
+    function drop(key){
+      for(const {geometry} of loaded.get(key)??[])geometry.dispose();
+      loaded.delete(key);
+    }
+    const stream=streetBlockWindow(blocks,false,(key,layers)=>{
+      drop(key);
+      loaded.set(key,layers);
+    },drop);
+    const ready=(u,v)=>ibRoadReady(loaded,stream.active,u,v);
+    assert.equal(ready(x,z),false);
+    stream.update(x,z);
+    assert.ok(ready(x,z));
+    if(x===3200){
+      for(const dx of [-.25,0,.25])assert.ok(ready(x+dx,z));
+      assert.equal(ready(x,z+4.55),false); // walk
+      assert.equal(ready(x,z+8),false); // driveway
+      assert.equal(ready(x,z+20),false); // unpaved block
+      assert.equal(ibRoadReady(loaded,undefined,x,z),false);
+    }
+    stream.update(0,0);
+    assert.equal(ready(x,z),false);
+    stream.update(x,z);
+    assert.ok(ready(x,z));
+    stream.update(0,0);
   }
 });

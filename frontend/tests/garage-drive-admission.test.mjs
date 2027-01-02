@@ -906,6 +906,98 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.deepEqual(ready,[]);
   });
 
+  await t.test("Drive Out stays with the boarded copy when a selection receipt arrives late", async t => {
+    const { placeOrder } = await load("game/heroes/garageOrders");
+    const { garageCopyNumber } = await load("net/garageCopyContext");
+    const regional = { ...hub, id: 14, map: "binational_practice" };
+    globalThis.location = new URL("https://staging.avensky.com/");
+    t.after(() => { delete globalThis.location; });
+
+    for (const phase of ["before shutter", "during join", "after spawn", "explicit Enter World", "other vehicle"]) {
+      await t.test(phase, async t => {
+        const cinematic = phase === "explicit Enter World";
+        const other = phase === "other vehicle";
+        const favorite = cinematic ? "brz" : "supra";
+        const { socket, nextRequest, transitions } = start(t, { favorite });
+        t.after(() => { parking.getState().completeDeparture(); parking.getState().leave(); });
+        const collection = active => ({ counts: { supra: 2, brz: 2 }, active, finishes: {}, veyrite: 0 });
+        const titles = ["supra", "brz"];
+        const slot = "copy-" + phase;
+        social.setState({ registeredProfile: true, view: {
+          ...social.getState().view, worlds: [regional], regional_world_id: regional.id, main_world_id: regional.id,
+          profile: { id: "account", active_character_id: slot, progression: {
+            default_hero: favorite, garage_vehicles: titles, garage_revision: 0, cosmetics_revision: 0,
+            garage_collection: collection({ supra: 2 }),
+          } },
+        } });
+        network.setState({ room_id: regional.id });
+        worldState.getState().setMap({ map_id: regional.map });
+        saveRide("supra", ridePresets.Rally);
+        social.getState().acknowledgeProgression("account", p => ({ ...p, garage_collection: collection({}) }));
+        saveRide("supra", ridePresets.Circuit);
+        assert.equal(garageCopyNumber("supra"), 1);
+
+        // Queue a real select and delay only its successful server reply.
+        const vehicle = other ? "brz" : "supra";
+        const order = { kind: "select", vehicle, number: 2, avb: 0, veyrite: 0, revision: 0, cosmetics: 0 };
+        const selected = placeOrder("account", slot, order);
+        const request = await nextRequest();
+        assert.equal(request.action, "garage_order");
+        async function confirmSelection() {
+          receiveSocialResult({ request_id: request.request_id, ok: true, data: {
+            order, character_slot_id: slot, garage_revision: 1, cosmetics_revision: 1, cash: 0,
+            garage_collection: collection({ [vehicle]: 2 }), garage_vehicles: titles, garage_suspension: {}, hero_loadouts: {},
+          } });
+          assert.equal(await selected, true);
+          assert.equal(garageCopyNumber(vehicle), 2);
+          assert.deepEqual(rideFor("supra"), other ? ridePresets.Circuit : ridePresets.Rally);
+        }
+
+        if (!cinematic) parking.getState().start();
+        if (phase === "before shutter") await confirmSelection();
+        const finished = cinematic
+          ? parking.getState().startDeparture("supra", () => ui.getState().screen === "main")
+          : parking.getState().depart("supra");
+        if (phase === "before shutter") {
+          await nextTurn();
+          assert.equal(socket.sent.length, 1, "the stale driver must not request admission");
+          await finished;
+        } else {
+          const join = await nextRequest();
+          assert.equal(join.action, "world_join");
+          assert.ok(join.garage_departure);
+          if (phase === "during join") await confirmSelection();
+          receiveSocialResult({ request_id: join.request_id, ok: true, data: {
+            world_id: regional.id, map: regional.map, garage_departure: join.garage_departure,
+          } });
+          if (cinematic) {
+            parking.getState().finishBoarding();
+            parking.getState().reachApron();
+          }
+          if (phase !== "during join") {
+            const spawn = await nextRequest();
+            assert.equal(spawn.vehicle, "supra");
+            assert.equal(spawn.ride.spring, ridePresets.Circuit.spring);
+            await confirmSelection();
+            socket.receive({ ...validSpawn("supra"), map: regional.map, newly_spawned: true, garage_origin: "family_garage" });
+          }
+          const finish = await nextRequest();
+          assert.deepEqual([finish.action, finish.garage_departure, finish.entered],
+            ["garage_departure_finish", join.garage_departure, other]);
+          receiveSocialResult({ request_id: finish.request_id, ok: true });
+          await finished;
+        }
+        assert.deepEqual(transitions, other ? ["sandbox"] : []);
+        assert.equal(parking.getState().committingDeparture, other);
+        if (!other) {
+          assert.equal(parking.getState().driving, false);
+          assert.equal(parking.getState().departurePhase, null);
+          assert.equal(parking.getState().departureTarget, null);
+        }
+      });
+    }
+  });
+
   await t.test("the normal regional home accepts the saved setup on each of the 14 road heroes",async t=>{
     const {socket,nextRequest}=start(t);
     const {HEROES}=await load("store/alpha/alphaStore");

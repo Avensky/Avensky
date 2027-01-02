@@ -30,6 +30,7 @@
   },
   "include": [
     "src",
+    "previews/world-builder.tsx",
     "previews/wardrobe-asset.ts",
     "previews/motion-import.ts",
     "previews/geographic-city.tsx",

@@ -21,27 +21,6 @@ import { resolveDeploymentEnvironment } from "./src/net/deploymentEnvironment.ts
 
 const frontend = fileURLToPath(new URL(".", import.meta.url));
 
-// Legacy media has no game/UI consumers. Keep the originals for
-// local/source previews, but leave them out of bounded staging release archives.
-const sourceOnlyPublicMedia = new Set([
-  "/images/space.png",
-  "/images/SEASTRIKE-2043.png",
-  "/images/niwc.jpg",
-  "/images/niwc2.jpg",
-  "/images/niwc3.png",
-  // Current heroes use /images/heroes/*.webp.
-  "/portraits/boats/hawaii-rescue.png",
-  // These old standalone effects have no consumers. Keep the active
-  // car_start.mp3, current driving audio and every station track.
-  "/sounds/accelerate.mp3",
-  "/sounds/boost.mp3",
-  "/sounds/crash.mp3",
-  "/sounds/engine.mp3",
-  "/sounds/honk.mp3",
-  "/sounds/tire-brake.mp3",
-  "/sounds/water.mp3",
-]);
-
 function assetDefines(release: StagingRelease | null) {
   const hasModel = (file: URL) => release
     ? file.href.startsWith(publicRoot.href) && Object.hasOwn(release.assets, "/" + decodeURIComponent(file.href.slice(publicRoot.href.length)))
@@ -137,9 +116,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   // Offline world fixtures need the staging feature gates with installed local
   // assets. This opt-in is serve-only; release builds always use the manifest.
   const localHubPreview = command === "serve" && process.env.AVENSKY_LOCAL_HUB_PREVIEW === "1";
-  // Staging copies public files only in writeBundle. Start radio downloads
-  // now, handle early failures immediately, and require success before copy.
-  const radio = command === "build" && staging ? Promise.allSettled([prepareRadio()]) : null;
   if (command === "build") {
     if (!staging) await prepareRadio();
     prepareBuild(staging ? "staging" : "local");
@@ -233,17 +209,14 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
               rollupOptions: { output: { inlineDynamicImports: true } },
             },
           });
-          if (radio) {
-            const [result] = await radio;
-            if (result.status === "rejected") throw result.reason;
-          }
           const source = fileURLToPath(publicRoot);
           cpSync(source, resolve(frontend, options.dir ?? "dist-staging"), {
             recursive: true,
             filter: file => {
+              // Skip the whole directory, including any previous local build's cache.
+              if (file === resolve(source, "audio/radio")) return false;
               const path = "/" + relative(source, file).split(sep).join("/");
-              return !/\.glb$/i.test(path) && !isStreamedAsset(path) && !path.startsWith("/models/heroes-generated/")
-                && !sourceOnlyPublicMedia.has(path);
+              return !/\.glb$/i.test(path) && !isStreamedAsset(path) && !path.startsWith("/models/heroes-generated/");
             },
           });
           mkdirSync(new URL(".", releaseOutput), { recursive: true });

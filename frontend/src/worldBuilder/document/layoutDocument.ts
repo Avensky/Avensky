@@ -395,7 +395,7 @@ export function layoutShapeCount(objects: LayoutObject[], fitted = railCount(obj
 export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   const doc = object(value);
   if (doc.format !== "avenlab-world-layout" || doc.version !== 1)
-    throw Error("Choose an AvenLab layout JSON file");
+    throw Error("Choose an Avensky layout JSON file");
   if (
     typeof doc.map_id !== "string" ||
     !/^[\w-]{1,96}$/.test(doc.map_id) ||

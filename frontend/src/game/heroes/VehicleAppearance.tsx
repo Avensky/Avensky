@@ -11,7 +11,7 @@ import { sharedUpgrades, wingGain } from "../../vehicles/cosmetics/sharedUpgrade
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { buildFor, subscribeRide } from "../../net/rideSetup";
 import { projectBuild } from "../../vehicles/engine/engineBuild";
-import { useSyncExternalStore } from "react";
+import { useId, useSyncExternalStore } from "react";
 import { availableSlots, kitLabels } from "../../vehicles/cosmetics/bodyKits";
 import { fitsHood, hoodShells, hoodVents, trailKits, type TrailKit } from "../../vehicles/cosmetics/hoodOptions";
 import { camaroStripes, matchesCamaroStripe } from "../../vehicles/cosmetics/camaroStripes";
@@ -219,6 +219,7 @@ function CoastControls({ current, preview, canSave, layer, applied }: {
 export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, profile, family, variantPicture, cars, builds, skins, previousWrap, panels, lights, portrait, cabin, onStagesChange}: GalleryProps) {
   const [layer, setLayer] = useState<KitLayer | null>(null);
   const [page, setPage] = useState<Section | null>(null);
+  const restoreDescription = useId();
   const menu = useRef<HTMLDivElement>(null);
   const origin = useRef<Section | null>(null);
   const paintPage = isPaintPage(page) ? page : null;
@@ -703,7 +704,11 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           }}>{cockpit?"Showroom view":"Cockpit view"}</GameButton>
         </>}
         {page==="portrait" && portrait}
-        {page==="restore" && <p>Restore factory paint, {kitSlots.length>0 && "body kits, "}{plateAvailable && "license plate, "}{panelPaint && "panel designs, "}{vehicle==="brz" && "trunk bottle, "}finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
+        {page==="restore" && <p id={restoreDescription}>
+          Restore factory paint, {kitSlots.length>0 && "body kits, "}{plateAvailable && "license plate, "}{panelPaint && "panel designs, "}{vehicle==="brz" && "trunk bottle, "}
+          finish, wrap, rims, skin and {vehicle==="brz" ? "seat layout" : "seat selection"}? Window tint returns to light smoke.
+          {vehicle==="brz" && <strong> Your custom interior colors won’t change.</strong>}
+        </p>}
       </div>
       {gear && <p role="status" data-pending-gear>{issue || "Apply to this car · "+gearLabel(gear)}</p>}
       {ae86Pending && <p role="status" data-ae86-pending>{status < 0
@@ -716,7 +721,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         (page==="wraps" && (collection || changed)) || (page==="color" && changed) ||
         (paintPage && page!=="stripes")) && <div className="look-actions look-commit" data-controller-row>
         <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else {tryLook(null);clearKitPreview();}}} disabled={!changed}>Discard</GameButton>
-        <GameButton variant="custom" disabled={!changed||!canSave||coastPending||ae86Pending||!!issue} onPress={()=>{
+        <GameButton variant="custom" aria-describedby={page==="restore" ? restoreDescription : undefined}
+          disabled={!changed||!canSave||coastPending||ae86Pending||!!issue} onPress={()=>{
           if(!changed||!canSave||coastPending||ae86Pending||issue)return;
           if(gear && (!profile || !commitGear(vehicle,gear,unlocked ?? [],onStagesChange)))return;
           if (presetTint!==null) saveTint(presetTint);

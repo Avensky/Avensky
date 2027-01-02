@@ -43,7 +43,7 @@ test('tank slots request independent factory weapons, while unavailable guns and
    await act(async()=>button().click());assert.equal(button().disabled,true);await act(async()=>new Promise(resolve=>setTimeout(resolve,80)));assert(Number(progress())>0&&Number(progress())<1,'unlocking visibly drains');await act(async()=>new Promise(resolve=>setTimeout(resolve,210)));assert.equal(progress(),'0','unlocked state stays empty after debounce');
    await act(async()=>{combat.getState().setOrientationLocked(true);combat.getState().setScope(true);});assert.equal(progress(),'0');await act(async()=>combat.getState().setScope(false));assert.equal(progress(),'1','scope restores the previous angle lock');
   });
-  await t.test('defeat/menu/blur/CAN cleanup clears every held slot and queued pulse',async()=>{
+  await t.test('defeat, pause and blur clear every held slot and queued pulse',async()=>{
    const {CombatHUD}=await load('combat/CombatHUD.tsx');await act(async()=>root.render(h(CombatHUD)));combat.getState().selectSecondary('roof-mg');
    const prime=()=>{actions.setWeaponHeld('keyboard','primary',true);actions.setWeaponHeld('gamepad','secondary',true);actions.requestSecondaryFire();};
    const empty=()=>{for(const source of ['keyboard','gamepad','pointer'])assert.deepEqual(fire[source],{primary:false,secondary:false,primaryPulseUntil:0,secondaryPulseUntil:0});};
