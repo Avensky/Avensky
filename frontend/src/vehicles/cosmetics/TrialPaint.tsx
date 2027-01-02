@@ -53,7 +53,7 @@ function RallyControls({color}:{color:string}) {
 }
 
 // Preview only. Closing the layer returns to the normal showroom lights.
-function TrialLights({id, color}:{id:string; color:string}) {
+export function TrialLights({id, color}:{id:string; color:string}) {
   const test = useGarageDiagnostics(s => s.tests[id]);
   const update = useGarageDiagnostics(s => s.update);
   const reset = useGarageDiagnostics(s => s.reset);

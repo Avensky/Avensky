@@ -387,6 +387,20 @@ function prepareTrialFinishes(id: string, ...roots: Object3D[]) {
     const multiple = Array.isArray(mesh.material);
     const repair = (source: Material) => {
       if (!(source instanceof MeshStandardMaterial) && !(source instanceof MeshBasicMaterial)) return source;
+      // Upper deck safety cables share the carrier's paint atlas. Soften
+      // the near-mirror highlights without changing the cable alpha mask.
+      if (id === "stage-heavy-truck-02" && !multiple && mesh.name === "BigTruck01_BigTruck02Cutout_0" &&
+          source instanceof MeshStandardMaterial && source.name === "BigTruck02Cutout" &&
+          source.map && !source.transparent && source.alphaTest > 0 && source.roughness < .1 &&
+          mesh.geometry.attributes.position?.count === 48 && mesh.geometry.index?.count === 72 &&
+          Math.abs(mesh.geometry.attributes.position.getX(0) - 112.45049) < .001 &&
+          Math.abs(mesh.geometry.attributes.position.getY(18) - 548.2204) < .001 &&
+          Math.abs(mesh.geometry.attributes.position.getZ(47) - 253.01152) < .001) {
+        const cables = source.clone();
+        applyFleetSurface(cables, "body-satin", true);
+        releaseTrim.push(() => cables.dispose());
+        return cables;
+      }
       // This atlas bakes white emissive spots into the projectors, tail
       // reflectors and high stop. Let the measured lamp pass drive them.
       if (id === patrol && !multiple && mesh.name === "Ultimatelod6" &&

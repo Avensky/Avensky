@@ -83,7 +83,8 @@ test("separate cargo doors open rearward and leave unrelated vehicles alone", ()
 
 test("world liftgate matches the cargo floor byte and stows on stale or unrelated samples", () => {
   const {root,arm,tray,left} = medium(), vehicle = "stage-medium-truck";
-  assert.equal(worldWorkEquipment(root, "stage-van", "a"), undefined);
+  assert.equal(worldWorkEquipment(root, "stage-city-bus", "a"), undefined);
+  assert.ok(worldWorkEquipment(root, "stage-van", "a"));
   const work = worldWorkEquipment(root, vehicle, "a");
   const sample = Object.freeze({id:"a", vehicle_id:vehicle, work_pose:158});
   const pose = () => [arm,tray,left].map(node => [...node.position.toArray(),...node.quaternion.toArray()]);
@@ -134,7 +135,8 @@ test("clearances expand only the preview framing, never the geometry reference",
   assert.equal(equipmentBounds(box, "stage-medium-truck").min.z, -5.85);
   assert.ok(equipmentBounds(box, "stage-heavy-truck-03").max.y > 5.6);
   assert.ok(equipmentBounds(box, "stage-garbage-truck").min.z <= -5.35);
-  assert.deepEqual(equipmentBounds(box,"stage-van"), copy);
+  assert.equal(equipmentBounds(box,"stage-van").min.z, -5.4);
+  assert.equal(equipmentBounds(box,"stage-heavy-truck-02").min.z, -6.35);
   assert.deepEqual(box, copy);
 });
 

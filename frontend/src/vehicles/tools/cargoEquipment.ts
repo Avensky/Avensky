@@ -1,3 +1,5 @@
+import { carrierEquipment } from "./carrierEquipment.ts";
+import { vanDoors } from "./vanDoors.ts";
 import { Quaternion, Vector3, type Box3, type Object3D } from "three";
 
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
@@ -30,6 +32,8 @@ function doors(parent: Object3D, positive: string, negative: string, axis: Vecto
 }
 
 export function cargoEquipment(id: string, root: Object3D) {
+  if (id === "stage-heavy-truck-02") return carrierEquipment(root);
+  if (id === "stage-van") return vanDoors(root);
   if (id === "review-silverado-centennial") {
     const bed = root.getObjectByName("CEN_Bed");
     const hatch = bed?.getObjectByName("CEN_Hatch"), gate = bed?.getObjectByName("CEN_Tailgate");
@@ -96,6 +100,8 @@ export function cargoEquipment(id: string, root: Object3D) {
 // Framing only. Keep the source bounds used by engine and tire views.
 export function equipmentBounds(bounds: Box3, id: string) {
   const box = fittedBounds(bounds,id);
+  if (id === "stage-heavy-truck-02") box.min.z -= 2.1;
+  if (id === "stage-van") box.min.z -= 1.15;
   // Rear travel is independent of any front guard on the same truck.
   if (id === "review-silverado-centennial") box.min.z = Math.min(box.min.z,-3.46);
   return box;

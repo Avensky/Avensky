@@ -1,3 +1,8 @@
+import { hasServiceLights } from "./serviceLights.ts";
+import { hasWorkLampPlan, measureWorkLamps } from "./workLampLenses.ts";
+import { measureTatraLamps } from "./tatraLamps.ts";
+import { measureSprinterLamps } from "./sprinterLamps.ts";
+import { measureCarrierLamps } from "./carrierLamps.ts";
 import { addFordRearLamps } from "./fordRearLamps.ts";
 import { isEmsVan } from "../emergency/emergencyLenses.ts";
 import { measureEmsLamps, hasEmsBeacons } from "../ems/optics.ts";
@@ -336,6 +341,10 @@ function fordStopCells(mesh: Mesh, matrix: Matrix4) {
 
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
+  if (hasWorkLampPlan(id)) return measureWorkLamps(id, root);
+  if (id === "stage-tatra-815") return measureTatraLamps(root);
+  if (id === "review-sprinter-2006") return measureSprinterLamps(root);
+  if (id === "stage-heavy-truck-02") return measureCarrierLamps(root);
   if (id === "review-bmw-m3-e46-gtr-2005") return measurePalomarLamps(root);
   if (isEmsVan(id)) return measureEmsLamps(id,root);
   if (id === "review-s730-2016") return measureS730Lamps(root);
@@ -532,6 +541,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
 }
 
 export function hasLampPlan(id: string, root: Object3D) {
+  if (hasServiceLights(id)) return true;
   // Keep generic paired-lamp fitting available for earlier GR exports. If
   // even one released pane matches, require the complete measured set.
   if (isGrKit(id)) {

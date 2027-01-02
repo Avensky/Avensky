@@ -1,3 +1,4 @@
+import { workShellSource } from "./workShell.ts";
 import { miataFitId } from "../miataBase.ts";
 import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D } from "three";
 import { mirrorParts } from "../cockpit/mirrorParts.ts";
@@ -87,7 +88,7 @@ function maskedTrim(mesh: Mesh, source: MeshStandardMaterial, fit: MirrorFit, ba
     child.geometry = pane.geometry;
     child.material = trim;
     undo.push(() => {
-      if (child.geometry === pane.geometry) child.geometry = saved;
+      if (workShellSource(child.geometry) === pane.geometry) child.geometry = saved;
       if (child.material === trim) child.material = source;
       pane.release();
     });

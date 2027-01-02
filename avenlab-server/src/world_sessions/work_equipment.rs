@@ -20,9 +20,10 @@ impl Equipment {
     pub(crate) fn for_model(id: &str) -> Option<Self> {
         let seconds = match id {
             "stage-medium-truck" => 8.,
+            "stage-heavy-truck-02" => 5.,
             "stage-heavy-truck-03" => 6.,
             "stage-garbage-truck" => 4.,
-            "stage-heavy-truck-01" | "review-sprinter-2006" => 1.7,
+            "stage-heavy-truck-01" | "review-sprinter-2006" | "stage-van" => 1.7,
             _ => return None,
         };
         let end = (seconds * SIMULATION_HZ).round() as u16;
@@ -113,13 +114,15 @@ mod tests {
 
     #[test]
     fn per_model_durations_are_bounded_and_independent() {
-        assert!(Equipment::for_model("stage-van").is_none());
+        assert!(Equipment::for_model("stage-city-bus").is_none());
         assert!(Equipment::for_model("stage-forklift").is_none());
         for (id, ticks) in [
+            ("stage-heavy-truck-02", 300),
             ("stage-heavy-truck-03", 360),
             ("stage-garbage-truck", 240),
             ("stage-heavy-truck-01", 102),
             ("review-sprinter-2006", 102),
+            ("stage-van", 102),
         ] {
             let mut tool = Equipment::for_model(id).unwrap();
             run(&mut tool, DEPLOY, ticks - 1);
@@ -132,6 +135,26 @@ mod tests {
             run(&mut tool, RETURN, 2);
             assert_eq!(tool.pose(), 0);
         }
+    }
+
+    #[test]
+    fn loading_ramps_lock_drive_until_stowed_and_neutral() {
+        let mut tool = Equipment::for_model("stage-heavy-truck-02").unwrap();
+        assert!(!tool.advance(Some(DEPLOY), false, true, 0.));
+        assert!(!tool.advance(Some(DEPLOY), true, false, 0.));
+        assert!(!tool.advance(Some(DEPLOY), true, true, 0.1));
+        for _ in 0..300 {
+            assert!(tool.advance(Some(DEPLOY), true, true, 0.));
+        }
+        assert_eq!(tool.pose(), 255);
+        assert!(tool.advance(None, true, false, 0.));
+        assert_eq!(tool.pose(), 255);
+        for _ in 0..300 {
+            assert!(tool.advance(Some(DEPLOY), false, true, 1.));
+        }
+        assert_eq!(tool.pose(), 0);
+        assert!(tool.advance(None, false, true, 0.));
+        assert!(!tool.advance(Some(0), false, true, 0.));
     }
 
     #[test]

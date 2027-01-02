@@ -1,3 +1,5 @@
+import { mountWorkShell } from "./workShell.ts";
+import { syncWorkHopperLamps } from "./workLampLenses.ts";
 import {
   BufferGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, Vector3, type Object3D,
 } from "three";
@@ -55,7 +57,7 @@ function split(mesh: Mesh) {
     const shell = original.clone(), remaining: number[] = [];
     for (let i = 0; i < index.count; i++) if (!moving[Math.floor(i / 3)]) remaining.push(index.getX(i));
     shell.setIndex(remaining);
-    mesh.geometry = shell;
+    mountWorkShell(mesh, shell);
     return () => {
       if (mesh.geometry === shell) mesh.geometry = original;
       shell.dispose();
@@ -92,15 +94,17 @@ function refuseLift(mesh: Mesh) {
   const rods = extract("Hopper rods", [[1278,1289],[4132,4143]]);
   const lift = ram([370.1,123.4], [370.5,271.7], barrels, rods);
   const pivot = pin([356,325]);
+  const restore = mount();
   return {
     label: "Rear hopper", seconds: 4,
     stops: [{ name: "Closed", at: 0 }, { name: "Half", at: .5 }, { name: "Open", at: 1 }],
     set(t: number) {
       const angle = ease(t) * Math.PI / 5;
       hinge(gate, pivot, angle);
+      syncWorkHopperLamps(mesh, gate);
       lift(pivot, angle);
     },
-    reset: mount(),
+    reset() { syncWorkHopperLamps(mesh); restore(); },
   };
 }
 

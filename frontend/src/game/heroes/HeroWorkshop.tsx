@@ -11,7 +11,8 @@ import { supportsWorkPrint } from "../../vehicles/cosmetics/workPanel";
 import { isEmsVan } from "../../vehicles/emergency/emergencyLenses";
 import { hasPickupEditor } from "../../vehicles/cosmetics/pickupEquipment";
 import { useStreetPending } from "../../vehicles/cosmetics/useStreetParts";
-import { TrialPaint } from "../../vehicles/cosmetics/TrialPaint";
+import { TrialLights, TrialPaint } from "../../vehicles/cosmetics/TrialPaint";
+import { hasServiceLights } from "../../vehicles/tools/serviceLights";
 import { paintable as hasTrialPaint } from "../../vehicles/cosmetics/useTrialPaint";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { NitrousKit } from "./NitrousKit";
@@ -973,6 +974,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
       </details>}
        {equipmentAvailable&&<WorkEquipmentControls id={trial.id} reduced={reducedMotion}/>}
        {artAvailable&&<WorkPrintControls id={trial.id}/>}
+       {artAvailable&&hasServiceLights(trial.id)&&<TrialLights key={trial.id} id={trial.id} color="#3283c0"/>}
        {finishAvailable&&<TrialPaint id={trial.id} builds={builds} familyBuilds={conversion?undefined:familyBuilds}/>}
        {!familyBuilds&&!collectionOptions&&!equipmentAvailable&&!artAvailable&&!finishAvailable&&<p>Factory appearance · Preview only</p>}
       </>:<>
