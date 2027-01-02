@@ -52,8 +52,12 @@ impl Patch {
 }
 
 fn infill() -> Result<Infill> {
-    let grid: Infill = serde_json::from_str(include_str!("../ibGround.json"))
+    let mut grid: Infill = serde_json::from_str(include_str!("../ibGround.json"))
         .map_err(|_| "invalid IB ground")?;
+    let apron: Vec<Patch> = serde_json::from_str(include_str!("../ibShoreApron.json"))
+        .map_err(|_| "invalid western braking margin")?;
+    if apron.len() != 3 { return Err("missing IB braking margin".into()); }
+    grid.patches.extend(apron);
     if grid.units_per_metre != 200 || grid.patches.is_empty() {
         return Err("IB ground scale or coverage".into());
     }

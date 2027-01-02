@@ -437,11 +437,16 @@ impl Catalog {
     pub(crate) fn add_deck(
         &mut self, triangles: &[[[f32; 3]; 3]], groups: InteractionGroups, tag: u128,
     ) -> Result<()> {
-        self.add_clipped(triangles, groups, tag, false)
+        self.add_clipped(triangles, groups, tag, false, false)
+    }
+
+    // Only the western IB installation can use this dry street envelope.
+    pub(crate) fn add_ib_shore(&mut self, triangles: &[[[f32; 3]; 3]], groups: InteractionGroups, tag: u128) -> Result<()> {
+        self.add_clipped(triangles, groups, tag, false, true)
     }
 
     fn add_clipped(
-        &mut self, triangles: &[[[f32; 3]; 3]], groups: InteractionGroups, tag: u128, vertical: bool,
+        &mut self, triangles: &[[[f32; 3]; 3]], groups: InteractionGroups, tag: u128, vertical: bool, ib_shore: bool,
     ) -> Result<()> {
         if triangles.is_empty() || triangles.len() > LIMIT { return Err("deck size"); }
         let [ox, oz] = self.frame;
@@ -454,7 +459,11 @@ impl Catalog {
                 (min_x..=max_x).contains(&x) && (-5.0..=50.0).contains(&y)
                     && (min_z..=max_z).contains(&z)
             });
-            if !inside(6515., 7240., 14100., 15100.)
+            if ib_shore {
+                if !inside(2908.,4550.,14642.,15470.) {
+                    return Err("IB shore road bounds");
+                }
+            } else if !inside(6515., 7240., 14100., 15100.)
                 && !inside(7238., 7580., 14410., 14790.) // East Palm to the station
                 && !inside(4150., 6530., 14520., 14765.)
                 && !inside(2600., 4270., 13300., 14700.) // Rainbow, beach and bay paths
@@ -583,7 +592,7 @@ impl Catalog {
             frame: self.frame, revision: self.revision, tiles: Map::new(),
             owners: Map::new(), widened: Map::new(),
         };
-        patch.add_clipped(faces, groups, tag, true)?;
+        patch.add_clipped(faces, groups, tag, true, false)?;
         self.append_layer(patch, false)
     }
 

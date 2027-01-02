@@ -184,6 +184,20 @@ def fit(dem, collision):
     low = -limit(np.where(pinned,-edge,np.inf), slope)
     h = np.maximum(low, limit(target,slope))
     quant = np.rint(h * UNITS).astype(np.int32)
+    # Round the Donax south lot crest where the 10.5% grade ends.
+    # Two passes along travel only, fading out across the lot. Keep
+    # the original snapped control points and check the grade below.
+    for _ in range(2):
+        src = quant.copy()
+        for x in range(2996, 3027, STEP):
+            i = (x-W)//STEP
+            weight = min(3, (x-2991)//STEP, (3031-x)//STEP)
+            for z in range(14810, 14831, STEP):
+                j = (z-N)//STEP
+                if pinned[j,i] or anchors[j,i]:
+                    raise ValueError('Donax lot overlaps installed surface')
+                delta = np.dot([1,4,-10,4,1], src[j-2:j+3,i])
+                quant[j,i] += (weight*delta + 24)//48
     if np.any((quant[MASK]<100)|(quant[MASK]>7000)):
         raise ValueError('ground height range')
     if not np.array_equal(quant[pinned],np.rint(edge[pinned]*UNITS)):
