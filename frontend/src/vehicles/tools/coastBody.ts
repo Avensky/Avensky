@@ -145,6 +145,17 @@ export function assembleCoast(core: Object3D, modules: Object3D) {
     if (selected === variant && selectedWing === wing && selectedDiffuser === diffuser && damage === mask && equipment === style?.trailKit) return;
     if (![1, 2, 4, 8].includes(variant)) throw Error("Invalid Coast fit");
     const refit = selected !== variant || equipment !== style?.trailKit;
+    if (selected !== variant) {
+      // Measured arch half-widths (metres). Keep the 239 mm tire about
+      // 9 mm inside each lip. Move the whole steering carrier, including
+      // the fixed caliper, before refitting the body-mounted mud flaps.
+      const front = variant === 4 ? .925 : variant === 8 ? .930 : .888;
+      const rear = variant === 4 ? .966 : variant === 8 ? .964 : .887;
+      for (const { pivot, definition } of wheels) {
+        const x = (definition.steers ? front : rear) - .128;
+        definition.center[0] = pivot.position.x = definition.left ? -x : x;
+      }
+    }
     selected = variant;
     selectedWing = wing;
     selectedDiffuser = diffuser;

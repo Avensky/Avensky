@@ -1,6 +1,7 @@
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { observeRosterTile, schedulePortraitWork } from "./portraitScheduling";
-import { bakeCharacterPortrait, peekCharacterPortrait, subscribeCharacterPortrait } from "./bakeCharacterPortrait";
+import { useCharacterPortraitImage } from "./useCharacterPortraitImage";
+import { bakeCharacterPortrait } from "./bakeCharacterPortrait";
 import { characterLook, type CharacterChoice } from "./characterCatalog";
 import type { ClothingPiece } from "./clothingPieces";
 import type { WardrobePortraitJob } from "./characterPortraitJob";
@@ -35,7 +36,7 @@ function BakedWardrobeThumbnail({ preview, children }: { preview: WardrobeTilePr
   const [visible, setVisible] = useState(false);
   const [failed, setFailed] = useState("");
   const key = JSON.stringify(["wardrobe", preview]);
-  const image = useSyncExternalStore(subscribeCharacterPortrait, () => peekCharacterPortrait(key), () => null);
+  const image = useCharacterPortraitImage(key);
   const bake = useEffectEvent(() => {
     const controller = new AbortController();
     const job = portraitJob(preview);

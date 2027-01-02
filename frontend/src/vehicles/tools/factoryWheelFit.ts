@@ -1,3 +1,4 @@
+import { grSupraInstalled } from "../grSupraInstalled.ts";
 import { Box3, Matrix4, Quaternion, Vector3, type Object3D } from "three";
 
 // Visible centers in the unscaled model frame, in metres. Keep the contact
@@ -6,7 +7,10 @@ type Axle = { track: number; z: number; width?: number };
 export const brzTireWidth = 215;
 export const factoryAxles = new Map<string, { front: Axle; rear: Axle }>([
   ["charger70", { front: { track: 1.4809, z: 1.6319, width: 225 }, rear: { track: 1.535153, z: -1.292125 } }],
-  ["supra", { front: { track: 1.750, z: 1.239, width: 241 }, rear: { track: 1.730344, z: -1.2271, width: 224 } }],
+  // Tire centers in the wheel frame (without the protruding callipers).
+  ["supra", grSupraInstalled
+    ? { front: { track: 1.6164, z: 1.2284, width: 290 }, rear: { track: 1.6206, z: -1.2294, width: 275 } }
+    : { front: { track: 1.750, z: 1.239, width: 241 }, rear: { track: 1.730344, z: -1.2271, width: 224 } }],
   ["brz", { front: { track: 1.600, z: 1.313, width: brzTireWidth }, rear: { track: 1.684, z: -1.299, width: brzTireWidth } }],
   ["camaro", { front: { track: 1.420, z: 1.419, width: 245 }, rear: { track: 1.480, z: -1.396, width: 275 } }],
   // R34 track follows the wheel sockets. Width is measured on the tread,

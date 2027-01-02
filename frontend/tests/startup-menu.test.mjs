@@ -59,7 +59,16 @@ test("real App removes the startup cover and opens the latest main menu without 
   document.hasFocus = () => true;
   navigator.getGamepads = () => [];
   const { createRoot } = await import("react-dom/client");
+  const menus = [];
   const server = await createServer({
+    plugins: [{
+      name: "trace-menu-pages",
+      enforce: "pre",
+      load(id) {
+        const page = /\/game\/menus\/(SettingsMenu|CareerMenu|MissionsMenu)\.tsx$/.exec(id)?.[1];
+        if (page) menus.push(page);
+      },
+    }],
     server: { middlewareMode: true, hmr: false, ws: false },
     appType: "custom",
     logLevel: "error",
@@ -150,6 +159,7 @@ test("real App removes the startup cover and opens the latest main menu without 
     assert.equal(actor(), undefined, "a main menu without a selected character keeps only the room and stations");
     const settings = document.querySelector('.main-menu [aria-label="Settings"]');
     assert.ok(settings);
+    assert.deepEqual(menus, [], "the main garage has not loaded any of the three pages");
     await act(async () => settings.click());
     assert.equal(
       ui.getState().screen,
@@ -171,6 +181,12 @@ test("real App removes the startup cover and opens the latest main menu without 
       prefs.getState().update({ menuHeaderStyle: "classic" });
       ui.setState({ screen: "settings", settingsTab: "display" });
     });
+    // Returning to the main screen while the first request is pending must
+    // not open a stale page. Reopening Settings shares that same import.
+    for (let i = 0; i < 200 && document.querySelector(".menu-loading"); i++) {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    }
+    assert.deepEqual(menus, ["SettingsMenu"]);
     assert(document.querySelector(".tabbed-menu-header"), "desktop can use Classic");
     assert.equal(document.querySelector(".mobile-rotate-screen"), null);
 

@@ -1,3 +1,6 @@
+import { i5Verge } from "./i5Verge.ts";
+import { coastalSites } from "./strandFixtures.ts";
+import { strandFootprint } from "./strandFootprint.ts";
 import { lampParts, lampSite, type LampSite } from "./bayLampInstances.ts";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import { bayLaneProfiles } from "../worldBuilder/roads/bayLaneProfiles.ts";
@@ -6,13 +9,19 @@ import { coastalPalmSites } from "./palmPlacements.ts";
 import { strandShoulder } from "./regionalPavement.ts";
 import { alongStrand, nearStrand, rainbowEnd, strandCrossing, strandSlope } from "./strandAlignment.ts";
 
-import { i5Verge } from "./i5Verge.ts";
-
 type P = [number, number, number];
 const mid = (b: Band) => (b.lo + b.hi) / 2;
 const width = (b: Band) => b.hi - b.lo;
 
-function batches(instances?:LampSite[]) {
+function batches(instances?:LampSite[],installed=false) {
+  const emitted=new Set<string>();
+  function take(x:number,y:number,z:number) {
+    if(installed && strandFootprint(x,z))return false;
+    const key=[x,y,z].map(n=>Math.round(n*1000)).join("/");
+    if(emitted.has(key))return false;
+    emitted.add(key);
+    return true;
+  }
   const faces = new Map<number, number[]>();
   const palms = coastalPalmSites();
   function quad(color: number, a: P, b: P, c: P, d: P) {
@@ -31,11 +40,13 @@ function batches(instances?:LampSite[]) {
   }
   // Slim galvanized streetlight with tapered outreach and a luminous lens.
   function lamp(x: number, y: number, z: number, dx: number, dz: number, coastal: boolean) {
+    if(!take(x,y,z))return;
     const site=lampSite(x,y,z,dx,dz,coastal);
     if(instances)instances.push(site);
     else lampParts(site,box);
   }
   function palm(x: number, y: number, z: number, seed: number) {
+    if(!take(x,y,z))return;
     palms.plant(x,y,z,6.5+(Math.abs(seed)%7)*.45+.86,2.35);
   }
   function finish() {
@@ -47,20 +58,28 @@ function batches(instances?:LampSite[]) {
       return { layer, geometry };
     }));
   }
-  return { quad, box, lamp, palm, finish };
+  function fixed(x:number,z:number,range:number) {
+    coastalSites(x,z,range,([u,h,v,dx,dz,coastal])=>{
+      const site=lampSite(u,h,v,dx,dz,!!coastal);
+      if(instances)instances.push(site);
+      else lampParts(site,box);
+    },([u,h,v,height,radius])=>palms.plant(u,h,v,height,radius));
+  }
+  return { quad, box, lamp, palm, fixed, finish };
 }
 
 // Metric corridor windows restrict dressing to the loop. Within them every
 // placement follows the installed cross sections, including curved edges.
 // A gap or a bridge must not become land just because scenery is requested.
-export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][], distant:boolean,instances?:LampSite[]): Layer[] {
+export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][], distant:boolean,instances?:LampSite[],installed=false): Layer[] {
   if (x < -2400 || x > 8090 || z < 800 || z > 16000) return [];
   const layers = sectors.flat();
   const earth = layers.filter(l=>l.layer===1).map(l=>l.geometry);
-  if (!earth.length) return [];
+  const brush = batches(instances,installed), range = distant ? 235 : 122;
+  if(installed)brush.fixed(x,z,range);
+  if(!earth.length)return brush.finish();
   const north = roadRows(sectors,false);
-  if (!north.size) return [];
-  const brush = batches(instances), range = distant ? 235 : 122;
+  if(!north.size)return brush.finish();
   const ground = (u:number,v:number) => groundAt(earth,u,v);
   const visible = (u:number,v:number) => Math.abs(u-x)<range && Math.abs(v-z)<range;
   // Reject *all* levels, not just the one that supplied the planting site.

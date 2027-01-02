@@ -12,6 +12,7 @@ export function coastalScene(
   load = async (): Promise<Builder> => (await import("./baySurroundings.ts")).baySurroundings,
   lower?: Parameters<Builder>[5],
   lamps?: (sites:LampSite[])=>void,
+  installed=false,
 ) {
   let build: Builder | undefined, current: Layer[] = [];
   let lastX = NaN, lastZ = NaN, lastUpdate = -Infinity, dirty = true;
@@ -33,7 +34,7 @@ export function coastalScene(
     invalidate() { dirty = true; },
     tick(x: number, z: number, now: number) {
       if (!build || signal.aborted) return;
-      if (!sectors.size) {
+      if (!sectors.size && !installed) {
         if (current.length) replace([]);
         dirty = true;
         return;
@@ -42,7 +43,7 @@ export function coastalScene(
       const moved = cx !== lastX || cz !== lastZ;
       if (!moved && (!dirty || now - lastUpdate < 160)) return;
       const sites:LampSite[]=[];
-      const layers=build(cx,cz,sectors.values(),!!display,false,lower,lamps?sites:undefined);
+      const layers=build(cx,cz,sectors.values(),!!display,false,lower,lamps?sites:undefined,installed);
       if(layers.length)lamps?.(sites);
       replace(layers);
       lastX = cx;

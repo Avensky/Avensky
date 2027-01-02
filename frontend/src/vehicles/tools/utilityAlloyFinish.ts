@@ -1,8 +1,8 @@
 import { Box3, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
 import { prepareIndustrialWheelFinish } from "./industrialWheelFinish.ts";
 import { finishRegisteredAlloy, machineAlloy } from "./fleetFinish.ts";
+import { atlasSlots, matchesWheel, workWheelName } from "./workWheelSlots.ts";
 
-type Match = { material: string; vertices: number; indices: number; count: number };
 const pickup = new Map([
   ["review-cars3-ford-f-150-raptor", "Street_Alloy"], ["review-f450-platinum", "Street_Alloy"],
   ["review-colorado-z71", "Street_Alloy"], ["review-f150-raptor-crew", "Street_Alloy"],
@@ -12,15 +12,6 @@ const pickup = new Map([
   ["review-strand-rescue-08", "Satin graphite alloy wheels"],
   ["review-w09-wrecker", "AV08_Road_Dark"], ["review-w09-trx-recovery", "AV08_Road_Dark"],
 ]);
-const atlasSlots: Record<string, Match[]> = {
-  "stage-city-bus": [{material:"CityBus01",vertices:218,indices:666,count:2},{material:"CityBus01",vertices:215,indices:702,count:2}],
-  "stage-garbage-truck": [{material:"GarbageTruck01",vertices:194,indices:546,count:4},{material:"GarbageTruck01",vertices:218,indices:624,count:2}],
-  "stage-heavy-truck-01": [{material:"BigTruck0102",vertices:169,indices:528,count:6},{material:"BigTruck0101",vertices:186,indices:624,count:2},{material:"BigTruck0101",vertices:210,indices:600,count:2}],
-  "stage-heavy-truck-02": [{material:"BigTruck02",vertices:203,indices:606,count:2},{material:"BigTruck02",vertices:242,indices:750,count:2}],
-  "stage-heavy-truck-03": [{material:"BigTruck03",vertices:213,indices:666,count:4},{material:"BigTruck03",vertices:228,indices:714,count:2}],
-  "stage-medium-truck": [{material:"MediumTruck01",vertices:190,indices:594,count:2},{material:"MediumTruck01",vertices:215,indices:702,count:2}],
-  "stage-van": [{material:"Van01",vertices:159,indices:504,count:4}],
-};
 const ambulance = [
   {material:"Material_52",vertices:1837,indices:4674,count:1,part:"wheel_lb"},
   {material:"Material_56",vertices:1276,indices:3114,count:1,part:"wheel_lf"},
@@ -36,11 +27,6 @@ function ancestor(mesh: Object3D, match: RegExp) {
     if (found) return found;
   }
 }
-function same(mesh: Mesh, rule: Match) {
-  return (mesh.material as MeshStandardMaterial).name === rule.material &&
-    mesh.geometry.attributes.position?.count === rule.vertices && mesh.geometry.index?.count === rule.indices;
-}
-
 // Shared atlases have bright alloy in the center and dark rubber around it.
 // The radial and luminance gates intentionally omit the dark center hardware,
 // sidewalls, tire tread and the ambulance's non-facing dual-wheel surfaces.
@@ -79,8 +65,8 @@ export function prepareUtilityAlloys(id: string, ...roots: Object3D[]) {
       if ((mesh.material as MeshStandardMaterial).name!==slot) continue;
       const found=ancestor(mesh,slot==="AV08_Road_Dark"?av08Corner:truckCorner);
       if (!found) continue;
-      if (slot==="AV08_Road_Dark" && !same(mesh,{material:slot,vertices:2108,indices:6126,count:4})) continue;
-      if (slot==="Satin graphite alloy wheels" && !same(mesh,{material:slot,vertices:699,indices:1878,count:4})) continue;
+      if (slot==="AV08_Road_Dark" && !matchesWheel(mesh,{material:slot,vertices:2108,indices:6126,count:4})) continue;
+      if (slot==="Satin graphite alloy wheels" && !matchesWheel(mesh,{material:slot,vertices:699,indices:1878,count:4})) continue;
       corners.add(found.slice(1).join("/").toLowerCase()); chosen.push(mesh);
     }
     if (chosen.length!==4 || corners.size!==4) return;
@@ -92,9 +78,9 @@ export function prepareUtilityAlloys(id: string, ...roots: Object3D[]) {
     if (!chosen.length || chosen.reduce((n,m)=>n+(m.geometry.index?.count??0),0)!==171900) return;
   } else {
     for (const rule of ems ? ambulance : atlas!) {
-      const matched=[...meshes].filter(mesh=>same(mesh,rule) && (ems
+      const matched=[...meshes].filter(mesh=>matchesWheel(mesh,rule) && (ems
         ? !!ancestor(mesh,new RegExp("^"+("part" in rule ? rule.part : "")+"$"))
-        : /^Wheel[FB][LR]/i.test(mesh.name)));
+        : workWheelName.test(mesh.name)));
       if (matched.length!==rule.count) return;
       chosen.push(...matched);
     }

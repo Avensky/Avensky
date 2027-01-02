@@ -90,7 +90,16 @@ test('live portraits stay cache-only after delayed timers and cancel menu jobs o
     await render({cacheOnly:true});await setScreen('heroes');await tick(5000);
     assert.equal(probe.calls.length,0,'explicit cacheOnly remains read-only in menus');
     assert.equal(timers.size,0);
-    await render({cacheOnly:false});
+    const visibility = value => act(async () => {
+    Object.defineProperty(document, "visibilityState", {value,configurable:true});
+    document.dispatchEvent(new window.Event("visibilitychange"));
+  });
+  await visibility("hidden");
+  await render({cacheOnly:false});
+  await tick(5000);
+  assert.equal(timers.size,0);
+  assert.equal(probe.calls.length,0,'hidden tabs cannot start a styled GLB');
+  await visibility("visible");
     assert.equal(timers.size,1,'a menu may schedule its one styled image');
     await tick(60);await setScreen('sandbox');await tick(5000);
     assert.equal(probe.calls.length,0,'deploying before the menu debounce cancels the bake');

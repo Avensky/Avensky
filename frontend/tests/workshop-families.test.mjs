@@ -75,6 +75,16 @@ test("the workshop keeps one card per family and selects the exact build", async
     const choose = async id => {
       if (!build(id)) await openBuilds();
       await act(async()=>build(id).click());
+      assert.equal(document.activeElement?.dataset.familyBuild,id);
+      assert.equal(build(id).getAttribute("aria-pressed"),"true");
+      const trial = !!build(id).closest("details");
+      if (trial) assert.ok(build(id).closest("details").open);
+      else assert.equal(get("[data-kit-back]").dataset.kitBack,"variants");
+      // Explicitly walk back through the kit layers before checking the
+      // catalog selection, access, favorite and Drive Out target.
+      await controller("back");
+      if (!trial) await controller("back");
+      await controller("back");
     };
     const controller = detail => act(async () => {
       window.dispatchEvent(new CustomEvent("avenlab:panel-action", { detail }));
@@ -114,11 +124,11 @@ test("the workshop keeps one card per family and selects the exact build", async
         assert.equal(active.length,cars.length);
         assert.deepEqual(groupFleet([{id:build}]),[{id:build}]);
       }
+      assert.equal(fleetFamilyId("review-wrangler-unlimited-rubicon-2013"),fleetFamilyId("review-wrangler-rubicon-4xe-2024"));
       assert.notEqual(fleetFamilyId(pandem),fleetFamilyId("review-gr86-zn8-xeno-rz"));
       assert.notEqual(fleetFamilyId("review-supra-jza80-versus"),fleetFamilyId("review-gr-supra-lb-silhouette"));
       for (const [a,b] of [
         ["skyline34","stage-nissan-gt-r-black-edition"],
-        ["review-wrangler-unlimited-rubicon-2013","review-wrangler-rubicon-4xe-2024"],
         ["review-corvette-grand-sport-1962","review-corvette-stingray-c8-2019"],
         ["review-camry-stock-car-nascar-2015","review-camry-xv70-hybrid"],
       ]) assert.notEqual(fleetFamilyId(a),fleetFamilyId(b));

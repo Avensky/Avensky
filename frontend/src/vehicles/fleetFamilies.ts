@@ -59,7 +59,7 @@ const families: readonly Family[] = [
     ["review-trueno-ae86-pandem-v1", "Pandem V1"],
   ]],
   ["Toyota GR86", [
-    ["review-gr86-zn8-xeno-rz", "Xeno RZ"],
+    ["review-gr86-zn8-xeno-rz", "Xeno RZ widebody"],
     ["review-gr86-zn8-xeno-wide", "Xeno widebody"],
     ["review-gr86-zn8-pandem-v1", "Pandem V1"],
   ]],
@@ -71,7 +71,7 @@ const families: readonly Family[] = [
   ]],
   ["Toyota GR Supra", [
     ["supra", "Factory"],
-    ["review-gr-supra-a91-cf", "A91 CF"],
+    ["review-gr-supra-a91-cf", "A91"],
     ["review-gr-supra-lb-silhouette", "Solana Apex"],
   ]],
   ["Palomar R", [
@@ -91,9 +91,10 @@ const families: readonly Family[] = [
     ["review-land-cruiser-lc300-vxr", "LC300 VXR"],
   ]],
   ["Jeep Wrangler", [
-    ["review-wrangler-sport-s-1941-2025", "Sport S 1941"],
-    ["review-wrangler-rubicon-4xe-2024", "Rubicon 4xe"],
-    ["review-wrangler-adventure-rubicon", "Adventure Rubicon"],
+    ["review-wrangler-sport-s-1941-2025", "Sport S · 2-door"],
+    ["review-wrangler-rubicon-4xe-2024", "Rubicon 4xe · 4-door"],
+    ["review-wrangler-adventure-rubicon", "Adventure · Open"],
+    ["review-wrangler-unlimited-rubicon-2013", "2013 Unlimited · 4-door"],
   ]],
 ];
 const byId = new Map<string, { head: string; name: string; label: string }>();

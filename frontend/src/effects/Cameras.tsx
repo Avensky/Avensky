@@ -152,6 +152,25 @@ function cameraPresetForVehicle(
   return VEHICLE_CAMERA_PRESETS[id] ?? DEFAULT_CAMERA_PRESET;
 }
 
+/** Bring the normal road chase in while keeping the rear corners in frame
+ * at narrow FOVs and in portrait. The recovery orbit keeps its wide preset. */
+function roadChase(vehicle: string | null, halfWidth: number, rear: number, aspect: number, fov: number): VehicleCameraPreset {
+  const preset = cameraPresetForVehicle(vehicle);
+  if (!vehicle || vehicleSystems(vehicle) !== "road" || !(aspect > 0)) return preset;
+  const model = stagingTestVehicle(vehicle);
+  if (model && model.motion !== "ground") return preset;
+  const [width, height, length] = model?.dimensions ?? [0, 0, 0];
+  const rise = preset.offset[1] * .84;
+  const pitch = .28;
+  const halfView = Math.tan(fov * Math.PI / 360);
+  // Leave room below the chassis origin for the tyres and outside it for
+  // mirrors. Use the larger of the live collider and the fitted body.
+  const sideGap = (Math.max(halfWidth, width / 2) + .08) / (.88 * aspect * halfView);
+  const groundGap = (rise + Math.max(.65, .32 * height)) / Math.tan(pitch + Math.atan(.9 * halfView));
+  const distance = Math.max(-preset.offset[2] * .8, Math.max(rear, length / 2) + Math.max(sideGap, groundGap));
+  return { ...preset, offset: [0, rise, -distance], targetOffset: [0, rise - distance * Math.tan(pitch), 0] };
+}
+
 export default function Cameras() {
   const scope=useCombatStore(s=>s.scope&&s.enabled);
   const fov = usePreferencesStore((s) => s.fov);
@@ -178,7 +197,11 @@ export default function Cameras() {
     setCamera("FIRST_PERSON");
     return () => setCamera(camera);
   }, [aboard]);
-  const playerVehicleId = useMotionView(state => snapshotEntity(state.snapshot, cameraPlayer)?.vehicle_id ?? null);
+  const [playerVehicleId, halfWidth, rear] = useMotionView(useShallow(state => {
+    const car = snapshotEntity(state.snapshot, cameraPlayer), body = car?.collider;
+    return [car?.vehicle_id ?? null, body ? body.chassis_half_extents[0] + Math.abs(body.chassis_offset[0]) : .93,
+      body ? body.chassis_half_extents[2] - body.chassis_offset[2] : 2.2] as const;
+  }));
   const snapshotSinking = useMotionView(state=>{
     const health=snapshotEntity(state.snapshot,state.playerId)?.health;
     return health?.defeated===true && health.last_damage_kind==='water';
@@ -187,7 +210,9 @@ export default function Cameras() {
   const playerCameraPreset =
     camMode === "FIRST_PERSON" || camMode === "BIRDS_EYE"
       ? specialCameraPreset(camMode, playerVehicleId)
-      : { ...cameraPresetForVehicle(playerVehicleId), worldAligned: false };
+      : { ...(camMode === "DEFAULT" && !crewHelm && !ride
+        ? roadChase(playerVehicleId, halfWidth, rear, aspect, fov)
+        : cameraPresetForVehicle(playerVehicleId)), worldAligned: false };
   const workspace = useBuilderStore(s => s.workspace);
   const cameraView = useVehicleEditorStore(s => s.view);
   const savedProfile = useVehicleEditorStore(s => s.cameras[playerVehicleId ?? ""]);

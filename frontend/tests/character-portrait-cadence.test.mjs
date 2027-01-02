@@ -42,7 +42,7 @@ function installGlobals(values) {
   };
 }
 
-test('portraits create one background job for each quiet, visible main-menu request', { timeout: 20000 }, async () => {
+test('portraits create one background job for each quiet, visible main-menu request', { timeout: 20000 }, async t => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const workers = [], mainRequests = [];
   const observedTiles = new Set();
@@ -134,6 +134,63 @@ test('portraits create one background job for each quiet, visible main-menu requ
       document.dispatchEvent(new window.Event('visibilitychange'));
     });
 
+    await t.test('24 pending portraits share one set of 9 browser listeners until the last card leaves', async () => {
+      const { schedulePortraitWork } = await vite.ssrLoadModule('/src/game/characters/portraitScheduling.ts');
+      await screen('main');
+      const counts = new Map();
+      const events = window.EventTarget.prototype;
+      const add = events.addEventListener, remove = events.removeEventListener;
+      events.addEventListener = function(type, ...args) {
+        counts.set(type, (counts.get(type) ?? 0) + 1);
+        return add.call(this, type, ...args);
+      };
+      events.removeEventListener = function(type, ...args) {
+        counts.set(type, (counts.get(type) ?? 0) - 1);
+        return remove.call(this, type, ...args);
+      };
+      const pending = [], initialTimers = timers.size;
+      try {
+        for (let i = 0; i < 24; ++i) pending.push(schedulePortraitWork(() => assert.fail('premature portrait')));
+        assert.equal(timers.size, initialTimers + 1, 'one quiet timer for the whole grid');
+        advance(900);
+        assert.equal(idle.size, 1, 'one idle callback for the whole grid');
+        assert.equal(counts.size, 9);
+        assert.ok([...counts.values()].every(n => n === 1));
+        for (const stop of pending.splice(0, 23)) stop();
+        assert.ok([...counts.values()].every(n => n === 1));
+        pending.pop()();
+        assert.ok([...counts.values()].every(n => n === 0));
+        assert.equal(timers.size, initialTimers);
+      } finally {
+        for (const stop of pending) stop();
+        events.addEventListener = add;
+        events.removeEventListener = remove;
+      }
+    });
+
+    await t.test('an overlay pauses and resumes mounted wardrobe tiles without another intersection event', async () => {
+      const { schedulePortraitWork } = await vite.ssrLoadModule('/src/game/characters/portraitScheduling.ts');
+      await screen('heroes');
+      let starts = 0, stops = 0;
+      const release = schedulePortraitWork(() => { starts++; return () => stops++; }, 'catalog');
+      try {
+        await screen('heroes', 'settings');
+        await step(1100);
+        assert.equal(starts, 0);
+        await screen('heroes');
+        await step(900);
+        assert.equal(starts, 1);
+        await screen('heroes', 'settings');
+        assert.equal(stops, 1);
+        await screen('heroes');
+        await step(899);
+        assert.equal(starts, 1);
+        await step(1);
+        assert.equal(starts, 2);
+      } finally { release(); }
+      assert.equal(stops, 2);
+    });
+    const mainIdleStart = idleOptions.length;
     await screen('world_builder');
     await render(choice);
     await step(900);
@@ -153,7 +210,7 @@ test('portraits create one background job for each quiet, visible main-menu requ
     await act(async () => advance(1));
     assert.ok(idle.size > 0, 'work is scheduled only after a quiet period');
     assert.equal(workers.length, 0, 'a settled request still waits for the browser idle callback');
-    assert.ok(idleOptions.every(options => options?.timeout === undefined), 'main-menu portrait work always waits for idle time');
+    assert.ok(idleOptions.slice(mainIdleStart).every(options => options?.timeout === undefined), 'main-menu portrait work always waits for idle time');
     await screen('mode_select');
     await step(900);
     assert.equal(workers.length, 0, 'navigation cancels already queued idle work');
@@ -635,4 +692,26 @@ test('hairstyle framing includes the crown, side strands and longest ends of a m
   } finally {
     await vite.close();
   }
+});
+
+test('portrait completion wakes matching cards only and leaves no stale subscriptions', async () => {
+  const { createPortraitSubscriptions } = await import('../src/game/preview/portraitSubscriptions.ts');
+  const characters = createPortraitSubscriptions(), vehicles = createPortraitSubscriptions();
+  const calls = [];
+  const detach = Array.from({length: 24}, (_, i) => characters.subscribe(String(i), () => calls.push(i)));
+  const second = characters.subscribe('7', () => calls.push('header'));
+  const vehicle = vehicles.subscribe('7', () => calls.push('vehicle'));
+  characters.notify('7');
+  assert.deepEqual(calls, [7, 'header']);
+  second();
+  for (const stop of detach) stop();
+  const fresh = characters.subscribe('7', () => calls.push('new'));
+  second();
+  characters.notify('7');
+  vehicles.notify('7');
+  fresh();
+  vehicle();
+  characters.notify('7');
+  vehicles.notify('7');
+  assert.deepEqual(calls, [7, 'header', 'new', 'vehicle']);
 });

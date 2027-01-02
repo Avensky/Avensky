@@ -30,7 +30,7 @@ ARCHIVE_ERRORS = (ValueError, TypeError, OSError, EOFError, RecursionError, tarf
 MANIFEST = "frontend-assets.json"
 MAX_RELEASES = 3
 MAX_MENU_RELEASES = 8
-MENU = re.compile(r"assets/(?:SocialPanel|FleetVehiclePreview)-[\w-]{8,}\.js", re.ASCII)
+MENU = re.compile(r"assets/(?:SocialPanel|FleetVehiclePreview|CareerMenu|SettingsMenu|MissionsMenu)-[\w-]{8,}\.js", re.ASCII)
 # Priority within each group is publication order. An already mounted
 # GameUI can use its own static imports, even if another copy won't fit.
 GROUPS = {

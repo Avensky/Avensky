@@ -1,3 +1,5 @@
+import { isSolidPanel } from "./normalizedSurfaces.ts";
+import { a91Id, grSupraInstalled } from "../grSupraInstalled.ts";
 import { applyStockRubber } from "./stockRubber.ts";
 import { fitBrzFuelDoor } from "./brzFuelDoor.ts";
 import { prepareRegisteredAlloys } from "./factoryAlloyFinish.ts";
@@ -65,7 +67,7 @@ function isCamaroOpaqueSurface(source: Material, object: Object3D) {
   const authoredAlpha = source.transparent || source.opacity < 1 || source.alphaTest > 0;
   return namedBodyOrWheel || authoredAlpha;
 }
-function forceOpaqueCamaroSurface(material: Material) {
+function forceOpaqueSurface(material: Material) {
   material.transparent = false;
   material.opacity = 1;
   material.depthWrite = true;
@@ -187,6 +189,8 @@ function redundantWindow(mesh: Mesh, model: string) {
 }
 
 export function prepareVehicleVisual(scene: Group, model: string, options?: { deferTimecarMolding?: boolean }) {
+  // The factory donor owns its lens, trim, mirror and badge bindings.
+  if (model === "supra" && grSupraInstalled) model = a91Id;
   // Clone the complete scene, including wheel collections beside VEHICLE_ROOT.
   const root = cloneSkeleton(scene) as Group;
   if (model === "brz") fitBrzFuelDoor(root);
@@ -224,7 +228,9 @@ export function prepareVehicleVisual(scene: Group, model: string, options?: { de
         if(!wheel && !lens && !glass && model!=="ae86")finishBareRim(material);
         if(model==="charger70" && source.name==="Coloured" && material instanceof MeshStandardMaterial)
           garageSurfaces(material,model,"blower");
-        if (opaqueCamaroSurface) forceOpaqueCamaroSurface(material);
+        // A91 packs surface detail into the alpha of its wheel maps.
+        // Preserve those textures without blending the spokes and tires.
+        if (opaqueCamaroSurface || (model === a91Id && isSolidPanel(source.name))) forceOpaqueSurface(material);
         if (!glass && model === "ae86") repairAe86Material(material);
         variants.set(role, material); materials.add(material);
         if (glass && material instanceof MeshPhysicalMaterial) glassMaterials.add(material);

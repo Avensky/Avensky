@@ -72,6 +72,17 @@ export function reviewOptic(id: string, mesh: Mesh) {
     case "review-wrx-sti-spec-c":
       return wrxRallyOptic(mesh, m);
     case "review-wrangler-adventure-rubicon":
+      // The exporter gave all light inserts the same bare grey finish.
+      // Restore the red surrounds and amber markers without tinting the
+      // clear reverse windows, fog lamps or the cabin.
+      if (matches("t_light_d.001",86,258) || matches("t_light_d.001",85,255) ||
+          matches("t_light_d.001",331,807)) return lampHardware(mesh, m.name, "tail");
+      if (matches("t_light_d.001",414,726) || matches("t_light_d.001",412,720))
+        return lampHardware(mesh, m.name, "backing");
+      if (matches("t_light_d.002",42,132) || matches("t_light_d.002",33,99))
+        return lampHardware(mesh, m.name, "signal");
+      if (matches("t_light_d.002",4,6) || matches("t_light_d",14,36))
+        return lampHardware(mesh, m.name, "reflector");
       // Keep the 390-vertex windshield on the owner tint.
       cover = m.name === "univ-glass" && (vertices === 22 && indices === 60 ||
         vertices === 369 && indices === 1476 || vertices === 1259 && indices === 4929 ||

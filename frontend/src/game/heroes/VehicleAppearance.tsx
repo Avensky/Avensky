@@ -1,6 +1,6 @@
 import { KitCard, KitGrid } from "./KitCard";
 import { KitProfile } from "./KitProfile";
-import { kitLayers, type KitLayer } from "./vehicleMenuFlow";
+import { kitLayers, variantLayers, type KitLayer } from "./vehicleMenuFlow";
 import { VehiclePortrait } from "./VehicleLayers";
 import { vehicleEntry } from "./workshopCatalog";
 import { Ae86Profile, Ae86PartsControls } from "./Ae86PartsControls";
@@ -109,6 +109,7 @@ type GalleryProps = Look & {
   canSave: boolean;
   profile: string | null;
   family: ReactNode;
+  initialVariants?: boolean;
   variantPicture?: ReactNode;
   cars?: ReactNode;
   builds?: readonly PaintBuild[];
@@ -216,12 +217,12 @@ function CoastControls({ current, preview, canSave, layer, applied }: {
   </>;
 }
 
-export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, profile, family, variantPicture, cars, builds, skins, previousWrap, panels, lights, portrait, cabin, onStagesChange}: GalleryProps) {
-  const [layer, setLayer] = useState<KitLayer | null>(null);
-  const [page, setPage] = useState<Section | null>(null);
+export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, profile, family, initialVariants, variantPicture, cars, builds, skins, previousWrap, panels, lights, portrait, cabin, onStagesChange}: GalleryProps) {
+  const [layer, setLayer] = useState<KitLayer | null>(initialVariants ? "variants" : null);
+  const [page, setPage] = useState<Section | null>(initialVariants ? "kits" : null);
   const restoreDescription = useId();
   const menu = useRef<HTMLDivElement>(null);
-  const origin = useRef<Section | null>(null);
+  const origin = useRef<Section | null>(initialVariants ? "kits" : null);
   const paintPage = isPaintPage(page) ? page : null;
   const [artwork, setArtwork] = useState(false);
   const [collection, setCollection] = useState<string | null>(null);
@@ -309,7 +310,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const wide = coastBody && (current.coast_kit ?? "stock")!=="stock";
   const layers: [KitLayer,ReactNode][] = [];
   if (page==="kits") {
-    if (family) layers.push(["variants",variantPicture]);
+    if (family || coast) layers.push(["variants",variantPicture]);
     if (coast) layers.push(["base",<KitProfile kind="base" value={current.coast_base}/>],["wide",<KitProfile kind="wide" value="v2"/>]);
     if (ae86) layers.push(["ae86",<Ae86Profile parts={ae86Preset("mixed")}/>],["aeParts",<Ae86Profile parts={ae86Preset("pandem")}/>]);
     if (vehicle==="sierra") layers.push(["cab",<KitProfile kind="cab" value="single-cab"/>]);
@@ -328,7 +329,9 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const activeLayer=layers.find(([id])=>id===layer)?.[0];
   // Discarding a body may also remove its compatible parts.
   if (layer && !activeLayer) setLayer(null);
-  const parent = activeLayer ? "Body kits" : collection ? (artwork ? "Artwork" : "Wraps") : artwork ? targetLabels[target] : paintPage ? "Body paint" : "Appearance";
+  const inVariant = !!activeLayer && variantLayers.includes(activeLayer);
+  const siblings = layers.filter(([id])=>variantLayers.includes(id) === inVariant);
+  const parent = inVariant ? kitLayers.variants : activeLayer ? "Body kits" : collection ? (artwork ? "Artwork" : "Wraps") : artwork ? targetLabels[target] : paintPage ? "Body paint" : "Appearance";
   const title = activeLayer ? kitLayers[activeLayer] : collection ?? (artwork ? targetLabels[target]+" artwork" : paintPage ? paintTiles[paintPage].title :
     section?.title ?? (page === "portrait" ? "Portrait" : "Factory reset"));
   const paintArea = target === "body" ? "paint" : targetLabels[target].toLowerCase();
@@ -402,8 +405,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   };
   const cycle = (dir: number) => {
     if (activeLayer) {
-      const i=layers.findIndex(([id])=>id===activeLayer);
-      setLayer(layers[(i+dir+layers.length)%layers.length][0]);
+      const i=siblings.findIndex(([id])=>id===activeLayer);
+      setLayer(siblings[(i+dir+siblings.length)%siblings.length][0]);
       useVehicleStudioStore.getState().focusDetail(null,true);
       return;
     }
@@ -413,7 +416,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     if (!page) return false;
     if (activeLayer) {
       returnFocus.current = '[data-kit-layer="' + activeLayer + '"]';
-      setLayer(null);
+      setLayer(inVariant ? "variants" : null);
       useVehicleStudioStore.getState().focusDetail(null,true);
     } else if (collection) {
       returnFocus.current = '[data-collection="' + collection + '"]';
@@ -616,8 +619,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             </GameButton>)}
           </div><p>Saved for this car on this device</p>
         </>}
-        {page==="kits" && !activeLayer && <KitGrid label="Body kit options">
-          {layers.map(([id,picture])=>
+        {page==="kits" && (!activeLayer || (coast && activeLayer==="variants")) && <KitGrid label={activeLayer ? kitLayers.variants : "Body kit options"}>
+          {layers.filter(([id])=>variantLayers.includes(id) === (activeLayer==="variants")).map(([id,picture])=>
             <KitCard key={id} data-kit-layer={id} label={kitLayers[id]} picture={picture}
               onPress={()=>setLayer(id)}/>)}
         </KitGrid>}
@@ -625,7 +628,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           disabled={!canSave || !!coastPending || ae86Pending} preview={preview} glass={glass}
           onTint={setPresetTint} pendingTint={presetTint}
           pendingGear={gear} onGear={stageGear} unlocked={unlocked ?? []}/>}
-        {activeLayer==="variants" && <fieldset disabled={!!gear || presetTint!==null} style={{display:"contents"}}>{family}</fieldset>}
+        {family && activeLayer==="variants" && <fieldset disabled={!!gear || presetTint!==null} style={{display:"contents"}}>{family}</fieldset>}
         {activeLayer==="cars" && <fieldset disabled={!!gear || presetTint!==null} style={{display:"contents"}}>{cars}</fieldset>}
         {(activeLayer==="ae86" || activeLayer==="aeParts") && <Ae86PartsControls individual={activeLayer==="aeParts"}
           parts={current.ae86_parts} fitted={appearance.ae86_parts} disabled={!canSave}

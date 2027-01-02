@@ -28,7 +28,13 @@ export function roadRows(sectors: readonly Layer[][], east: boolean) {
   for (const [row, bands] of rows) {
     if (bands.length < 2) continue;
     const merged:Band[]=[];
-    for(const b of [...bands].sort((a,b)=>a.lo-b.lo)) {
+    // Remove exact dependency duplicates before joining adjoining edges.
+    // A same-height fragment may already be inside a larger joined band.
+    const ordered=[...bands].sort((a,b)=>a.lo-b.lo || a.hi-b.hi || a.left-b.left || a.right-b.right);
+    for(const [index,b] of ordered.entries()) {
+      const prev=ordered[index-1];
+      if(prev && prev.lo===b.lo && prev.hi===b.hi && prev.left===b.left &&
+          prev.right===b.right && prev.overlap===b.overlap)continue;
       const i=merged.findIndex(a=>!a.overlap && !b.overlap && Math.abs(a.hi-b.lo)<.025 &&
         Math.abs(a.right-b.left)<.12);
       if (i<0) merged.push(b);

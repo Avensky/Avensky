@@ -13,12 +13,14 @@ flowchart TD
   Cards -->|Favorites or page| Results
   Cards --> Refine["Refine"]
   Refine -->|Search or choose a picture| Results
-  Cards -->|Focus or tap| Preview["Preview selected vehicle"]
+  Cards -->|Focus or tap| Preview["Static vehicle portrait"]
   Preview -->|A · Customize| Studio["Available parts and builds"]
   Studio --> Visual["Visual"]
   Studio --> Performance["Performance"]
   Visual -->|Body kits| Kits["Picture cards"]
-  Kits -->|Variants| Builds["Choose a complete build"]
+  Kits -->|Variants| Builds["Choose a complete build · stay on variants"]
+  Builds -->|BRZ · FR-S · GT86| Coast["Base model or Widebody"]
+  Coast -->|Back| Builds
   Kits -->|Off-road equipment or another part| Options["Preview one set or part"]
   Options -->|Back with preview| Kits
   Kits -->|My cars| Collection["Select or buy a copy, spend Veyrite"]
@@ -27,6 +29,9 @@ flowchart TD
   Visual -->|Compatible pickup, Service SUV or Tactical Transport| Patrol["Border Patrol"]
   Visual -->|Tacoma or F-150 Single Cab| Street["Mexican GTR"]
   Visual -->|Chevrolet crew cab or Lightbody| Trail["Off-road equipment"]
+  Visual -->|Silverado Centennial| Bed["Pickup bed"]
+  Bed -->|Camper shell or open bed| PickupParts
+  Bed --> InspectBed["Preview glass and tailgate"]
   Visual -->|Raptor Crew Cab| Police["Police equipment"]
   Street & Patrol & Trail & Police --> PickupParts["Preview kit or individual parts"]
   PickupParts -->|Apply or discard| Visual
@@ -69,6 +74,8 @@ The secondary focus cycle is **catalog → zoom → tools → world**. It wraps 
 | Open in Garage | Opens the garage from a review link. The garage checks ownership. |
 | Drive Out | Requests admission to the active world for this vehicle. |
 <!-- vehicle-flow:end -->
+
+Focus, filtering and paging use a static portrait. Activate the selected card or Customize to request 3D. Direct vehicle review links also request their named model. Back cancels an unfinished fleet inspection. A finished hero may remain visible until the selection changes. Hiding the interface for a clear view keeps the scene visible.
 
 ## Navigation rules
 
@@ -121,13 +128,15 @@ Find **Tactical Transport** under **Utility → Service** or **Law → Patrol**,
 
 Find **Service SUV** under **Road → SUVs & crossovers** or search **Valley 32** in **Law → Patrol**. Each owned SUV has its own **Customize → Visual → Border Patrol · Valley 32** choices. **Patrol kit** applies the white, green and gold finish. **Police kit** applies navy police markings. You can also choose graphics, a lightbar and the front guard individually. **Remove gear** preserves the paint and tint. **Factory SUV** restores the original finish. Apply or discard the preview before changing copies. Both packages keep the base SUV's title, handling and ordinary garage departure.
 
+On the **Silverado Centennial**, open **Customize → Visual → Pickup bed**. Choose **Camper shell** or **Open bed** and apply it to the selected copy. Removing the shell stows the rack, spare and rack lamps. Refitting the shell restores your equipment choices. Use **Lift glass** to reach under the camper or **Lower gate** for the full opening. The truck leaves the garage with both panels latched.
+
 On the **Lightbody Pickup ’85**, choose **Customize → Visual → Off-road equipment**. Tap **Front guard**, **Bed bar + lights** or **Side steps** to remove or refit that part. The five roof lamps stay with the bar. **Apply** keeps the setup on this copy. **Discard** brings back your last setup. Open **Lights** to check low and high beams, brake lights, reverse and indicators.
 
 On the **F-150 Raptor Crew Cab**, open **Customize → Visual → Police equipment**. Tap **Push bar** or **Police lightbar** to fit it. Tap again to remove it. Each part replaces only the matching Ridge 62 part and keeps your paint and side graphics. Choose **Border Patrol → Patrol kit** to restore the complete Ridge 62 package or **Factory truck** to return to stock. Apply saves the preview on the same truck. Police equipment grants no police abilities.
 
 Paint, tint, rim finish and parts stay on this device for the selected character and numbered truck. The same copy keeps its paint and tint in Baja Sprint and No. 27. Switch back to the road truck to restore its street parts. Full-garage review fits last for the session. The twin turbos change the local engine sound. These visual and audio changes leave handling and power unchanged and do not replicate to other players.
 
-Open **Customize → Body kits**. Tap **Variants** to switch complete builds on supported cars. On a truck or other fleet vehicle the complete builds appear directly under **Body kits**. Choose a picture to preview a part. Back returns to its card and keeps pending changes. The highlighted card shows the preview and a check marks the installed option. Use **Apply** or **Discard** before leaving Body kits. **Add to garage** is an explicit, free claim for the active character on private staging. Display only installed builds listed in `garage-builds.json` for a base the character already owns. Wait for the server to confirm the inventory change. Keep the current preview and main vehicle unchanged. Full-garage reviewers can compare builds without making claims. Each build retains its own driving eligibility.
+Open **Customize → Body kits**. Tap **Variants** to switch complete builds on supported cars. On the BRZ, **Variants → Base model** selects BRZ, FR-S or GT86. **Variants → Widebody** offers stock and the two Rocket Bunny fits. Back returns to Variants with the preview intact. On a truck or other fleet vehicle the complete builds appear directly under **Body kits**. Switching a build keeps the picker open and moves focus to the selected picture. Each Wrangler uses its complete chassis. The factory GR Supra uses the A91 exterior and shares its slot with the earlier A91 trial when both are installed. Solana Apex keeps its own wide body. Choose a picture to preview a part. Back returns to its card and keeps pending changes. The highlighted card shows the preview and a check marks the installed option. Use **Apply** or **Discard** before leaving Body kits. **Add to garage** is an explicit, free claim for the active character on private staging. Display only installed builds listed in `garage-builds.json` for a base the character already owns. Wait for the server to confirm the inventory change. Keep the current preview and main vehicle unchanged. Full-garage reviewers can compare builds without making claims. Each build retains its own driving eligibility.
 
 ## Cars, presets and Veyrite
 

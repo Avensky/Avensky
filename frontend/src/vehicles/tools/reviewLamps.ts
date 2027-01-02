@@ -8,12 +8,14 @@ import { measureValleyLamps, valleyId } from "../valley/optics.ts";
 import { camryFront, camryRear } from "./camryLamps.ts";
 import { model3LampGroup } from "./model3Lamps.ts";
 import { wrxRearLamps } from "./wrxRearLamps.ts";
+import { equippedWrangler, wranglerLamps } from "./wranglerLamps.ts";
 import { measureSierraLamps, sierraHd } from "./sierraSurfaces.ts";
 import { measureSolanaLamps } from "./solanaLamps.ts";
 import { measurePalomarLamps } from "./palomarLamps.ts";
 import { hasPickupOptics, measurePickupOptics } from "./pickupRoadOptics.ts";
 import { miataFitId } from "../miataBase.ts";
 import { streetPickup } from "../cosmetics/streetParts.ts";
+import { isGr86, measureGr86Lamps } from "./gr86Lamps.ts";
 import { grPane, isGrKit, measureGrKit } from "./grSupraLamps.ts";
 import { hasStockProjectors, measureStockProjectors } from "./stockRoadDetails.ts";
 import { usesMoldedLamps } from "./lampHardware.ts";
@@ -233,6 +235,7 @@ const rallyStops: Part[] = [
 ];
 
 function lampPlan(id: string, root: Object3D) {
+  if (id === equippedWrangler) return [];
   // The original Baja still loads when the optional truck is unavailable.
   if (id === "review-tacoma-baja" && !root.getObjectByName("TT27_Sprung")) return;
   const plan = parts.get(miataFitId(model3VisualId(id, root)));
@@ -344,6 +347,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
   if (id === tacticalId) return measureTacticalLamps(root);
   if (id === valleyId) return measureValleyLamps(root);
   if (hasPickupOptics(id)) return measurePickupOptics(id, root);
+  if (isGr86(id)) return measureGr86Lamps(id, root);
   if (isGrKit(id)) return measureGrKit(id, root);
   if (id === "review-supra-jza80-bomex" || id === "review-supra-jza80-versus") return measureSolanaLamps(id, root);
   if (hasStockProjectors(id)) return measureStockProjectors(id, root);
@@ -383,9 +387,13 @@ export function measureReviewLamps(id: string, root: Object3D) {
   const xyz: number[] = [], roles: number[] = [], indices: number[] = [];
   const miataReverse: number[] = [];
   const sedanTail = camryRear(id, root, local);
+  const wrangler = wranglerLamps(id, root, local);
+  if (id === equippedWrangler && !wrangler) return;
   let headlights = 0, brakes = sedanTail?.brakes ?? 0;
   for (const part of plan) {
     if (sedanTail && part[3] !== 1) continue;
+    // Keep the 4xe's recessed projector fit as a fallback for changed covers.
+    if (wrangler?.headlights && part[3] === 1) continue;
     // A missing auxiliary stop must never disable the primary lamps.
     if ((part[3] === 5 && missing(part)) || (skipRallyStops && rallyStops.includes(part))) continue;
     const mesh = found.get(part)![0], role = part[3];
@@ -516,7 +524,12 @@ export function measureReviewLamps(id: string, root: Object3D) {
     // With the red guides fitted, the narrow outer stops serve only the brake.
     for (let i = 0; i < roles.length; i++) if (roles[i] === 4) roles[i] = 5;
   }
-  for (const group of [front, rear]) {
+  if (wrangler) {
+    headlights += wrangler.headlights;
+    brakes += wrangler.brakes;
+    if (wrangler.backup) geometry.userData.reverseLamps = true;
+  }
+  for (const group of [front, rear, wrangler]) {
     if (!group) continue;
     const start = roles.length;
     for (const face of group.faces) indices.push(start + face);
@@ -536,6 +549,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
 export function hasLampPlan(id: string, root: Object3D) {
   // Keep generic paired-lamp fitting available for earlier GR exports. If
   // even one released pane matches, require the complete measured set.
+  if (isGr86(id)) return true;
   if (isGrKit(id)) {
     let recognized = false;
     root.traverseVisible(node => {

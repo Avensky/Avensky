@@ -52,6 +52,11 @@ const aspects=["green","amber","red"] as const;
 const colors={green:new Color(0x32ff99),amber:new Color(0xffbb23),red:new Color(0xff3425)};
 const off=new Color(0x1b2629);
 
+export function signalColor(x:number,main:boolean,movement:SaturnMovement|undefined,k:number,seconds:number) {
+  const active=movement ? saturnAspect(movement,seconds,x) : palmAspect(x,main,seconds);
+  return active===aspects[k]?colors[active]:off;
+}
+
 // Reuse the two existing signal batches. Other regional meshes can use
 // the same palette slots without becoming controlled (notably Exit 4).
 export function signalSchedule(groups:Map<number,number[]>) {

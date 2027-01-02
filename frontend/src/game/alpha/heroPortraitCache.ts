@@ -1,3 +1,5 @@
+import { pageVisible } from "../preview/pageVisibility";
+import { createPortraitSubscriptions } from "../preview/portraitSubscriptions";
 import { plateOverrides } from "../../vehicles/cosmetics/plateStyle";
 import { panelOverrides } from "../../vehicles/cosmetics/panelPaint";
 import { FACTORY_APPEARANCE, normalizeHeroAppearance, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
@@ -83,24 +85,16 @@ export function createPortraitCache(render: (model: VehicleModelId, appearance: 
   };
 }
 const readyPortraits = new Map<string, string>();
-const listeners = new Map<string, Set<() => void>>();
+const updates = createPortraitSubscriptions();
 /** Live squad cards can reuse a finished portrait without decoding a GLB or
  * creating another GPU context while the main scene is being simulated. */
 export const peekStyledPortrait = (model: VehicleModelId, appearance: HeroAppearance, tone: WindowTone = DEFAULT_WINDOW_TONE) =>
   readyPortraits.get(portraitStyleKey(model, appearance, tone)) ?? null;
-export const subscribeStyledPortrait = (key: string, listener: () => void) => {
-  let subscribers=listeners.get(key);
-  if(!subscribers){subscribers=new Set();listeners.set(key,subscribers);}
-  subscribers.add(listener);
-  return () => {
-    subscribers!.delete(listener);
-    if(!subscribers!.size)listeners.delete(key);
-  };
-};
+export const subscribeStyledPortrait = updates.subscribe;
 export const getStyledPortrait = createPortraitCache(async (model, appearance, tone, signal) => {
   // A job queued in the menu may reach the front only after deployment. Do not
   // start its loader/WebGL work in a live world; rejection evicts it for retry.
-  if (isDrivingScreen(useUIStore.getState().screen)) throw Error("Styled portraits are generated in menus, not during gameplay.");
+  if (!pageVisible() || isDrivingScreen(useUIStore.getState().screen)) throw Error("Styled portraits are generated in menus, not during gameplay.");
   if (typeof WebGLRenderingContext === "undefined") throw Error("WebGL unavailable");
   const { bakeHeroPortrait } = await import("../preview/bakeHeroPortrait");
   signal.throwIfAborted();
@@ -109,6 +103,6 @@ export const getStyledPortrait = createPortraitCache(async (model, appearance, t
   const key = portraitStyleKey(model, appearance, tone);
   readyPortraits.delete(key); readyPortraits.set(key, image);
   while (readyPortraits.size > 48) readyPortraits.delete(readyPortraits.keys().next().value!);
-  for (const listener of listeners.get(key) ?? []) listener();
+  updates.notify(key);
   return image;
 });
