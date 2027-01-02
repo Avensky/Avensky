@@ -28,13 +28,27 @@ fn launch(room: &mut WorldRuntime, id: &str) -> rapier3d::prelude::RigidBodyHand
 
 #[test]
 fn marina_work_equipment_checks_driver_park_support_and_input_age() {
+    check_parked_equipment("stage-medium-truck");
+    check_parked_equipment(crate::world_sessions::work_equipment::CENTENNIAL);
+}
+
+fn check_parked_equipment(id: &str) {
+    // Reuse the level test pad with the real Free Drive chassis. Workshop
+    // pickups have no editor/marina admission through staging_fleet_config.
     let (mut room, sender) = marina();
-    let body = launch(&mut room, "stage-medium-truck");
+    let config = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
+    let body = room.physics.launch_staging_craft("pilot", id, "red", config, None).unwrap();
+    room.attach_spawned_vehicle("pilot", id, body);
     let pose = |room: &WorldRuntime| room.game.entities["pilot"].work.as_ref().unwrap().pose();
     let mut packet: InputPacket = serde_json::from_value(json!({
         "type":"input", "seq":1, "dt":0.0167, "throttle":0, "steer":0,
         "brake":1, "handbrake":0, "vehicleMask":1, "playerMask":64, "cockpit_mask":193
     })).unwrap();
+    let pickup = id == crate::world_sessions::work_equipment::CENTENNIAL;
+    if pickup {
+        assert!(staging_fleet_config(id).is_none());
+        packet.playerMask |= 1 << 15;
+    }
     // Sit under the service brake without a parking latch.
     for _ in 0..90 {
         packet.seq += 1;
@@ -42,6 +56,7 @@ fn marina_work_equipment_checks_driver_park_support_and_input_age() {
         room.tick(0.);
     }
     assert_eq!(pose(&room), 0);
+    assert_eq!(room.physics.vehicles["pilot"].player_flags, packet.playerMask);
     packet.parking_brake = Some(1.);
     packet.seq += 1;
     sender.send_replace(Some(packet.clone()));

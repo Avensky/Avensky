@@ -71,3 +71,17 @@ function hideNodes(root:Object3D, id:string, removed:readonly PickupProp[]) {
   }
   return ()=>{ for (const node of hidden) node.visible=true; };
 }
+
+// The rack and its spare sit on the camper. Keep their independent saved
+// choices intact while the entire assembly is off this particular copy.
+export function removeCentennialCamper(root: Object3D) {
+  const camper = root.getObjectByName("CEN_Camper");
+  if (!camper) return;
+  const visible = camper.visible;
+  const restoreRack = hidePickupProps(root, centennialPatrolId, ["rack"]);
+  camper.visible = false;
+  return () => {
+    camper.visible = visible;
+    restoreRack();
+  };
+}

@@ -2,6 +2,8 @@
 //! construction yard, cargo jobs, suspension hydraulics and payload mass.
 use crate::physics::SIMULATION_HZ;
 
+pub(crate) const CENTENNIAL: &str = "review-silverado-centennial";
+
 const RESET: u16 = 1 << 5;
 const DEPLOY: u16 = 1 << 6;
 const RETURN: u16 = 1 << 7;
@@ -19,6 +21,7 @@ pub(crate) struct Equipment {
 impl Equipment {
     pub(crate) fn for_model(id: &str) -> Option<Self> {
         let seconds = match id {
+            CENTENNIAL => 2.2,
             "stage-medium-truck" => 8.,
             "stage-heavy-truck-03" => 6.,
             "stage-garbage-truck" => 4.,
@@ -116,6 +119,7 @@ mod tests {
         assert!(Equipment::for_model("stage-van").is_none());
         assert!(Equipment::for_model("stage-forklift").is_none());
         for (id, ticks) in [
+            (CENTENNIAL, 132),
             ("stage-heavy-truck-03", 360),
             ("stage-garbage-truck", 240),
             ("stage-heavy-truck-01", 102),

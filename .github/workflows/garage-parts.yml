@@ -72,6 +72,12 @@ on:
       - "frontend/src/vehicles/cosmetics/sierraCab.ts"
       - "frontend/src/vehicles/tools/sierraFleetCab.ts"
       - "frontend/tests/pickup-*.test.mjs"
+      - "frontend/tests/parked-work.test.mjs"
+      - "frontend/src/vehicles/tools/worldWorkEquipment.ts"
+      - "frontend/src/vehicles/tools/workVehicles.ts"
+      - "frontend/src/vehicles/workControls.ts"
+      - "frontend/src/net/workSnapshot.ts"
+      - "avenlab-server/src/world_sessions/work_equipment.rs"
       - "frontend/tests/road-hub-marks.test.mjs"
       - "frontend/tests/fleet-sidewalls.test.mjs"
       - "frontend/tests/palomar-rims.test.mjs"
@@ -206,6 +212,9 @@ jobs:
             tests/hero-hold-ui.test.mjs tests/hero-abilities.test.mjs \
             tests/team-controller-navigation.test.mjs tests/fitting-orbit-pointer.test.mjs \
             tests/garage-device-motion.test.mjs
+      - name: Check parked vehicle controls, snapshots and equipment motion
+        working-directory: frontend
+        run: node --test tests/parked-work.test.mjs tests/cargo-equipment.test.mjs tests/service-equipment.test.mjs
       - name: Check portrait direction, selection identity and fallbacks
         working-directory: frontend
         run: node --test --test-concurrency=1 tests/vehicle-portrait-camera.test.mjs tests/vehicle-portrait-ui.test.mjs tests/roster-portraits.test.mjs
@@ -354,5 +363,6 @@ jobs:
             coast_ vehicle_tuning:: powertrain::thermal_recovery_tests:: staging_test_vehicles_accelerate marina_accepts_ground_fleet road_hulls:: road_damage:: roadside:: rollover:: rescue::tests::righting a_scraping_chassis actual_front_guard_survives drift_pad_streamed_sr905 road_hull_recovery road_part authored_bays_service sandbox_service rapier_wall_impact \
             bottomed_road_fleet road_trial_floors garage_matches_resolved_chassis marina_forklift impact_guard_still_settles vehicle_changes_keep_owner every_config_spawns \
             staging_shelter_island_rib_casts_off_and_returns_to_supported_road staging_regional_road_trials \
+            work_equipment::tests:: work_pose_is_optional marina_work_equipment \
             alpha::appearance::tests trunk_prop_is_cosmetic garage_panel_art_persists_per_vehicle_and_resets_independently \
             garage_plate_and_part_paint garage_wraps_save_per_vehicle_and_restore_components_independently --show-output

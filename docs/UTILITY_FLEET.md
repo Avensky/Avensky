@@ -26,7 +26,9 @@ Garage inspection leaves the driving controls unchanged. The box lift, bucket, h
 
 ## Operating parked equipment in the world
 
-Use a released Box Truck, Bucket Truck, Garbage Truck, Dry Van Semi or Sprinter. Stop on level ground, take your foot off the accelerator and set the parking brake. The control panel waits for the server to confirm the brake or Park gear. Hold **I** to deploy and **K** to return, or hold the labeled touch buttons. Release to pause. The Box Truck stops at cargo-floor height in both directions. Release and press again to go past the floor.
+Use a released Box Truck, Bucket Truck, Garbage Truck, Dry Van Semi, Sprinter or Silverado Centennial. Stop on level ground, take your foot off the accelerator and set the parking brake. The control panel waits for the server to confirm the brake or Park gear. Hold **I** to deploy and **K** to return, or hold the labeled touch buttons. Release to pause. The Box Truck stops at cargo-floor height in both directions. Release and press again to go past the floor.
+
+On the Centennial, **Open bed** raises the camper glass before lowering the tailgate. **Close bed** reverses the order. With the open-bed fitting installed, the tailgate moves from the start. Full travel takes 2.2 seconds. The driver controls the bed in Free Drive independently of the garage preview.
 
 Leaving Park with the brake released stows the equipment. Drive stays locked until the hardware returns and the accelerator is released. The usual headlight key works on the road and while parked with the equipment stowed. The server rejects deployments with fewer than four tires supported, excessive roll or motion, or stale input. Players nearby see the same equipment position. Clients connected to an older server continue to drive without these controls.
 

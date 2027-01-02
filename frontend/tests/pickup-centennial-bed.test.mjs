@@ -7,7 +7,9 @@ import { mountCentennialBed } from "../src/vehicles/tools/centennialBed.ts";
 import { supportsWorkEquipment } from "../src/vehicles/tools/workVehicles.ts";
 import { crewFits, crewMounts } from "../src/vehicles/cosmetics/crewPatrolFit.ts";
 import { centennialPatrolId as id, fullPatrol } from "../src/vehicles/cosmetics/pickupPatrol.ts";
-import { hidePickupProps } from "../src/vehicles/cosmetics/pickupEquipment.ts";
+import { worldWorkEquipment } from "../src/vehicles/tools/worldWorkEquipment.ts";
+import { PlayerFlags } from "../src/store/input/protocol/inputMasks.ts";
+import { removeCentennialCamper } from "../src/vehicles/cosmetics/pickupEquipment.ts";
 import { factoryStreet, parseStreetLook } from "../src/vehicles/cosmetics/streetParts.ts";
 import { applyTrialPaint } from "../src/vehicles/cosmetics/trialFinish.ts";
 
@@ -56,6 +58,45 @@ test("camper glass clears the tailgate first, reverses and resets without drift"
   const frame=equipmentBounds(bounds,id);
   assert.ok(frame.min.z<=-3.42 && bounds.min.z===-3);
   assert.ok(equipmentBounds(frame,id).equals(frame));
+});
+
+test("parked pickup keeps shell, rack and motion isolated across driver and observer copies",()=>{
+  const root=new Group(), work=worldWorkEquipment(root,id,"driver");
+  const sample=Object.freeze({id:"driver",vehicle_id:id,work_pose:80});
+  const bare={...sample,player_mask:PlayerFlags.OPEN_BED};
+  work.update(sample,25,0,false); // The first network sample can precede the model.
+  function add(parent,name) {
+    const part=new Group();
+    part.name="CEN_"+name;
+    parent.add(part);
+    return part;
+  }
+  const bed=add(root,"Bed"), camper=add(bed,"Camper"), rack=add(root,"ExpeditionRack");
+  const hatch=add(camper,"Hatch"), gate=add(bed,"Tailgate");
+  work.update(sample,25,0,false);
+  assert.ok(hatch.rotation.x>0 && gate.rotation.x===0 && camper.visible);
+  work.update(bare,25,0,false);
+  assert.ok(!camper.visible && !rack.visible && gate.rotation.x<0);
+  work.update(sample,25,0,false);
+  assert.ok(camper.visible && rack.visible && gate.rotation.x===0);
+  work.update({...bare,work_pose:255},25,0,false);
+  assert.ok(Math.abs(gate.rotation.x+Math.PI/2)<1e-7);
+  work.update(bare,10000,0,false);
+  assert.ok(!camper.visible && !rack.visible && gate.rotation.x===0);
+  work.update({...bare,id:"other"},25,0,false);
+  assert.ok(camper.visible && rack.visible && gate.rotation.x===0 && hatch.rotation.x===0);
+  work.update({...bare,work_pose:0},25,0,false);
+  assert.ok(!camper.visible && !rack.visible);
+  work.update({...bare,work_pose:undefined},25,0,false);
+  assert.ok(camper.visible && rack.visible);
+  rack.visible=false;
+  const refit=removeCentennialCamper(root);
+  work.update(sample,25,0,true);
+  assert.ok(!camper.visible && !rack.visible && gate.rotation.x<0);
+  work.reset();
+  assert.ok(!camper.visible && !rack.visible && gate.rotation.x===0);
+  refit();
+  assert.ok(camper.visible && !rack.visible);
 });
 
 const path=process.env.AVENSKY_CENTENNIAL_GLB;
@@ -117,8 +158,7 @@ test("loaded Silverado exposes a lined bed and clear panes on one copy", {skip: 
     });
   }
   checkLoad();
-  const show=hidePickupProps(root,id,["rack"]);
-  node("Camper").visible=false;
+  const show=removeCentennialCamper(root);
   checkLoad();
   const fit=crewFits.get(id);
   assert.deepEqual(crewMounts(root,fit,fullPatrol).roof,fit.roof);
@@ -131,6 +171,18 @@ test("loaded Silverado exposes a lined bed and clear panes on one copy", {skip: 
   show();
   assert.deepEqual(crewMounts(root,fit,fullPatrol).roof,fit.rack.bar);
   rig.reset();
+  const observe=worldWorkEquipment(root,id,"other");
+  const remote={id:"other",vehicle_id:id,work_pose:255};
+  for (const player_mask of [0,PlayerFlags.OPEN_BED]) {
+    observe.update({...remote,player_mask},16,0,false);
+    assert.equal(node("Camper").visible,!player_mask);
+    assert.equal(node("ExpeditionRack").visible,!player_mask);
+    assert.ok(Math.abs(node("Tailgate").rotation.x+Math.PI/2)<1e-7);
+    checkLoad();
+  }
+  observe.reset();
+  assert.ok(node("Camper").visible && node("ExpeditionRack").visible);
+  assert.equal(node("Tailgate").quaternion.w,1);
   restore();
   restore();
   assert.equal(node("Body").geometry,source);

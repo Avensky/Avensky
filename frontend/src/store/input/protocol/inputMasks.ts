@@ -26,6 +26,7 @@ export const PlayerFlags = {
   CARGO_GRIP: 1 << 12,
   SWING_LEFT: 1 << 13,
   SWING_RIGHT: 1 << 14,
+  OPEN_BED: 1 << 15, // Installed pickup configuration, independent of held controls.
 } as const;
 
 export const EQUIPMENT_MASK = PlayerFlags.EQUIPMENT_RAISE | PlayerFlags.EQUIPMENT_LOWER |
