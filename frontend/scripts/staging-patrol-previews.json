@@ -11,5 +11,18 @@
     "url": "/models/staging-detail/cars/viper-gts-patrol-2013.glb",
     "size": 5415612,
     "sha256": "fb0bdd98f1b403ba7c76a1a4086adf1a609004284b89607d2b0262ee88b0bc38"
+  },
+  {
+    "id": "review-charger-patrol",
+    "label": "Dodge Charger · Patrol",
+    "kind": "Car",
+    "dimensions": [
+      2.12968,
+      1.77839,
+      5.26785
+    ],
+    "url": "/models/staging-detail/cars/charger-patrol.glb",
+    "sha256": "5f1a229fb57070be044746b572a45661796d3af4ecea43e78d0e3fef87b6f0dd",
+    "size": 8082272
   }
 ]
