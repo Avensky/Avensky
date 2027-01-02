@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { useThree } from "@react-three/fiber";
 import { acquireBayVehicle, hasBayVehicle } from "./bayVehicle";
 import { useCommittedResource } from "../characters/useCommittedResource";
@@ -104,22 +104,13 @@ export function StagedVehiclePreviewModel({ browse, unavailable, session, ...pro
   // The parked display skips the active lightbar and unit graphics. If its
   // model is already loaded, mount the patrol preview immediately.
   const [detailed, setDetailed] = useState(!browse || warm || (parked && police));
-  const [settled, setSettled] = useState(false);
   useLayoutEffect(() => {
     if (!detailed || !session || !props.garageCameraAnchors) return;
     rememberDetail(model);
     session.add(model);
   }, [detailed, model, session, props.garageCameraAnchors]);
   const exterior = hasVehicleBrowseModel(props.model) && lods.near && assetAvailable(lods.near);
-  const medium = !exterior && !(police && assetAvailable(model)) && lods.medium && assetAvailable(lods.medium) ? lods.medium : null;
   const cabin=exterior && props.model!=="tank" && props.garageCameraAnchors;
-  useEffect(() => {
-    // Rapid navigation stays on the lightweight model. Promote just the
-    // settled garage selection, retaining its exterior until decoding ends.
-    if (parked || (exterior && !police && !cabin) || detailed || !browse || props.active === false) return;
-    const timer = window.setTimeout(() => setSettled(true), police ? 480 : cabin ? 950 : 320);
-    return () => window.clearTimeout(timer);
-  }, [parked, cabin, exterior, detailed, browse, props.model, police, props.active]);
   useLayoutEffect(() => {
     useVehicleBrowsePreview.setState({ detailFailure: null });
   }, [props.model]);
@@ -140,19 +131,13 @@ export function StagedVehiclePreviewModel({ browse, unavailable, session, ...pro
   if (detailed) return <VehiclePreviewModel {...props} />;
 
   const reference = <VehicleReferencePreview {...props} />;
-  const requestFull = !browse || (settled && !medium && assetAvailable(model));
+  const requestFull = !browse && props.active !== false;
   return <>
     {parked ? <BayExterior {...props} /> : exterior ? <AssetBoundary fallback={reference}>
       <Suspense fallback={reference}>
         <FleetVehiclePreview {...props} summon={false} />
       </Suspense>
-    </AssetBoundary> : medium && settled ? (
-      <AssetBoundary fallback={reference}>
-        <Suspense fallback={reference}>
-          <ReducedExterior {...props} showroomPath={medium} summon={false} />
-        </Suspense>
-      </AssetBoundary>
-    ) : reference}
+    </AssetBoundary> : reference}
     {requestFull && <AssetBoundary fallback={unavailable} onError={() => {
       useVehicleBrowsePreview.setState({ detailFailure: props.model });
       if (assetAvailable(model)) useAssetGLTF.clear(model);

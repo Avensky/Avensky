@@ -34,7 +34,7 @@ const lines = [
   '  Cards -->|Favorites or page| Results',
   '  Cards --> Refine["Refine"]',
   '  Refine -->|Search or choose a picture| Results',
-  '  Cards -->|Focus or tap| Preview["Preview selected vehicle"]',
+  '  Cards -->|Focus or tap| Preview["Static vehicle portrait"]',
   '  Preview -->|A · '+vehicleShortcuts.A+'| Studio["Available parts and builds"]',
   '  Studio --> Visual["'+vehicleWorkshopModes[0].label+'"]',
   '  Studio --> Performance["'+vehicleWorkshopModes[1].label+'"]',

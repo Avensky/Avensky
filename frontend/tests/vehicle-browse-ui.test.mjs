@@ -273,7 +273,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
       assert.equal(reference().dataset.vehicleReference,model);
       assert.equal(reference().querySelector('img').getAttribute('src'),src);
       assert.equal(reference().querySelector('[data-cache-only]').dataset.cacheOnly,'true');
-      assert.match(reference().textContent,/Preparing 3D vessel/);
+      assert.match(reference().textContent,/Select Customize for 3D/);
       assert.equal(document.querySelector('[aria-label="Zoom vehicle in"]'),null,'a static reference has no misleading 3D zoom');
       assert.ok(document.querySelector('.garage-hide-toggle'),'Hide interface remains reachable');
       assert.equal(characterLoads,0);
@@ -392,8 +392,10 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.ok(document.querySelector('.fleet-projection .fleet-portrait img'));
     assert.equal(document.querySelector('[aria-label="Zoom vehicle in"]'),null);
     await act(async()=>new Promise(resolve=>setTimeout(resolve,340)));
-    assert.equal(browse.getState().fleetPhase,'loading','3D starts automatically for the selected trial');
+    assert.equal(browse.getState().fleetPhase,'card','waiting on a selected trial never requests 3D');
+    assert.doesNotMatch(document.querySelector('.fleet-projection').textContent,/Preparing/);
     await click(fleetPrimary);
+    assert.equal(browse.getState().fleetPhase,'loading','explicit Customize requests the model');
     assert.equal(browse.getState().inspecting,true);
     assert.equal(document.querySelector('.vehicle-browser'),null);
     await control('back');
@@ -406,7 +408,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
       await control('back');
       await control('back');
     }
-    assert.equal(browse.getState().fleetPhase,'loading');
+    assert.equal(browse.getState().fleetPhase,'card','Back cancels an unfinished request');
     const drone=browse.getState().fleetVehicle;
     assert.equal(drone?.id,'hornet-quadcopter');
     await act(async()=>social.setState({view:{...social.getState().view,worlds:[palm,marina]}}));
@@ -535,6 +537,8 @@ test('vehicle browsing keeps cached references until the matching model is visib
     if(!visibleIds().includes('stage-supra-1998'))await click('[aria-label="Next vehicles"]');
     await previewCard('[data-fleet-craft="stage-supra-1998"]');
     await act(async()=>new Promise(resolve=>setTimeout(resolve,340)));
+    assert.equal(browse.getState().fleetPhase,'card');
+    await click(fleetPrimary);
     await act(async()=>settleFleetPreview(browse.getState().fleetVehicle,'ready'));
     const mount = '[data-trunk-nitrous]';
     assert.match(launch().textContent,/Drive Out/);
@@ -550,7 +554,6 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await act(async()=>social.setState({view:regionalView}));
     assert.doesNotMatch(launch().textContent,/marina/i);
     assert.equal(document.querySelector(mount),null);
-    await click(fleetPrimary);
     assert.equal(document.querySelector('#vehicle-studio-tab-paint').getAttribute('aria-selected'),'true');
     assert.ok(document.querySelector('.fleet-customizer [aria-label="Body tint"]'));
     assert.doesNotMatch(document.querySelector('.fleet-customizer').textContent,/Tires & suspension/);

@@ -17,7 +17,7 @@ import { HeroLoadoutSync } from "./heroes/HeroLoadoutSync";
 import { useVehicleStudioStore } from "./heroes/vehicleStudioStore";
 import { useGarageDrive } from "./preview/garageDriveStore";
 import { loadedGarageWorkshop, loadGarageWorkshop } from "./heroes/loadGarageWorkshop";
-import { MenuLoadingStatus } from "../components/menus/MenuLoadingStatus";
+import { MenuLoadingOverlay, MenuLoadingStatus } from "../components/menus/MenuLoadingStatus";
 import type { CharacterChoice } from "./characters/characterCatalog";
 import type { CharacterTab } from "./characters/CharacterPage";
 import { useCharacterPreviewStore } from "./characters/characterPreviewStore";
@@ -215,13 +215,7 @@ export function GameUI() {
       {screen === "sandbox" && <CombatHUD />}
       {screen === "sandbox" && !overlay && hud && <CtfMatchHUD />}
 
-      <Suspense
-        fallback={
-          <div role="status" className="menu-loading">
-            Opening game menu…
-          </div>
-        }
-      >
+      <Suspense fallback={<MenuLoadingOverlay>Opening game menu…</MenuLoadingOverlay>}>
         {screen === "hero_select" && <HeroSelection />}
         {screen === "mode_select" && <ModeSelection />}
         {screen === "queue" && <QueueScreen />}
@@ -247,13 +241,7 @@ export function GameUI() {
       {overlay === "vehicle_select" && <VehicleMenu />}
       {overlay === "leave_game" && <SessionMenu />}
       {(screen === "social" || overlay === "social") && (
-        <Suspense
-          fallback={
-            <div role="status" className="menu-loading">
-              Opening worlds and social…
-            </div>
-          }
-        >
+        <Suspense fallback={<MenuLoadingOverlay>Opening worlds and social…</MenuLoadingOverlay>}>
           <SocialPanel />
         </Suspense>
       )}

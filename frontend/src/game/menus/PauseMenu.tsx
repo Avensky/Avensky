@@ -1,6 +1,6 @@
 import { CharacterHeaderProfile } from "../characters/CharacterHeaderProfile";
 import { ControlGlyph, MenuShortcuts } from "../../components/controller";
-import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
+import { MenuInputDeviceContext, useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
 import { trapMenuFocus } from "../../components/menus/menuFocus";
 import { MenuFooter, MenuHeaderBack } from "../../components/menus/MenuFrame";
 import { useEffect, useId, useRef } from "react";
@@ -82,6 +82,7 @@ export function PauseMenu() {
   };
 
   return (
+    <MenuInputDeviceContext.Provider value={inputDevice}>
     <div className="game-ui menu-surface menu-home pause-menu fixed inset-0 z-50">
       <section
         onKeyDown={trapMenuFocus}
@@ -111,5 +112,6 @@ export function PauseMenu() {
         </MenuFooter>
       </section>
     </div>
+    </MenuInputDeviceContext.Provider>
   );
 }

@@ -1,3 +1,4 @@
+import { pageVisible, usePageVisible } from "../preview/pageVisibility";
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -87,23 +88,28 @@ function GarageStations() {
   if (stationNotice && stationNotice.index !== selectedIndex) setStationNotice(undefined);
   const showStationResult = useScreenNotice();
   const selectedStation = MAIN_MENU_ITEMS[selectedIndex];
+  const visible = usePageVisible();
   useEffect(() => {
-    if (roadView || joining || loadedGarageWorkshop()) return;
-    // Warm only the shared station code. Each model still needs an explicit selection.
-    const warm = () => { void loadGarageWorkshop().catch(() => {}); };
+    if (pendingStation.current?.index !== selectedIndex) pendingStation.current = undefined;
+  }, [selectedIndex]);
+  useEffect(() => {
+    if (!visible || walkBlocked || roadView || joining || loadedGarageWorkshop()) return;
+    const warm = () => {
+      const ui = useUIStore.getState();
+      if (pageVisible() && ui.screen === "main" && !ui.overlay && !ui.isModeLoading && !ui.mainWorldJoining)
+        void loadGarageWorkshop().catch(() => {});
+    };
+    if (selectedStation?.id === "wardrobe" || selectedStation?.id === "vehicle") {
+      warm();
+      return;
+    }
     if (window.requestIdleCallback) {
       const handle = window.requestIdleCallback(warm, { timeout: 1800 });
       return () => window.cancelIdleCallback?.(handle);
     }
     const handle = window.setTimeout(warm, 600);
     return () => window.clearTimeout(handle);
-  }, [roadView, joining]);
-  useEffect(() => {
-    if (selectedStation?.id === "wardrobe" || selectedStation?.id === "vehicle")
-      void loadGarageWorkshop().catch(() => {});
-    if (pendingStation.current?.index !== selectedIndex) pendingStation.current = undefined;
-
-  }, [selectedStation, selectedIndex]);
+  }, [visible, walkBlocked, roadView, joining, selectedStation]);
 
   const openStation = useCallback(() => {
     const ui = useUIStore.getState();

@@ -52,7 +52,7 @@ export default function VehicleReview({model}:{model:string}) {
       {!body && (model.startsWith("review-") || model===AMBULANCE_ID) && <PortraitReady model={model}/>}
       <HeroWorkshop reviewHero={id} reviewTrial={body ? undefined : model} reviewBody={body}/>
       <FullCanvas preview paused room={<GarageRoom mode="workshop" />} roomReady={ready}>
-        <VehiclePreview previewScreen="heroes" stationary heroLayout awaitingHero onRoomReadyChange={setReady}/>
+        <VehiclePreview reviewModel={body ? HEROES.find(hero=>hero.id===id)?.vehicle : model} previewScreen="heroes" stationary heroLayout awaitingHero onRoomReadyChange={setReady}/>
       </FullCanvas>
     </>}
   </div></div>;

@@ -1,5 +1,5 @@
 import { lazy, memo, Suspense } from "react";
-import { MenuLoadingStatus } from "../../components/menus/MenuLoadingStatus";
+import { MenuLoadingOverlay } from "../../components/menus/MenuLoadingStatus";
 
 const Settings = lazy(() => import("./SettingsMenu").then(m => ({ default: m.SettingsMenu })));
 const Career = lazy(() => import("./CareerMenu").then(m => ({ default: m.CareerMenu })));
@@ -16,7 +16,7 @@ export const DeferredMenu = memo(function DeferredMenu({ route }: { route: strin
   const { Page, label } = pages[route];
   return (
     <Suspense key={route} fallback={
-      <div className="menu-loading"><MenuLoadingStatus>Opening {label}…</MenuLoadingStatus></div>
+      <MenuLoadingOverlay>Opening {label}…</MenuLoadingOverlay>
     }>
       <Page />
     </Suspense>

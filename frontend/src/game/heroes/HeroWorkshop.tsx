@@ -1,3 +1,4 @@
+import {MenuLoadingStatus} from "../../components/menus/MenuLoadingStatus";
 import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses";
 import { placeInBay, useProjectedVehicle } from "../preview/garageProjection";
 import { deliveryModels } from "../hub/longbed";
@@ -313,7 +314,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  },[customizing]);
  const inspect=()=>{
   setFleetStudioTab("paint");
-  useVehicleBrowsePreview.setState({inspecting:true,busPassengerStanding:true,...(trial&&fleetPhase!=="ready"?{fleetPhase:"loading" as const}:{})});
+  useVehicleBrowsePreview.setState({inspecting:true,busPassengerStanding:true});
  };
  const exitInspection=()=>{
   setTrialShop(false);
@@ -333,19 +334,12 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   }
  };
  useLayoutEffect(()=>{
-  const fitting=conversion&&useVehicleBrowsePreview.getState().inspecting;
-  useVehicleBrowsePreview.setState({fleetVehicle:trial??null,fleetIllustration:illustrated,fleetPhase:fitting?"loading":"card"});
-  if(!trial)return;
-  // Give rapid taps time to settle. Inspect skips the delay.
-  const timer=window.setTimeout(()=>{
-   const state=useVehicleBrowsePreview.getState();
-   if(state.fleetVehicle===trial&&state.fleetPhase==="card")useVehicleBrowsePreview.setState({fleetPhase:"loading"});
-  },280);
-  return ()=>{
-   window.clearTimeout(timer);
-   useVehicleBrowsePreview.setState({fleetVehicle:null,fleetIllustration:false,fleetPhase:"card"});
-  };
- },[trial,illustrated,conversion]);
+  // Only a requested inspection (including an explicit review link) owns a model.
+  const requested3D=inspecting || (!!reviewHero && trial?.id===reviewTrial);
+  useVehicleBrowsePreview.setState({fleetVehicle:trial??null,fleetIllustration:illustrated,
+    fleetPhase:trial&&requested3D?"loading":"card",fleetSpec:undefined});
+  return ()=>useVehicleBrowsePreview.setState({fleetVehicle:null,fleetIllustration:false,fleetPhase:"card",fleetSpec:undefined});
+ },[trial,illustrated,inspecting,reviewHero,reviewTrial]);
  useLayoutEffect(()=>{
   if(page!=="heroes")useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
   return ()=>useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
@@ -833,7 +827,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  };
  const vehicleReference=referencePreview&&definition&&<figure className="vehicle-reference-preview" data-vehicle-reference={definition.vehicle} aria-label={`${headerVehicle?.name??definition.name} reference preview`}>
   <HeroPortrait hero={definition.id} appearance={appearance} cacheOnly showStyleStatus={false}/>
-  <figcaption><strong>{headerVehicle?.name??definition.name}</strong><span>{noRenderer?"3D garage unavailable. Showing vehicle portrait.":editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":`Reference preview. Preparing 3D ${marine?"vessel":"vehicle"}…`}</span></figcaption>
+  <figcaption><strong>{headerVehicle?.name??definition.name}</strong><span>{noRenderer?"3D garage unavailable. Showing vehicle portrait.":editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":inspecting||reviewHero===definition.id?"Preparing 3D preview…":"Reference preview. Select Customize for 3D."}</span></figcaption>
  </figure>;
  const retryCharacter=()=>{
   setCharacterReady(false);
@@ -906,7 +900,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   <div className="hero-selection-stage hero-workshop-body">
    {characterOpen&&<AssetBoundary resetKey={JSON.stringify([owner,characterSlot,characterLoadAttempt])}
     fallback={<div className="hero-workshop-pending menu-panel-frame" role="alert"><p>Character controls couldn’t load.</p><div data-controller-row><GameButton variant="menu" onPress={retryCharacter} data-retry-character>Retry</GameButton></div></div>}>
-    <Suspense fallback={<p className="hero-workshop-pending menu-panel-frame" role="status">Preparing character controls…</p>}>
+    <Suspense fallback={<p className="hero-workshop-pending menu-panel-frame"><MenuLoadingStatus>Preparing character controls…</MenuLoadingStatus></p>}>
      <CharacterPage key={JSON.stringify([owner,characterSlot])} onPreview={onCharacterPreviewChange} onReady={setCharacterReady} tab={characterTab} previewTab={characterPreviewTab}
        beforeClose={beforeCharacterClose} wardrobeNavigation={wardrobeNavigation} onWardrobeBack={back}/>
     </Suspense>
@@ -933,7 +927,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
      <div data-workshop-viewport className="vehicle-stage">
       {trial?fleetPhase!=="ready"&&<figure className="fleet-projection">
         <FleetPortrait craft={trial}/>
-        <figcaption role="status">{fleetPhase==="failed"?"3D model unavailable":"Preparing 3D model…"}</figcaption>
+        <figcaption>{fleetPhase==="card"?"Select Customize for 3D.":fleetPhase==="failed"?"3D model unavailable":<MenuLoadingStatus>Preparing 3D model…</MenuLoadingStatus>}</figcaption>
       </figure>:vehicleReference}
      </div>
      {status==="error"&&<button className="menu-control" onClick={()=>void queue.flush()}>RETRY SAVE</button>}
