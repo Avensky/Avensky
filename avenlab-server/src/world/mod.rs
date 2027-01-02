@@ -14,3 +14,6 @@ pub(crate) mod strand_live;
 
 pub(crate) mod circuit_mixed;
 pub(crate) mod regional_mixed_room;
+
+#[cfg(test)]
+mod circuit_brz_trial;

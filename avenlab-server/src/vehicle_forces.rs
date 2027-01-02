@@ -26,7 +26,7 @@ use crate::powertrain::Demand;
 use crate::powertrain::Powertrain;
 
 #[path = "pavement_seam.rs"]
-mod pavement_seam;
+pub(crate) mod pavement_seam;
 
 #[path = "terrain_suspension.rs"]
 pub(crate) mod terrain_suspension;

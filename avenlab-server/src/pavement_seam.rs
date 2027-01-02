@@ -4,7 +4,7 @@ use rapier3d::prelude::*;
 use crate::suspension_contact::{Wheel, CONTACT_EPSILON};
 use crate::weather::pavement::PAVEMENT_TAG;
 
-pub(super) fn cast<T>(
+pub(crate) fn cast<T>(
     wheel: &Wheel,
     handle: RigidBodyHandle,
     query: &QueryPipeline,
