@@ -185,6 +185,11 @@ function tags(item: VehicleEntry, mode: GroupMode): string[] {
 
 // Search class, make and collection labels across grouping modes. Keep these
 // extra terms local to the workshop and reuse them as the player types.
+const tradeTerms = new Map([
+  ["stage-van","plumber drain repair exterminator"],
+  ["review-sprinter-2006","electrical contractor heating cooling air conditioning"],
+  ["review-cars3-ford-f-150-raptor","landscaping landscaper gardener grounds crew mower trimmer"],
+]);
 const searchIndex = new WeakMap<VehicleEntry, string>();
 function workshopTerms(item: VehicleEntry) {
   const cached = searchIndex.get(item);
@@ -195,7 +200,8 @@ function workshopTerms(item: VehicleEntry) {
   const services = item.access!=="trial" ? [] : item.id===valleyId ? valleyServices : workServices(item.id);
   const labels = indexTerms(classNameFor(item), fleetFamilyLabel(item.id) ?? "", buildLabel(item.id) ?? "",
     role ? "law " + role : "", patrolTerms(item), ...services.map(service=>service.label), ...make, ...tags(item, "Collection"));
-  const terms = item.terms + " " + labels;
+  const trade = item.access==="trial" ? tradeTerms.get(item.id) : undefined;
+  const terms = item.terms + " " + labels + (trade ? " " + indexTerms(trade) : "");
   searchIndex.set(item, terms);
   return terms;
 }
