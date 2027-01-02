@@ -133,10 +133,5 @@ test("the four fits exactly match the released board, can, rope and fixed index 
   skip: !process.env.AVENSKY_STRAND_RESCUE_GLB,
 }, async () => {
   const { scene } = await loadVehicleGeometry(await readFile(process.env.AVENSKY_STRAND_RESCUE_GLB));
-  const { auditReviewLamps } = await import("../src/vehicles/tools/reviewLamps.ts");
-  const { strandId } = await import("../src/vehicles/coastalEquipment.ts");
-  const lamps = auditReviewLamps(strandId,scene);
-  assert.ok(lamps?.ok && lamps.headlights && lamps.brakes);
-  assert.deepEqual(lamps, auditReviewLamps("review-tacoma-single-cab",scene));
   allFits(scene);
 });

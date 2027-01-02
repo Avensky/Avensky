@@ -1,4 +1,3 @@
-import { strandId } from "../coastalEquipment.ts";
 import { addFordRearLamps } from "./fordRearLamps.ts";
 import { isEmsVan } from "../emergency/emergencyLenses.ts";
 import { measureEmsLamps, hasEmsBeacons } from "../ems/optics.ts";
@@ -76,14 +75,6 @@ const patrolFront: Part = ["light", 7016, 21330, 1, -.916, .916, .384, 1.139, -2
 const patrolRear: Part = ["red_glass", 887, 2700, 4, -.881, .881, .745, 1.139, -2.222, -1.919];
 const fordTail: Part = ["Tail", 5469, 19341, 4, -.92862, .94117, .50626, 1.22530, -2.49552, 1.71612];
 
-// Strand Rescue retains the single cab’s lens draws. Both roof stops
-// stay independent of cargo lights and emergency equipment.
-const singleCabLights: Part[] = [
-  ["Clear polycarbonate lamp cover", 1440, 7464, 1, -.87468, .87673, .96285, 1.17112, 2.11628, 2.51351],
-  ["Plastic_Red_R0.15_SphericalNormalMap", 874, 3144, 4, -.83252, .83457, .90931, 1.23905, -2.53540, -2.37081],
-  ["Plastic_Red_R0.15_SphericalNormalMap", 438, 1680, 5, -.15919, .16155, 1.73289, 1.77330, -.25948, -.22756],
-];
-
 const parts = new Map<string, Part[]>([
   ["stage-nissan-gt-r-black-edition", [patrolFront, patrolRear]],
   // The A80's cabin, both lamp covers and plate bulbs use the same grey
@@ -142,8 +133,13 @@ const parts = new Map<string, Part[]>([
     ["Clear polycarbonate lamp cover", 1440, 7464, 1, -.875, .877, .964, 1.173, 1.958, 2.355],
     ["Plastic_Red_R0.15_SphericalNormalMap", 874, 3144, 4, -.833, .835, .911, 1.240, -2.694, -2.529],
   ]],
-  ["review-tacoma-single-cab", singleCabLights],
-  [strandId, singleCabLights],
+  // The single cab moves the TRD nose and bed. Its roof stop stays
+  // independent of the white cargo lamps and the optional patrol bar.
+  ["review-tacoma-single-cab", [
+    ["Clear polycarbonate lamp cover", 1440, 7464, 1, -.87468, .87673, .96285, 1.17112, 2.11628, 2.51351],
+    ["Plastic_Red_R0.15_SphericalNormalMap", 874, 3144, 4, -.83252, .83457, .90931, 1.23905, -2.53540, -2.37081],
+    ["Plastic_Red_R0.15_SphericalNormalMap", 438, 1680, 5, -.15919, .16155, 1.73289, 1.77330, -.25948, -.22756],
+  ]],
   ["review-cars3-ford-f-150-raptor", [
     ["Projectors", 238, 666, 1, -.83036, .81886, .86295, 1.16891, 2.18768, 2.37127],
     fordTail,
