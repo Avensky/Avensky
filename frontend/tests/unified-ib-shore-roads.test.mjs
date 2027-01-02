@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {execFileSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
+import mesh from "../../avenlab-server/src/world/ibShoreRoads.json" with {type:"json"};
+import old from "../../avenlab-server/src/world/streetGround.json" with {type:"json"};
+import ib from "../../avenlab-server/src/world/ibGround.json" with {type:"json"};
+import trace from "../src/worldBuilder/roads/palmShoreTrace.json" with {type:"json"};
+import {ibShoreBlocks} from "../src/world/ibShoreRoads.ts";
+import {bindPalmInstallation,ibShoreInstallations} from "../src/world/regionalSurface.ts";
+
+const manifest = {
+  map_revision: "60cf963c1bfc50b45c19c9d8dadf60392f7368ac81520fa9ee47d3c4ea159f87",
+  manifest_sha256: "d9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f",
+  collision_sha256: "3120008244452b3ae9a5c2d899f2563d4e42435ff78ba9e3e4a63b926ee2e14c",
+  street_ground: 1,
+};
+const native = { ...manifest, source: "regional_mixed", exit_5a: true, halted: false };
+test("shore pavement requires matching native installation and releases on downgrade",()=>{
+  const live={...native,ib_ground:1,ib_eighth:1,palm_crossing:1,palm_avenue:2,palm_north:1,palm_streets:1,palm_west:1,ib_shore_roads:1};
+  const m=bindPalmInstallation(manifest,{native:live});
+  assert.ok(ibShoreInstallations.has(m));
+  for(const change of [{halted:true},{ib_ground:0},{ib_shore_roads:undefined},{ib_shore_roads:true},{palm_west:0}])
+    assert.ok(!ibShoreInstallations.has(bindPalmInstallation(m,{native:{...live,...change}})));
+});
+
+test("regenerate IB pavement and build one asphalt owner per face at either detail level",()=>{
+  execFileSync(process.execPath,["scripts/gis/ib-shore-roads.mjs","--check"],{cwd:fileURLToPath(new URL("../../",import.meta.url))});
+  const blocks=ibShoreBlocks();
+  assert.ok(blocks.size>10);
+  for(const full of [false,true]){
+    let count=0;
+    for(const block of blocks.values()){
+      const [{layer,geometry}]=block.build(full,false);
+      assert.equal(layer,2);
+      count+=geometry.index.count/3;
+      const normals=geometry.getAttribute("normal");
+      for(let i=0;i<normals.count;i++)assert.ok(normals.getY(i)>.95);
+      geometry.dispose();
+    }
+    assert.equal(count,mesh.faces.length);
+  }
+});
+
+test("dry support across western blocks and all traced shore streets",()=>{
+  const patches=[...ib.patches,old.patches[1]];
+  function support(x,z){
+    for(const p of patches){
+      const i=Math.floor((x-p.x)/p.step),j=Math.floor((z-p.z)/p.step);
+      if([0,1].every(r=>[0,1].every(c=>p.rows[j+r]?.[i+c]>-32768)))return true;
+    }
+    return false;
+  }
+  for(let x=2910;x<=4510;x+=10)for(let z=14630;z<=15460;z+=10)
+    assert.ok(support(x,z),"unsupported block at "+[x,z]);
+  for(const line of [...Object.values(trace.routes),...Object.values(trace.links)]){
+    for(let i=1;i<line.length;i++){
+      const [x,z]=line[i-1],dx=line[i][0]-x,dz=line[i][1]-z;
+      const n=Math.ceil(Math.hypot(dx,dz));
+      for(let j=0;j<=n;j++)for(const d of [-2,0,2]){
+        const u=x+(j*dx-d*dz)/n,v=z+(j*dz+d*dx)/n;
+        assert.ok(support(u,v),"unsupported approach at "+[u,v]);
+      }
+    }
+  }
+});

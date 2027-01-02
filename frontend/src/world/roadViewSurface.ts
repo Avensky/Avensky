@@ -1,5 +1,6 @@
+import { ibShoreBlocks } from "./ibShoreRoads.ts";
 import { eighthBlocks } from "./ibEighth.ts";
-import { ibEighthInstallations } from "./regionalSurface.ts";
+import { ibEighthInstallations, ibShoreInstallations } from "./regionalSurface.ts";
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
@@ -110,6 +111,7 @@ export function streamRoadSectors(
   let streets:Window,ramp:Window;
   const groundBlocks = installedStreetGroundBlocks(manifest);
   let eighth = ibEighthInstallations.has(manifest) ? streetStream(eighthBlocks()) : undefined;
+  let shore = ibShoreInstallations.has(manifest) ? streetStream(ibShoreBlocks()) : undefined;
   let ground = groundBlocks ? streetStream(groundBlocks) : undefined;
   let wanted = new Set<string>();
   async function compose(key: string) {
@@ -135,7 +137,7 @@ export function streamRoadSectors(
   signal.addEventListener("abort", () => {
     for (const request of pending.values()) request.abort();
     for (const key of loaded.keys()) clear(key);
-    streets=ramp=ground=eighth=undefined;
+    streets=ramp=ground=eighth=shore=undefined;
     raw.clear();
     pending.clear();
     retryAt.clear();
@@ -174,6 +176,7 @@ export function streamRoadSectors(
       // Dirt follows its own block owners and never marks a road ready.
       ground?.update(x,z);
       eighth?.update(x,z);
+      shore?.update(x,z);
       if (caysBay) stream("cays-bay-repair",nearCaysBay(x,z,450,caysExtended),()=>caysBaySurface(caysExtended));
       if (crossing) {
         stream("palm-crossing",x>=6230 && x<=7640 && z>=13860 && z<=15290,()=>palmCrossing(exit4));
