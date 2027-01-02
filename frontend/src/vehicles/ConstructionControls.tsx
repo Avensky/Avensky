@@ -214,19 +214,20 @@ function WorkPanel({id, pose, stable, parked, brake, load, transferring, fork, p
       if (!accept) input.setHeldPlayerFlag(source, PlayerFlags.STICK_OUT, false);
     }
   }, [grip, accept]);
-  if (!parked && !stable && (!pose || lift)) return null;
   const message = fork && (lift || fork[2] !== "idle") ? guidance[fork[2]] : undefined;
+  if (!parked && !stable && (!pose || lift) && !message) return null;
   return <section className="construction-controls work-controls" data-driving-controls aria-label={tool.title}>
     <h2>{tool.title}{parked && <span> · {tool.position ?? Math.round(pose / 2.55) + "%"}</span>}</h2>
     {!parked ? pose && !lift ? <p role="status">Stowing… Release the accelerator before driving.</p> :
-      <button type="button" onClick={() => requestParkingStrength(3)}>Set parking brake</button>
+      <>{message && <p role="status">{message}</p>}
+        {(!lift || stable) && <button type="button" onClick={() => requestParkingStrength(3)}>Set parking brake</button>}</>
     : <>
       <div className="construction-controls__buttons">
         <HoldEquipment flag={PlayerFlags.EQUIPMENT_RAISE} label={tool.deploy} keyHint="I" disabled={!stable || pose === 255 || transferring}/>
         <HoldEquipment flag={PlayerFlags.EQUIPMENT_LOWER} label={tool.stow} keyHint="K" disabled={pose === 0 || transferring || (lift && (!stable || pose <= 23))}/>
         {paired && <HoldEquipment flag={lift ? PlayerFlags.CARGO_GRIP : PlayerFlags.STICK_OUT}
           keyHint={lift ? "O" : "J"} disabled={!stable} label={transferring ? "Transferring" : fork?.[1] ? "Load bed" : "Take pallet"}/>}
-        {solo && <HoldEquipment flag={PlayerFlags.CARGO_GRIP} keyHint="O" disabled={!stable}
+        {solo && load !== undefined && <HoldEquipment flag={PlayerFlags.CARGO_GRIP} keyHint="O" disabled={!stable}
           label={transferring ? "Pallet " + Math.round(load / 2.55) + "%" : load === 255 ? "Unload pumps" : "Load & secure"}/>}
         {brake && (!pose || (lift && !transferring)) && <button type="button" onClick={() => requestParkingStrength(0)}>Release brake</button>}
       </div>
