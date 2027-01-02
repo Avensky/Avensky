@@ -406,10 +406,10 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
     });
     await t.test("shoulders focus header shortcuts while directions select stations and Back opens the roster", async () => {
       await reset();
-      await button(5);
-      assert.equal(document.activeElement.getAttribute("aria-label"), "Back to character selection");
-      await button(5);
-      assert.equal(document.activeElement.getAttribute("aria-label"), "Career");
+      for (const label of ["Back to character selection", "Character", "Profile", "Career"]) {
+        await button(5);
+        assert.equal(document.activeElement.getAttribute("aria-label"), label);
+      }
       assert.equal(ui.getState().screen, "main");
       await button(13);
       assert.ok(document.activeElement.closest("[data-station-anchor]"));
