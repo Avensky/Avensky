@@ -10,6 +10,8 @@ export function servicePatch({mesh,side,width,height,center}:WorkPanel) {
   const count=mesh.geometry.attributes.position.count;
   if(mesh.name==="Van01_Van01_0" && count===3826)
     return {center:center.clone().set(.958*side,1.64,-1.79),span:1.24*side,slope:-.264*side};
+  if(mesh.name==="Carrosserie" && count===7319)
+    return {center:center.clone().set(.905*side,1.80,-1.90),span:1.40*side,slope:-.14*side};
   if(mesh.name==="GarbageTruck01_GarbageTruck01_0" && count===6258)
     return {center:center.clone().set(1.176*side,2.165,-1.53),span:2.38*side,slope:0};
   return {center,span:side*.93*Math.min(width,serviceAspect*height),slope:0};

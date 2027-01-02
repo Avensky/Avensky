@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import type { Object3D } from "three";
+import { mountLandscaping } from "../tools/landscapeKit.ts";
 import { fitStreetPickup, streetDrop } from "../tools/streetPickup";
 import { streetPickup } from "./streetParts";
 import { useStreetParts } from "./useStreetParts";
@@ -25,5 +26,14 @@ export function useStreetPickup(root: Object3D, id: string, paintKey: string, st
       invalidate();
     };
   }, [root, id, parts, steering, paintKey, invalidate]);
+  // Attach to the chassis before the exterior portrait is captured.
+  // The bed may be loaded even when the street kit has no other parts.
+  useLayoutEffect(()=>{
+    if (!parts.landscaping || parts.cover) return;
+    const load=mountLandscaping(root,id);
+    if (!load) return;
+    invalidate();
+    return ()=>{ load.dispose(); invalidate(); };
+  },[root,id,parts.landscaping,parts.cover,invalidate]);
   return ride;
 }

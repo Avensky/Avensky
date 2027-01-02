@@ -26,6 +26,10 @@ export function WorkPrintControls({id}:{id:string}) {
               <rect x="21" y="8" width="58" height="32" rx="4"/><path d="M18 45L82 3"/>
             </svg>} onPress={()=>change({art,crop})}/>
       </KitGrid>}
+      {report.inspect && <label key={service} data-controller-row>Tool case lid
+        <input type="range" min="0" max="100" defaultValue="0"
+          onChange={e=>report.inspect?.(e.currentTarget.valueAsNumber/100)}/>
+      </label>}
       {(!service || !services.length) && <div data-controller-row>
         <select aria-label="Work vehicle artwork" value={art}
           onChange={e=>change({art:e.target.value,crop})}>
@@ -38,7 +42,7 @@ export function WorkPrintControls({id}:{id:string}) {
             <option key={key} value={key}>{label}</option>)}
         </select>}
       </div>}
-      {report.failed && <span role="alert">Artwork unavailable</span>}
+      {report.failed && <span role="alert">{service?"Service fit unavailable":"Artwork unavailable"}</span>}
     </div>
   </details>;
 }

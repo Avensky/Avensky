@@ -1,10 +1,10 @@
 import { garageWrap } from "./garageStyles.ts";
 import { printCrop } from "./printCrop.ts";
 
-// Side markings only. These hosts already have individually measured work
-// panels. A livery grants neither vehicle access nor equipment controls.
+// Only measured hosts may use these side panels. Trade fittings are
+// removable local cosmetics and never grant a vehicle or job.
 export const serviceAspect = 8 / 3;
-export type WorkService = Readonly<{ id:string; label:string; url:string }>;
+export type WorkService = Readonly<{ id:string; label:string; url:string; equipment?:boolean }>;
 
 function marking(id:string, label:string, ink:string, accent:string, symbol:string):WorkService {
   // The card and both material projections share one piece of artwork.
@@ -23,6 +23,18 @@ function marking(id:string, label:string, ink:string, accent:string, symbol:stri
   return {id,label,url:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)};
 }
 
+const plumbing = {...marking("plumbing","Plumbing","#082d44","#42dbc9",
+  '<path d="M-82 -55H14Q60 -55 60 -9V9H18V-10H-82Z M-76 -67H-59V2H-76Z M7 -1H71V15H7Z"/>'+
+  '<path d="M39 23C31 38 14 52 14 65A25 25 0 1 0 64 65C64 52 47 38 39 23Z"/>'),equipment:true};
+const pest = {...marking("pest-control","Pest Control","#10332c","#c6ed60",
+  '<path d="M-24 -38A24 24 0 0 1 24 -38Z M-4 -29H-38V18Q-38 56 -4 64Z M4 -29H38V18Q38 56 4 64Z"/>'+
+  '<path stroke="#10332c" stroke-width="10" stroke-linecap="round" fill="none" d="M-37 -78L-16 -55M37 -78L16 -55M-65 -41L-34 -14M65 -41L34 -14M-74 6H74M-65 61L-30 30M65 61L30 30"/>'),equipment:true};
+const electrician = {...marking("electrician","Electrician","#1e283d","#ffbf36",
+  '<path d="M7 -91H64L14 -17H65L-36 96L-10 20H-65Z"/>'),equipment:true};
+const hvac = {...marking("hvac","HVAC","#143367","#78ddff",
+  '<g stroke="#143367" stroke-width="12" fill="none" stroke-linecap="round">'+
+  [0,60,120,180,240,300].map(a=>'<path transform="rotate('+a+')" d="M0 0V-81M-23 -64L0 -41L23 -64"/>').join("")+'</g>'),equipment:true};
+
 const works = marking("public-works","Public Works","#17293b","#ffb532",
   '<path d="M65 -69A46 46 0 0 0 3 -11L-65 49A22 22 0 1 0 -34 80L26 10A46 46 0 0 0 85 -47L50 -15L20 -37Z"/>'+
   '<circle cx="-49" cy="65" r="9" fill="#ffb532"/>');
@@ -37,7 +49,8 @@ const refuse = marking("sanitation","Sanitation","#073d36","#b9ea6a",
   '<path d="M-27 -19L-23 59 M0 -19V59 M27 -19L23 59" stroke="#b9ea6a" stroke-width="11"/>');
 
 const hosts = new Map<string, readonly WorkService[]>([
-  ["stage-van", [water,works,parcel]],
+  ["stage-van", [water,works,parcel,plumbing,pest]],
+  ["review-sprinter-2006", [electrician,hvac]],
   ["stage-heavy-truck-03", [works]],
   ["stage-garbage-truck", [refuse]],
 ]);

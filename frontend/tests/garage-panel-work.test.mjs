@@ -85,7 +85,7 @@ import { workServices, workChoice, serviceAspect } from "../src/vehicles/cosmeti
 import fleet from "../../avenlab-server/src/assets/regional-work-fleet.json" with {type:"json"};
 
 const hosts = {
-  "stage-van":["water-service","public-works","parcel-delivery"],
+  "stage-van":["water-service","public-works","parcel-delivery","plumbing","pest-control"],
   "stage-heavy-truck-03":["public-works"],
   "stage-garbage-truck":["sanitation"],
 };
@@ -107,7 +107,10 @@ test("service artwork stays on its admitted hosts and restores the prior print a
   assert.deepEqual(workChoice("stage-van",{service:"sanitation"}),{art:"",crop:"centerpiece"});
   assert.deepEqual(workChoice("stage-van",{service:"https://example.com"}),workChoice(""));
   assert.deepEqual(workChoice("stage-van",{service:"water-service"}),{...workChoice(""),service:"water-service"});
-  assert.deepEqual(workServices("review-sprinter-2006"),[]);
+  // Sprinter remains a trial cosmetic host outside the regional fleet.
+  assert.equal(fleet.includes("review-sprinter-2006"),false);
+  assert.deepEqual(workServices("review-sprinter-2006").map(s=>s.id),["electrician","hvac"]);
+  assert.deepEqual(workServices("stage-city-bus"),[]);
 });
 
 test("a service needs opposite panels and reads left to right on both, without changing a second copy",()=>{
