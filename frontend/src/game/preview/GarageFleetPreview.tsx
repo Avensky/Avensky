@@ -9,6 +9,7 @@ import { mountAmbulanceRoadLamps } from "../../vehicles/emergency/ambulanceRoadL
 import { isEmsVan } from "../../vehicles/emergency/emergencyLenses";
 import { inspectionBeams } from "../../vehicles/ems/beams";
 import { reviewBeamMounts } from "../../vehicles/tools/reviewLamps";
+import { hasServiceLights } from "../../vehicles/tools/serviceLights";
 import { mountVehicleBeacons } from "../../vehicles/ems/optics";
 import { emergencyFrame } from "../../vehicles/emergency/emergencySignals";
 import { equipmentBounds } from "../../vehicles/tools/cargoEquipment";
@@ -184,7 +185,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const cluster = (test?.brake ? SERVICE_BRAKE_LAMP : 0) | (test?.lights === "high" ? 8 : 0);
   useLayoutEffect(() => {
     const mount = lampMount.current;
-    if (illustrated || (!road && !pickup && !display.archiveSupra && vehicle.id !== patrolId) || !mount) return;
+    if (illustrated || (!road && !pickup && !display.archiveSupra && vehicle.id !== patrolId && !hasServiceLights(vehicle.id)) || !mount) return;
     const lights = prepareReviewLampDraw(vehicle.id, display.model);
     if (!lights) return;
     lampDraw.current = lights;
@@ -397,7 +398,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       {(road && road.kind!=="Motorcycle" || (pickup || (!road && !display.archiveSupra && details?.wheel)) && view==="Rims") && <pointLight position={lamp} intensity={view==="Engine"?8:view==="Rims"?rimPower:cabinPower(vehicle.id)} distance={2.4} color="#fff5ea"/>}
       <primitive object={display.model} />
       {!illustrated && inspecting && vehicle.id === busId && <BusCabin preview previewStanding={passengerStanding}/>}
-      {!illustrated && (road || pickup || display.archiveSupra || vehicle.id === patrolId) && <group ref={lampMount} visible={view === "Exterior"} />}
+      {!illustrated && (road || pickup || display.archiveSupra || vehicle.id === patrolId || hasServiceLights(vehicle.id)) && <group ref={lampMount} visible={view === "Exterior"} />}
       <VehicleDragVolume bounds={display.bounds}/>
     </group>
   </group>;

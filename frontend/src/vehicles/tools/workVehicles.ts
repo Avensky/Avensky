@@ -1,6 +1,8 @@
 // Sharing a model with the garage never grants controls. Only a server
 // snapshot with a work_pose enables these tools in the world.
 const equipment = {
+  "stage-heavy-truck-02": { title: "Loading ramps", deploy: "Extend", stow: "Stow" },
+  "stage-van": { title: "Cargo doors", deploy: "Open", stow: "Close" },
   "stage-medium-truck": { title: "Rear liftgate", deploy: "Deploy", stow: "Stow" },
   "stage-heavy-truck-03": { title: "Bucket lift", deploy: "Raise", stow: "Lower" },
   "stage-garbage-truck": { title: "Rear hopper", deploy: "Open", stow: "Close" },
@@ -13,6 +15,9 @@ export const supportsWorkEquipment = (id: unknown): id is WorkVehicle =>
 
 export function workTool(id: WorkVehicle, pose: number) {
   const tool = equipment[id];
+  if (id === "stage-heavy-truck-02") {
+    return { ...tool, position: pose === 0 ? "Stowed" : pose === 255 ? "Ground" : undefined };
+  }
   if (id === "stage-medium-truck") {
     return { title: tool.title,
       deploy: pose < 158 ? "Deploy to floor" : "Lower to ground",

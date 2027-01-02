@@ -1,9 +1,11 @@
+import { workShellSource } from "../tools/workShell.ts";
+import { indexFingerprint } from "../damage/roadPartSlices.ts";
 import { miataFitId } from "../miataBase.ts";
 import { InstancedMesh, Matrix4, Mesh, SkinnedMesh, Vector3, type BufferGeometry, type Object3D } from "three";
 import type { plateHolders } from "./plateFits.ts";
 
 type Face = ReturnType<typeof plateHolders>[number]["faces"][number];
-export type PlateMount = { host: Mesh; face: Face };
+export type PlateMount = { host: Mesh; face: Face; neutral?: Matrix4 };
 
 // All trial road exports use metres, Y up, +Z forward. Ignore the garage
 // turntable, car pose and presentation scale (including a zero-scale reveal).
@@ -141,7 +143,120 @@ function bumper(root: Object3D, center: number, height: number, recess?: Mesh): 
   return best;
 }
 
+// Registrations use the same local frame on the parked draw and its moving
+// skin. Retain only an unposed transform, never another copy's registration.
+const pockets = new WeakMap<Mesh,Mesh>();
+const parked = new WeakMap<Mesh,Matrix4>();
+export function rememberCargoPlate(root: Object3D) {
+  const host = root.getObjectByName("Mesh004");
+  if (host instanceof Mesh && host.parent?.name === "Porte_1" && !parked.has(host))
+    parked.set(host,plateFrame(host,root));
+}
+
+export function moveCargoPlate(body: Mesh, skin: Mesh) {
+  const transfer = (from: Mesh, to: Mesh) => {
+    const plate = from.children.find(o => o.name === "custom-rear-plate");
+    if (plate) to.add(plate);
+  };
+  pockets.set(body,skin);
+  transfer(body,skin);
+  return () => {
+    pockets.delete(body);
+    transfer(skin,body);
+  };
+}
+
+// A full-width bumper scan cannot fit the narrow guards or distinguish
+// the moving doors of a packed export. Check the actual supporting corners
+// in millimetres, including registrations supplied after deployment.
+function support(root: Object3D, name: string, material: string, vertices: number, indices: number,
+    marks: number[][]) {
+  const host = root.getObjectByName(name);
+  if (!(host instanceof Mesh) || !host.visible || host instanceof SkinnedMesh || host instanceof InstancedMesh ||
+      Array.isArray(host.material) || !host.material.visible || host.material.name !== material) return;
+  const g = workShellSource(host.geometry), p = g.attributes.position;
+  if (p?.count !== vertices || p.itemSize !== 3 || g.index?.count !== indices ||
+      g.drawRange.start || g.drawRange.count < indices || g.groups.length) return;
+  const neutral = parked.get(host) ?? plateFrame(host,root);
+  const point = new Vector3();
+  for (const [i,x,y,z] of marks) {
+    point.fromBufferAttribute(p,i).applyMatrix4(neutral).multiplyScalar(1000);
+    if (!(point.distanceTo(new Vector3(x,y,z)) < .45)) return;
+  }
+  return {host:pockets.get(host) ?? host,neutral,g};
+}
+
+function workPlates(root: Object3D, model: string): PlateMount[] | undefined {
+  if (model === "stage-heavy-truck-02") {
+    const beam = support(root,"BigTruck01_BigTruck02_0","BigTruck02",7800,17181,[
+      [2350,-873.6,754.59,-4264.6],[2351,-1017.94,620.3,-4264.6],
+      [2352,1017.94,620.3,-4264.6],[2353,873.6,754.59,-4264.6],
+    ]);
+    if (!beam || indexFingerprint(beam.g) !== 2183887243) return [];
+    return [{host:beam.host,face:{x:0,y:687.44,z:-4266.1,width:252,height:124,slope:0}}];
+  }
+  if (model === "stage-garbage-truck") {
+    const beam = support(root,"GarbageTruck01_GarbageTruck01_0","GarbageTruck01",6258,13338,[
+      [3302,1156.71,407.65,-3523.62],[3303,1156.71,321.61,-3523.37],
+      [3304,-1156.71,407.65,-3523.62],[3305,-1156.71,321.61,-3523.37],
+    ]);
+    if (!beam || ![3302,3303,3304,3303,3305,3304].every((v,i) => beam.g.index!.getX(7272+i) === v)) return [];
+    return [{host:beam.host,face:{x:0,y:364.632,z:-3524.997,width:300,height:80,slope:-.0028873}}];
+  }
+  if (model === "stage-van") {
+    const door = support(root,"Van01_Van01_0","Van01",3826,9831,[
+      [3593,-215.47,931.62,-2798.49],[3591,-216.01,1112.27,-2795.85],[3597,-524.81,1112.27,-2788.79],
+    ]);
+    if (!door) return [];
+    return [{host:door.host,neutral:door.neutral,face:{x:-370,y:1022,z:-2799.85,
+      width:300,height:148,slope:.016,lateralSlope:-.019}}];
+  }
+  if (model === "review-sprinter-2006") {
+    const door = support(root,"Mesh004","Carrosserie",715,2220,[
+      [30,-181.48,842.26,-3069.19],[586,-369.46,1052.7,-3053.73],[90,0,842.22,-3064.8],
+    ]);
+    const front = support(root,"Autre","Autre",5737,18144,[
+      [3568,-232.06,468.62,2834.37],[546,0,366,2841],[638,0,468.56,2844.06],
+    ]);
+    if (!door || !front) return [];
+    return [
+      {host:door.host,neutral:door.neutral,face:{x:-240,y:949,z:-3067.3,width:340,height:110,slope:.03,lateralSlope:-.036}},
+      {host:front.host,face:{x:0,y:416,z:2847.1,width:466,height:114,slope:.026,profile:[0,-10.6]}},
+    ];
+  }
+  if (model === "stage-tatra-815") return tatraPlates(root);
+}
+
+function tatraPlates(root: Object3D): PlateMount[] {
+  const host = root.getObjectByName("Object_4");
+  if (!(host instanceof Mesh) || !host.visible || host.parent !== root || Array.isArray(host.material) ||
+      !host.material.visible || host.material.name !== "default") return [];
+  const g = host.geometry, {position,uv} = g.attributes;
+  if (position?.count !== 35513 || uv?.count !== 35513 || g.index?.count !== 57093 ||
+      g.drawRange.start || g.drawRange.count < g.index.count || indexFingerprint(g) !== 1599293949) return [];
+  const frame = plateFrame(host,root);
+  const point = new Vector3();
+  for (const [i,x,y,z,u,v] of [
+    [35459,-.035465,.930696,3.567679,.010232,.109643],
+    [35462,.538149,1.033021,3.567679,.276832,.160749],
+    [35489,.583155,.654716,-3.160722,.276832,.109172],
+    [35491,1.155921,.761287,-3.161995,.010467,.160985],
+  ]) {
+    point.fromBufferAttribute(position,i).applyMatrix4(frame);
+    if (!(point.distanceTo(new Vector3(x,y,z)) < .001 &&
+      Math.abs(uv.getX(i)-u) < .0005 && Math.abs(uv.getY(i)-v) < .0005)) return [];
+  }
+  // Bumper face and off-centre rear backer below the lamp bank. Keep
+  // the rear plate 1.39 mm past the two locking pins, clear of the gate.
+  return [
+    {host,face:{x:251,y:982,z:3569.2,width:580,height:132,slope:0}},
+    {host,face:{x:870.5,y:706,z:-3174,width:578,height:132,slope:0}},
+  ];
+}
+
 export function trialPlateMounts(root: Object3D, model: string): PlateMount[] {
+  const work = workPlates(root,model);
+  if (work) return work;
   // The Miata's painted trunk shares a draw named for the headlight lid.
   // Accept the complete body, split lids, and the roof-off draw. The
   // optional deck lip changes only the draw range, never the recess.

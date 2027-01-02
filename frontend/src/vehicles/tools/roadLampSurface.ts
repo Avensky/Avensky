@@ -23,6 +23,7 @@ export function fitTurnEdges(geometry: BufferGeometry) {
   for (const i of index) {
     const role = roles.getX(i);
     if (role === 6 || role === 7) dedicated[(p.getZ(i) > 0 ? 0 : 2) + role - 6] = true;
+    if (role === 8 || role === 9) dedicated[(p.getZ(i) > 0 ? 0 : 2) + role - 8] = true;
     if (role !== 1 && role !== 4) continue;
     const range = widths[pair(i)], x = Math.abs(p.getX(i));
     range.min = Math.min(range.min, x);
@@ -174,8 +175,10 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         }
         #ifdef REVERSE_LAMPS
           if(code==11.) lightColor=vec4(.90,.94,1.,.92*reversePower);
+          if(code==16.) lightColor=vec4(.86,.92,1.,.82*reversePower);
         #endif
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
+        if(code==15.) lightColor=vec4(amber,(l>1.5 && r>1.5) ? .93 : night>.5 ? .49 : 0.);
         #ifdef FITTED_LENSES
           optic = vec4(lensLocal, code, night);
           #ifdef TACTICAL_LAMPS

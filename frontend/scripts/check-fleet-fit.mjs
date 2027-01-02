@@ -38,7 +38,9 @@ export function inspectFit(id, scene) {
     for (const i of lamps?.index?.array ?? []) {
       const r = lamps.attributes.lensRole.getX(i);
       const x = lamps.attributes.position.getX(i);
-      if (Math.abs(x) > .05) (r===1 || r===2 ? front : r===4 ? rear : null)?.add(Math.sign(x));
+      // Shared red stop/turn chambers also carry the tail circuit.
+      const end = r===1 || r===2 ? front : r===4 || r===8 || r===9 ? rear : null;
+      if (Math.abs(x) > .05) end?.add(Math.sign(x));
     }
     let badgeCandidates = 0, reflectorCandidates = 0;
     root.traverseVisible(o => {

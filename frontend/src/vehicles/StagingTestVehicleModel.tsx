@@ -65,7 +65,7 @@ import { bindShvanSuspension } from "./ambulance/shvanSuspension.ts";
 import { bindS730Suspension } from "./s730/suspension.ts";
 import { bindLightbodySuspension } from "./lightbody/suspension.mjs";
 import { prepareHarborRib } from "./harborRibModel";
-import { HAUL_TRUCK } from "./construction";
+import { activeConstructionVehicle, HAUL_TRUCK } from "./construction";
 import { prepareTatraBed, showTatraBed } from "./tatraBed";
 
 const bucketDirt = new SphereGeometry(1, 12, 6);
@@ -317,7 +317,9 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     work?.update(pose, camera.position.distanceToSquared(body.current.position), delta);
     roadParts?.update(root, world, pose.health?.road_parts ?? 0, delta, pose.wheels, pose.health?.hood, pose.speed);
     if (equipment.tatra) {
-      const site = useMotionView.getState().snapshot?.construction?.earthworks;
+      const construction = useMotionView.getState().snapshot?.construction;
+      const site = activeConstructionVehicle(construction?.equipment, entityId, vehicle.id) === HAUL_TRUCK
+        ? construction?.earthworks : undefined;
       showTatraBed(equipment.tatra, site?.haul?.bedAngle ?? 0, site?.truckLoad ?? 0, delta);
     }
     if (equipment.carriage || equipment.boom) {

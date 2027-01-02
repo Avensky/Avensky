@@ -59,7 +59,7 @@ function profile(g: BufferGeometry, work: boolean): Fit | undefined {
 }
 
 function pattern(id: string) {
-  if (id === "stage-heavy-truck-03" || id === "stage-garbage-truck") return "semi";
+  if (id === "stage-heavy-truck-02" || id === "stage-heavy-truck-03" || id === "stage-garbage-truck") return "semi";
   if (/trophy|baja|trx|tactical|wrangler|strand-rescue/.test(id)) return "mud";
   if (/tacoma|f-?[14]50|sierra|silverado|raptor|colorado|land-?cruiser|lightbody|logistics/.test(id)) return "at";
   if (/ambulance|s730|wrecker|granvia|cx30|van|valley/.test(id)) return "tour";
@@ -100,7 +100,7 @@ function slot(id: string, mesh: Mesh, name: string) {
     && /wheel[13]a?_material|^wheel1a$|^wheel$/i.test(name)) return id === "timecar" ? "timecar" : "mixed";
   if (workWheelName.test(part) && Object.hasOwn(atlasSlots, id) && atlasSlots[id].some(rule => matchesWheel(mesh, rule))) {
     if (id === "stage-heavy-truck-01") return "mixed";
-    if (id === "stage-van" || id === "stage-heavy-truck-03" || id === "stage-garbage-truck") return "work";
+    if (id === "stage-van" || id === "stage-heavy-truck-02" || id === "stage-heavy-truck-03" || id === "stage-garbage-truck") return "work";
   }
 }
 
