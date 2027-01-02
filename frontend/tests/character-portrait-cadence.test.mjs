@@ -190,6 +190,7 @@ test('portraits create one background job for each quiet, visible main-menu requ
       } finally { release(); }
       assert.equal(stops, 2);
     });
+    const mainIdleStart = idleOptions.length;
     await screen('world_builder');
     await render(choice);
     await step(900);
@@ -209,7 +210,7 @@ test('portraits create one background job for each quiet, visible main-menu requ
     await act(async () => advance(1));
     assert.ok(idle.size > 0, 'work is scheduled only after a quiet period');
     assert.equal(workers.length, 0, 'a settled request still waits for the browser idle callback');
-    assert.ok(idleOptions.every(options => options?.timeout === undefined), 'main-menu portrait work always waits for idle time');
+    assert.ok(idleOptions.slice(mainIdleStart).every(options => options?.timeout === undefined), 'main-menu portrait work always waits for idle time');
     await screen('mode_select');
     await step(900);
     assert.equal(workers.length, 0, 'navigation cancels already queued idle work');

@@ -658,7 +658,7 @@ test('a rejected character-controls import keeps the garage and Back available a
     await click('[data-open-character]');
     await click('[data-retry-character]');
     assert.equal(attempts,2,'Retry starts a fresh lazy import');
-    assert.ok(document.querySelector('.hero-workshop-pending[role="status"]'));
+    assert.equal(document.querySelector('.hero-workshop-pending [role="status"]')?.textContent, 'Preparing character controls…');
     assert.equal(document.querySelector('[role="alert"]'),null);
     await back();
     await act(async()=>retry.resolve({CharacterPage:Controls}));
