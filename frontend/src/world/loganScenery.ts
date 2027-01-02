@@ -28,7 +28,12 @@ const bridge = bayLaneProfiles.coronado;
 
 // Objects batch by the shared 3D / road camera material number. These
 // are visual shells only, with no world IDs, road faces or game authority.
-export function loganScenery(x: number, z: number, sectors: readonly Layer[][], distant: boolean, relief = coastHeight): Layer[] {
+export type BridgeParts = {
+  compileRange?:[number,number];
+  edge:(start:Point,end:Point,side:number)=>void;
+  pier:(x:number,y:number,z:number,height:number,depth:number,paint:boolean)=>void;
+};
+export function loganScenery(x: number, z: number, sectors: readonly Layer[][], distant: boolean, relief = coastHeight, hardware?:BridgeParts): Layer[] {
   const range = distant ? 3072 : 160;
   if (!sectors.length || x < -1100 - range || x > 3200 + range || z < -300 - range || z > 3400 + range) return [];
   const rows = roadRows(sectors, true);
@@ -66,6 +71,7 @@ export function loganScenery(x: number, z: number, sectors: readonly Layer[][], 
   // and surface conflicts. Never interpolate a missing strip or a connection.
   const mid = (a: Band) => (a.lo + a.hi) / 2;
   for (const [r, bands] of rows) {
+    if(hardware?.compileRange && (r<hardware.compileRange[0] || r>=hardware.compileRange[1]))continue;
     if (r < -1050 || r > 2700 || Math.abs(x - r) > range) continue;
     for (const a of bands) {
       const u = mid(a), y = Math.min(a.left, a.right);
@@ -95,6 +101,10 @@ export function loganScenery(x: number, z: number, sectors: readonly Layer[][], 
           else quad(layer, right, left, top, far);
         };
         face(14, -1.8, -.35, 0, 0);
+        if(hardware) {
+          hardware.edge([r,h,edge],[r+1,k,next],side);
+          continue;
+        }
         face(8, -.35, 1.04, 0, 0);
         face(17, 1.04, 1.04, 0, inset);
         face(7, 1.04, 0, inset, inset);
@@ -105,6 +115,10 @@ export function loganScenery(x: number, z: number, sectors: readonly Layer[][], 
       if (r % (atPark ? 36 : 72) || y > 52 || !clear(r, u, 3, 3, y - 2)) continue;
       const base = ground < 0 ? -5 : height(r, u) - 2;
       if (base > y - 6) continue;
+      if(hardware) {
+        hardware.pier(r,base,u,y-base-.9,Math.min(10,width-1),atPark && ground>0);
+        continue;
+      }
       box(8, r, base, u, 2.8, y - base - .9, 2.8);
       box(7, r, y - 1.8, u, 3.2, 1.4, Math.min(10, width - 1));
       if (atPark && ground > 0) {
@@ -115,6 +129,7 @@ export function loganScenery(x: number, z: number, sectors: readonly Layer[][], 
     }
   }
 
+  if(hardware?.compileRange)return [];
   // Fit shells to dry terrain only. Do not project the profile onto a
   // sloped turnout or use an elevated road as a building foundation.
   const occupied: {x: number; z: number; w: number; d: number}[] = [];

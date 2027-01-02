@@ -1,4 +1,5 @@
 import { archiveTreeMeshes } from "./palmPlacements.ts";
+import { strandBatches } from "./strandFixtures";
 import { bayLampBatches } from "./bayLampInstances";
 import { createStationFleet } from "./stationFleet";
 import { stationCars } from "./palmStation";
@@ -26,7 +27,7 @@ import { DoubleSide, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Vecto
 import { stagingAssetsEnabled } from "../assets/runtimeAssets";
 import { requestSocial } from "../net/socialClient";
 import type { MapSnapshot } from "../store/world/worldStore";
-import { bindPalmInstallation, palmWestInstallations, palmCrossings, privateSurfaceEnabled, matchesRoom, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest } from "./regionalSurface";
+import { strandFurnitureInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, privateSurfaceEnabled, matchesRoom, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest } from "./regionalSurface";
 import { readSurface, streamRoadSectors } from "./roadViewSurface";
 
 const pin = import.meta.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256;
@@ -79,8 +80,10 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       ? createPalmVegetation(root,life.signal) : undefined;
     const hotel = usesCoastalFrame(manifest) ? createHotelDelLandmark(root) : undefined;
     const loaded = new Map<string, Mesh[]>();
+    const fixtures=strandFurnitureInstallations.has(manifest) ? strandBatches(root,materials) : undefined;
     const bayLamps=usesCoastalFrame(manifest) ? bayLampBatches(root,materials) : undefined;
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
+      if(key==="palm-rainbow")fixtures?.approach(!!layers.length);
       if(key==="coastal-relief") hotel?.replace(cameraPosition.current.x,cameraPosition.current.z,layers);
       if(key==="palm-station") fleet?.replace(key,layers.length?stationCars:[]);
       archiveTreeMeshes(layers);
@@ -110,6 +113,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       if (now - lastUpdate >= 180) {
         lastUpdate = now;
         road.update(x, z);
+        fixtures?.update(x,z);
       }
       fleet?.tick(x,z);
       const snapshot = useNetworkStore.getState().snapshot;
@@ -117,6 +121,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       planting?.tick(x,z,now,get().gl,snapshot ? time : undefined);
       if (lamps) {
         signals?.tick(snapshot ? time : NaN);
+        fixtures?.tick(snapshot ? time : NaN);
         const map = useWorldStore.getState().map;
         const weather = weatherAt(time,x,z);
         const night = nightAt(map?.sky ?? "starry_night",map?.map_id,time);
@@ -134,6 +139,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       hotel?.dispose();
       life.abort();
       bayLamps?.dispose();
+      fixtures?.dispose();
       shoreWater.dispose();
       materials.forEach(material => material.dispose());
       releaseDetail?.();

@@ -23,6 +23,7 @@ mod ib_shore;
 mod street_ground;
 mod ib_eighth;
 mod cays_bay;
+mod strand_furniture;
 #[cfg(test)]
 mod logan_crossing;
 pub(crate) use teleport::drop_pose;
@@ -358,9 +359,10 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
     }
     let tiles = catalog.tile_count();
     let mut world = PhysicsWorld::from_editor_document(file).map_err(|e| e.to_string())?;
-    if race && approved == POINT_LOMA_MANIFEST {
+    let furniture = if race && approved == POINT_LOMA_MANIFEST {
         crossing::structures(&mut world, groups);
-    }
+        strand_furniture::install(&mut world, groups)
+    } else { 0 };
     // Count the actual static geometry (a primitive consumes one inventory
     // slot, a triangle mesh consumes its face count) plus eight slots per admitted vehicle.
     let reserve = world
@@ -368,6 +370,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
         .iter()
         .map(|(_, c)| c.shape().as_trimesh().map_or(1, |m| m.num_triangles()))
         .sum::<usize>()
+        + furniture
         + 8 * if race { super::circuit_mixed::FREE_DRIVE_DRIVERS } else { 2 };
     let mut structures = Vec::new();
     for (handle, collider) in world.colliders.iter() {
@@ -457,6 +460,7 @@ impl MixedRoom {
                 receipt["exit_5a"] = json!(true);
                 receipt["street_ground"] = json!(1);
                 receipt["cays_bay_repair"] = json!(2);
+                receipt["strand_furniture"] = json!(1);
                 receipt["ib_ground"] = json!(1);
                 receipt["ib_eighth"] = json!(1);
                 receipt["palm_crossing"] = json!(1);

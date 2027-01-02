@@ -1,3 +1,5 @@
+import {bankRows,exitBankRows} from "../worldBuilder/roads/i5BendBank.ts";
+import bend from "../worldBuilder/roads/i5BendBank.json" with {type:"json"};
 import {gardenSequence} from "./palmGarden.ts";
 import {exit4PlantHeight} from "./palmExit4Surface.ts";
 import type {PlantKind} from "./palmPlacements.ts";
@@ -61,5 +63,37 @@ export function coronadoPlanting() {
   drift(7671,15534,24);
   drift(7649,15536,16);
   drift(7645,15526,12);
+  // Keep roots in the measured bank, on the same triangles as the tyres.
+  // Append after the ramp beds so their seeded placements stay unchanged.
+  // Set larger crowns back 8–10 m on full-width sections. Leave breaks
+  // between groups and stagger heights across the two sides of the road.
+  function verge(rows:number[][][], skyline:[number, "tree"|"palm", number][]) {
+    for(const [i,kind,height] of skyline) {
+      const [,,a,b]=rows[i];
+      const t=.38+.32*random();
+      plant(a[0]+t*(b[0]-a[0]),a[2]+t*(b[2]-a[2]),kind,height);
+    }
+    for(let i=6;i<rows.length-6;i++) {
+      if(i%11>=8)continue;
+      const [,a,b]=rows[i];
+      const t=.14+.57*random();
+      const x=a[0]+t*(b[0]-a[0]),z=a[2]+t*(b[2]-a[2]);
+      plant(x,z,i%4===0?"bush":"flower",.7+.48*random());
+      // A second ribbon of low flowering shrubs, with open soil between beds.
+      if(i%11<5) {
+        const [,next]=rows[i+1];
+        plant(a[0]*.56+next[0]*.44,a[2]*.56+next[2]*.44,"flower",.62+.26*random());
+      }
+    }
+  }
+  verge(bankRows(bend),[
+    [7,"tree",10.8],[11,"palm",12.4],[13,"palm",8.2],[18,"tree",9.6],
+    [22,"tree",11.3],[28,"palm",13.1],[30,"palm",10.2],[35,"tree",10.4],
+    [40,"tree",8.6],
+  ]);
+  verge(exitBankRows(),[
+    [6,"palm",9],[9,"tree",10.2],[14,"tree",11.6],[20,"palm",12.4],
+    [22,"palm",8.3],[27,"tree",9.8],[31,"tree",10.6],[37,"palm",11.9],
+  ]);
   return sites;
 }
