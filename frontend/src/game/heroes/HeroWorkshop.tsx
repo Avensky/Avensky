@@ -602,15 +602,18 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    const fleetTrial=!project&&trial?.id===AMBULANCE_ID&&social.registeredProfile&&emsTrialAllowed(social.view);
    if(useUIStore.getState().overlay || (titles&&((!titles.includes(favoriteVehicleId(selectedEntry))&&!fleetTrial)||
       (conversion&&!titles.includes(tacomaBase)))))return false;
-   if(conversion&&titles){
-    const saved=active?.progression?.garage_collection;
-    if((saved?.active[tacomaBase]??1)!==copyNumber ||
-       fittedTacoma(saved,titles)?.id!==trial?.id)return false;
-   }
+   if(!mounted()||generation!==socialConnectionGeneration()||!profile||!active||
+      active.id!==profile.id||active.active_character_id!==profile.active_character_id)return false;
    const destination=trial?garageTrialWorld(social.view,trial.id):currentOpenWorld(social.view);
    if(!launchTarget||destination?.id!==launchTarget)return false;
-   return mounted()&&generation===socialConnectionGeneration()&&Boolean(profile&&active&&
-    active.id===profile.id&&active.active_character_id===profile.active_character_id);
+   // A select receipt can arrive while another car saves or the fleet joins.
+   // Compare the chassis shown at the click, including a fitted truck's base.
+   const saved=active.progression?.garage_collection;
+   if(favoriteId && (saved?.active[favoriteId]??1)!==copyNumber){
+    setLaunchError("The selected car changed. Check its number and try again.");
+    return false;
+   }
+   return !conversion||!titles||fittedTacoma(saved,titles)?.id===trial?.id;
   };
   try{
    if(!await queue.flush()||!current())return;
@@ -916,6 +919,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     <div className="hero-picker-scene hero-picker-preview">
      {emptyResults?<section className="vehicle-identity" aria-live="polite"><h2>No matching vehicles</h2></section>:selectedEntry&&<section className="vehicle-identity" aria-label="Selected vehicle" aria-live="polite">
       <div>{selectedEntry.type}<span>{trial?.id===AMBULANCE_ID&&emsTrial?"Fleet trial · not owned":ACCESS_LABELS[selectedEntry.access]}</span>
+       {personalRoad&&favoriteId&&(collection?.counts[favoriteId]??1)>1&&<span data-car-copy={copyNumber}>Car #{copyNumber}</span>}
        {hologram&&<span>{illustrated?"Scale study":"Hologram"} · {storage??"Marina"}</span>}
        {trial&&<span>{((previewSpec?.length??trial.dimensions[2])*3.28084).toFixed(1)} ft long</span>}
        {!trial&&isMainVehicle&&<span>✓ Main</span>}
