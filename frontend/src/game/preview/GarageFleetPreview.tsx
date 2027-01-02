@@ -55,6 +55,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box3, Vector3, type Group } from "three";
 import { prepareGaragePointLights } from "./garagePointLights";
 import { loadTrialPreview } from "./loadTrialPreview";
+import { gr86WingSource, useGr86WingMount } from "./gr86WingPreview";
 import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { prepareHarborRib } from "../../vehicles/harborRibModel";
 import { useGarageDiagnostics } from "./garageDiagnosticsStore";
@@ -78,7 +79,8 @@ async function loadInspection(vehicle: StagingTestVehicle, signal: AbortSignal) 
       signal.throwIfAborted();
     }
   }
-  return loadTrialPreview(vehicle.url, signal);
+  const gr86 = gr86WingSource(vehicle.id);
+  return loadTrialPreview(vehicle.url, signal, gr86 && gr86.url === vehicle.url ? gr86.sha256 : undefined);
 }
 
 export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle }) {
@@ -284,6 +286,8 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     return views;
   },[display,road,pickup,vehicle,illustrated]);
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
+  const wingChoice = useGr86WingMount(display.model, vehicle.id,
+    inspecting && !illustrated && !hologram && gr86WingSource(vehicle.id)?.url === vehicle.url);
   const passengerStanding = useVehicleBrowsePreview(s=>s.busPassengerStanding);
   const paintId = illustrated ? "" : vehicle.id;
   const plateLight = useRef(false);
@@ -300,7 +304,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   useEffect(()=>{
     // A private add-on can finish after the base truck. Do not cache the
     // intermediate frame as the player's completed equipment selection.
-    if(!portraitKey || !fleetPortraitReady({id:vehicle.id,inspecting,painted,illustrated,view,
+    if(wingChoice !== "factory" || !portraitKey || !fleetPortraitReady({id:vehicle.id,inspecting,painted,illustrated,view,
       existing:!!road || display.archiveSupra || isElectraGlide(vehicle.id) || vehicle.id===patrolId ||
         truckPreviews.some(truck => truck.id===vehicle.id && truck.url===vehicle.url)})) return;
     const capture=new AbortController();
@@ -318,7 +322,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     };
     handle = window.setTimeout(() => void request(true), 420);
     return ()=>{capture.abort();window.clearTimeout(handle);};
-  },[display,illustrated,painted,renderer,vehicle.id,world,road,view,portraitKey,inspecting,vehicle.url]);
+  },[display,illustrated,painted,renderer,vehicle.id,world,road,view,portraitKey,inspecting,vehicle.url,wingChoice]);
   useWorkPrint(display.model, illustrated || !inspecting ? "" : vehicle.id, true);
   useLayoutEffect(()=>{
     if(!road || view!=="Engine" || !trialEngine(vehicle.id))return;
