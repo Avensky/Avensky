@@ -7,6 +7,8 @@ use std::sync::LazyLock;
 
 pub(super) const BUCKET_CAPACITY: f32 = 0.55;
 const MAX_SPILLS: usize = 16;
+// Gameplay density. Only material actually in the bed counts toward axle load.
+const SOIL_KG_PER_M3: f32 = 1200.;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -17,6 +19,7 @@ struct Truck {
     bed_length: f32,
     bed_floor: f32,
     bed_rim: f32,
+    bed_pivot: [f32; 3],
     discharge: [f32; 3],
 }
 
@@ -414,6 +417,23 @@ impl Earthworks {
         self.bed_angle = 0.;
         self.in_bay = false;
         colliders[self.parked_truck].set_enabled(!driving);
+    }
+
+    pub(super) fn soil_mass(&self) -> f32 {
+        self.truck_load * SOIL_KG_PER_M3
+    }
+
+    pub(super) fn soil_properties(&self, chassis_y: f32) -> MassProperties {
+        let bed = &LAYOUT.truck;
+        let depth = self.truck_load / (bed.bed_width * bed.bed_length);
+        let half = vector![bed.bed_width, depth, bed.bed_length] * 0.5;
+        let center = vector![0., bed.bed_floor + half.y, bed.bed_center];
+        let pivot = Vector::from(bed.bed_pivot);
+        // Positive tilt lifts the front of the bed about the rear hinge.
+        let mut pose = Isometry::new(pivot, -Vector::x() * self.bed_angle);
+        pose.translation.vector += pose.rotation * (center - pivot);
+        pose.translation.y -= chassis_y;
+        MassProperties::from_cuboid(SOIL_KG_PER_M3, half).transform_by(&pose)
     }
 
     pub(super) fn incoming_truck_load(&self) -> bool {

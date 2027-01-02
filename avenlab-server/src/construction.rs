@@ -90,6 +90,17 @@ struct Equipment {
     status: &'static str,
 }
 
+impl Equipment {
+    // Only accepted motion moves the payload. Empty forks and beds are free.
+    fn load_pose(&self, soil: &Earthworks) -> Option<f32> {
+        match self.machine {
+            Machine::Forklift if self.load.is_some() => Some(self.lift),
+            Machine::Tatra if soil.soil_mass() > 0. => Some(soil.bed_angle),
+            _ => None,
+        }
+    }
+}
+
 pub(crate) struct Site {
     cargo: Vec<Cargo>,
     equipment: Option<Equipment>,
@@ -327,6 +338,9 @@ impl PhysicsWorld {
                 load: None,
                 status: "",
             });
+            if machine == Machine::Tatra && site.earthworks.soil_mass() > 0. {
+                self.sync_construction_load(true);
+            }
         }
     }
 
@@ -348,12 +362,16 @@ impl PhysicsWorld {
             site.earthworks.return_to_pile(tool.bucket_soil);
             site.earthworks.sync_soil(&mut self.colliders);
         }
+        let loaded = tool.load_pose(&site.earthworks).is_some();
         if let Some(load) = tool.load {
             Self::drop_construction_load(
                 &mut self.bodies,
                 &mut self.colliders,
                 &site.cargo[load.index],
             );
+        }
+        if loaded {
+            self.set_construction_load(body, None);
         }
     }
 
@@ -392,11 +410,74 @@ impl PhysicsWorld {
         colliders[cargo.collider].set_collision_groups(cargo_groups());
     }
 
+    fn set_construction_load(&mut self, handle: RigidBodyHandle, load: Option<MassProperties>) {
+        let Some(driver) = self
+            .body_to_player
+            .get(&handle)
+            .and_then(|id| self.vehicles.get(id))
+        else {
+            return;
+        };
+        // Rebuild from the active chassis, never from the last loaded inertia.
+        // A transfer may already have reused this handle for a different vehicle.
+        let base = driver.config.delivery_mass(driver.delivery_pallet);
+        let body = &mut self.bodies[handle];
+        body.set_additional_mass_properties(load.map_or(base, |cargo| base + cargo), true);
+        body.recompute_mass_properties_from_colliders(&self.colliders);
+    }
+
+    fn sync_construction_load(&mut self, moved: bool) {
+        let Some(site) = &self.construction else {
+            return;
+        };
+        let Some(tool) = &site.equipment else { return };
+        let kg = match tool.machine {
+            Machine::Forklift => tool.load.as_ref().map_or(0., |load| {
+                self.colliders[site.cargo[load.index].collider].mass()
+            }),
+            Machine::Tatra => site.earthworks.soil_mass(),
+            Machine::Excavator => return,
+        };
+        if kg == 0. {
+            if moved {
+                self.set_construction_load(tool.body, None);
+            }
+            return;
+        }
+        let Some(driver) = self
+            .body_to_player
+            .get(&tool.body)
+            .and_then(|id| self.vehicles.get(id))
+        else {
+            return;
+        };
+        // Reapply after a chassis rebuild, but avoid waking a stationary load.
+        let base_kg = if driver.delivery_pallet {
+            driver.config.delivery_mass(true).mass()
+        } else {
+            driver.config.mass
+        };
+        if !moved && (self.bodies[tool.body].mass() - base_kg - kg).abs() < 0.02 {
+            return;
+        }
+        let payload = if let Some(load) = &tool.load {
+            let local = Isometry::translation(0., tool.lift, 0.) * load.offset;
+            self.colliders[site.cargo[load.index].collider]
+                .mass_properties()
+                .transform_by(&local)
+        } else {
+            site.earthworks
+                .soil_properties(driver.config.nominal_chassis_y(0.))
+        };
+        self.set_construction_load(tool.body, Some(payload));
+    }
+
     pub(super) fn advance_construction(&mut self, dt: f32) {
         let Some(mut site) = self.construction.take() else {
             return;
         };
         let revision = site.earthworks.revision();
+        let mut moved = false;
         let drop_status = site.earthworks.step(dt);
         if let Some(mut tool) = site.equipment.take() {
             let command = tool.commands.take();
@@ -412,6 +493,7 @@ impl PhysicsWorld {
             if let Some(status) = drop_status.filter(|_| tool.machine != Machine::Forklift) {
                 tool.status = status;
             }
+            let before = tool.load_pose(&site.earthworks);
             match tool.machine {
                 Machine::Forklift => self.advance_forklift(&site.cargo, &mut tool, mask, dt),
                 Machine::Excavator => {
@@ -419,12 +501,14 @@ impl PhysicsWorld {
                 }
                 Machine::Tatra => self.advance_tatra(&mut site.earthworks, &mut tool, mask, dt),
             }
+            moved = before != tool.load_pose(&site.earthworks);
             site.equipment = Some(tool);
         }
         if site.earthworks.revision() != revision {
             site.earthworks.sync_soil(&mut self.colliders);
         }
         self.construction = Some(site);
+        self.sync_construction_load(moved);
     }
 
     fn advance_tatra(
@@ -706,3 +790,7 @@ fn bucket_clearance(bucket: &Isometry<Real>, world: &PhysicsWorld, soil: Collide
     })
     .fold(f32::INFINITY, f32::min)
 }
+
+#[cfg(test)]
+#[path = "construction/payload_test.rs"]
+mod payload_test;
