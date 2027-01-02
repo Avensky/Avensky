@@ -1,5 +1,5 @@
 import { isCatalogTile, observeRosterTile, portraitMenuAllowsWork, schedulePortraitWork, type WelcomePreview } from "./portraitScheduling";
-import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { MenuIcon } from "../../components/menus/MenuIcon";
 import { useUIStore } from "../../store/menus/uiStore";
 import { bakeCharacterPortrait, peekCharacterPortrait, subscribeCharacterPortrait } from "./bakeCharacterPortrait";
@@ -42,7 +42,9 @@ export function CharacterPortrait({ choice, label, welcomePreview, cacheOnly, ha
       look.appearance.hair_groom?.bangs, look.appearance.hair_groom?.crown_braid,
       ...(fitRevision ? [fitRevision] : [])])
     : portraitKey(look, url, dressUrl);
-  const cached = useSyncExternalStore(subscribeCharacterPortrait, () => key ? peekCharacterPortrait(key) : null, () => null);
+  const subscribe = useCallback((listener: () => void) =>
+    key ? subscribeCharacterPortrait(key, listener) : () => {}, [key]);
+  const cached = useSyncExternalStore(subscribe, () => key ? peekCharacterPortrait(key) : null, () => null);
   const [failedKey, setFailedKey] = useState<string>();
   const needsBake = canRefresh && Boolean(key) && !cached && failedKey !== key;
   const startBake = useEffectEvent(() => {
