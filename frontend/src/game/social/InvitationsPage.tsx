@@ -5,7 +5,7 @@ import type {
   SocialView,
   WorldInvitation,
 } from "../../store/social/socialStore";
-import { enterWorld } from "./navigation";
+import { enterWorld, joinLobby } from "./navigation";
 import type { SocialCommand } from "./types";
 
 export function InvitationsPage({
@@ -23,11 +23,7 @@ export function InvitationsPage({
       setPassword("");
       return;
     }
-    const result = await command(
-      "world_join",
-      { world_id: invite.world_id, password },
-      "World joined",
-    );
+    const result = await joinLobby(command, invite.world_id, password);
     if (result) {
       setPassword("");
       enterWorld(result);

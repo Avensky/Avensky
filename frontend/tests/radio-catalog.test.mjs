@@ -4,6 +4,7 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { createServer } from "vite";
 import { JSDOM } from "jsdom";
+import { radioAudio } from "./helpers/radioAudio.mjs";
 import stations from "../src/store/radio/stations.json" with { type: "json" };
 import media from "../scripts/radio-media.json" with { type: "json" };
 
@@ -13,13 +14,7 @@ test("full collections share the player and browse without loading Discovery or 
     window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
     localStorage: dom.window.localStorage, HTMLElement: dom.window.HTMLElement,
     IS_REACT_ACT_ENVIRONMENT: true,
-    Audio: class {
-      paused = true;
-      async play() { this.paused = false; this.onplay?.(); }
-      pause() { this.paused = true; this.onpause?.(); }
-      removeAttribute() { this.src = ""; }
-      load() {}
-    },
+    Audio: radioAudio(),
   };
   const previous = new Map();
   let server, root;

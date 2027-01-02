@@ -68,6 +68,8 @@ export type SignalMission = {
   status: string;
 };
 
+export type GarageSelection = { garageHero: string } | { garageFleet: string } | { continueTrip: true };
+
 export type UIState = {
   phoneParent: "pause" | null;
   phoneApp: "home" | "missions" | "taxi" | "jobs" | "map";
@@ -111,7 +113,7 @@ export type UIState = {
   setActiveMenuIndex: (index: number) => void;
 
   moveActiveMenuSelection: (dir: 1 | -1) => void;
-  activateActiveMenuSelection: (departure?: { garageHero: string }) => void;
+  activateActiveMenuSelection: (departure?: GarageSelection) => void;
 
   openPause: () => void;
   closeOverlay: () => void;

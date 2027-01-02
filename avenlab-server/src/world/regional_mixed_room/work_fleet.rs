@@ -13,10 +13,12 @@ static ROAD_PILOTS: LazyLock<Vec<String>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../assets/regional-road-fleet.json")).expect("road fleet")
 });
 
+#[cfg(test)]
 fn road_pilot(model: &str) -> bool {
     ROAD_PILOTS.iter().any(|id| id == model)
 }
 
+#[cfg(test)]
 fn work_vehicle(model: &str) -> bool {
     MODELS.iter().any(|id| id == model)
 }
@@ -24,9 +26,19 @@ fn work_vehicle(model: &str) -> bool {
 // No. 27 shares pavement and admission checks with the work fleet, never its jobs.
 pub(super) const BAJA: &str = "review-tacoma-baja";
 
+/// Keep walking and vehicle admission on the same installed road catalog.
+fn fleet_models() -> impl Iterator<Item = &'static str> {
+    [BAJA, "stage-supra-1998", crate::emergency_vehicle::AMBULANCE_ID].into_iter()
+        .chain(electra_glide::ids())
+        .chain(MODELS.iter().chain(ROAD_PILOTS.iter()).map(String::as_str))
+}
+
+pub(crate) fn regional_models() -> impl Iterator<Item = &'static str> {
+    crate::hub::WALKING_VEHICLES.into_iter().chain(fleet_models())
+}
+
 pub(crate) fn palm_vehicle(model: &str) -> bool {
-    model == BAJA || model == "stage-supra-1998" || model == crate::emergency_vehicle::AMBULANCE_ID
-        || work_vehicle(model) || road_pilot(model) || electra_glide::ids().any(|id| id == model)
+    fleet_models().any(|id| id == model)
 }
 
 pub(crate) fn palm_vehicle_config(model: &str) -> Option<VehicleConfig> {
@@ -99,6 +111,8 @@ impl MixedRoom {
                 Err(_) => {}
             }
         }
+        // Do not introduce a new spawn point. Occupied bays and streets keep
+        // their protection. A third player can join once a driver moves away.
         self.spawn_fitted_at(w, id, model, team, LOGAN_STREET, true, config)
             .map(|body| (body, "logan_street"))
     }
@@ -110,6 +124,40 @@ impl MixedRoom {
     ) -> Result<(RigidBodyHandle, &'static str)> {
         let config = palm_vehicle_config(model).ok_or("Choose a stock Free Drive vehicle.")?;
         self.spawn_fitted_garage_vehicle(w, id, model, team, home, config)
+    }
+
+    /// The caller supplies only a persisted simulation pose. Reuse the same
+    /// collision window, occupancy and fitted chassis admission as a new car.
+    /// A street does not become a permanent streaming pin when someone logs out.
+    pub(crate) fn restore_vehicle(&mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str,
+        grid: [f32; 4], config: VehicleConfig) -> Result<RigidBodyHandle> {
+        self.admit_road_vehicle(w, id, model)?;
+        let pins = self.pins.clone();
+        let result = self.spawn_fitted_at(w, id, model, team, grid, false, config);
+        self.pins = pins;
+        result
+    }
+
+    pub(crate) fn prepare_walker(&mut self, w: &mut PhysicsWorld, [x, _, z, _]: [f32; 4]) -> bool {
+        let Some(pages) = walker_pages(x, z) else { return false; };
+        if pages.is_subset(&self.active) { return true; }
+        let mut wanted = self.active.clone();
+        wanted.extend(pages);
+        self.swap(w, &wanted).is_ok()
+    }
+
+    pub(crate) fn parked_pose(&self, w: &PhysicsWorld, id: &str) -> Option<[f32; 4]> {
+        let car = w.vehicles.get(id)?;
+        let body = w.bodies.get(car.body)?;
+        if !body.is_enabled() || car.yard_custody || car.carried_by.is_some()
+            || w.is_defeated(id) || (body.rotation() * Vector::y()).y < 0.9
+            || wheel_support(w, car.config, *body.position()).fixed != car.config.wheels { return None; }
+        let ([x, hint, z], yaw) = drop_pose(w, id, *body.position());
+        let ray = Ray::new(point![x, hint + 0.5, z], -Vector::y());
+        let (_, hit) = w.query_pipeline.cast_ray_and_get_normal(&w.bodies, &w.colliders,
+            &ray, 1., true, QueryFilter::only_fixed().exclude_sensors())?;
+        (hit.normal.y >= 0.9 && hit.time_of_impact > 0.01)
+            .then_some([x, ray.origin.y - hit.time_of_impact, z, yaw])
     }
 
     // Preserve the fixed start for repeatable native course and braking tests.
@@ -423,6 +471,67 @@ mod tests {
     }
 
     #[test]
+    fn physical_garage_motorcycle_keeps_rider_mass_off_until_entry_completes() {
+        let (mut w, mut room) = recovery_fixture();
+        let model = electra_glide::ids().next().unwrap();
+        let body = room.spawn_fleet_at(&mut w, "rider", model, "red", [4.,1.,250.,0.], false).unwrap();
+        let mut hub = crate::hub::Hub::default();
+        w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
+        w.query_pipeline.update(&w.colliders);
+        hub.physical_garage = true;
+        // Dismount through the ordinary path so both attempts start at the same stance.
+        hub.interact("rider", None, model, 1, &mut w).unwrap();
+        let parked_mass = w.bodies[body].mass();
+        hub.interact("rider", Some("rider"), model, 2, &mut w).unwrap();
+        let frame: serde_json::Value = serde_json::from_str(&hub.frame(3, 2, |_| true).unwrap()).unwrap();
+        let token = frame["actors"][0]["boarding"].as_u64().unwrap();
+        hub.interact("rider", Some(&format!("cancel-entry:{token}")), model, 3, &mut w).unwrap();
+        assert_eq!(parked_mass, w.bodies[body].mass());
+        hub.interact("rider", Some("rider"), model, 4, &mut w).unwrap();
+        let riders = hub.step_with_readiness(&w, 100, |_, _, _, _| true);
+        assert_eq!(riders, ["rider"]);
+        for id in riders { crate::hub::set_rider(&mut w, &id, true); }
+        assert!((w.bodies[body].mass() - parked_mass - 80.).abs() < 0.01);
+    }
+
+    #[test]
+    fn physical_garage_supports_a_driver_and_two_walkers_without_replacing_their_cars() {
+        let (mut w, mut room) = recovery_fixture();
+        let mut hub = crate::hub::Hub::default();
+        let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+        let players = ["driver", "left", "right"];
+        assert_eq!(players.len(), crate::world::circuit_mixed::FREE_DRIVE_DRIVERS);
+        let mut bodies = Vec::new();
+        for (index, id) in players.into_iter().enumerate() {
+            let at = [4., 1., 250. + 13. * index as f32, 0.];
+            let body = room.spawn_fitted_at(&mut w, id, "brz", "red", at, false, config).unwrap();
+            bodies.push((id, body, at));
+            hub.arrive(id, &mut w, None, |_| true).unwrap();
+            assert!(hub.walking(id));
+            assert!(hub.interact(id, Some(id), "brz", 0, &mut w).is_err());
+        }
+        for _ in 0..60 {
+            assert!(room.before_step_with_walkers(&mut w, hub.walker_positions()));
+            w.step(SIMULATION_DT);
+            room.after_step(&mut w);
+        }
+        for (id, handle, [x, y, z, _]) in bodies {
+            assert_eq!(w.vehicles[id].body, handle);
+            let [px, py, pz, _] = room.parked_pose(&w, id).unwrap();
+            assert!((px-x).hypot(pz-z) < 0.5 && (py-y).abs() < 0.05);
+            assert!(hub.standing_checkpoint(id, &w).is_some());
+        }
+        let saved = room.parked_pose(&w, "driver").unwrap();
+        assert!(room.spawn_fitted_at(&mut w, "fourth", "brz", "red", saved, false, config).is_err());
+        let standing = hub.standing_checkpoint("driver", &w).unwrap();
+        hub.remove("driver");
+        w.despawn_vehicle_for_player("driver");
+        room.spawn_fitted_at(&mut w, "driver", "brz", "red", saved, false, config).unwrap();
+        hub.arrive("driver", &mut w, Some(standing), |_| true).unwrap();
+        assert_eq!(hub.standing_checkpoint("driver", &w), Some(standing));
+    }
+
+    #[test]
     fn regional_garage_fleet_checks_bay_and_keeps_a_peer_in_place() {
         let (mut w, mut live) = recovery_fixture();
         let site = [4., 1., 250., 0.];
@@ -619,15 +728,19 @@ mod tests {
         assert_eq!(ambulance.mass, 4200.);
         assert_eq!(ambulance.resources.nos_seconds, 0.);
         assert_eq!(ROAD_PILOTS.len(), 4);
+        for name in fleet_models() {
+            assert!(crate::hub::travel::WALKING_MODELS.contains(&name), "{name} must support on-foot entry");
+            if road_pilot(name) {
+                assert!(!crate::hub::travel::VEHICLES.contains(&name), "{name} must not gain delivery privileges");
+            }
+        }
         let model = "review-miata-mx5-mx5";
         assert!(road_pilot(model) && !work_vehicle(model));
-        assert!(!crate::hub::travel::WALKING_MODELS.contains(&model));
         let miata = palm_vehicle_config(model).unwrap();
         assert_eq!(miata.mass, 1060.);
         assert!(!miata.motorcycle && miata.resources.nos_seconds == 0.);
         let base_id = "review-miata-mx5-base";
         assert!(road_pilot(base_id) && !work_vehicle(base_id));
-        assert!(!crate::hub::travel::WALKING_MODELS.contains(&base_id));
         let base = palm_vehicle_config(base_id).unwrap();
         assert_eq!(base.mass, miata.mass);
         assert_eq!(base.chassis_half_extents, miata.chassis_half_extents);
@@ -635,14 +748,12 @@ mod tests {
         assert!(!base.motorcycle && base.resources.nos_seconds == 0.);
         let civic_id = "review-civic-ek9-spoon";
         assert!(road_pilot(civic_id) && !work_vehicle(civic_id));
-        assert!(!crate::hub::travel::WALKING_MODELS.contains(&civic_id));
         let civic = palm_vehicle_config(civic_id).unwrap();
         assert_eq!(civic.mass, 1050.);
         assert_eq!(civic.max_speed, 49.);
         assert!(!civic.motorcycle && civic.resources.nos_seconds == 0.);
         let wrx_id = "review-wrx-sti-sti";
         assert!(road_pilot(wrx_id) && !work_vehicle(wrx_id));
-        assert!(!crate::hub::travel::WALKING_MODELS.contains(&wrx_id));
         let wrx = palm_vehicle_config(wrx_id).unwrap();
         assert_eq!(wrx.mass, 1520.);
         assert_eq!(wrx.max_speed, 56.);

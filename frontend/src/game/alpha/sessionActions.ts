@@ -1,6 +1,6 @@
-import { ridePayload } from "../../net/rideSetup";
+import { requestVehicleSpawn } from "../../net/vehicleSpawn";
 import { socket } from "../../net/rustSocket";
-import { requestSocial } from "../../net/socialClient";
+import { refreshSocial, requestSocial, selectSessionHero } from "../../net/socialClient";
 import { useSocialStore } from "../../store/social/socialStore";
 import { useAlphaStore, HEROES, canonicalGameMode, isMatchMode, isPlannedMode, modeTeamSize } from "../../store/alpha/alphaStore";
 import { useSelectionStore } from "../../store/selection/selectionStore";
@@ -65,14 +65,32 @@ export async function joinSelectedMode() {
       return {view:{...current.view,alpha:{...alpha,active,queue}}};
     });
     useUIStore.getState().setScreen("queue");
-    if(refreshAmbiguousSeat)void requestSocial('refresh').catch(()=>{/* Queue retry remains available if transport recovery fails. */});
+    if(refreshAmbiguousSeat)void refreshSocial().catch(()=>{/* Queue retry remains available if transport recovery fails. */});
   }
   return result;
 }
+
+/** Every confirmed vehicle enters the same renderer with its camera ready. */
+export function enterVehicleWorld(map: string, driverView = false) {
+  useRenderSettingsStore.getState().startSandbox(map);
+  useGameStore.setState({ camera: driverView ? "FIRST_PERSON" : "DEFAULT" });
+  useUIStore.getState().setScreen("sandbox");
+}
+
+type GarageDeparture = {
+  signal?: AbortSignal;
+  worldId: number;
+  map: string;
+  current: () => boolean;
+  ticket?: string;
+  timeoutMs?: number;
+  driverView?: boolean;
+  homeStart?: boolean;
+  resume?: boolean;
+  onSpawnReady?: (origin?: string, walking?: boolean) => void;
+};
+
 let spawning = false;
-/** The garage waits for the real spawn acknowledgement before exposing driving.
- * No extra socket, input loop or guessed loading timeout owns gameplay. */
-type GarageDeparture = { worldId: number; map: string; current: () => boolean; ticket?: string; timeoutMs?: number; driverView?: boolean; homeStart?: boolean; onSpawnReady?: (origin?: string) => void };
 
 export async function deploySelectedHero(departure?: GarageDeparture) {
   if (spawning) throw Error("Deployment is already in progress.");
@@ -89,63 +107,17 @@ export async function deploySelectedHero(departure?: GarageDeparture) {
   spawning = true;
   try {
     if (active && (!departure || active.world_id === departure.worldId) && active.hero !== hero.id)
-      await requestSocial("hero_select", { hero: hero.id });
+      await selectSessionHero(hero.id);
     if (departure && !departure.current()) return;
-    const origin = await new Promise<string | undefined>((resolve, reject) => {
-      const clear = () => {
-        clearTimeout(timer);
-        connection.removeEventListener("message", received);
-        connection.removeEventListener("close", closed);
-      };
-      const closed = () => {
-        clear();
-        reject(Error("The game connection closed."));
-      };
-      const received = (event: MessageEvent) => {
-        let packet;
-        try {
-          packet = JSON.parse(event.data);
-        } catch {
-          return;
-        }
-        if (
-          packet.type === "spawn_error" &&
-          (!packet.map || packet.map === map)
-        ) {
-          clear();
-          reject(Error(packet.message ?? "Spawn failed."));
-        } else if (
-          packet.type === "spawn_ready" &&
-          packet.vehicle === hero.vehicle &&
-          (!departure || (packet.map === map && packet.player_id === playerId))
-        ) {
-          clear();
-          resolve(departure?.homeStart && packet.newly_spawned === true && typeof packet.garage_origin === "string"
-            ? packet.garage_origin : undefined);
-        }
-      };
-      const timer = setTimeout(() => {
-        clear();
-        reject(Error("The server did not confirm deployment."));
-      }, departure?.timeoutMs ?? 12000);
-      connection.addEventListener("message", received);
-      connection.addEventListener("close", closed);
-      try {
-        connection.send(JSON.stringify({
-          type: "spawn_request", map, vehicle: hero.vehicle, ...ridePayload(hero.vehicle),
-          ...(departure?.ticket && { garage_departure: departure.ticket }),
-          ...(departure?.homeStart && { garage_start: "home" }),
-          mode: departure ? "sandbox" : active?.mode ?? selected.mode,
-        }));
-      } catch (error) {
-        clear();
-        reject(error);
-      }
-    });
+    const { origin, walking } = await requestVehicleSpawn(connection, {
+      map, vehicle: hero.vehicle, mode: departure ? "sandbox" : active?.mode ?? selected.mode,
+      ticket: departure?.ticket,
+      start: departure?.homeStart ? (departure.resume ? "continue" : "home") : undefined,
+    }, departure ? playerId : undefined, departure?.signal, departure?.timeoutMs);
     if (departure && !departure.current()) return;
-    useRenderSettingsStore.getState().startSandbox(map);
-    useGameStore.setState({ camera: departure?.driverView ? "FIRST_PERSON" : "DEFAULT" });
     if (selected.mode === "editor") {
+      useRenderSettingsStore.getState().startSandbox(map);
+      useGameStore.setState({ camera: "DEFAULT" });
       const { useBuilderStore } = await import("../../worldBuilder/state/builderStore");
       const selectedMap = useWorldCatalog.getState().maps.findIndex(item => item.id === map);
       if(selectedMap >= 0) useSelectionStore.setState({mapIndex:selectedMap});
@@ -156,8 +128,8 @@ export async function deploySelectedHero(departure?: GarageDeparture) {
         await import("../../worldBuilder/state/builderActions");
       await openWorldBuilder();
     } else {
-      departure?.onSpawnReady?.(origin);
-      useUIStore.getState().setScreen("sandbox");
+      departure?.onSpawnReady?.(origin, walking);
+      enterVehicleWorld(map, departure?.driverView);
     }
     return true;
   } finally {

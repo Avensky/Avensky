@@ -1,3 +1,4 @@
+import { editorApplyCommand } from "../document/editorApplyRequest";
 import { create } from "zustand";
 import { requestSocial } from "../../net/socialClient";
 import { useAlphaStore } from "../../store/alpha/alphaStore";
@@ -86,7 +87,7 @@ export async function driveVerifiedCoastalRoute(map: MapDocument) {
     if (useSocialStore.getState().view?.alpha?.active?.mode !== "editor") return;
     // Do not run mapExport here: it derives cell/spawn metadata for mutable
     // drafts. This request must preserve the exact prepublished source bytes.
-    await requestSocial("editor_apply", { document: structuredClone(map) });
+    await requestSocial(...editorApplyCommand({ document: structuredClone(map) }));
     if (!current() || useSocialStore.getState().view?.alpha?.active?.mode !== "editor") return;
     if (await closeWorldBuilder()) {
       const ui = useUIStore.getState();

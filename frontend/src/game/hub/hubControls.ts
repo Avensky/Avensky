@@ -2,7 +2,7 @@ import { crewedKayak } from "../social/kayakSeat";
 import { canDrive } from "../../controls/inputRouting";
 import { greetingChoice, greetingPeer, nextGreeting, type GreetingKind } from "./hubGreetings";
 import { socket } from "../../net/rustSocket";
-import { requestSocial } from "../../net/socialClient";
+import { requestRoadside } from "../../net/roadside";
 import { useInputStore } from "../../store/input/inputStore";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
@@ -13,7 +13,7 @@ import { interactWithQuest } from "./hubQuestClient";
 import { interactWithUri } from "./uriPrologueClient";
 import { create } from "zustand";
 import { followHubYaw, hubPositionJump, returnHubOrbit, steerHubMotion, wrapHubYaw } from "./hubMovement";
-import { finishHubTransitionPreparation, hubTransitionLocked, prepareHubTransition, supportsHubTransition, useHubTransitionStore } from "./hubTransitionStore";
+import { cancelHubTransitionPreparation, finishHubTransitionPreparation, hubTransitionLocked, prepareHubTransition, supportsHubTransition, useHubTransitionStore } from "./hubTransitionStore";
 
 type Device = "keyboard" | "gamepad" | "touch";
 const intent = new Map<Device, { device: Device; x: number; z: number; run: boolean }>();
@@ -214,7 +214,7 @@ async function helpFlipCar(world: number, target: string) {
   useHubStore.setState({ pending: id, notice: null });
   let notice = "";
   try {
-    const { righting } = await requestSocial("roadside", { world, command: "right_status", target });
+    const { righting } = await requestRoadside(world, { command: "right_status", target });
     const current = useHubStore.getState();
     const focus = current.selected ?? current.nearby;
     if (current.pending !== id || current.world !== world || hubMode() !== "foot" || !canDrive()
@@ -224,7 +224,7 @@ async function helpFlipCar(world: number, target: string) {
       notice = "Stand still beside the car. The driver needs an open tow call.";
       return;
     }
-    const result = await requestSocial("roadside", { world, command: "right", id: righting.ticket });
+    const result = await requestRoadside(world, { command: "right", id: righting.ticket });
     notice = result.righted === true ? "Car upright. Damage remains." : "Could not confirm recovery.";
   } catch (error) {
     notice = error instanceof Error ? error.message : "Unable to reach roadside assistance.";
@@ -236,6 +236,58 @@ async function helpFlipCar(world: number, target: string) {
   }
 }
 
+/** The interaction button and F/Y must point at the same nearby attempt.
+ * Explicit selections, a bench and the player's own reachable door win. */
+export function nearbyBoarding(hub: ReturnType<typeof useHubStore.getState>, player: string) {
+  const self = hub.actors[player], target = hub.selected ?? hub.nearby;
+  if (!self?.grounded || self.dead || self.bench || self.transition || self.boarding || self.taxi ||
+      (target?.reachable && (target.kind === "quest" || target.id === player || target.rollover))) return;
+  let nearest = Infinity, token: number | undefined;
+  for (const actor of Object.values(hub.actors)) {
+    if (!actor.boarding || actor.id === player || (hub.selected && hub.selected.id !== actor.id)) continue;
+    const door = actor.transition?.stance ?? actor.feet;
+    const distance = Math.hypot(self.feet[0] - door[0], self.feet[2] - door[2]);
+    if (distance <= 1.8 && Math.abs(self.feet[1] - door[1]) <= 1 && distance < nearest) {
+      nearest = distance;
+      token = actor.boarding;
+    }
+  }
+  return token;
+}
+
+function sendInteraction(connection: WebSocket, world: number | null, id: number, target: string | null | undefined) {
+  connection.send(JSON.stringify({ type: "hub_interact", world_id: world, request: id, target }));
+}
+
+/** Never unlock locally after a request has left the browser. An interrupt
+ * during the round trip follows this preparation only, on this connection. */
+export function cancelBoarding() {
+  const state = useHubTransitionStore.getState();
+  if (state.preparing) { cancelHubTransitionPreparation(); return true; }
+  const player = useNetworkStore.getState().playerId;
+  const connection = socket, world = useHubStore.getState().world;
+  if (!connection || connection.readyState !== WebSocket.OPEN || world === null || !player) return false;
+  const cancel = (token: number) => {
+    if (socket !== connection || connection.readyState !== WebSocket.OPEN || useHubStore.getState().world !== world) return;
+    // Cancellation must not invalidate the timeout of the original interaction.
+    sendInteraction(connection, world, 0, "cancel-entry:" + token);
+  };
+  if (state.boarding[player]) { cancel(state.boarding[player]); return true; }
+  const waiting = state.awaiting;
+  if (waiting?.kind !== "enter" || waiting.actorId !== player) return false;
+  if (!queuedCancel.has(waiting)) {
+    queuedCancel.add(waiting);
+    const stop = useHubTransitionStore.subscribe(next => {
+      if (next.awaiting !== waiting || next.boarding[player]) {
+        stop();
+        if (next.awaiting === waiting && next.boarding[player]) cancel(next.boarding[player]);
+      }
+    });
+  }
+  return true;
+}
+const queuedCancel = new WeakSet<object>();
+
 export function interactInHub() { performInteraction(); }
 export function serviceHood(action: HoodAction) { performInteraction(action); }
 
@@ -246,15 +298,17 @@ function performInteraction(hood?: HoodAction) {
   const network = useNetworkStore.getState(), player = network.playerId;
   const actor = hub.actors[player];
   if (actor?.vaulting || actor?.taxi?.stage === "riding" || (hood && actor?.bench)) return;
-  const peer = !hood && mode === "foot" && greetingPeer(hub, player);
+  const block = !hood && mode === "foot" ? nearbyBoarding(hub, player) : undefined;
+  if (block && actor?.blocking === block) return;
+  const peer = !hood && !block && mode === "foot" && greetingPeer(hub, player);
   if (peer) {
     const pace = useHubPaceStore.getState();
     const kind = greetingChoice(hub.actors[player], hub.actors[peer], pace.greeting);
     sendHubMotion(socket, performance.now(), false, { peer, kind });
     return;
   }
-  const bench = !hood && mode === "foot" ? benchAction(hub, player, useWorldStore.getState().map) : undefined;
-  const target = bench ? null : hub.selected ?? hub.nearby;
+  const bench = !hood && !block && mode === "foot" ? benchAction(hub, player, useWorldStore.getState().map) : undefined;
+  const target = bench || block ? null : hub.selected ?? hub.nearby;
   const car = network.getMe();
   if (hood) {
     const age = performance.now() - (network.snapshot?.received_at_ms ?? -Infinity);
@@ -273,7 +327,7 @@ function performInteraction(hood?: HoodAction) {
     void helpFlipCar(hub.world, target.id);
     return;
   }
-  if (!hood && !bench && mode === "foot" && (target?.id !== player || !target.reachable)) {
+  if (!hood && !bench && !block && mode === "foot" && (target?.id !== player || !target.reachable)) {
     useHubStore.setState(state => ({ notice: "Select your parked car and stand beside its door.", noticeRevision: state.noticeRevision + 1 }));
     return;
   }
@@ -293,7 +347,7 @@ function performInteraction(hood?: HoodAction) {
       return;
     }
     resetHubControls();
-    socket.send(JSON.stringify({ type: "hub_interact", world_id: hub.world, request: id, target: hood ?? bench ?? (mode === "foot" ? target?.id : null) }));
+    sendInteraction(socket, hub.world, id, block ? "block-entry:" + block : hood ?? bench ?? (mode === "foot" ? target?.id : null));
     window.setTimeout(() => {
       if (request !== id) return; // A rejected attempt must never clear a later retry.
       const current = useHubStore.getState();
@@ -303,7 +357,7 @@ function performInteraction(hood?: HoodAction) {
     }, 3000);
   };
   const model = car?.vehicle_id;
-  if (!hood && !bench && supportsHubTransition(model)) {
+  if (!hood && !bench && !block && supportsHubTransition(model)) {
     prepareHubTransition({ actorId: player, vehicle: model, kind: mode === "foot" ? "enter" : "exit" }, (ready, reason) => {
       if (ready) { send(); return; }
       resetHubControls();
@@ -311,7 +365,11 @@ function performInteraction(hood?: HoodAction) {
         notice: reason === "timeout" ? "Your character or car could not finish loading. Please try again." : null,
         noticeRevision: state.noticeRevision + 1 }));
     });
-  } else send();
+  } else {
+    if (mode === "foot" && !hood && !bench && !block && target?.id === player)
+      useHubTransitionStore.setState({ awaiting: { actorId: player, kind: "enter" } });
+    send();
+  }
 }
 
 export function receiveHubResult(message: Record<string, unknown>) {

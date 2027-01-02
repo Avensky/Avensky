@@ -1,3 +1,4 @@
+import { editorApplyRequestBytes, LIVE_EDITOR_REQUEST_BYTES } from "../document/editorApplyRequest.ts";
 import type { WorldLayout } from "../document/layoutDocument.ts";
 import { mapExport, regionalCellLimit } from "../document/mapDocument.ts";
 import { lakeMap } from "./lakeAster.ts";
@@ -14,10 +15,10 @@ export function checkLiveDistrict(doc:WorldLayout, description?:string) {
   const limit=regionalCellLimit(doc,5000);
   if(map.cell.some(size=>size>limit))
     throw Error("Live tests allow a district up to "+limit/1000+" km across. Choose a smaller area.");
-  const request={type:"social_request",action:"editor_apply",request_id:"social-"+Number.MAX_SAFE_INTEGER,
-    world_id:Number.MAX_SAFE_INTEGER,test_vehicle:"v".repeat(96),document:JSON.parse(mapExport(map))};
-  const bytes=new TextEncoder().encode(JSON.stringify(request)).byteLength;
-  if(bytes>1024*1024)
+  const bytes=editorApplyRequestBytes({
+    world_id:Number.MAX_SAFE_INTEGER,test_vehicle:"v".repeat(96),document:JSON.parse(mapExport(map)),
+  });
+  if(bytes>LIVE_EDITOR_REQUEST_BYTES)
     throw Error("This district exceeds the 1 MiB live request limit. Choose a smaller area or reduce detail.");
   return {pieces,bytes};
 }

@@ -51,6 +51,17 @@ test("a tall collider alone does not lower the door of another model", () => {
   }
 });
 
+test("the room controls which additional fleet doors use the supported sill", () => {
+  const truck = { ...car(0, 0), vehicle_id: "review-colorado-z71", position: [0, 1.32, 0],
+    collider: { chassis_half_extents: [1.07, 1.21, 2.66] } };
+  const allowed = id => id === truck.vehicle_id;
+  const feet = [0, 0, 1.8];
+  assert.equal(canReachHubCar(feet, truck, allowed), true);
+  assert.equal(canReachHubCar(feet, truck, () => false), false);
+  assert.equal(canReachHubCar(feet, { ...truck, vehicle_id: "other" }, allowed), false);
+  assert.equal(canReachHubCar(feet, { ...truck, vehicle_id: "camaro" }, () => true), false);
+});
+
 test("on-foot rollover help only targets a nearby stationary road car on the same level", () => {
   const target = { ...car(0, 0), speed: 0, rotation: [0, 0, 1, 0], collider: { wheel_count: 4 }, health: { defeated: false } };
   assert.equal(canFlipOnFoot([2, 0, 0], target), true);

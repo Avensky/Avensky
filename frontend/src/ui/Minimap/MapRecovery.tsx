@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useHubStore } from "../../game/hub/hubStore";
-import { requestSocial } from "../../net/socialClient";
+import { requestRoadside } from "../../net/roadside";
 import { useInputStore } from "../../store/input/inputStore";
 import { PlayerFlags } from "../../store/input/protocol/inputMasks";
 import { useUIStore } from "../../store/menus/uiStore";
@@ -68,7 +68,7 @@ function RecoveryButton({ session }: { session: string }) {
       return;
     }
     try {
-      const result = await requestSocial("roadside", { world: net.room_id, command: "rejoin" });
+      const result = await requestRoadside(net.room_id, { command: "rejoin" });
       if (result.rejoined !== true) throw new Error("Unable to confirm recovery.");
       if (pending.current && active()) useUIStore.getState().closeOverlay();
     } catch (error) {

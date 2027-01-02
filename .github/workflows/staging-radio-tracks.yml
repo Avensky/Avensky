@@ -12,6 +12,7 @@ on:
       - frontend/src/ui/Cockpit/panels/HudControlPages.tsx
       - frontend/src/game/dialogue/RadioDjCaptions.tsx
       - frontend/tests/radio-*.test.mjs
+      - frontend/tests/helpers/radioAudio.mjs
       - frontend/src/assets/assetPaths.ts
       - deploy/staging-assets/gateway.mjs
   push:

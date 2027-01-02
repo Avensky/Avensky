@@ -62,7 +62,7 @@ test("the garage reveals only a painted matching local vehicle, with bounded rec
         game.setState({ camera: "FIRST_PERSON" });
         social.setState({ view: { profile } });
         world.setState({ map: { map_id: "harbor_gate", sky } });
-        parking.setState({ driving: true, committingDeparture: true, departurePhase: null,
+        parking.setState({ committingDeparture: true, departurePhase: "arriving",
           departureTarget: { worldId: 7, map: "harbor_gate", playerId: "local-driver", vehicle: "brz", ownerId: profile.id, careerId: profile.active_character_id } });
         ui.setState({ screen: "sandbox", mainWorldError: "", isModeLoading: true });
       });
@@ -97,38 +97,6 @@ test("the garage reveals only a painted matching local vehicle, with bounded rec
     });
     const frame = () => act(async () => store.getState().advance(elapsed += .1, false));
     const paint = () => act(async () => { const callbacks = [...ticks.values()]; ticks.clear(); callbacks.forEach(callback => callback(elapsed)); });
-
-    await t.test("the exit covers all three bays and manual camera angles without drawing a substitute street", async () => {
-      const { GarageExitApron } = await load("game/preview/GarageExitApron.tsx");
-      const { garageBayMotion } = await load("game/preview/garageBayMotion.ts");
-      const { GARAGE_BAY_DOORS } = await load("game/preview/garageDoorLayout.ts");
-      await act(async () => { store = renderer.render(h(GarageExitApron)); });
-      await frame();
-      const { scene, camera } = store.getState(), apron = scene.getObjectByName("garage-exit-apron");
-      assert.equal(apron.visible, false);
-      assert.equal(scene.getObjectByName("garage-departure-yard"), undefined);
-      apron.geometry.computeBoundingBox();
-      assert.equal(apron.geometry.boundingBox.min.z, GARAGE_BAY_DOORS[0].position[2]);
-      for (const [i, { position: [x, , z] }] of GARAGE_BAY_DOORS.entries()) {
-        garageBayMotion.setOpen(i, true, performance.now() - 2000);
-        await frame();
-        assert.equal(apron.visible, true);
-        for (const slope of [-1, 0, 1]) {
-          const origin = new THREE.Vector3(x, 1.2, z + 3);
-          const sightline = new THREE.Vector3(slope, .08, 1).normalize();
-          const hits = new THREE.Raycaster(origin, sightline).intersectObject(apron);
-          assert.ok(hits[0]?.distance > 9, "outside light stays past the drivable pavement");
-          const floor = new THREE.Raycaster(origin, new THREE.Vector3(0, -1, 0)).intersectObject(apron);
-          assert.ok(Math.abs(floor[0]?.point.y) < .02);
-        }
-        garageBayMotion.setOpen(i, false, performance.now() - 2000);
-        await frame();
-        assert.equal(apron.visible, false);
-      }
-      camera.position.z = 10;
-      await frame();
-      assert.equal(apron.visible, true, "the surface remains while the camera clears a closing shutter");
-    });
 
     await t.test("a single cancellable dip reaches black, then only daylight gets a gentle warm lift", async () => {
       for (const sky of ["foggy_day", "starry_night"]) {

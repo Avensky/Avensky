@@ -10,7 +10,7 @@ import {
   useTextKeyboardStore,
   type KeyboardAssist,
 } from "../../store/text/keyboardStore";
-import { requestSocial, identifySocial } from "../../net/socialClient";
+import { DISPLAY_NAME_LIMIT, identifySocial, refreshSocial, renamePlayer, requestSocial } from "../../net/socialClient";
 import { AssistedInput } from "../../components/text/AssistedInput";
 import {MenuFrame,MenuFrameHeader,MenuFrameFooter} from "../../components/menus/MenuFrame";
 import {useAngledMenuHeader} from "../../components/menus/useAngledMenuHeader";
@@ -60,7 +60,7 @@ function ProfilePage({
             label="PLAYER NAME"
             value={draft}
             onChange={setDraft}
-            maxLength={24}
+            maxLength={DISPLAY_NAME_LIMIT * 2}
           />
           <button type="submit" className="menu-control" disabled={!available}>
             SAVE PLAYER NAME
@@ -306,7 +306,7 @@ export function SocialPanel() {
                 available={available}
                 onSave={(name) =>
                   view
-                    ? command("rename", { name }, "Player name saved")
+                    ? run(() => renamePlayer(name), "Player name saved")
                     : run(() => identifySocial(name), "Player profile ready")
                 }
                 onRetry={() =>
@@ -330,7 +330,7 @@ export function SocialPanel() {
             data-social-refresh
             aria-label="Refresh worlds and social"
             disabled={busy || !available || loading}
-            onClick={() => void command("refresh", {}, "Refreshed")}
+            onClick={() => void run(refreshSocial, "Refreshed")}
           >
             REFRESH
           </ControllerAction>

@@ -34,7 +34,7 @@ tokio::task_local! {
 }
 enum GarageStart {
     Team,
-    Home,
+    Home { resume: bool },
     Grid(SpawnSite),
 }
 
@@ -590,10 +590,11 @@ impl Server {
         let Some(grid) = request.get("staging_grid") else {
             if self.private_staging && map == "binational_practice" && crate::hub::supports_vehicle(vehicle)
                 && request["mode"] == "sandbox"
-                && (request["garage_start"] == "home"
+                && (matches!(request["garage_start"].as_str(), Some("home" | "continue"))
                     || (request.get("garage_start").is_none() && departure.is_some_and(|ticket| !ticket.is_empty())))
             {
-                return self.spawn_from_garage(player, map, vehicle, departure, request.get("ride"), GarageStart::Home).await;
+                return self.spawn_from_garage(player, map, vehicle, departure, request.get("ride"),
+                    GarageStart::Home { resume: request["garage_start"] == "continue" }).await;
             }
             return self.spawn_with_ride(player, map, vehicle, departure, request.get("ride")).await;
         };
@@ -631,7 +632,7 @@ impl Server {
             if diagnostic && (client.staging_session.is_none() || client.profile_id.is_none() || client.world_id.is_none()) {
                 return Err("Join the staging main world from a signed-in garage first.".into());
             }
-            if matches!(start, GarageStart::Home) && vehicle != "brz"
+            if matches!(start, GarageStart::Home { .. }) && vehicle != "brz"
                 && (client.staging_session.as_deref().is_none_or(str::is_empty)
                     || client.profile_id.is_none() || client.world_id.is_none())
             {
@@ -723,6 +724,13 @@ impl Server {
         let practice = allow_ride && room.round.is_none();
         // Never apply a general practice build to a streamed room. The normal
         // regional home departure filters the chosen chassis settings below.
+        // A generic spawn request must not let a signed-in Free Drive player
+        // bypass the walk to their car. Named solo diagnostics stay separate.
+        let start = if initial && practice && matches!(start, GarageStart::Team)
+            && room.mixed_live.as_ref().is_some_and(|live| live.walkable())
+            && current == Some(room.game.room_id) && profile.is_some() && character.is_some() {
+            GarageStart::Home { resume: true }
+        } else { start };
         let home_ride = ride;
         let ride = ride.filter(|_| practice && !room.streamed_trial());
         let server_default = if room.streamed_trial() { None } else { server_default };
@@ -746,7 +754,7 @@ impl Server {
                 return Err("The staging grid requires a fresh solo Free Drive departure.".into());
             }
             room.spawn_for_departure(player, vehicle, site)?;
-        } else if matches!(start, GarageStart::Home) && practice && room.mixed_live.is_some()
+        } else if let GarageStart::Home { resume } = start && practice && room.mixed_live.is_some()
             && current == Some(room.game.room_id) && room.game.clients.contains_key(player)
             && let Some(actor) = profile.as_deref()
         {
@@ -766,7 +774,7 @@ impl Server {
                             }
                         }
                     }
-                    (SpawnSite::Home(room.garage_departure_site(&data, actor)), Some(driver.progression.running_gear_copy(vehicle)))
+                    (room.garage_site(&data, actor, vehicle, resume), Some(driver.progression.running_gear_copy(vehicle)))
                 } else { (SpawnSite::Team, None) }
             };
             if let Some(copy) = copy && let Some(car) = room.physics.vehicles.get(player)
@@ -1220,7 +1228,7 @@ impl Server {
                     let mut clients = self.connections.lock().await;
                     let c = clients.get_mut(player).ok_or("The connection closed.")?;
                     let owns = c.world_id == Some(world_id) && c.garage_departure.as_deref() == Some(ticket);
-                    if owns { c.garage_departure = None; }
+                    if owns && entered { c.garage_departure = None; }
                     owns
                 };
                 if matched && !entered { self.leave_inner(player).await; }

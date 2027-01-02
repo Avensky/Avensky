@@ -1,3 +1,6 @@
+import { physicalGarage } from "../../game/social/openWorld";
+import { confirmedResume } from "../../game/preview/worldGarageResume";
+import { HEROES } from "../alpha/alphaStore";
 import { currentGarageVehicle } from "../../game/preview/garageProjection";
 import { useGarageParking } from "../../game/preview/garageParkingStore";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
@@ -119,16 +122,20 @@ export const createMenuActions: StateCreator<
       if (!item || get().mainWorldJoining) return;
       if (item.id === "enter_world") {
         if (get().mainWorldReloadRequired) { reloadGameFiles(); return; }
-        const { craft, heroId } = currentGarageVehicle(departure?.garageHero);
-        if (craft) {
-          useGarageParking.getState().start();
-          return;
-        }
-        if (departure && heroId !== departure.garageHero) return;
+        const view = useSocialStore.getState().view;
+        const room = physicalGarage(view);
+        const explicit = departure && "garageHero" in departure ? departure.garageHero : undefined;
+        const fleet = departure && "garageFleet" in departure ? departure.garageFleet : undefined;
+        if (fleet && !room) return;
+        const resume = Boolean(room && departure && "continueTrip" in departure);
+        const saved = room && resume ? confirmedResume(view?.world_resume, room.id, room.map)?.trip?.vehicle : undefined;
+        const vehicle = currentGarageVehicle(explicit);
+        const heroId = saved ? HEROES.find(hero => hero.vehicle === saved)?.id ?? saved : fleet ?? vehicle.heroId;
+        if (explicit && heroId !== explicit) return;
         const request = ++mainAdmission;
         const stillJoining = () => request === mainAdmission && get().screen === "main" && get().mainWorldJoining;
         set({ mainWorldJoining: true, mainWorldError: "", mainWorldReloadRequired: false });
-        void useGarageParking.getState().startDeparture(heroId, stillJoining)
+        void useGarageParking.getState().startDeparture(heroId, stillJoining, resume)
           .catch(error => {
             if (stillJoining()) {
               const failure = worldEntryFailure(error);

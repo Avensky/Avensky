@@ -9,6 +9,7 @@ export type WorldResumeCheckpoint = {
   garage_id:string | null;
   kind:"street"|"garage"|"parking"|"recovery";
   revision:number;
+  trip?: { vehicle: string; copy: number; parked: [number,number,number,number] | null };
 };
 export type InstalledGarage = {
   id:string; district_id:string; label:string;
@@ -24,6 +25,11 @@ export function validWorldResume(value:unknown): value is WorldResumeCheckpoint 
   return Number.isSafeInteger(v.world_id)&&v.world_id!>0&&
     typeof v.world_map==="string"&&identifier.test(v.world_map)&&
     typeof v.district_id==="string"&&identifier.test(v.district_id)&&
+    (v.trip === undefined || (v.kind === "street" && v.trip !== null &&
+      typeof v.trip.vehicle === "string" && identifier.test(v.trip.vehicle) &&
+      Number.isSafeInteger(v.trip.copy) && v.trip.copy >= 0 &&
+      (v.trip.parked === null || (Array.isArray(v.trip.parked) && v.trip.parked.length === 4 &&
+        v.trip.parked.every(n => typeof n === "number" && Number.isFinite(n) && Math.abs(n) < 1000000))))) &&
     point(v.position)&&typeof v.yaw==="number"&&Number.isFinite(v.yaw)&&
     (v.garage_id===null||(typeof v.garage_id==="string"&&identifier.test(v.garage_id)))&&
     ["street","garage","parking","recovery"].includes(v.kind??"")&&

@@ -1,3 +1,4 @@
+import { vehicleReclaim } from "./vehicleReclaim";
 import type { MenuRow, MenuTab } from "../../components/menus/TabbedMenu";
 import { useUIStore } from "../../store/menus/uiStore";
 import { type DispatchCommand, type TaxiRide, rideShareSeatNames, taxiStopName } from "../../store/missions/dispatchModel";
@@ -56,12 +57,9 @@ export function useTaxiTab(): MenuTab {
       rows.push({ id: "taxi-enter-home", label: "Enter home garage", disabled: !!pending,
         action: () => useUIStore.getState().setScreen("taxi_home") });
     }
-    const custody = board.parking_tow?.active;
-    const overflow = custody?.role === "owner" && custody.stage === "awaiting_bay" && custody.overflow;
-    if (board.yard.held || overflow) {
-      command("yard_reclaim", board.yard.held ? `Reclaim vehicle · Bay ${board.yard.bay}` : "Reclaim my vehicle", undefined,
-        board.yard.can_reclaim || !!(overflow && custody.can_reclaim), "Free release at the counter or beside your vehicle.");
-    }
+    const reclaim = vehicleReclaim(board, !!pending);
+    if (reclaim) rows.push(reclaim);
+    const overflow = !!reclaim && !board.yard.held;
     command("taxi_request", overflow ? "Taxi to workshop overflow" : "Taxi to tow yard", "yard", taxi.available,
       overflow ? "Ride to the parking area where your car is being held." : "Ride to the Harbor Tow Yard release counter.");
     command("taxi_request", "Taxi home", "home", taxi.available, "Ride to your home garage entrance at Harbor Workshop.");

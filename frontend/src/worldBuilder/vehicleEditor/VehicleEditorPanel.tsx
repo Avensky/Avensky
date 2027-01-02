@@ -4,7 +4,7 @@ import { CharacterHeaderProfile } from "../../game/characters/CharacterHeaderPro
 import { WeaponEditor } from "../../combat/WeaponEditor";
 import type { MenuAction } from "../../controls/inputRouting";
 import { useEffect, useRef, useState } from 'react';
-import { requestSocial } from '../../net/socialClient';
+import { requestSocial, selectSessionHero } from '../../net/socialClient';
 import { HEROES } from '../../store/alpha/alphaStore';
 import { useUIStore } from '../../store/menus/uiStore';
 import { useSocialStore } from '../../store/social/socialStore';
@@ -154,7 +154,7 @@ export function VehicleEditorPanel() {
                 const hero = e.target.value;
                 sequence.current++;
                 void run(async () => {
-                    await requestSocial('hero_select', { hero });
+                    await selectSessionHero(hero);
                     receive(await requestSocial('editor_vehicle_get'));
                     editor.setView('chase');
                 });

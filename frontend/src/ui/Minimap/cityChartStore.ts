@@ -42,9 +42,9 @@ export function syncCityChart(key: string | null, map: MapSnapshot | null, posit
     const active = () => useCityChart.getState().view === view;
     if (!active()) return;
     try {
-      const { requestSocial } = await import("../../net/socialClient");
+      const { regionalInstallation } = await import("../../net/regionalInstallation");
       if (!active()) return;
-      const receipt = await requestSocial("regional_installation_get", { world_id: view.world, road_overview: true });
+      const receipt = await regionalInstallation(view.world, view.revision, true);
       if (!active()) return;
       const streets = admittedCityChart(receipt, view.world, view.revision);
       if (!streets) throw new Error("No street overview for this room.");

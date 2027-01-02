@@ -397,6 +397,12 @@ impl World {
 }
 
 impl SocialData {
+    pub(crate) fn world_resume_for<'a>(&self, profile: &'a Profile) -> Option<&'a super::world_resume::WorldResume> {
+        let id = self.authored.main_world?;
+        let world = self.worlds.get(&id)?;
+        profile.world_resumes.get(profile.career_id()).filter(|resume| resume.for_world(id, &world.map))
+    }
+
     // Never change an old room's map or reinterpret its saved coordinates.
     pub fn regional_entry(&self) -> Option<usize> {
         self.authored.main_world.and_then(|id| self.worlds.get(&id))

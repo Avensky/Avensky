@@ -7,7 +7,7 @@ import { MenuFooter, MenuHeaderBack } from "../../components/menus/MenuFrame";
 import { useSocialStore } from "../../store/social/socialStore";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useUIStore } from "../../store/menus/uiStore";
-import { requestSocial } from "../../net/socialClient";
+import { cancelSessionMode } from "../../net/socialClient";
 import { useFormNavigation } from "../social/useFormNavigation";
 import { joinSelectedMode } from "./sessionActions";
 import { matchModeLabel } from "../../store/alpha/alphaStore";
@@ -27,7 +27,7 @@ export function QueueScreen() {
     }
     pending.current = true;
     setBusy(true);
-    void requestSocial("mode_cancel")
+    void cancelSessionMode()
       .then(() => useUIStore.getState().setScreen("mode_select"))
       .catch((reason) => showNotice((reason as Error).message))
       .finally(() => {

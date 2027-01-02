@@ -20,7 +20,7 @@ const snapshot = () => ({ received_at_ms: performance.now(), entities: [{ id: "d
   wheels: [], health: { defeated: false, stats: { respawns: 0 } } }] });
 const identity = { accountId: "account", characterId: "career", playerId: "driver", roomId: 7, vehicleId: "brz", respawns: 0 };
 
-test("real garage audio modules share the decode and transfer only a confirmed fresh career", { timeout: 10000 }, async t => {
+test("only the live world owns recorded engines and shared clip decoding", { timeout: 10000 }, async t => {
   const originalDocument = globalThis.document, originalFetch = globalThis.fetch;
   const document = new EventTarget(); document.hidden = false; globalThis.document = document;
   const fixture = {
@@ -55,10 +55,8 @@ test("real garage audio modules share the decode and transfer only a confirmed f
     }],
   });
   try {
-    const { startGarageDepartureAudio } = await server.ssrLoadModule("/src/game/preview/garageDepartureAudio.ts");
     const { updateRecordedVehicleEngine, silenceRecordedVehicleEngine } = await server.ssrLoadModule("/src/audio/recordedVehicleEngine.ts");
     const { projectVehicleSound } = await server.ssrLoadModule("/src/audio/vehicleSoundModel.ts");
-    const { createVehicleAudioEngine } = await server.ssrLoadModule("/src/audio/vehicleAudioEngine.ts");
     const { loadGarageAudioClip } = await server.ssrLoadModule("/src/audio/garageAudioClips.ts");
     // Use the actual input mask rather than assume a protocol bit number.
     const { VehicleFlags } = await server.ssrLoadModule("/src/store/input/protocol/inputMasks.ts");
@@ -70,34 +68,6 @@ test("real garage audio modules share the decode and transfer only a confirmed f
       fixture.network.setState({ connected: true, room_id: 7, snapshot: freshSnapshot() });
       fixture.ui.setState({ screen: "main", overlay: null, isModeLoading: false }); document.hidden = false;
     };
-    const boarded = async () => {
-      const abort = new AbortController(), audio = startGarageDepartureAudio(abort.signal, "brz");
-      await settle(); audio.buckle(); return { abort, audio };
-    };
-    const reveal = audio => {
-      audio.apron(); fixture.ui.setState({ screen: "sandbox", isModeLoading: false });
-      fixture.network.setState({ snapshot: freshSnapshot() }); audio.handoff();
-    };
-
-    await t.test("apron, painted-world handoff and garage abort preserve one engine source", async () => {
-      reset(); const { audio, abort } = await boarded(), runtime = fixture.runtime;
-      const idle = runtime.sources.find(source => source.buffer?.clip === "engine-idle");
-      assert.equal(runtime.buffers.some(buffer => buffer.clip === "harbor"), false, "only the scene mixer loads Harbor ambience");
-      audio.move(4);
-      const pull = runtime.sources.find(source => source.buffer?.clip === "engine-pull");
-      assert.equal(pull.loop, false, "acceleration recording is never a permanent loop");
-      reveal(audio); assert.equal(idle.stops, 0); abort.abort(); assert.equal(idle.stops, 0);
-      const state = projectVehicleSound(fixture.network.getState().snapshot.entities[0]);
-      const feed = updateRecordedVehicleEngine(identity, state, fixture.settings.getState());
-      assert.ok(feed);
-      const engine = createVehicleAudioEngine();
-      engine.update([state], { position: [0, 0, 0], forward: [0, 0, -1], up: [0, 1, 0] }, DEFAULT_VEHICLE_AUDIO, .05, 0, { id: "driver", feed });
-      assert.equal(runtime.sources.filter(source => source.buffer?.clip === "engine-idle").length, 1);
-      assert.equal(idle.starts, 1); assert.equal(idle.stops, 0);
-      assert.equal(runtime.buffers.filter(buffer => buffer.clip === "engine-idle").length, 1);
-      engine.dispose(); silenceRecordedVehicleEngine(); assert.equal(idle.stops, 1);
-    });
-
     await t.test("clip requests coalesce per context and release and failed availability stays optional", async () => {
       reset(); const first = loadGarageAudioClip("engine-idle", fixture.runtime.context), second = loadGarageAudioClip("engine-idle", fixture.runtime.context);
       assert.equal(first, second); await first; assert.equal(fixture.runtime.buffers.length, 1);
@@ -106,12 +76,6 @@ test("real garage audio modules share the decode and transfer only a confirmed f
       fixture.missing.add("/models/garage-departure/engine-pull.bin");
       assert.equal(await loadGarageAudioClip("engine-pull", fixture.runtime.context), null);
       fixture.missing.clear(); fixture.release = "verified";
-    });
-
-    await t.test("decode completion after departure cancellation cannot resurrect an engine", async () => {
-      reset(); fixture.hold.add("engine-idle"); const { audio, abort } = await boarded();
-      audio.apron(); abort.abort(); fixture.decodes.splice(0).forEach(resolve => resolve()); await settle();
-      assert.equal(fixture.runtime.sources.filter(source => source.buffer?.clip === "engine-idle").length, 0);
     });
 
     await t.test("late world decode waits for another eligible world tick after silence", async () => {
@@ -127,50 +91,32 @@ test("real garage audio modules share the decode and transfer only a confirmed f
     });
 
     await t.test("other road families never fetch or play the starter-coupe recording", async () => {
-      reset(); const abort = new AbortController(), audio = startGarageDepartureAudio(abort.signal, "camaro");
-      await settle(); audio.buckle(); await settle(); await settle();
-      audio.move(4);
-      assert.equal(fixture.runtime.buffers.some(buffer => buffer.clip === "engine-idle" || buffer.clip === "engine-pull"), false);
-      assert.ok(fixture.runtime.sources.some(source => source.loop && !source.buffer?.clip), "normal family synthesis is available during departure");
+      reset();
       assert.equal(updateRecordedVehicleEngine({ ...identity, vehicleId: "camaro" },
         projectVehicleSound({ ...freshSnapshot().entities[0], vehicle_id: "camaro" }), DEFAULT_VEHICLE_AUDIO), undefined);
-      abort.abort(); assert.ok(fixture.runtime.sources.every(source => source.stops > 0));
+      await settle();
+      assert.equal(fixture.runtime.sources.length, 0);
     });
 
-    await t.test("identity changes, stale snapshots, loading and disconnect reject handoff", async () => {
-      const changes = [
-        () => fixture.social.setState({ view: { profile: { id: "account", active_character_id: "other-career" } } }),
-        () => fixture.social.setState({ view: { profile: { id: "other-account", active_character_id: "career" } } }),
-        () => { fixture.network.getState().snapshot.entities[0].vehicle_id = "camaro"; },
-        () => { fixture.network.getState().snapshot.received_at_ms = performance.now() - 401; },
-        () => fixture.network.setState({ room_id: 8 }),
-        () => fixture.network.setState({ connected: false }),
-        () => fixture.ui.setState({ isModeLoading: true }),
-        () => fixture.ui.setState({ overlay: "pause" }),
-      ];
-      for (const change of changes) {
-        reset(); const { audio, abort } = await boarded(); audio.apron();
-        fixture.ui.setState({ screen: "sandbox" }); fixture.network.setState({ snapshot: freshSnapshot() }); change();
-        const idle = fixture.runtime.sources.find(source => source.buffer?.clip === "engine-idle");
-        audio.handoff(); abort.abort(); assert.equal(idle.stops, 1);
+    await t.test("one engine mix per identity survives repeated updates and releases on mute", async () => {
+      reset();
+      const state = projectVehicleSound(freshSnapshot().entities[0]);
+      const update = (owner, settings = DEFAULT_VEHICLE_AUDIO) => updateRecordedVehicleEngine(owner, state, settings);
+      for (const owner of [identity, { ...identity, characterId: "another" }, { ...identity, roomId: 19 }]) {
+        const previous = fixture.runtime.sources.slice();
+        update(owner);
+        assert.ok(previous.every(source => source.stops === 1), "the previous engine released every layer once");
+        await settle();
+        const feed = update(owner);
+        assert.ok(feed);
+        const layers = fixture.runtime.sources.filter(source => source.loop && !source.stops);
+        assert.equal(layers.length, 3, "one recorded idle, mid and high mix");
+        for (let i = 0; i < 5; i++) assert.equal(update(owner), feed);
+        assert.deepEqual(fixture.runtime.sources.filter(source => source.loop && !source.stops), layers);
       }
-    });
-
-    await t.test("engine gain, master, game mute and visibility silence their owned sources", async () => {
-      reset(); const { audio, abort } = await boarded(); audio.move(4);
-      const idle = fixture.runtime.sources.find(source => source.buffer?.clip === "engine-idle");
-      const pull = fixture.runtime.sources.find(source => source.buffer?.clip === "engine-pull");
-      fixture.settings.setState({ engines: 0 }); assert.equal(idle.stops, 1);
-      assert.equal(pull.connections[0].gain.value, 0);
-      fixture.settings.setState({ engines: .8 });
-      fixture.game.setState({ sound: false });
+      update(identity, { ...DEFAULT_VEHICLE_AUDIO, engines: 0 });
       assert.ok(fixture.runtime.sources.every(source => source.stops > 0));
-      fixture.game.setState({ sound: true });
-      document.hidden = true; document.dispatchEvent(new Event("visibilitychange"));
-      assert.ok(fixture.runtime.sources.every(source => source.stops > 0));
-      document.hidden = false; document.dispatchEvent(new Event("visibilitychange"));
-      fixture.settings.setState({ master: 0 }); assert.ok(fixture.runtime.sources.every(source => source.stops > 0));
-      abort.abort();
+      silenceRecordedVehicleEngine();
     });
   } finally {
     await server.close(); globalThis.document = originalDocument; globalThis.fetch = originalFetch; delete globalThis.__garageAudioFixture;

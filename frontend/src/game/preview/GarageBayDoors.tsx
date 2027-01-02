@@ -1,10 +1,9 @@
 import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame, useLoader, useThree } from "@react-three/fiber";
+import { useLoader, useThree } from "@react-three/fiber";
 import {
   Color, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, type BufferGeometry,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { garageBayMotion } from "./garageBayMotion";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 
 export type GarageBayPlacement = {
@@ -86,43 +85,6 @@ function GarageBayFrames({ bays }: Props) {
   </>;
 }
 
-type MovingDoors = Props & { openings: Float32Array };
-
-/** Lift the sheet without stretching its ribs or paint. Above the lintel it winds
- * onto an inward spiral inside the metal hood. Only the small lift uniform changes. */
-function rollUpMaterial(finish: MeshStandardMaterial, openings: Float32Array) {
-  finish.customProgramCacheKey = () => `garage-shutter-${openings.length}`;
-  finish.onBeforeCompile = shader => {
-    shader.uniforms.garageBayLift = { value: openings };
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>
-        uniform float garageBayLift[${openings.length}];
-      `)
-      .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
-        const float garageLintel = ${donorHeight};
-        const float rollerY = garageLintel + .28;
-        float raisedY = position.y + garageBayLift[gl_InstanceID] * garageLintel;
-        vec2 coil = vec2(0.);
-        if (raisedY > rollerY) {
-          float angle = (raisedY - rollerY) / .19;
-          vec2 roller = vec2(cos(angle), sin(angle));
-          float radius = .224 - angle * .007 - position.z;
-          coil = vec2(rollerY + radius * roller.y, .224 - radius * roller.x);
-          mat2 bend = mat2(roller.x, roller.y, -roller.y, roller.x);
-          objectNormal.yz = bend * objectNormal.yz;
-          #ifdef USE_TANGENT
-            objectTangent.yz = bend * objectTangent.yz;
-          #endif
-        }
-      `)
-      .replace("#include <begin_vertex>", `#include <begin_vertex>
-        transformed.y = raisedY;
-        if (raisedY > rollerY) transformed.yz = coil;
-      `);
-  };
-  return finish;
-}
-
 function ShutterSheets({ bays, geometry, finish, name, sourceMatrix }: Props & {
   geometry: BufferGeometry; finish: MeshStandardMaterial; name: string; sourceMatrix?: Matrix4;
 }) {
@@ -149,8 +111,8 @@ function ShutterSheets({ bays, geometry, finish, name, sourceMatrix }: Props & {
   return <instancedMesh ref={ref} name={name} args={[geometry, finish, bays.length]} dispose={null} />;
 }
 
-// The network-free sheets travel on the same rollers as the textured doors.
-function GarageBaySlats({ bays, openings }: MovingDoors) {
+// The menu shows static doors. Only the installed world moves its shutters.
+function GarageBaySlats({ bays }: Props) {
   const panel = useMemo(() => {
     const rows = 18 * 4;
     const geometry = new PlaneGeometry(donorWidth, donorHeight, 1, rows).translate(0, donorHeight / 2, 0);
@@ -163,15 +125,15 @@ function GarageBaySlats({ bays, openings }: MovingDoors) {
     geometry.computeVertexNormals();
     return geometry;
   }, []);
-  const finish = useMemo(() => rollUpMaterial(new MeshStandardMaterial({
+  const finish = useMemo(() => new MeshStandardMaterial({
     color: "#727674", emissive: "#33312d", metalness: .42, roughness: .68, side: DoubleSide,
-  }), openings), [openings]);
+  }), []);
   useLayoutEffect(() => () => panel.dispose(), [panel]);
   useLayoutEffect(() => () => finish.dispose(), [finish]);
   return <ShutterSheets bays={bays} geometry={panel} finish={finish} name="garage-bay-slats" />;
 }
 
-function GarageBayShutters({ bays, openings }: MovingDoors) {
+function GarageBayShutters({ bays }: Props) {
   const { scene } = useLoader(GLTFLoader, shutterUrl);
   const source = scene.getObjectByProperty("isMesh", true);
   const finish = useMemo(() => {
@@ -180,35 +142,21 @@ function GarageBayShutters({ bays, openings }: MovingDoors) {
     const material = source.material.clone();
     material.emissiveMap = material.map;
     material.emissive.setRGB(.23, .18, .13);
-    return rollUpMaterial(material, openings);
-  }, [source, openings]);
+    return material;
+  }, [source]);
   useLayoutEffect(() => () => finish?.dispose(), [finish]);
-  if (!(source instanceof Mesh) || !finish) return <GarageBaySlats bays={bays} openings={openings} />;
+  if (!(source instanceof Mesh) || !finish) return <GarageBaySlats bays={bays} />;
   return <ShutterSheets bays={bays} geometry={source.geometry} sourceMatrix={source.matrixWorld}
     finish={finish} name="garage-bay-shutters" />;
 }
 
 export function GarageBayDoors({ bays, detailed = true }: Props & { detailed?: boolean }) {
-  const invalidate = useThree(state => state.invalidate);
-  const openings = useMemo(() => new Float32Array(bays.length), [bays.length]);
-  const moving = useRef(false);
-  useLayoutEffect(() => {
-    const wake = () => { moving.current = true; invalidate(); };
-    moving.current = garageBayMotion.sample(openings, performance.now());
-    invalidate();
-    return garageBayMotion.subscribe(wake);
-  }, [invalidate, openings]);
-  useFrame(() => {
-    if (!moving.current) return;
-    moving.current = garageBayMotion.sample(openings, performance.now());
-    if (moving.current) invalidate();
-  });
   if (!bays.length) return null;
-  const slats = <GarageBaySlats bays={bays} openings={openings} />;
+  const slats = <GarageBaySlats bays={bays} />;
   return <group name="garage-bay-doors">
     <GarageBayFrames bays={bays} />
     {detailed ? <AssetBoundary resetKey={shutterUrl} fallback={slats}>
-      <Suspense fallback={slats}><GarageBayShutters bays={bays} openings={openings} /></Suspense>
+      <Suspense fallback={slats}><GarageBayShutters bays={bays} /></Suspense>
     </AssetBoundary> : slats}
   </group>;
 }

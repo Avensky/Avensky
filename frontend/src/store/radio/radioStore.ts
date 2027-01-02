@@ -226,12 +226,11 @@ function playing(value: boolean) {
   useRadioStore.setState({ playing: value });
   useInputStore.getState().setPlayerFlag(PlayerFlags.RADIO, value);
 }
-// Use the same seekable URL for direct tuning and the incoming crossfade deck.
-function broadcastUrl(track: StationTrack) {
-  return stagingAssetsEnabled ? assetUrl(radioAssetPath(track.file)) : "/audio/radio/" + track.file;
-}
+// Tuning and crossfades use the same release lookup. A partial installation
+// can reject a full recording just as it can reject a preview.
 async function trackUrl(track: StationTrack, signal: AbortSignal) {
-  if (!isPreview(track)) return broadcastUrl(track);
+  if (!isPreview(track))
+    return stagingAssetsEnabled ? assetUrl(radioAssetPath(track.file)) : "/audio/radio/" + track.file;
   const response = await fetch(assetUrl(track.file), { signal });
   if (!response.ok) throw Error("Unavailable preview");
   const bytes = await response.arrayBuffer();
@@ -274,6 +273,13 @@ function prepareTransition() {
     blend.update(audio, signal => trackUrl(track, signal));
   }
 }
+function sourceUnavailable(element: HTMLAudioElement, preview = false) {
+  blend.clear(element);
+  playRequested = false;
+  playing(false);
+  reportAudio(preview ? "PREVIEW UNAVAILABLE · SKIP OR RETRY" : "AUDIO SOURCE UNAVAILABLE");
+}
+
 function player(promote?: HTMLAudioElement) {
   if (!audio || promote) {
     if (audio) {
@@ -315,10 +321,7 @@ function player(promote?: HTMLAudioElement) {
     };
     audio.onerror = () => {
       if (element !== audio || !source || !canPlay()) return;
-      blend.clear(element);
-      playRequested = false;
-      playing(false);
-      reportAudio("AUDIO SOURCE UNAVAILABLE");
+      sourceUnavailable(element);
     };
   }
   return audio;
@@ -329,8 +332,8 @@ function pauseTransport() {
   clearTimeout(songTimer);
   useRadioStore.setState({atBreak:false,songNotice:""});
   if (audio) blend.clear(audio);
-  loadingPreview?.abort();
-  loadingPreview = undefined;
+  loadingTrack?.abort();
+  loadingTrack = undefined;
   held = false;
   mix.reset();
   ++playAttempt;
@@ -359,7 +362,7 @@ export async function setRadioInRange(inRange: boolean) {
   }
   if (!canPlay()) return;
   if (source) await startRadio();
-  else await selectTrack(state.trackIndex); // Refetch the interrupted preview.
+  else await selectTrack(state.trackIndex); // Retry the interrupted selection.
 }
 
 async function startRadio() {
@@ -432,7 +435,7 @@ export async function toggleRadio() {
   if (!held && !useRadioStore.getState().atBreak && player().paused) await startRadio();
   else stopRadio();
 }
-let loadingPreview: AbortController | undefined;
+let loadingTrack: AbortController | undefined;
 const reviewProfile = () => useSocialStore.getState().view?.profile?.id ?? "guest";
 
 async function selectTrack(index: number, incoming?: Deck) {
@@ -445,8 +448,7 @@ async function selectTrack(index: number, incoming?: Deck) {
   else ++playAttempt;
   if (source?.startsWith("blob:")) URL.revokeObjectURL(source);
   const file = "local" in entry ? entry.local : null;
-  const review = credit && isPreview(credit) ? credit : null;
-  source = incoming?.url ?? (review ? null : "local" in entry ? URL.createObjectURL(entry.local) : broadcastUrl(entry.broadcast));
+  source = incoming?.url ?? (file ? URL.createObjectURL(file) : null);
   if (source && !incoming) element.src = source;
   const state = useRadioStore.getState();
   playRequested = state.powered;
@@ -466,22 +468,28 @@ async function selectTrack(index: number, incoming?: Deck) {
     trackCount: queue.length,
     trackIndex: i,
   });
-  if (review && !incoming) {
-    if (!canPlay()) return;
+  if (credit && !incoming) {
+    const review = isPreview(credit);
+    if (review && !canPlay()) return;
     const request = new AbortController();
-    loadingPreview = request;
+    loadingTrack = request;
     try {
-      const url = await trackUrl(review, request.signal);
-      if (request.signal.aborted) { URL.revokeObjectURL(url); return; }
+      const url = await trackUrl(credit, request.signal);
+      if (request.signal.aborted) {
+        if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+        return;
+      }
       element.src = source = url;
     } catch {
       if (!request.signal.aborted) {
-        playRequested = false;
-        reportAudio("PREVIEW UNAVAILABLE · SKIP OR RETRY");
+        source = null;
+        element.removeAttribute("src");
+        element.load();
+        sourceUnavailable(element, review);
       }
       return;
     } finally {
-      if (loadingPreview === request) loadingPreview = undefined;
+      if (loadingTrack === request) loadingTrack = undefined;
     }
   }
   if (activeStation?.id === REVIEW_ID) {

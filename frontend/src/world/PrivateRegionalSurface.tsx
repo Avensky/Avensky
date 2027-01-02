@@ -24,7 +24,7 @@ import { bindPrivateSurfaceEntry } from "../game/modes/tools/worldEntryReadiness
 import { useSocialStore } from "../store/social/socialStore";
 import { DoubleSide, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Vector3 } from "three";
 import { stagingAssetsEnabled } from "../assets/runtimeAssets";
-import { requestSocial } from "../net/socialClient";
+import { regionalInstallation } from "../net/regionalInstallation";
 import type { MapSnapshot } from "../store/world/worldStore";
 import { bindPalmInstallation, palmWestInstallations, palmCrossings, privateSurfaceEnabled, matchesRoom, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest } from "./regionalSurface";
 import { readSurface, streamRoadSectors } from "./roadViewSurface";
@@ -180,7 +180,7 @@ function AdmittedSurface({ map }: { map: MapSnapshot }) {
     let cached: { pin: string; manifest: SurfaceManifest } | null = null;
     async function enter() {
       try {
-        const receipt = await requestSocial("regional_installation_get", {world_id: world});
+        const receipt = await regionalInstallation(world!, revision!);
         if (controller.signal.aborted) return;
         if (receipt.world_id !== world || receipt.map !== map.map_id || receipt.map_revision !== revision)
           throw Error("The regional installation changed");

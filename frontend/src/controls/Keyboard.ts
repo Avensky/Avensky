@@ -6,8 +6,8 @@ import { activeConstructionVehicle, equipmentBinding, equipmentBindings } from "
 import { useMotionView } from "../store/session/networkViews";
 import { openTactical } from "../ui/Tactical/tacticalStore";
 import { useGarageParking } from "../game/preview/garageParkingStore";
-import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubClimb, setHubMove } from "../game/hub/hubControls";
-import { cancelHubTransitionPreparation, hubTransitionLocked, useHubTransitionStore } from "../game/hub/hubTransitionStore";
+import { cancelBoarding, hubMode, interactInHub, jumpInHub, releaseHubMove, setHubClimb, setHubMove } from "../game/hub/hubControls";
+import { hubTransitionLocked, useHubTransitionStore } from "../game/hub/hubTransitionStore";
 import { cancelHubConversation } from "../game/hub/hubQuestClient";
 import {requestTankBarrage} from "../combat/tankBarrage";
 import {useSocialStore} from '../store/social/socialStore';
@@ -136,11 +136,6 @@ export function Keyboard() {
         if (event.code === "Escape") useGarageParking.getState().cancelDeparture();
         if (!event.ctrlKey && !event.metaKey && !event.altKey) event.preventDefault();
         return;
-      }
-      if (event.code === "KeyF" && ui.screen === "main" && !ui.overlay && !ui.isModeLoading &&
-          !performanceOverlayHasFocus() && !event.altKey && !event.metaKey && !event.ctrlKey) {
-        const drive = document.querySelector<HTMLElement>('[data-garage-drive-start]:not([aria-disabled="true"])');
-        if (drive) { event.preventDefault(); drive.click(); return; }
       }
       if (event.code === "KeyP" && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey &&
           ui.screen === "sandbox" && !ui.isModeLoading && !performanceOverlayHasFocus() && !useTextKeyboardStore.getState().session &&
@@ -341,8 +336,8 @@ export function Keyboard() {
       }
       const mode = hubMode();
       if (hubTransitionLocked()) {
-        if (event.code === "Escape" && useHubTransitionStore.getState().preparing) {
-          cancelHubTransitionPreparation(); event.preventDefault(); return;
+        if (!event.repeat && ["Escape", "KeyF", "KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code) && cancelBoarding()) {
+          event.preventDefault(); return;
         }
         if (event.code !== "Escape") { release(); event.preventDefault(); return; }
       }

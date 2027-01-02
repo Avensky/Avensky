@@ -10,12 +10,7 @@ import { vehicleSystems } from "../vehicles/vehicleSystems";
 function radioLocation(): "away" | "near" | "aboard" | "underwater" {
   const ui = useUIStore.getState();
   if (ui.overlay === "world_builder" || useGameStore.getState().editor) return "away";
-  const garage = useGarageParking.getState();
-  if (ui.screen === "main" || (ui.screen === "sandbox" && garage.committingDeparture)) {
-    const aboard = !garage.vehicleLoadFailed && (garage.driving || garage.departurePhase === "rolling" ||
-      garage.departurePhase === "outside");
-    return aboard ? "aboard" : "away";
-  }
+  if (useGarageParking.getState().committingDeparture) return "away";
   if (ui.screen !== "sandbox" || ui.isModeLoading || ui.overlay === "team_lineup" ||
       ui.overlay === "match_results" || ui.overlay === "vehicle_select") return "away";
 

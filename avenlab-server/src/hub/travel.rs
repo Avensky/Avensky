@@ -9,10 +9,9 @@ pub(crate) const VEHICLES: [&str; 5] = [
     "review-tacoma-baja-sprint",
     "review-strand-rescue-08",
 ];
-// Solo transport retains its own five-vehicle allowlist. Walking also permits
-// mounted riders to step off and reboard the two stock regional motorcycles.
+// Taxi and longbed eligibility remain separate from walking.
 pub(crate) static WALKING_MODELS: std::sync::LazyLock<Vec<&'static str>> =
-    std::sync::LazyLock::new(|| VEHICLES.into_iter().chain(crate::vehicle_setup::electra_glide::ids()).collect());
+    std::sync::LazyLock::new(|| crate::world::regional_mixed_room::regional_models().collect());
 
 const DURATION: u64 = crate::physics::SIMULATION_HZ as u64 * 10;
 

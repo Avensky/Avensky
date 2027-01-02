@@ -248,7 +248,6 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
       },
     );
     const stationControl = id => document.querySelector(`[data-station-anchor="${id}"] [role="button"]`);
-    const continueControl = () => document.querySelector('[aria-label="Continue"]');
     await t.test("keyboard and D-pad cycle every garage station while the camera reframes", async () => {
       await reset();
       const controls = MAIN_MENU_ITEMS.map(({ id }) => stationControl(id));
@@ -276,7 +275,7 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
         for (const control of controls) delete control.getBoundingClientRect;
       }
     });
-    await t.test("garage hover previews each destination and Continue opens the selected workshop", async () => {
+    await t.test("garage hover previews each destination and the focused station opens its workshop", async () => {
       await reset();
       for (const [index, item] of MAIN_MENU_ITEMS.entries()) {
         const element = stationControl(item.id);
@@ -289,7 +288,8 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
         assert.equal(ui.getState().screen, "main");
       }
       await act(async () => stationControl("wardrobe").focus());
-      await click(continueControl());
+      assert.equal(document.querySelector('[aria-label="Continue"]'), null);
+      await click(stationControl("wardrobe"));
       if (ui.getState().screen === "main") {
         assert.match(document.querySelector(".garage-menu-notice").textContent, /Opening Wardrobe/);
         await act(async () => {
@@ -375,6 +375,7 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
       await click(control("undo"));
       assert.equal(personal.getState().layout.toolbox.yaw, original.yaw);
       await click(control("tool-confirm"));
+      assert.equal(editor.getState().selected, null);
       await click(control("back"));
       await click(control("back"));
       assert.equal(document.activeElement, control("keep-editing"));
@@ -385,21 +386,21 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
       await key("Escape");
       assert.equal(editor.getState().page, null);
     });
-    await t.test("touch can preview a different station and either tap again or Continue to enter it", async () => {
-      const tap = async element => act(async () => {
+    await t.test("touch and pen preview a station on first contact and open it on the next", async () => {
+      const tap = async (element, pointerType) => act(async () => {
         for (const type of ["pointerdown", "pointerup", "click"]) {
           element.dispatchEvent(new dom.window.PointerEvent(type, {
-            bubbles: true, pointerType: "touch", button: 0, pointerId: 1, isPrimary: true,
+            bubbles: true, pointerType, button: 0, pointerId: 1, isPrimary: true,
           }));
         }
       });
-      for (const next of ["station", "continue"]) {
+      for (const pointerType of ["touch", "pen"]) {
         await reset();
         const vehicle = stationControl("vehicle");
-        await tap(vehicle);
+        await tap(vehicle, pointerType);
         assert.equal(ui.getState().screen, "main");
         assert.equal(vehicle.dataset.selected, "true");
-        await tap(next === "station" ? vehicle : continueControl());
+        await tap(vehicle, pointerType);
         assert.equal(ui.getState().screen, "heroes");
         assert.equal(ui.getState().workshopEntry, "vehicle");
       }
@@ -801,7 +802,7 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
       },
     );
     await t.test(
-      "view distance and interpolation share saved mouse, keyboard and controller controls with Debugger",
+      "Debugger opens the same Display settings for mouse, keyboard and controller",
       async () => {
         const { useDebugViewStore: debug } = await load(
           "store/presentation/debugViewStore.ts",
@@ -837,9 +838,11 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
         await reset("sandbox", "debug_menu");
         await click(tab("Rendering"));
         assert.equal(row("interpolation"), null);
+        assert.equal(row("city-view-distance"), null);
         await click(row("display-settings"));
         assert.equal(ui.getState().overlay, "settings");
         assert.equal(ui.getState().settingsParent, "debug_menu");
+        assert.equal(tab("Display").getAttribute("aria-selected"), "true");
         assert.match(row("interpolation").textContent, /Off/);
         assert.match(row("city-view-distance").textContent, /1000 m/);
         await click(row("interpolation"));
@@ -873,7 +876,7 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
           document.activeElement.dispatchEvent(
             new dom.window.KeyboardEvent("keyup", {
               code: "Digit9",
-              key: "k",
+              key: "9",
               bubbles: true,
             }),
           ),
@@ -936,7 +939,9 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
         assert.ok(row("environment-default"));
         await click(tab("Rendering"));
         assert.ok(row("display-settings"));
+        assert.equal(row("performance-overlay"), null);
         await click(tab("Captures"));
+        assert.ok(row("performance-overlay"));
         assert.ok(row("csv"));
         assert.ok(row("json"));
         await button(1);

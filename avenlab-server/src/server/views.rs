@@ -99,6 +99,7 @@ impl Server {
                 {
                     entry["walkable"] = json!(true);
                     entry["regional_garage_fleet"] = json!(true);
+                    entry["physical_garage"] = json!(true);
                     entry["regional_work_fleet"] = json!(true);
                     entry["regional_baja_trial"] = json!(true);
                     // Only a server with the admitted service chassis and a
@@ -115,10 +116,7 @@ impl Server {
             }).collect();
             // Only publish a server-confirmed checkpoint for this character in
             // the currently configured shared world. No client-provided XYZ is trusted.
-            let world_resume = data.authored.main_world.and_then(|world_id|
-                data.worlds.get(&world_id).and_then(|world|
-                    profile.world_resumes.get(profile.career_id())
-                        .filter(|resume| resume.for_world(world_id, &world.map))));
+            let world_resume = data.world_resume_for(profile);
             let walking_vehicles = if work_fleet && client.world_id.is_some()
                 && client.world_id == data.authored.main_world && client.world_id == data.regional_entry()
             {

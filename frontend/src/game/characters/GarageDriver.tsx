@@ -138,7 +138,6 @@ function VillagerDriver({ url: preferredUrl, look, kind, villageKind, fallback, 
   const topFile = packTops.find(item => item.id === look.garments?.top);
   const topFileUrl = useSyncExternalStore(subscribeHairFiles, () => topFile && localHairUrl(topFile), () => undefined);
   useEffect(() => { if (topFile) void restoreHairFile(topFile); }, [topFile]);
-  const boarding = useGarageParking(s => Boolean(playback.rosterPreview && s.departurePhase));
   const [sources, setSources] = useState<WardrobeAssetSources>({});
   const onReady = useCallback<WardrobeAssetListener>((asset, loaded) => setSources(current => current[asset] === loaded
     ? current : { ...current, [asset]: loaded }), []);
@@ -146,8 +145,7 @@ function VillagerDriver({ url: preferredUrl, look, kind, villageKind, fallback, 
     preferredUrl, look, kind, villageKind, sources, previous: active, hairFileUrl, topFileUrl, allowStockHair: playback.rosterPreview,
   }), [preferredUrl, look, kind, villageKind, sources, active, hairFileUrl, topFileUrl, playback.rosterPreview]);
   // A late optional hair or clothing download can prepare a different skeleton.
-  // Finish boarding on the dressed rig the player saw walk up to the door.
-  if (preview !== active && (!boarding || active?.look.character.id !== look.character.id)) setActive(preview);
+  if (preview !== active) setActive(preview);
   useLayoutEffect(() => {
     // Publish only the committed, requested actor. The handoff can render an
     // outgoing and incoming ReadyVillager together, so neither child owns this
@@ -282,7 +280,6 @@ function LiveIrisMist({ sample, paused }: { sample: (seconds: number) => void; p
 function PreparedVillager({ dressing, model, look, bag, previewPacks, leanFit, mirrorFit, victory, cockpit, paused, upright, rosterPreview, creatorEmotes }:
   VillagerPlayback & { dressing: DressingClock; model: ReturnType<typeof prepareVillager>; look: CharacterLook }) {
   const invalidate = useThree(s => s.invalidate);
-  const departing = useGarageParking(s => Boolean(rosterPreview && s.departurePhase));
   const device = useContext(GarageDeviceCue);
   const stage = useRef<Group>(null);
   useLayoutEffect(() => {
@@ -308,7 +305,7 @@ function PreparedVillager({ dressing, model, look, bag, previewPacks, leanFit, m
   return <group name="garage-driver" ref={stage} rotation={upright ? [0, 0, 0] : DRIVER_TILT}>
     {look.appearance.eye_effect === "soft-glow" && <LiveIrisMist sample={model.applyFaceColors.sampleEyeEffect} paused={Boolean(paused)} />}
     {model.detachedCorset?.updateShoulders && <HighCollarMotion update={model.detachedCorset.updateShoulders} />}
-    {departing ? <primitive object={model.root} dispose={null} /> : device ? <GarageDevicePerformance root={model.root} cue={device} /> : rosterPreview ? <RosterEmotePlayer root={model.root} look={look} bag={bag} paused={paused} creatorEmotes={creatorEmotes} />
+    {device ? <GarageDevicePerformance root={model.root} cue={device} /> : rosterPreview ? <RosterEmotePlayer root={model.root} look={look} bag={bag} paused={paused} creatorEmotes={creatorEmotes} />
       : <GarageEmotePlayer dressing={dressing} root={model.root} bag={bag} personality={look.appearance.personality} bagColors={clothingColors(look, "bag")} previewPacks={previewPacks} leanFit={leanFit} mirrorFit={mirrorFit} victory={victory} cockpit={cockpit} paused={paused} />}
   </group>;
 }

@@ -105,6 +105,7 @@ export function worldEntryPresentation(scene: Object3D, camera: Camera, frame: n
   const net = useNetworkStore.getState(), me = net.getMe(), hub = useHubStore.getState();
   const game = useGameStore.getState();
   const walking = hub.world === target.worldId && Boolean(hub.actors[target.playerId]) && !game.editor;
+  if (target.walking && !walking) return "loading";
   // An empty seat in a walkable room may be a retained walker whose actor
   // packet follows the car snapshot. Wait for that authoritative decision.
   const walkable = useSocialStore.getState().view?.worlds?.find(world => world.id === target.worldId)?.walkable;

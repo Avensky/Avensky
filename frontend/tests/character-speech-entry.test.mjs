@@ -112,7 +112,7 @@ test("one equipped voice owns speech through previews, delayed decoding and gara
 
     await scenario("NPC speech waits for the world reveal and cannot replay through a menu", async () => {
       ui.setState({ screen: "sandbox", overlay: null, isModeLoading: true });
-      parking.setState({ departurePhase: "outside", committingDeparture: true });
+      parking.setState({ departurePhase: "arriving", committingDeparture: true });
       const cue = { id: "uri-test", url: "/fixture/uri-male.mp3", expiresAt: performance.now() + 100000 };
       await render(h(Npc, { line: cue }));
       assert.equal(starts.length, 0, "the hidden world must not add a male NPC voice during garage entry");
@@ -129,13 +129,13 @@ test("one equipped voice owns speech through previews, delayed decoding and gara
       await clear();
     });
 
-    await scenario("pending account identity stays quiet and boarding stops audition speech", async () => {
+    await scenario("pending account identity stays quiet and entering the world stops audition speech", async () => {
       const { GarageDialogueLayer } = await load("game/dialogue/GarageDialogueLayer.tsx");
       const { useSocialStore: social } = await load("store/social/socialStore.ts");
       const { usePreferencesStore: prefs } = await load("store/preferences/preferencesStore.ts");
       const dialogue = await load("game/dialogue/garageDialogueRuntime.ts");
       ui.setState({ screen: "main", overlay: null, isModeLoading: false, mainWorldJoining: false });
-      parking.setState({ driving: false, departurePhase: null, committingDeparture: false });
+      parking.setState({ departurePhase: null, committingDeparture: false });
       prefs.getState().update({ characterVoices: true, dialogueSubtitles: true, ambientDialogue: true });
       social.setState({ view: null, profileOwner: "account", cachedCharacterSlot: "career", stagingSignIn: true,
         cachedCosmetics: { character: { id: "jules-okafor", outfit: "night-run" } } });
@@ -148,8 +148,8 @@ test("one equipped voice owns speech through previews, delayed decoding and gara
       assert.equal(starts.length, 1); assert.match(starts[0].url, /bright-/);
       await act(async () => audition.toggle("/fixture/grounded-preview.mp3"));
       assert.equal(active.size, 1);
-      await act(async () => parking.setState({ departurePhase: "boarding" }));
-      assert.equal(active.size, 0, "Enter World cancels an old preview before boarding");
+      await act(async () => parking.setState({ departurePhase: "arriving" }));
+      assert.equal(active.size, 0, "Enter World cancels an old preview on world entry");
       await clear();
       parking.setState({ departurePhase: null });
     });

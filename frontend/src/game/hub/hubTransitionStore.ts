@@ -19,10 +19,12 @@ type State = {
   tick: number;
   receivedAt: number;
   transitions: Readonly<Record<string, HubVehicleTransition>>;
+  boarding: Readonly<Record<string, number>>;
   preparing: Preparation | null;
-  awaiting: Preparation | null;
+  // Cars without articulated doors still have a cancellable round trip.
+  awaiting: Preparation | { actorId: string; kind: "enter"; vehicle?: never } | null;
 };
-const initial: State = { world: null, tick: -1, receivedAt: 0, transitions: {}, preparing: null, awaiting: null };
+const initial: State = { world: null, tick: -1, receivedAt: 0, transitions: {}, boarding: {}, preparing: null, awaiting: null };
 export const useHubTransitionStore = create<State>(() => initial);
 const focus = new Map<string, [number, number, number]>();
 let preparation: { ready: Set<"hero" | "vehicle">; finish: (ready: boolean, reason?: "cancelled" | "timeout") => void; timer: ReturnType<typeof setTimeout> } | undefined;
@@ -35,7 +37,7 @@ export function supportsHubTransition(vehicle: string | null | undefined): vehic
  * unlocks movement. Preparation is also an exclusive local input owner. */
 export function hubTransitionLocked(actorId = useNetworkStore.getState().playerId) {
   const state = useHubTransitionStore.getState();
-  return Boolean(actorId && (state.transitions[actorId] || state.preparing?.actorId === actorId || state.awaiting?.actorId === actorId));
+  return Boolean(actorId && (state.transitions[actorId] || state.boarding[actorId] || state.preparing?.actorId === actorId || state.awaiting?.actorId === actorId));
 }
 export function readHubTransitionFocus(id: string): readonly [number, number, number] | undefined {
   return focus.get(id);
@@ -51,7 +53,7 @@ export function hubTransitionSeconds(transition: HubVehicleTransition, now = per
   return Math.max(0, Math.min(transition.duration_ticks / 60,
     (state.tick - transition.start_tick) / 60 + Math.max(0, now - state.receivedAt) / 1000));
 }
-export function receiveHubTransitions(world: number, tick: number, transitions: Record<string, HubVehicleTransition>) {
+export function receiveHubTransitions(world: number, tick: number, transitions: Record<string, HubVehicleTransition>, boarding: Record<string, number> = {}) {
   const state = useHubTransitionStore.getState();
   if (state.world === world && tick < state.tick) return;
   for (const id of focus.keys()) if (!transitions[id]) focus.delete(id);
@@ -60,7 +62,7 @@ export function receiveHubTransitions(world: number, tick: number, transitions: 
     const previous = state.world === world ? state.transitions[id] : undefined;
     if (previous?.id === transition.id) transitions[id] = previous;
   }
-  useHubTransitionStore.setState({ world, tick, receivedAt: performance.now(), transitions });
+  useHubTransitionStore.setState({ world, tick, receivedAt: performance.now(), transitions, boarding });
 }
 function cancelPreparation(reason: "cancelled" | "timeout") {
   const active = preparation;

@@ -4,6 +4,9 @@ import { createScreenNotice } from "../../components/menus/useScreenNotice";
  * cannot consume the notice. Never display arbitrary socket text. */
 export function announceGarageOrigin(origin?: string) {
   switch (origin) {
+    case "last_location":
+      createScreenNotice().show("Back where you left off", "status", "Free Drive");
+      break;
     case "family_garage":
       createScreenNotice().show("Family garage", "status", "Barrio Logan");
       break;

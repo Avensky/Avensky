@@ -1,3 +1,5 @@
+import { socialPacket } from "./socialPacket.ts";
+import { JOIN_WORLD } from "./worldMembership.ts";
 import { bindGearTransport, flushGearSaves } from "./garageGearSync.ts";
 import type { CharacterVoiceId, VoicePace } from "../game/dialogue/characterVoices";
 import { returnToStagingSignIn } from "./stagingAccount";
@@ -93,7 +95,7 @@ export function requestSocial(
   fields: Record<string, unknown> = {},
   timeoutMs = 12000,
 ): Promise<Record<string, unknown>> {
-  if (["world_join","garage_order","garage_build_claim","character_select","character_create",
+  if ([JOIN_WORLD,"garage_order","garage_build_claim","character_select","character_create",
       "character_create_styled","account_logout"].includes(action)) flushGearSaves();
   const socket = connection;
   if (!socket || socket.readyState !== WebSocket.OPEN)
@@ -110,14 +112,7 @@ export function requestSocial(
     }, timeoutMs);
     pending.set(request_id, { resolve, reject, timer });
     try {
-      socket.send(
-        JSON.stringify({
-          type: "social_request",
-          ...fields,
-          action,
-          request_id,
-        }),
-      );
+      socket.send(JSON.stringify(socialPacket(action, fields, request_id)));
     } catch {
       clearTimeout(timer);
       pending.delete(request_id);
@@ -141,6 +136,17 @@ export function receiveSocialResult(value: Response) {
       new SocialCommandDenied(value.message || "The server rejected the request."),
     );
 }
+
+export const DISPLAY_NAME_LIMIT = 24;
+export async function renamePlayer(raw: string) {
+  const name = raw.trim();
+  if (!name || Array.from(name).length > DISPLAY_NAME_LIMIT || /\p{Cc}/u.test(name))
+    throw new Error(`Use 1–${DISPLAY_NAME_LIMIT} characters for your display name.`);
+  return requestSocial("rename", { name });
+}
+export function refreshSocial() { return requestSocial("refresh"); }
+export function selectSessionHero(hero: string) { return requestSocial("hero_select", { hero }); }
+export function cancelSessionMode() { return requestSocial("mode_cancel"); }
 
 export async function deleteRosterCharacter(owner: string, characterId: string, confirmationName: string): Promise<PlayerProfile> {
   const generation = connectionGeneration;

@@ -39,6 +39,12 @@ pub(crate) enum SpawnSite {
     PalmAvenue { west: bool },
     PalmFlyover { left: bool },
     Home(Option<([f32; 4], &'static str)>),
+    Physical(GarageArrival),
+}
+
+pub(crate) struct GarageArrival {
+    pub home: Option<([f32; 4], &'static str)>,
+    pub resume: Option<crate::social::world_resume::WorldResume>,
 }
 
 pub struct WorldRuntime {
@@ -154,7 +160,9 @@ impl WorldRuntime {
     fn authorize_hub_target(&self, id: &str, target: Option<&str>) -> Result<(), &'static str> {
         // Standing changes no vehicle or room. Never strand a seated player
         // because another player started an event or the parked car moved.
-        if target == Some("bench:stand") { return Ok(()); }
+        if target == Some("bench:stand") || target.is_some_and(|t| t.starts_with("cancel-entry:")) {
+            return Ok(());
+        }
         if target.is_some_and(|t| t.starts_with("bench:"))
             && (self.round.is_some() || !self.mixed_live.as_ref().is_some_and(|live| live.walkable())) {
             return Err("These benches are available at Palm Avenue station.");
@@ -378,13 +386,20 @@ impl WorldRuntime {
             .get(id)
             .ok_or("Join a world before spawning.")?;
         let team = entity.team;
+        let same_model = entity.vehicle_id.as_deref() == Some(vehicle);
         let newly_spawned = !self.physics.vehicles.contains_key(id);
         if newly_spawned && let Some(live) = &self.strand_live {
             live.admit_vehicle(vehicle,self.physics.vehicles.len())?;
         }
         let mut origin = None;
         let mut installed_home = None;
-        if newly_spawned && let Some(live) = &mut self.mixed_live {
+        if newly_spawned && let SpawnSite::Physical(ref arrival) = site {
+            let base = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
+            let config = crate::vehicle_tuning::regional_ride(base, home_ride)?;
+            let (body, label) = self.arrive_in_garage(id, vehicle, team.as_str(), config, arrival)?;
+            origin = Some(label);
+            installed_home = Some(body);
+        } else if newly_spawned && let Some(live) = &mut self.mixed_live {
             if vehicle != "brz" && self.round.is_none() && crate::hub::supports_vehicle(vehicle)
                 && let SpawnSite::Home(home) = site
             {
@@ -419,7 +434,7 @@ impl WorldRuntime {
             let live = self.mixed_live.as_mut().ok_or("Point Loma is not installed.")?;
             live.spawn_point_loma(&mut self.physics, id, vehicle, team.as_str())?
         } else if let Some(current) = self.physics.vehicles.get(id) {
-            if entity.vehicle_id.as_deref() != Some(vehicle) {
+            if !same_model {
                 return Err("Your active vehicle differs from this request. Leave the current world, then return from Garage to change cars.".into());
             }
             current.body
@@ -473,6 +488,7 @@ impl WorldRuntime {
         let mut ready = json!({"type":"spawn_ready","player_id":id,"vehicle":vehicle,
             "map":self.physics.active_map_id(),"newly_spawned":newly_spawned});
         if let Some(label) = origin {
+            ready["walking"] = json!(self.hub_walking(id));
             ready["garage_origin"] = json!(label);
         }
         let _ = tx.send(ready.to_string());
@@ -639,9 +655,10 @@ impl WorldRuntime {
         self.service_regional_delivery();
         if let Some(hub) = &mut self.hub {
             hub.service_taxis(&self.physics, self.game.tick, |id| self.yard.at_overflow(id));
-            hub.step_with_readiness(&self.physics, self.game.tick,
+            let entered = hub.step_with_readiness(&self.physics, self.game.tick,
                 |id, from, to, radius| self.mixed_live.as_ref().is_none_or(|live| live.walker_ready(to))
                     && self.regional.check_walker(id, from, to, radius));
+            for id in entered { crate::hub::set_rider(&mut self.physics, &id, true); }
             if (self.game.tick % 4 == 0 || self.game.hub_frame.is_none())
                 && let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id))
             {

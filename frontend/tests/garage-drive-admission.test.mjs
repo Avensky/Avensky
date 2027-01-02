@@ -3,7 +3,8 @@ import electraPins from "../scripts/staging-electra-glide.json" with { type: "js
 import { sheriffElectra, cityElectra, touringElectra } from "../src/vehicles/electraFleet.ts";
 import assert from "node:assert/strict";
 import { on } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { installedWorldCatalog } from "./fixtures/installedWorldCatalog.mjs";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -110,13 +111,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       saveTires(vehicle,tires);
     };
   }
-  const catalog = await readFile(new URL("../public/world-builder/catalog.json", import.meta.url), "utf8").catch(async error => {
-    if (error.code !== "ENOENT") throw error;
-    // Source-only checkouts ship the map index without the public world assets.
-    // Feed the same map IDs through the live manifest parser and admission checks.
-    const index = JSON.parse(await readFile(new URL("../src/store/selection/generated/maps.json", import.meta.url), "utf8"));
-    return JSON.stringify({ maps: index.map(({ id, name, desc }) => ({ map_id:id, name, desc, file:`${id}_colliders.json` })) });
-  });
+  const catalog = await installedWorldCatalog();
   t.mock.method(globalThis, "fetch", async url => {
     assert.match(String(url), /^\/world-builder\/catalog\.json\?/);
     return new Response(catalog);
@@ -158,6 +153,33 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     const drive = (current = () => true) => driveIntoOpenWorld(garageParkingVehicle(loadouts.getState().defaultHero).heroId, current);
     return { socket, drive, nextRequest, transitions, entryCameras };
   }
+
+  await t.test("sandbox, garage and recovery share one spawn packet and release listeners", async t => {
+    const { requestVehicleSpawn, sendVehicleSpawn } = await load("net/vehicleSpawn");
+    const { getEventListeners } = await import("node:events");
+    const { socket } = start(t, { favorite: "brz" });
+    const before = () => ["message", "close"].map(name => getEventListeners(socket, name).length);
+    const listeners = before();
+    const request = { map: hub.map, vehicle: "brz", mode: "sandbox" };
+    const abort = new AbortController();
+    const first = requestVehicleSpawn(socket, request, playerId, abort.signal);
+    await assert.rejects(requestVehicleSpawn(socket, request, playerId), /already in progress/);
+    assert.equal(socket.sent.length, 1);
+    const cancelled = assert.rejects(first, { name: "AbortError" });
+    abort.abort();
+    await cancelled;
+    assert.deepEqual(before(), listeners);
+    const second = requestVehicleSpawn(socket, request, playerId);
+    socket.receive({ ...validSpawn("brz"), player_id: "other" });
+    socket.receive({ ...validSpawn("brz"), map: staleMap });
+    assert.notDeepEqual(before(), listeners);
+    socket.receive(validSpawn("brz"));
+    assert.equal((await second).walking, false);
+    assert.deepEqual(before(), listeners);
+    sendVehicleSpawn(socket, { map: hub.map, vehicle: "brz" });
+    assert.deepEqual(socket.sent.at(-1), { type: "spawn_request", map: hub.map, vehicle: "brz" });
+    assert.deepEqual(before(), listeners);
+  });
 
   await t.test("work vehicles, police bikes and Baja launches wait for the correct main room and never transfer to another world", async t => {
     const {nextRequest, socket} = start(t);
@@ -460,38 +482,12 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(loadouts.getState().defaultHero, "louisiana");
   });
 
-  await t.test("manual Drive retains the garage chase shot until the first driver-seat world frame", async t => {
-    const { nextRequest, socket, entryCameras } = start(t, { favorite: "brz" });
-    t.after(() => parking.getState().completeDeparture());
-    parking.getState().start();
-    assert.equal(socket.sent.length, 0);
-    const finished = parking.getState().depart("brz");
-    const join = await nextRequest();
-    receiveSocialResult({ request_id: join.request_id, ok: true, data: admission });
-    await nextRequest();
-    assert.equal(parking.getState().committingDeparture, false);
-    socket.receive(validSpawn("brz"));
-    await finished;
-    assert.equal(ui.getState().screen, "sandbox");
-    assert.equal(parking.getState().cameraView, "chase", "the retained garage shot stays independent of gameplay");
-    assert.deepEqual(entryCameras, ["FIRST_PERSON"]);
-    assert.equal(game.getState().camera, "FIRST_PERSON");
-    assert.equal(parking.getState().committingDeparture, true);
-    assert.deepEqual(parking.getState().departureTarget, {
-      worldId: hub.id, map: hub.map, playerId, vehicle: "brz", ownerId: "account", careerId: "driver",
-    });
-    parking.getState().completeDeparture();
-    assert.equal(parking.getState().committingDeparture, false);
-    assert.equal(parking.getState().departureTarget, null);
-    assert.equal(parking.getState().driving, false);
-  });
-
-  await t.test("Enter World warms only the admitted room during boarding, waits for the rear bumper and retains the shot until gameplay paints", async t => {
+  await t.test("Enter World warms only the admitted room once and retains the shot until gameplay paints", async t => {
     const { nextRequest, socket, transitions, entryCameras } = start(t);
     ui.getState().setActiveMenuIndex(0);
     ui.getState().activateActiveMenuSelection();
     const join = await nextRequest();
-    assert.equal(parking.getState().departurePhase, "boarding");
+    assert.equal(parking.getState().departurePhase, "arriving");
     ui.getState().activateActiveMenuSelection();
     receiveSocialResult({ request_id:join.request_id, ok:true, data:{...admission, garage_departure:join.garage_departure} });
     network.setState({ room_id:hub.id+1 });
@@ -503,20 +499,16 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     await nextTurn();
     assert.deepEqual(warmed, []);
     worldState.getState().setMap({map_id:hub.map});
-    await nextTurn();
-    assert.deepEqual(warmed, [hub.map]);
-    assert.equal(socket.sent.length, 1);
-    parking.getState().finishBoarding();
-    assert.equal(parking.getState().departurePhase, "rolling");
-    parking.getState().reachApron();
     const spawn = await nextRequest();
+    assert.deepEqual(warmed, [hub.map]);
+    assert.equal(socket.sent.filter(packet => packet.type === "spawn_request").length, 1);
     assert.equal(spawn.vehicle, "sierra");
     assert.equal(spawn.garage_departure, join.garage_departure);
     assert.deepEqual(parking.getState().departureTarget, {
       worldId: hub.id, map: hub.map, playerId, vehicle: "sierra", ownerId: "account", careerId: "driver",
     });
     parking.getState().cancelDeparture();
-    assert.equal(parking.getState().departurePhase, "outside", "pending spawn owns this final shot");
+    assert.equal(parking.getState().departurePhase, "arriving", "pending spawn owns this final shot");
     socket.receive(validSpawn(spawn.vehicle));
     await nextTurn();
     assert.deepEqual(transitions, ["sandbox"]);
@@ -549,7 +541,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       network.setState({ room_id: hub.id });
       worldState.getState().setMap({ map_id: hub.map });
       const finished = driveIntoOpenWorld("sierra", () => true, {
-        signal: new AbortController().signal, outside: Promise.resolve(), commit() {},
+        signal: new AbortController().signal, commit() {},
       });
       const join = await nextRequest();
       receiveSocialResult({ request_id: join.request_id, ok: true, data: { ...admission, garage_departure: join.garage_departure } });
@@ -564,7 +556,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     });
   }
 
-  await t.test("a room replacement while boarding cannot spawn the car in the new room", async t => {
+  await t.test("a room replacement after spawn request cannot enter the new room", async t => {
     const { socket, transitions, nextRequest } = start(t, {alreadyInHub:true});
     network.setState({room_id:hub.id});
     worldState.getState().setMap({map_id:hub.map});
@@ -573,22 +565,19 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
         if (s.mainWorldError) { stop(); resolve(s.mainWorldError); }
       });
     });
-    const previous = warmed.length;
     ui.getState().setActiveMenuIndex(0);
     ui.getState().activateActiveMenuSelection();
     const join = await nextRequest();
     receiveSocialResult({request_id:join.request_id,ok:true,data:{...admission,garage_departure:null}});
-    for (let i = 0; i < 1000 && warmed.length === previous; i++) await nextTurn();
-    assert.equal(warmed.length, previous + 1);
+    const spawn = await nextRequest();
     network.setState({room_id:900});
-    parking.getState().finishBoarding();
-    parking.getState().reachApron();
+    socket.receive(validSpawn(spawn.vehicle));
     assert.match(await restored,/Harbor session changed/);
-    assert.deepEqual(socket.sent.map(p => p.action), ["world_join"]);
+    assert.deepEqual(socket.sent.map(p => p.action ?? p.type), ["world_join", "spawn_request"]);
     assert.deepEqual(transitions,[]);
   });
 
-  await t.test("cancelling boarding returns immediately and discards a late admission", async t => {
+  await t.test("cancelling a pending join returns immediately and discards a late admission", async t => {
     const { nextRequest, socket, transitions } = start(t);
     ui.getState().setActiveMenuIndex(0);
     ui.getState().activateActiveMenuSelection();
@@ -610,15 +599,13 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.deepEqual(transitions,[]);
   });
 
-  await t.test("a rejected cinematic spawn releases the provisionally admitted seat", async t => {
+  await t.test("a rejected spawn releases the provisionally admitted seat", async t => {
     const { nextRequest, socket, transitions } = start(t);
     network.setState({room_id:hub.id});
     worldState.getState().setMap({map_id:hub.map});
     ui.getState().activateActiveMenuSelection();
     const join = await nextRequest();
     receiveSocialResult({request_id:join.request_id,ok:true,data:{...admission,garage_departure:join.garage_departure}});
-    parking.getState().finishBoarding();
-    parking.getState().reachApron();
     const spawn = await nextRequest();
     assert.equal(spawn.garage_departure,join.garage_departure);
     socket.receive({type:"spawn_error",map:hub.map,message:"The spawn lane is busy."});
@@ -729,7 +716,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(garageContextAvailable({ getContext: () => null }), false);
   });
 
-  await t.test("a renderer lost during boarding releases the ticket and retries from the Garage with a temporary BRZ", async t => {
+  await t.test("a renderer lost during admission releases the ticket and retries from the Garage with a temporary BRZ", async t => {
     const { socket, nextRequest, transitions } = start(t, { favorite: "sierra" });
     const regional = { ...hub, id: 14, map: "binational_practice" };
     social.setState({ view: { ...social.getState().view, worlds: [regional],
@@ -750,13 +737,8 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(garageParkingVehicle("sierra").heroId, "sierra");
     ui.getState().activateActiveMenuSelection();
     const first = await nextRequest();
-    accept(first);
-    await nextTurn();
-    window.dispatchEvent(new Event("avensky:garage-ready"));
-    await nextTurn();
-    assert.equal(socket.sent.length, 1);
     unavailable = true;
-    window.dispatchEvent(new Event("avensky:garage-ready"));
+    accept(first);
     const cancel = await nextRequest();
     assert.deepEqual([cancel.action, cancel.entered, cancel.garage_departure],
       ["garage_departure_finish", false, first.garage_departure]);
@@ -809,7 +791,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
 
     let target;
     const enter = hero => driveIntoOpenWorld(hero, () => true, {
-      signal: new AbortController().signal, outside: new Promise(() => {}), commit: value => { target = value; },
+      signal: new AbortController().signal, commit: value => { target = value; },
     });
     await assert.rejects(enter("brz"), /regional main world/);
     const regional = { ...hub, id: 14, map: "binational_practice" };
@@ -866,17 +848,85 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     }
   });
 
-  await t.test("manual regional shutter waits for its confirmed map and releases only its own failed lease", async t => {
+  await t.test("installed garage continues on foot in one room without a preview drive or client coordinates", async t => {
+    const {socket,nextRequest,transitions}=start(t,{favorite:"brz"});
+    const regional={...hub,id:14,map:"binational_practice",regional_garage_fleet:true,physical_garage:true,walkable:true};
+    social.setState({view:{...social.getState().view,worlds:[regional],regional_world_id:14,main_world_id:14,
+      world_resume:{world_id:14,world_map:regional.map,district_id:"world",kind:"street",revision:2,
+        position:[4,1,9],yaw:0,garage_id:null,trip:{vehicle:"brz",copy:1,parked:[1,2,3,4]}}}});
+    globalThis.location=new URL("https://staging.avensky.com/");
+    t.after(()=>{ delete globalThis.location; parking.getState().completeDeparture(); });
+    assert.equal("start" in parking.getState(),false);
+    ui.getState().setActiveMenuIndex(0);
+    ui.getState().activateActiveMenuSelection({continueTrip:true});
+    assert.equal(parking.getState().departurePhase,"arriving");
+    ui.getState().activateActiveMenuSelection();
+    const join=await nextRequest();
+    assert.equal(join.action,"world_join");
+    assert.equal(join.world_id,regional.id);
+    receiveSocialResult({request_id:join.request_id,ok:true,data:{
+      world_id:regional.id,map:regional.map,garage_departure:join.garage_departure}});
+    network.setState({room_id:regional.id});
+    worldState.getState().setMap({map_id:regional.map});
+    const spawn=await nextRequest();
+    assert.equal(spawn.garage_start,"continue");
+    assert.equal(spawn.garage_departure,join.garage_departure);
+    for(const key of ["position","parked","yaw","world_resume","staging_grid"])assert.equal(spawn[key],undefined);
+    socket.receive({...validSpawn("brz"),map:regional.map,newly_spawned:true,garage_origin:"last_location",walking:true});
+    const finish=await nextRequest();
+    assert.equal(finish.entered,true);
+    assert.equal(parking.getState().departureTarget.walking,true);
+    receiveSocialResult({request_id:finish.request_id,ok:true});
+    assert.deepEqual(transitions,["sandbox"]);
+    assert.equal(socket.sent.filter(packet=>packet.action==="world_join").length,1);
+  });
+
+  await t.test("a saved fleet vehicle uses the same admission and walking reveal as a hero", async t => {
+    const {nextRequest,transitions}=start(t,{favorite:"brz"});
+    const room={...hub,id:14,map:"binational_practice",regional_garage_fleet:true,physical_garage:true,walkable:true};
+    const vehicle="stage-supra-1998";
+    const view={...social.getState().view,worlds:[room],regional_world_id:room.id,main_world_id:room.id};
+    const point={world_id:room.id,world_map:room.map,district_id:"world",kind:"street",revision:4,
+      position:[6,1,10],yaw:.3,garage_id:null,trip:{vehicle,copy:1,parked:[4,1,15,0]}};
+    social.setState({view:{...view,world_resume:point}});
+    const {enterGarageWorld}=await load("game/preview/driveGarageHero");
+    t.after(()=>parking.getState().completeDeparture());
+    enterGarageWorld({continueTrip:true});
+    assert.equal(parking.getState().departurePhase,"arriving");
+    const join=await nextRequest();
+    const reply=(request,data)=>receiveSocialResult({request_id:request.request_id,ok:true,data});
+    assert.equal(join.action,"world_join");
+    reply(join,{world_id:room.id,map:room.map,staging_marina:false,garage_departure:join.garage_departure});
+    network.setState({room_id:room.id});
+    worldState.getState().setMap({map_id:room.map});
+    const request=await nextRequest();
+    assert.deepEqual([request.action,request.garage_start,request.vehicle,request.garage_departure],
+      ["staging_fleet_select","continue",vehicle,join.garage_departure]);
+    reply(request,{world_id:room.id,vehicle,walking:true,garage_origin:"last_location"});
+    const finish=await nextRequest();
+    assert.equal(finish.entered,true);
+    reply(finish,{});
+    assert.deepEqual(transitions,["sandbox"]);
+    assert.equal(parking.getState().departureTarget.walking,true);
+    assert.equal(parking.getState().departureTarget.vehicle,vehicle);
+    assert.equal(loadouts.getState().defaultHero,"brz");
+    social.getState().acknowledgeCharacter({...view.profile,active_character_id:"another",progression:{cosmetics_revision:5}});
+    assert.equal(social.getState().view.world_resume,null);
+    social.getState().acknowledgeCharacter({...view.profile,progression:{cosmetics_revision:4}},point);
+    assert.equal(social.getState().view.world_resume,null,"stale character replies cannot donate their position");
+  });
+
+  await t.test("regional admission waits for its confirmed map and releases only its own failed lease", async t => {
     const {socket,nextRequest,transitions}=start(t,{favorite:"brz"});
     const regional={...hub,id:14,map:"binational_practice",regional_garage_fleet:true};
     social.setState({view:{...social.getState().view,worlds:[regional],
       regional_world_id:regional.id,main_world_id:regional.id}});
     globalThis.location=new URL("https://staging.avensky.com/");
-    t.after(()=>{delete globalThis.location; parking.getState().leave();});
+    t.after(()=>{delete globalThis.location; parking.getState().completeDeparture();});
     network.setState({room_id:hub.id});
     worldState.getState().setMap({map_id:hub.map});
     const ready=[];
-    const first=driveIntoOpenWorld("brz",()=>true,undefined,target=>ready.push(target));
+    const first=driveIntoOpenWorld("brz",()=>true,{signal:new AbortController().signal,commit:target=>ready.push(target)});
     const join=await nextRequest();
     assert.equal(join.action,"world_join");
     assert.equal(join.world_id,regional.id);
@@ -903,7 +953,8 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       ["garage_departure_finish",join.garage_departure,false]);
     receiveSocialResult({request_id:finish.request_id,ok:true});
     assert.deepEqual(transitions,[]);
-    assert.deepEqual(ready,[]);
+    assert.equal(ready.length,1);
+    assert.equal(ready[0].origin,undefined,"an unconfirmed origin must never be announced");
   });
 
   await t.test("Drive Out stays with the boarded copy when a selection receipt arrives late", async t => {
@@ -913,13 +964,13 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     globalThis.location = new URL("https://staging.avensky.com/");
     t.after(() => { delete globalThis.location; });
 
-    for (const phase of ["before shutter", "during join", "after spawn", "explicit Enter World", "other vehicle"]) {
+    for (const phase of ["before import", "during join", "after spawn", "explicit Enter World", "other vehicle"]) {
       await t.test(phase, async t => {
-        const cinematic = phase === "explicit Enter World";
+        const explicit = phase === "explicit Enter World";
         const other = phase === "other vehicle";
-        const favorite = cinematic ? "brz" : "supra";
+        const favorite = explicit ? "brz" : "supra";
         const { socket, nextRequest, transitions } = start(t, { favorite });
-        t.after(() => { parking.getState().completeDeparture(); parking.getState().leave(); });
+        t.after(() => { parking.getState().completeDeparture(); });
         const collection = active => ({ counts: { supra: 2, brz: 2 }, active, finishes: {}, veyrite: 0 });
         const titles = ["supra", "brz"];
         const slot = "copy-" + phase;
@@ -953,15 +1004,15 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
           assert.deepEqual(rideFor("supra"), other ? ridePresets.Circuit : ridePresets.Rally);
         }
 
-        if (!cinematic) parking.getState().start();
-        if (phase === "before shutter") await confirmSelection();
-        const finished = cinematic
-          ? parking.getState().startDeparture("supra", () => ui.getState().screen === "main")
-          : parking.getState().depart("supra");
-        if (phase === "before shutter") {
-          await nextTurn();
-          assert.equal(socket.sent.length, 1, "the stale driver must not request admission");
+        const finished = parking.getState().startDeparture("supra", () => ui.getState().screen === "main");
+        if (phase === "before import") {
+          const previous = social.getState().view;
+          assert.equal(parking.getState().departurePhase, "arriving");
+          social.setState({ view: { ...previous, profile: { ...previous.profile, active_character_id: "replacement" } } });
           await finished;
+          assert.equal(socket.sent.length, 1, "a stale career cannot request admission");
+          social.setState({ view: previous });
+          await confirmSelection();
         } else {
           const join = await nextRequest();
           assert.equal(join.action, "world_join");
@@ -970,10 +1021,6 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
           receiveSocialResult({ request_id: join.request_id, ok: true, data: {
             world_id: regional.id, map: regional.map, garage_departure: join.garage_departure,
           } });
-          if (cinematic) {
-            parking.getState().finishBoarding();
-            parking.getState().reachApron();
-          }
           if (phase !== "during join") {
             const spawn = await nextRequest();
             assert.equal(spawn.vehicle, "supra");
@@ -990,7 +1037,6 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
         assert.deepEqual(transitions, other ? ["sandbox"] : []);
         assert.equal(parking.getState().committingDeparture, other);
         if (!other) {
-          assert.equal(parking.getState().driving, false);
           assert.equal(parking.getState().departurePhase, null);
           assert.equal(parking.getState().departureTarget, null);
         }

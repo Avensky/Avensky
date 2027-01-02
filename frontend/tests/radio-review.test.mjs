@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
 import { JSDOM } from "jsdom";
+import { radioAudio } from "./helpers/radioAudio.mjs";
 
 test("Discovery resumes, votes never reshuffle, and obsolete requests cannot play", async t => {
   const dom = new JSDOM("", { url: "http://localhost" });
@@ -11,13 +12,7 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
   const globals = {
     window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
     navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement,
-    Audio: class {
-      constructor() { element = this; this.paused = true; }
-      async play() { this.paused = false; this.onplay?.(); }
-      removeAttribute() { this.src = ""; }
-      load() {}
-      pause() { this.paused = true; this.onpause?.(); }
-    },
+    Audio: radioAudio(deck => { element = deck; }),
   };
   let server;
   try {
@@ -103,7 +98,29 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
     assert.match(element.src, /^\/__staging-assets\/[a-f0-9]{64}\/models\/radio\//);
     assert.ok(element.src.endsWith("/" + song.file + ".bin"));
     assert.equal(requests.length, 4);
-    await api.tuneRadioStation(station.id, station.tracks[1].id);
+    await t.test("a missing broadcast stops the old song and a new selection recovers", async () => {
+      const previousPlayer = element;
+      const missing = station.tracks[1];
+      const original = missing.file;
+      try {
+        missing.file = "missing-from-partial-release.m4a";
+        await api.tuneRadioStation(station.id, missing.id);
+        assert.equal(state().credits.id, missing.id);
+        assert.equal(state().powered, true);
+        assert.equal(state().playing, false);
+        assert.equal(state().message, "AUDIO SOURCE UNAVAILABLE");
+        assert.ok(element.paused);
+        assert.equal(element.src, "");
+        assert.equal(element, previousPlayer);
+        assert.equal(requests.length, 4, "no fallback fetch");
+      } finally {
+        missing.file = original;
+      }
+      await api.tuneRadioStation(station.id, missing.id);
+      assert.equal(state().message, "");
+      assert.equal(state().playing, true);
+      assert.equal(element, previousPlayer);
+    });
     assert.equal(state().credits.id, station.tracks[1].id);
     await api.tuneRadioStation(station.id, "missing-track");
     assert.equal(state().credits.id, station.tracks[1].id);

@@ -31,6 +31,7 @@ export type SocialWorld = {
   regional_flight?: boolean;
   regional_work_fleet?: boolean;
   regional_garage_fleet?: boolean;
+  physical_garage?: boolean;
   regional_ems_trial?: boolean;
   regional_baja_trial?: boolean;
   can_edit?: boolean;
@@ -193,7 +194,7 @@ export const useSocialStore = create<{
   entryCode: string;
   reset: () => void;
   receive: (value: unknown) => void;
-  acknowledgeCharacter: (profile: PlayerProfile) => void;
+  acknowledgeCharacter: (profile: PlayerProfile, location?: SocialView["world_resume"]) => void;
   acknowledgeProgression: (owner: string, fallback: (progression: Progression) => Progression, cosmetics?: unknown) => void;
 }>((set) => ({
   available: false,
@@ -224,12 +225,14 @@ export const useSocialStore = create<{
       view: null,
       message: "Connecting to the game server…",
     }),
-  acknowledgeCharacter: profile => set(state => {
+  acknowledgeCharacter: (profile, location) => set(state => {
     if (!state.view || state.view.profile.id !== profile.id || !profile.progression) return state;
     const current = state.view.profile.progression;
     if (hasCosmeticsRevision(current) && hasCosmeticsRevision(profile.progression)
       && profile.progression.cosmetics_revision < current.cosmetics_revision) return state;
-    return { view: { ...state.view, profile }, cachedCosmetics: cacheProfileCosmetics(profile), cachedCharacterSlot: profile.active_character_id ?? null };
+    const same = (state.view.profile.active_character_id ?? null) === (profile.active_character_id ?? null);
+    const world_resume = location !== undefined ? location : same ? state.view.world_resume : null;
+    return { view: { ...state.view, profile, world_resume }, cachedCosmetics: cacheProfileCosmetics(profile), cachedCharacterSlot: profile.active_character_id ?? null };
   }),
   acknowledgeProgression: (owner, fallback, cosmetics) => set(state => {
     const view = state.view;
@@ -349,11 +352,13 @@ export const useSocialStore = create<{
       // Preserve confirmed slot membership and cosmetics while consuming new world and career data.
       const currentProfile = state.view?.profile;
       let profile = view.profile;
+      let world_resume = view.world_resume;
       if (currentProfile && hasCosmeticsRevision(incoming) && hasCosmeticsRevision(current)
         && incoming.cosmetics_revision <= current.cosmetics_revision) {
         const olderRoster = incoming.cosmetics_revision < current.cosmetics_revision;
         if (olderRoster && currentProfile.active_character_id !== profile.active_character_id) {
           profile = currentProfile;
+          world_resume = state.view?.world_resume;
         } else {
           profile = { ...profile, characters: olderRoster ? currentProfile.characters : profile.characters,
             progression: { ...incoming, ...cosmeticsFrom(current),
@@ -372,7 +377,7 @@ export const useSocialStore = create<{
       const career = profile.active_character_id;
       const relationships = old && old.career === career && (next?.career !== career || next.revision < old.revision)
         ? old : next?.career === career ? next : null;
-      return { view: { ...view, profile, relationships }, profileOwner: profile.id, profileStatus: "ready", entryIssue: null, message: "Connected",
+      return { view: { ...view, profile, relationships, world_resume }, profileOwner: profile.id, profileStatus: "ready", entryIssue: null, message: "Connected",
         cachedCosmetics: cacheProfileCosmetics(profile), cachedCharacterSlot: profile.active_character_id ?? null };
     });
   },
