@@ -129,6 +129,9 @@ export function prepareStandaloneCorset(source: StandaloneCorsetSource, skeleton
     underbust,
     authoredLacedBodice,
     sweetheartSkin,
+    // Only these cuts need both Village layers to seat their lower hardware and facing.
+    layeredVillageTuck: authoredHighCollar || rebuilt?.userData.wardrobeRole === "corset-tucked"
+      || (laced && !authoredLacedBodice && Boolean(group.getObjectByName("CLOTH_CORSET_WAIST_TUCKED"))),
     updateShoulders,
     villageWaistSource: authoredLacedBodice || sweetheartSkin ? source.scene : undefined,
     fitSkirt: laced || sweetheartSkin ? (skirts: readonly MeshBVH[], village?: { hasBelt: boolean }, reuse?: { adjustments?: Float32Array }) => {

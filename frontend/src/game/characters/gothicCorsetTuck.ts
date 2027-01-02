@@ -144,9 +144,11 @@ function seatHem(parts: readonly SkinnedMesh[], skirts: readonly SkinnedMesh[], 
   }
 }
 
-/** Transfer the riding waistband motion only to the lower hem, on the actor's own clones. */
-function followWaistband(fitted: readonly (BufferGeometry | undefined)[], waist: BufferGeometry) {
+/** Transfer waistband motion only to the lower hem, on the actor's own clones. */
+function followWaistband(fitted: readonly (BufferGeometry | undefined)[], waist: BufferGeometry, village: boolean) {
   if (!waist.hasAttribute("skinWeight") || !waist.hasAttribute("skinIndex")) return;
+  // The Village belt sits above the riding waistband. Fade higher to keep the back laces tucked in a run.
+  const start = village ? 1.108 : 1.090, end = village ? 1.147 : 1.128;
   const surface = wardrobeCoverageSurface(waist, [.985, 1.128]);
   if (!surface) return;
   const index = surface.geometry.getIndex()!, cloth = waist.getAttribute("position");
@@ -158,7 +160,7 @@ function followWaistband(fitted: readonly (BufferGeometry | undefined)[], waist:
       const positions = geometry.getAttribute("position");
       for (let vertex = 0; vertex < positions.count; vertex++) {
         point.fromBufferAttribute(positions, vertex);
-        const blend = 1 - MathUtils.smoothstep(point.y, 1.090, 1.128);
+        const blend = 1 - MathUtils.smoothstep(point.y, start, end);
         if (!blend || !surface.closestPointToPoint(point, hit, 0, .09)) continue;
         const i = hit.faceIndex * 3;
         const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
@@ -170,15 +172,26 @@ function followWaistband(fitted: readonly (BufferGeometry | undefined)[], waist:
   } finally { surface.geometry.dispose(); }
 }
 
+/** Ease only the top of the belt after fitting against its authored contour. */
+export function easeVillageBelt(source: BufferGeometry) {
+  return warpWardrobeGeometry((x, y, z, point) => {
+    if (y <= 1.096) return point.set(x, y, z);
+    const depth = z - .025;
+    const scale = 1 + .004 * MathUtils.smoothstep(y, 1.096, 1.125) / Math.max(.05, Math.hypot(x, depth));
+    return point.set(x * scale, y, .025 + depth * scale);
+  })(source);
+}
+
 export function prepareSkirtCorsetFit(
-  root: Object3D, fabric: readonly SkinnedMesh[], body: BufferGeometry, extend: boolean | "riding",
+  root: Object3D, fabric: readonly SkinnedMesh[], body: BufferGeometry, extend: boolean | "riding" | "village",
 ) {
   if (!fabric.length) return;
   const parts = tuckedParts(root);
   if (!parts.length) return;
   const sources = parts.map(part => part.geometry);
-  const metal = parts.map(part => extend === "riding" && !Array.isArray(part.material) && part.material.userData.color_slot === "hardware");
-  const variant = extend === "riding" ? "riding:" + metal.map(Number).join("") : String(extend);
+  const fasteners = extend === "riding" || extend === "village";
+  const metal = parts.map(part => fasteners && !Array.isArray(part.material) && part.material.userData.color_slot === "hardware");
+  const variant = fasteners ? extend + ":" + metal.map(Number).join("") : String(extend);
   const fitted = wardrobeFitCache.fit(corsetTuckFit, variant, sources, [...fabric.map(mesh => mesh.geometry), body], () => {
     const measure = createGarmentProfiler();
     const skin = profile([body], true).radius;
@@ -200,7 +213,7 @@ export function prepareSkirtCorsetFit(
     } finally { restoreTuck?.(); restoreHem?.(); }
   });
   // Cached fits contain positions and shading only. Apply the live garment weights on hits too.
-  if (extend === "riding") followWaistband(fitted, fabric[0].geometry);
+  if (fasteners) followWaistband(fitted, fabric[0].geometry, extend === "village");
   for (let i = 0; i < parts.length; i++) if (fitted[i]) parts[i].geometry = fitted[i]!;
   return {
     dispose() {
