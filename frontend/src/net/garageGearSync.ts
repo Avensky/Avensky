@@ -72,13 +72,14 @@ export function receiveGearProfile(profile?: Profile) {
   const slot = profile?.active_character_id;
   const records = profile?.progression?.garage_gear;
   if (!profile || !slot || !records) {
-    // Keep unconfirmed edits through a socket reset, never their callbacks.
+    // A reconnect can deliver a profile older than our last save receipt.
+    // Carry each copy's confirmed revision and pending work, never socket callbacks.
     if (session) {
       disconnected = { owner:session.owner, slot:session.slot, entries:new Map() };
       for (const [key, entry] of session.entries) {
         clearTimeout(entry.timer);
-        const { revision, pending, attempt } = entry;
-        if (pending) disconnected.entries.set(key,{ revision, pending, attempt });
+        const { revision, saved, restored, pending, attempt } = entry;
+        if (saved || pending) disconnected.entries.set(key,{ revision, saved, restored, pending, attempt });
       }
     }
     session = undefined;
