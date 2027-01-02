@@ -180,23 +180,23 @@ test("both real-panel bindings move windows/mirrors and full hero poses finish o
   } finally { await vite.close(); }
 });
 
-test("world driver entry keeps the left-hand grip when sampled late and releases cleanly on cancellation", async () => {
+test("world entry keeps the opening grip when sampled late and releases cleanly on cancellation", async () => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
   try {
     const { createHubVehicleRig } = await vite.ssrLoadModule("/src/game/hub/hubVehicleRig.ts");
     const { createHubVehiclePerformance, HUB_ENTRY_APPROACH_SECONDS } = await vite.ssrLoadModule("/src/game/hub/hubVehiclePerformance.ts");
     const { createHubCharacterMotion } = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
-    const prepare = async (model, gender) => {
-      const rig = createHubVehicleRig(carSource(model), model), door = rig.door(1);
+    const prepare = async (model, gender, side = 1) => {
+      const rig = createHubVehicleRig(carSource(model), model), door = rig.door(side);
       const world = new Group(), car = new Group(), avatar = new Group();
       const { scene: hero } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${gender}-rig.json`, "utf8"), "");
       world.add(car, avatar); car.position.set(8, 0, -4); car.rotation.y = .5; car.add(rig.root);
-      const stance = new Vector3(model === "brz" ? 1.44 : 1.60, .025, -.65)
+      const stance = new Vector3(side * (model === "brz" ? 1.44 : 1.60), .025, -.65)
         .applyAxisAngle(new Vector3(0, 1, 0), .5).add(car.position);
-      avatar.position.copy(stance); avatar.rotation.y = .5 - .59; avatar.add(hero); world.updateMatrixWorld(true);
+      avatar.position.copy(stance); avatar.rotation.y = .5 - side * .59; avatar.add(hero); world.updateMatrixWorld(true);
       const motion = createHubCharacterMotion(hero);
       const actor = { id: "owner", feet: stance.toArray(), yaw: avatar.rotation.y, speed: 0, grounded: true };
-      const event = { ...descriptor("enter"), vehicle: model, position: car.position.toArray(), rotation: car.quaternion.toArray(),
+      const event = { ...descriptor("enter"), side, vehicle: model, position: car.position.toArray(), rotation: car.quaternion.toArray(),
         stance: stance.toArray(), yaw: avatar.rotation.y };
       const rest = { position: hero.position.clone(), rotation: hero.quaternion.clone(), scale: hero.scale.clone() };
       const playback = createHubVehiclePerformance(hero, rig, event, actor, motion);
@@ -206,6 +206,46 @@ test("world driver entry keeps the left-hand grip when sampled late and releases
       const pose = () => ["head", "upperarm_l", "lowerarm_l", "middle_01_l", "middle_01_r", "foot_l", "foot_r"].map(position);
       return { hero, rig, door, playback, pose, position, palm, rest, dispose() { playback.stop(); motion.dispose(); rig.dispose(); } };
     };
+    // Include exact endpoints, even when neither lands on a render frame.
+    for (const gender of ["female", "male"]) for (const side of [1, -1]) for (const hz of [30, 60, 120]) {
+      const entry = await prepare("brz", gender, side);
+      const hand = side === 1 ? "l" : "r";
+      const { position, playback, door, hero } = entry;
+      const upper = hero.getObjectByName("upperarm_" + hand);
+      const feet = [position("foot_l"), position("foot_r")];
+      const times = new Set([.47, .635, .78]);
+      for (let frame = 0; frame <= 1.48 * hz; frame++) times.add(frame / hz);
+      let previous;
+      try {
+        for (const t of [...times].sort((a, b) => a - b)) {
+          const elapsed = HUB_ENTRY_APPROACH_SECONDS + t;
+          const dt = previous ? t - previous.t : 0;
+          playback.sample(elapsed, dt);
+          const wrist = position("hand_" + hand), head = position("head");
+          const label = `BRZ/${gender}/${hand} at ${hz} Hz, ${t}s`;
+          if (previous) {
+            assert(wrist.distanceTo(previous.wrist) < 4.5 * dt, `${label} wrist speed`);
+            assert(head.distanceTo(previous.head) < 3.2 * dt, `${label} body turn`);
+            assert(upper.quaternion.angleTo(previous.rotation) < 30 * dt, `${label} shoulder turn`);
+          }
+          previous = { t, wrist, head, rotation: upper.quaternion.clone() };
+          if (t < .47 || t > .78) continue;
+          const target = door.handle.getWorldPosition(new Vector3());
+          assert(position("middle_01_" + hand).distanceTo(target) < .001, `${label} grip`);
+          assert(position("foot_l").distanceTo(feet[0]) < .001 && position("foot_r").distanceTo(feet[1]) < .001, `${label} planted feet`);
+          if (t !== .635) continue;
+          const late = await prepare("brz", gender, side);
+          try {
+            late.playback.sample(elapsed, 0);
+            const visible = entry.pose();
+            late.pose().forEach((point, i) => assert(point.distanceTo(visible[i]) < .000001, `${label} late start`));
+            late.playback.stop();
+            assert.equal(late.door.angle, late.door.closed);
+            assert(late.hero.position.distanceTo(late.rest.position) < .000001, `${label} cancel`);
+          } finally { late.dispose(); }
+        }
+      } finally { entry.dispose(); }
+    }
     // The server places the Camaro stance 1.05 + .55 m from the center.
     // Sample the whole latch interval, including the first reach and release.
     for (const gender of ["female", "male"]) {
