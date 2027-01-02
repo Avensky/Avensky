@@ -37,7 +37,6 @@ export async function readSurface(digest: string, signal: AbortSignal) {
 export async function openRoadViewSurface(
   receipt: Record<string, unknown>, world: number, revision: string, signal: AbortSignal,
   display?: (key: string, layers: Layer[]) => void,
-  lamps?: Parameters<typeof coastalScene>[5],
 ) {
   signal.throwIfAborted();
   const pin: string | undefined = import.meta.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256;
@@ -68,6 +67,7 @@ export async function openRoadViewSurface(
 export function streamRoadSectors(
   manifest: SurfaceManifest, signal: AbortSignal,
   display?: (key: string, layers: Layer[]) => void,
+  lamps?: Parameters<typeof coastalScene>[5],
 ) {
   const caysBay = caysBayInstallations.has(manifest);
   const caysExtended = caysCrossingInstallations.has(manifest);
