@@ -4,6 +4,14 @@ import { fireLadder } from "./fireLadder.ts";
 import { fireSignals } from "./fireSignals.ts";
 import { sweeperEquipment } from "./sweeperEquipment.ts";
 
+export type AerialRoadTest = {
+  lights: "off" | "low" | "high";
+  signal: "off" | "left" | "right" | "hazards";
+  brake: boolean;
+  reverse: boolean;
+  work: boolean;
+};
+
 // Reference-only rigs share the garage position control. Neither the server
 // work snapshot list nor any player or world state is involved.
 export function municipalEquipment(id: string, root: Object3D) {
@@ -47,10 +55,24 @@ export function municipalEquipment(id: string, root: Object3D) {
       clean = false;
     },
     lights(enabled: boolean, reduced: boolean) {
-      signals.warning = signals.headlights = signals.work = enabled;
+      signals.warning = enabled;
+      if (!engine) signals.headlights = signals.work = enabled;
       signals.reducedMotion = reduced;
       clean = false;
     },
+    road: engine ? (test: AerialRoadTest, reduced: boolean) => {
+      if (disposed) return;
+      signals.headlights = test.lights !== "off";
+      signals.highBeam = test.lights === "high";
+      signals.left = test.signal === "left";
+      signals.right = test.signal === "right";
+      signals.hazards = test.signal === "hazards";
+      signals.reverse = test.reverse;
+      signals.braking = test.brake;
+      signals.work = test.work;
+      signals.reducedMotion = reduced;
+      clean = false;
+    } : undefined,
     tick: update,
     reset() {
       if (disposed) return;

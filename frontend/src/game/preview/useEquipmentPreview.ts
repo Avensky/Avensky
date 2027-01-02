@@ -3,7 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import type { Object3D } from "three";
 import { useWorkEquipment, supportsWorkEquipment } from "../heroes/workEquipmentStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
-import { municipalEquipment } from "../../vehicles/tools/municipalEquipment";
+import { municipalEquipment, type AerialRoadTest } from "../../vehicles/tools/municipalEquipment";
 import { cargoEquipment } from "../../vehicles/tools/cargoEquipment";
 import { serviceEquipment } from "../../vehicles/tools/serviceEquipment";
 
@@ -26,6 +26,11 @@ export function useEquipmentPreview(root: Object3D, id: string) {
         if (useWorkEquipment.getState().command !== command) return;
         local.lights(enabled, reduced || !!media?.matches);
         useWorkEquipment.setState({lit:enabled});
+        invalidate();
+      }),
+      road: local?.road && ((test: AerialRoadTest, reduced: boolean) => {
+        if (useWorkEquipment.getState().command !== command) return;
+        local.road?.(test, reduced || !!media?.matches);
         invalidate();
       }),
       move(target: number, reduced: boolean) {
