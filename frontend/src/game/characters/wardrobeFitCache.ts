@@ -4,7 +4,8 @@ type Attribute = BufferAttribute | InterleavedBufferAttribute;
 type Input = { layout: string; hash: number; buffers: Uint8Array[] };
 type Field = { name: string; itemSize: number; normalized: boolean; values: TypedArray };
 type Shape = { fields: Field[]; box: Box3 | null; sphere: Sphere | null };
-type Entry = Input & { scope: object; variant: string; shapes: (Shape | undefined)[]; bytes: number };
+type Attach = (fitted: readonly (BufferGeometry | undefined)[], contacts?: Readonly<Uint32Array>) => Uint32Array | undefined;
+type Entry = Input & { contacts?: Uint32Array; scope: object; variant: string; shapes: (Shape | undefined)[]; bytes: number };
 const deformedFields = ["position", "normal", "tangent"] as const;
 const interleaved = (attribute: Attribute): attribute is InterleavedBufferAttribute =>
   "isInterleavedBufferAttribute" in attribute && attribute.isInterleavedBufferAttribute;
@@ -111,15 +112,37 @@ export class WardrobeFitCache {
   get stats() { return { entries: this.entries.length, bytes: this.bytes, hits: this.hits, misses: this.misses }; }
   clear() { this.entries = []; this.bytes = 0; this.hits = 0; this.misses = 0; }
 
+  // Contacts are optional acceleration data. Reclaim them before evicting a fitted shape.
+  private reclaim(bytes: number) {
+    for (const entry of this.entries) {
+      if (this.bytes + bytes <= this.maxBytes) break;
+      if (!entry.contacts) continue;
+      entry.bytes -= entry.contacts.byteLength;
+      this.bytes -= entry.contacts.byteLength;
+      entry.contacts = undefined;
+    }
+  }
+
+  private attach(fitted: (BufferGeometry | undefined)[], attach?: Attach, entry?: Entry) {
+    const contacts = attach?.(fitted, entry?.contacts);
+    if (entry && contacts && !entry.contacts && this.bytes + contacts.byteLength <= this.maxBytes) {
+      entry.contacts = contacts.slice();
+      entry.bytes += contacts.byteLength;
+      this.bytes += contacts.byteLength;
+    }
+    return fitted;
+  }
+
   fit(scope: object, variant: string, targets: readonly BufferGeometry[], supports: readonly BufferGeometry[],
-    compute: () => (BufferGeometry | undefined)[]) {
+    compute: () => (BufferGeometry | undefined)[], attach?: Attach) {
     const input = fingerprint(targets, supports);
     const at = this.entries.findIndex(entry => entry.scope === scope && entry.variant === variant && entry.hash === input.hash
       && entry.layout === input.layout && entry.buffers.length === input.buffers.length
       && entry.buffers.every((bytes, i) => equalBytes(bytes, input.buffers[i])));
     if (at !== -1) {
       const [entry] = this.entries.splice(at, 1); this.entries.push(entry); this.hits++;
-      return entry.shapes.map((shape, i) => shape && restoreShape(targets[i], shape));
+      const fitted = entry.shapes.map((shape, i) => shape && restoreShape(targets[i], shape));
+      return this.attach(fitted, attach, entry);
     }
     this.misses++;
     const fitted = compute();
@@ -127,13 +150,17 @@ export class WardrobeFitCache {
     const bytes = input.buffers.reduce((sum, buffer) => sum + buffer.byteLength, input.layout.length * 2)
       + shapes.reduce((sum, shape) => sum + (shape?.fields.reduce((size, field) => size + field.values.byteLength, 0) ?? 0), 0);
     if (bytes <= this.maxBytes && this.maxEntries > 0) {
-      while (this.entries.length >= this.maxEntries || this.bytes + bytes > this.maxBytes) {
+      if (this.entries.length >= this.maxEntries) this.bytes -= this.entries.shift()!.bytes;
+      if (this.bytes + bytes > this.maxBytes) this.reclaim(bytes);
+      while (this.bytes + bytes > this.maxBytes) {
         this.bytes -= this.entries.shift()!.bytes;
       }
-      this.entries.push({ ...input, scope, variant, shapes, bytes, buffers: input.buffers.map(buffer => buffer.slice()) });
+      const entry = { ...input, scope, variant, shapes, bytes, buffers: input.buffers.map(buffer => buffer.slice()) };
+      this.entries.push(entry);
       this.bytes += bytes;
+      return this.attach(fitted, attach, entry);
     }
-    return fitted;
+    return this.attach(fitted, attach);
   }
 }
 
