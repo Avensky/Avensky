@@ -1,12 +1,6 @@
 import type { BrzCabinColors } from "../preview/brzCabin";
 
 type Part = keyof BrzCabinColors;
-export const cabinLabels: Record<Part,string> = {
-  "seat-fabric":"Fabric", "seat-shell":"Shells", "seat-rail":"Rails", "seat-brace":"Braces",
-  "seat-belt":"Straps", "seat-buckle":"Buckles", "harness-mount":"Mounts",
-  "steering-wheel":"Rim", "steering-trim":"Trim", "parking-brake":"Brake", "shift-knob":"Shifter",
-};
-
 // A colored insert identifies the exact surface affected, even on a factory car.
 function PartFace({part, paint}: {part:Part; paint:string}) {
   switch (part) {

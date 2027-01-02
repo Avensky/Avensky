@@ -220,7 +220,7 @@ function CoastControls({ current, preview, canSave, layer, applied }: {
   </>;
 }
 
-export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, confirmReset, canSave, profile, family, variantPicture, cars, builds, skins, previousWrap, panels, lights, portrait, cabin, onStagesChange}: GalleryProps) {
+export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, confirmReset, canSave, profile, family, variantPicture, cars, builds, skins, previousWrap, panels, lights, portrait, cabin: Cabin, onStagesChange}: GalleryProps) {
   const [layer, setLayer] = useState<KitLayer | null>(null);
   const [page, setPage] = useState<Section | null>(null);
   const restoreDescription = useId();
@@ -258,9 +258,9 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const [beforeSet,setBeforeSet]=useState<{wheels:HeroAppearance["wheels"];gear:RunningGear|null}|null>(null);
   // Each editor owns the fields it changes. Clearing its preview restores
   // installed values and keeps other pending panels on the same car.
-  const pendingFields = useRef(new Map<string, Set<keyof HeroAppearance>>());
+  const [pendingFields, setPendingFields] = useState(() => new Map<string, Set<keyof HeroAppearance>>());
   const clearKitPreview = () => {
-    pendingFields.current.clear();
+    setPendingFields(previous => previous.size ? new Map() : previous);
     setPresetTint(null);
     setGear(null);
     setBeforeSet(null);
@@ -357,13 +357,17 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     tryLook(same ? null : next);
   };
   const editor = activeLayer ?? page ?? "";
-  const pending = pendingFields.current.get(editor);
+  const pending = pendingFields.get(editor);
   const canClear = changed && page !== "restore" && (activeLayer === "trail" && !!beforeSet ||
     (pending && [...pending].some(field => JSON.stringify(current[field]) !== JSON.stringify(appearance[field]))));
   const preview = (patch: Partial<HeroAppearance>, source?: "build"|"rims") => {
-    const fields = pendingFields.current.get(editor) ?? new Set<keyof HeroAppearance>();
-    for (const field of Object.keys(patch) as (keyof HeroAppearance)[]) fields.add(field);
-    pendingFields.current.set(editor, fields);
+    setPendingFields(previous => {
+      const fields = new Set(previous.get(editor));
+      const added = Object.keys(patch) as (keyof HeroAppearance)[];
+      if (added.every(field => fields.has(field))) return previous;
+      for (const field of added) fields.add(field);
+      return new Map(previous).set(editor, fields);
+    });
     const next = {...current, ...patch};
     if (source==="build") {
       setBeforeSet(null);
@@ -745,10 +749,10 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         {activeLayer==="skins" && profile && <SkinCollection profile={profile} current={current} preview={preview} disabled={!canSave}/>}
         {page==="panels" && panels}
         {page==="lights" && <div data-controller-row data-controller-columns="auto">{lights}</div>}
-        {page==="interior" && (typeof cabin==="function"
-          ? cabin({selected:cabinPart, select:setCabinPart, cockpit, toggleView:toggleCockpit, canSave})
+        {page==="interior" && (typeof Cabin==="function"
+          ? <Cabin selected={cabinPart} select={setCabinPart} cockpit={cockpit} toggleView={toggleCockpit} canSave={canSave}/>
           : <>
-            {cabin}
+            {Cabin}
             <GameButton variant="custom" className="look-link" data-controller-row onPress={toggleCockpit}>
               {cockpit?"Showroom view":"Cockpit view"}
             </GameButton>

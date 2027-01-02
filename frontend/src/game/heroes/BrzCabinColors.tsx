@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { GameButton } from "../../components/GameButton";
 import { BRZ_CABIN_PARTS } from "../preview/brzCabin";
-import { BrzCabinProfile, cabinLabels } from "./BrzCabinProfile";
+import { BrzCabinProfile } from "./BrzCabinProfile";
 import { KitCard } from "./KitCard";
 import { useBrzCabinStudio } from "./vehicleStudioStore";
 import "./brzCabinColors.css";
@@ -14,6 +14,12 @@ export type CabinControls = {
   toggleView: () => void;
   canSave: boolean;
 };
+const cabinLabels: Record<CabinPart["id"],string> = {
+  "seat-fabric":"Fabric", "seat-shell":"Shells", "seat-rail":"Rails", "seat-brace":"Braces",
+  "seat-belt":"Straps", "seat-buckle":"Buckles", "harness-mount":"Mounts",
+  "steering-wheel":"Rim", "steering-trim":"Trim", "parking-brake":"Brake", "shift-knob":"Shifter",
+};
+
 const shades = { Onyx:"#191c21", Stone:"#958e85", Ivory:"#eddabe", Cognac:"#b96632", Crimson:"#be1732", Navy:"#193d74" };
 
 export function BrzCabinColorControls({selected, select, cockpit, toggleView, canSave}: CabinControls) {

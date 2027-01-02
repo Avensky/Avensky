@@ -1028,7 +1028,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
       portrait={<HeroPortrait hero={definition.id} appearance={appearance} className="vehicle-studio-portrait" windowTone={glassStyle}/>}
       panels={<BodyworkControls available={availableParts} opened={openedParts} ready={detailedVehicleAvailable}
         disabled={drivingOut} wipers={BRZ_GARAGE_ENABLED && definition.vehicle==="brz" ? wipersReady : undefined}/>}
-      cabin={definition.vehicle!=="brz"?<p>This model uses factory upholstery.</p>:BRZ_GARAGE_ENABLED?props=><BrzCabinColorControls {...props}/>:
+      cabin={definition.vehicle!=="brz"?<p>This model uses factory upholstery.</p>:BRZ_GARAGE_ENABLED?BrzCabinColorControls:
         <label data-controller-row>Seat request<select aria-label="Hero seat color request" disabled={!canCustomize} value={appearance.seats}
           onChange={event=>edit({seats:event.target.value as HeroAppearance["seats"]})}>
           <option value="factory">Factory</option><option value="black">Black · mapping pending</option><option value="red">Red · mapping pending</option>
