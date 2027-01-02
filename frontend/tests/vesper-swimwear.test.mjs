@@ -179,7 +179,8 @@ test('matched HD garments share their maps while separate dyes and source textur
     const { shareSwimwearAtlas } = await vite.ssrLoadModule('/src/game/characters/fittedWardrobe/swimwearAtlas.ts');
     const keyed = catalog.filter(item => item.pbrAtlasSha256);
     const styles = new Set(keyed.map(item => item.id.split('-')[2]));
-    for (const style of ['01', '02', '03', '04', '05', '06', '07', '11', '12', '13', '14', '15']) assert(styles.has(style));
+    assert.equal(keyed.length, 32);
+    assert.deepEqual([...styles].sort(), Array.from({ length: 15 }, (_, i) => String(i + 1).padStart(2, '0')));
     assert.equal(new Set(keyed.map(item => item.pbrAtlasSha256)).size, styles.size);
     for (const style of styles) {
       const pieces = catalog.filter(item => item.id.startsWith(`vesper-swim-${style}-`));
@@ -230,5 +231,78 @@ test('matched HD garments share their maps while separate dyes and source textur
     assert.equal(disposals, 0);
   } finally {
     await vite.close();
+  }
+});
+
+test('Vesper 08 and 09 use artist lace on the fitted UVs, while 10 keeps the solid side ties', {
+  skip: !process.env.VESPER_SWIM_MODELS && 'Supply the private swimwear directory',
+}, async () => {
+  const { join } = await import('node:path');
+  const { createHash } = await import('node:crypto');
+  const { default: sharp } = await import('sharp');
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  const rows = catalog.filter(row => /^vesper-swim-(08|09|10)-/.test(row.id));
+  assert.equal(rows.length, 6);
+  for (const item of rows) {
+    const bytes = await readFile(join(process.env.VESPER_SWIM_MODELS, item.id + '.glb'));
+    assert.equal(bytes.length, item.size, item.id);
+    assert.equal(digest(bytes), item.sha256, item.id);
+    assert.equal(item.preserveSkin, true);
+    const length = bytes.readUInt32LE(12);
+    const doc = JSON.parse(bytes.subarray(20, 20 + length));
+    const view = index => {
+      const { byteOffset = 0, byteLength } = doc.bufferViews[index];
+      const start = 28 + length + byteOffset;
+      return bytes.subarray(start, start + byteLength);
+    };
+    const images = doc.images.map(image => view(image.bufferView));
+    assert.equal(digest(Buffer.concat(images)), item.pbrAtlasSha256, item.id);
+    const laceStyle = !item.id.startsWith('vesper-swim-10-');
+    const groups = doc.meshes.flatMap(mesh => mesh.primitives);
+    let lace = 0, hardware = 0, fabric = 0;
+    for (const group of groups) {
+      const material = doc.materials[group.material];
+      const base = material.pbrMetallicRoughness.baseColorTexture;
+      assert.equal(base.texCoord ?? 0, 0);
+      assert.ok(group.attributes.TEXCOORD_0 !== undefined);
+      assert.ok(material.normalTexture && material.occlusionTexture && material.pbrMetallicRoughness.metallicRoughnessTexture);
+      if (material.extras.tintChannel === 'hardware') {
+        assert.equal(material.alphaMode, 'OPAQUE');
+        hardware++;
+      } else if (material.alphaMode === 'BLEND') {
+        lace++;
+        assert.equal(material.extras.tintChannel, 'fabric');
+        const image = doc.textures[base.index].extensions.EXT_texture_webp.source;
+        const { data, info } = await sharp(images[image]).raw().toBuffer({ resolveWithObject: true });
+        assert.equal(info.channels, 4);
+        // Sample the actual triangles. An unused transparent corner of the atlas cannot pass this test.
+        const uv = doc.accessors[group.attributes.TEXCOORD_0], indices = doc.accessors[group.indices];
+        assert.equal(uv.componentType, 5126);
+        assert.equal(indices.componentType, 5123);
+        const coords = view(uv.bufferView), index = view(indices.bufferView);
+        let open = 0, thread = 0;
+        for (let j = 0; j < indices.count; j += 3) {
+          let u = 0, v = 0;
+          for (let k = 0; k < 3; k++) {
+            const vertex = index.readUInt16LE((indices.byteOffset ?? 0) + (j + k) * 2);
+            const at = (uv.byteOffset ?? 0) + vertex * (doc.bufferViews[uv.bufferView].byteStride ?? 8);
+            u += coords.readFloatLE(at);
+            v += coords.readFloatLE(at + 4);
+          }
+          const x = Math.floor(u / 3 * info.width), y = Math.floor(v / 3 * info.height);
+          assert(x >= 0 && x < info.width && y >= 0 && y < info.height);
+          const alpha = data[(y * info.width + x) * 4 + 3];
+          if (alpha < 190) open++;
+          if (alpha > 210) thread++;
+        }
+        assert(open > indices.count / 30 && thread > 0, item.id + ' lost lace contrast');
+      } else {
+        assert.equal(material.alphaMode, 'OPAQUE');
+        fabric++;
+      }
+    }
+    assert(fabric > 0);
+    assert.equal(lace > 0, laceStyle);
+    assert.equal(hardware > 0, laceStyle && item.slot === 'bra');
   }
 });

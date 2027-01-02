@@ -9,3 +9,14 @@ Private GLBs install at `frontend/public/models/characters/female/wardrobe/swimw
 For future imports, request an OBJ or FBX per garment with a rest-pose source avatar and units, named pattern groups, UVs, a material assignment list and the matching maps for every style. Use a separate opacity map where lace contains holes. Supply base color, OpenGL normals, roughness and metallic maps, plus dye masks when fabric and hardware share an atlas. Keep material channels `fabric`, `binding` and `hardware` explicit in the GLB material extras (`tintChannel`). Only list a binding control in the catalog when that channel exists. A provisional solid is a fit preview until the corresponding surface maps arrive.
 
 Use the collection's release catalog and its private publisher for staging. After all garment checksums have been read back, register `packages/wardrobe-catalog/swimwear-exports.json` in the staging private asset catalog registry. Test both mixed underwear and concealed layers in the signed-in wardrobe.
+
+## Artist materials and motion checks
+
+The 32 fitted exports share one verified texture set per style. Keep each top and bottom independently dyeable. When reindexing, retain the reviewed `pbrAtlasSha256` only for byte-identical maps with matching texture semantics, sampler and UV layout. The geometry indexer alone cannot certify atlas sharing.
+
+- **08 Lace panel** and **09 Cutout** use the artist's opacity in the base texture on UV0. Blend the lace and keep the bindings and metal fittings opaque. Preserve the body behind the openings. The revised shoulder fit also moves the back adjusters with the straps on 09.
+- **10 Side tie** uses the original solid weave, OpenGL normal and surface maps. The source has no opacity map. Keep its ties and openings in the mesh.
+
+With the private fit directory, Vesper actor and complete body donor installed, set `VESPER_SWIM_MODELS`, `VESPER_ACTOR` and `VESPER_BODY` and run `node --test tests/vesper-swimwear.test.mjs` from `frontend`. The material check decodes the six replacement exports and samples the UVs used by the lace triangles. Without those private inputs, record the skipped checks separately.
+
+In the signed-in wardrobe, inspect 08 and 09 front and back, including oblique views against both light and dark dyes. Check the shoulder straps during a swim stroke and the 09 back adjusters during a run. Inspect the side bands while walking and the hip crease during bench sit and stand. A mesh crossing can be hidden inside a fold. Check for visible breaks before signing off. Mix an 08 top and 09 bottom, cover and reveal them, then discard to verify the equipped outfit is unchanged.
