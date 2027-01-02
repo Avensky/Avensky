@@ -1,4 +1,5 @@
 pub(crate) mod electra_glide;
+mod commercial;
 #[path = "work_suspension.rs"]
 pub(crate) mod work_suspension;
 #[path = "physical_axles.rs"]
@@ -620,6 +621,7 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
         _ => {}
     }
     physical_axles::fit(id, &mut config);
+    commercial::apply(id, &mut config);
     config.wheel_y = config.wheel_radius + config.suspension_rest_length
         + config.suspension_max_length - config.suspension_sag - entry.origin_y;
     // The two motorcycle meshes use a narrow paired contact patch per axle

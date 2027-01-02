@@ -1,4 +1,4 @@
-import { EighthFurniture } from "./EighthFurniture";
+import { bayLampBatches } from "./bayLampInstances";
 import { createStationFleet } from "./stationFleet";
 import { stationCars } from "./palmStation";
 import { LoganShuttle } from "./LoganShuttle";
@@ -25,6 +25,7 @@ import { DoubleSide, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Vecto
 import { stagingAssetsEnabled } from "../assets/runtimeAssets";
 import { requestSocial } from "../net/socialClient";
 import type { MapSnapshot } from "../store/world/worldStore";
+import { EighthFurniture } from "./EighthFurniture";
 import { ibFurnitureInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, privateSurfaceEnabled, matchesRoom, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest } from "./regionalSurface";
 import { readSurface, streamRoadSectors } from "./roadViewSurface";
 
@@ -78,6 +79,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       ? createPalmVegetation(root,life.signal) : undefined;
     const hotel = usesCoastalFrame(manifest) ? createHotelDelLandmark(root) : undefined;
     const loaded = new Map<string, Mesh[]>();
+    const bayLamps=usesCoastalFrame(manifest) ? bayLampBatches(root,materials) : undefined;
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
       if(key==="coastal-relief") hotel?.replace(cameraPosition.current.x,cameraPosition.current.z,layers);
       if(key==="palm-station") fleet?.replace(key,layers.length?stationCars:[]);
@@ -94,7 +96,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       });
       root.add(...meshes);
       loaded.set(key, meshes);
-    });
+    },bayLamps?.replace);
     const mountains = usesCoastalFrame(manifest) ? createRegionalHorizon() : null;
     if (mountains) {
       root.add(mountains.mesh);
@@ -130,6 +132,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       }
       hotel?.dispose();
       life.abort();
+      bayLamps?.dispose();
       shoreWater.dispose();
       materials.forEach(material => material.dispose());
       releaseDetail?.();

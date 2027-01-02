@@ -80,8 +80,10 @@ pub(super) fn structures(w: &mut super::PhysicsWorld, groups: InteractionGroups)
     };
     for [x,y,z,_,_] in road.lamps {
         // Keep the wider pedestal out of the walking space above the foot.
-        fixed(x,y+0.165,z,ColliderBuilder::cylinder(0.255,0.22));
-        fixed(x,y+4.345,z,ColliderBuilder::cylinder(3.925,0.11));
+        // Match the flange, tapered plinth and shaft in palmLampModel.
+        fixed(x,y-0.0025,z,ColliderBuilder::cylinder(0.0875,0.23));
+        fixed(x,y+0.2525,z,ColliderBuilder::cylinder(0.1675,0.198));
+        fixed(x,y+4.3804,z,ColliderBuilder::cylinder(3.9604,0.12));
     }
     for s in plan.sites {
         let [cx,h,z] = road.guides[2][s.station];
@@ -104,5 +106,58 @@ fn regional_eighth_furniture_clears_the_walking_lane() {
     for site in plan.sites {
         let [dx,_,dz] = plan.models[site.model].size;
         assert!(dx < plan.pad[0] && dz < plan.pad[2]);
+    }
+}
+
+#[test]
+fn regional_ib_eighth_solid_contacts_and_clearance() {
+    use rapier3d::{parry::query::intersection_test, prelude::*};
+    let mut world = super::PhysicsWorld::new();
+    let groups = InteractionGroups::new(Group::GROUP_1, Group::GROUP_2);
+    let chassis = InteractionGroups::new(Group::GROUP_2, Group::GROUP_1);
+    let (road, plan) = placements().unwrap();
+    let before = world.colliders.len();
+    structures(&mut world, groups).unwrap();
+    assert_eq!(world.colliders.len() - before, 3 * road.lamps.len() + 2 * plan.sites.len());
+    for (_, c) in world.colliders.iter() {
+        assert!(c.is_enabled() && !c.is_sensor());
+        assert!(world.bodies[c.parent().unwrap()].is_fixed());
+        assert!(c.collision_groups().test(chassis));
+    }
+    // Probe installed Rapier shapes at world scale, including the opposite
+    // side of the curb. Counting contacts also catches duplicate ownership.
+    let hits = |x:f32, y:f32, z:f32, probe:&dyn Shape| {
+        let pose = Isometry::translation(x,y,z);
+        world.colliders.iter().filter(|(_,c)| {
+            intersection_test(c.position(),c.shape(),&pose,probe).unwrap()
+        }).count()
+    };
+    let tip = Ball::new(0.005);
+    for [x,y,z,_,_] in road.lamps {
+        for (height, radius) in [(0.03,0.23),(0.25,0.198),(0.6,0.12),(8.30,0.12)] {
+            assert_eq!(hits(x+radius-0.01,y+height,z,&tip),1);
+            assert_eq!(hits(x+radius+0.01,y+height,z,&tip),0);
+        }
+        for joint in [0.085,0.42] {
+            assert_eq!(hits(x,y+joint,z,&tip),2);
+        }
+    }
+    let walker = Capsule::new_y(0.55,0.32);
+    for site in plan.sites {
+        let [cx,h,z] = road.guides[2][site.station];
+        let x = cx + site.side * plan.offset;
+        let y = h + plan.lift;
+        let [dx,dy,dz] = plan.models[site.model].size;
+        assert_eq!(hits(x,y-0.04,z,&tip),1);
+        assert_eq!(hits(x,y,z,&tip),2);
+        assert_eq!(hits(x,y+dy+0.02,z,&tip),0);
+        for sign in [-1.,1.] {
+            assert_eq!(hits(x+sign*dx*0.5,y+0.5,z,&tip),1);
+            assert_eq!(hits(x,y+0.5,z+sign*dz*0.5,&tip),1);
+            assert_eq!(hits(x+sign*(dx*0.5+0.02),y+0.5,z,&tip),0);
+            assert_eq!(hits(x,y+0.5,z+sign*(dz*0.5+0.02),&tip),0);
+        }
+        assert_eq!(hits(x-site.side*(dx*0.5+0.30),y+0.88,z,&walker),1);
+        assert_eq!(hits(cx+site.side*4.9,y+0.88,z,&walker),0);
     }
 }

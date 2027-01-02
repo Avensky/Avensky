@@ -15,6 +15,13 @@ export const trxPatrolId = "review-cars3-2021-ram-1500-trx";
 export const coloradoPatrolId = "review-colorado-z71";
 export const centennialPatrolId = "review-silverado-centennial";
 export const crewPatrolId = "review-f150-raptor-crew";
+export const crewKit = {
+  unit:"62", label:"Ridge 62", stock:"#567c7f",
+  paint:{color:"#d4e0d8",finish:"Metallic"}, policePaint:{color:"#182e49",finish:"Metallic"},
+} as const;
+export const crewPolice: PickupPatrol = {
+  ...fullPatrol, policeGraphics:true, policeGuard:true, policeLightbar:true,
+};
 
 export const transportId = "review-tactical-44";
 export const transportKit = {
@@ -38,7 +45,7 @@ export function validPickupPatrol(value:unknown,id?:string):value is PickupPatro
     if (!Object.hasOwn(parts,flag)) continue;
     // Only the Crew Cab replaces its guard. The SUV and transport share one guard style and
     // let the player change the side graphics and bar colors independently.
-    const compatible=(id===crewPatrolId && slot!=="graphics") || ((id===valleyId || id===transportId) && slot!=="guard");
+    const compatible=id===crewPatrolId || ((id===valleyId || id===transportId) && slot!=="guard");
     if (!compatible || !parts[slot] || parts[flag]!==true) return false;
     count++;
   }
@@ -64,7 +71,7 @@ const packages = new Map<string,PatrolPackage>([
   [transportId, transportKit],
   [coloradoPatrolId, { unit:"71", label:"Canyon 71", stock:"#d46d3d", paint:{ color:"#ede3ca", finish:"Satin" } }],
   [centennialPatrolId, { unit:"18", label:"Summit 18", stock:"#6087a6", paint:{ color:"#eff3ee", finish:"Gloss" } }],
-  [crewPatrolId, { unit:"62", label:"Ridge 62", stock:"#567c7f", paint:{ color:"#d4e0d8", finish:"Metallic" } }],
+  [crewPatrolId, crewKit],
   [f450PatrolId, { unit:"45", label:"Sierra 45", paint:{ color:"#e5dabc", finish:"Satin" } }],
   [trxPatrolId, { unit:"38", label:"Mesa 38", paint:{ color:"#eff0e8", finish:"Gloss" } }],
   ["review-tacoma-single-cab", { unit:"14", label:"Pacific 14", paint:{ color:"#eaf2ed", finish:"Gloss" } }],

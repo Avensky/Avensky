@@ -48,7 +48,9 @@ test("Valley 32 saves all 18 combinations without borrowing crew hardware or str
   for(const bad of [{policeGuard:true},{policeGraphics:false},{policeGraphics:"true"},{policeGraphics:true,graphics:false},
     {policeLightbar:true,lightbar:false},{role:"police"},{police:true}])
     assert.equal(parse({patrol:{...fullPatrol,...bad}}),undefined);
-  for(const id of [crewPatrolId,"review-tacoma-single-cab","review-lightbody-85"])
+  // These style flags now also describe a Crew Cab with the Ridge guard.
+  assert.deepEqual(parse({patrol:valleyPolice},crewPatrolId).parts.patrol,valleyPolice);
+  for(const id of ["review-tacoma-single-cab","review-lightbody-85"])
     assert.equal(parse({patrol:valleyPolice},id),undefined);
   for(const extras of [{turbos:true},{rims:"bronze"},{removed:["guard"]}])assert.equal(parse(extras),undefined);
 });

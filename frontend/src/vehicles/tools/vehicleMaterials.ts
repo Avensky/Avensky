@@ -1,3 +1,4 @@
+import { fitBrzFuelDoor } from "./brzFuelDoor.ts";
 import { prepareRegisteredAlloys } from "./factoryAlloyFinish.ts";
 import { isBrzFactoryRim } from "./brzRimFinish.ts";
 import { fitVehicleMirrors } from "./vehicleMirrors.ts";
@@ -187,6 +188,7 @@ function redundantWindow(mesh: Mesh, model: string) {
 export function prepareVehicleVisual(scene: Group, model: string, options?: { deferTimecarMolding?: boolean }) {
   // Clone the complete scene, including wheel collections beside VEHICLE_ROOT.
   const root = cloneSkeleton(scene) as Group;
+  if (model === "brz") fitBrzFuelDoor(root);
   fitFactoryWheels(root, model);
   const releaseWells=fitWheelWells(root,model);
   const materials = new Set<Material>();

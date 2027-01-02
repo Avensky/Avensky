@@ -1,3 +1,4 @@
+import { lampParts, lampSite, type LampSite } from "./bayLampInstances.ts";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import { bayLaneProfiles } from "../worldBuilder/roads/bayLaneProfiles.ts";
 import { groundAt, roadRows, type Layer, type Band } from "./bayGround.ts";
@@ -9,7 +10,7 @@ type P = [number, number, number];
 const mid = (b: Band) => (b.lo + b.hi) / 2;
 const width = (b: Band) => b.hi - b.lo;
 
-function batches() {
+function batches(instances?:LampSite[]) {
   const faces = new Map<number, number[]>();
   const palms = coastalPalmSites();
   function quad(color: number, a: P, b: P, c: P, d: P) {
@@ -28,17 +29,9 @@ function batches() {
   }
   // Slim galvanized streetlight with tapered outreach and a luminous lens.
   function lamp(x: number, y: number, z: number, dx: number, dz: number, coastal: boolean) {
-    if (coastal) {
-      box(8,x,y-.17,z,.18,5.87,.18);
-      box(21,x,y+5.605,z,.55,.19,.55);
-      return;
-    }
-    const t = y+7.4;
-    box(7,x,y-.22,z,.38,.7,.38);
-    box(8,x,y+.45,z,.135,7,.135);
-    box(8,x+dx*.9,t-.07,z+dz*.9,.14+Math.abs(dx)*1.8,.13,.14+Math.abs(dz)*1.8);
-    box(15,x+dx*1.9,t-.1,z+dz*1.9,.41,.18,.41);
-    box(21,x+dx*1.9,t-.16,z+dz*1.9,.36,.07,.36);
+    const site=lampSite(x,y,z,dx,dz,coastal);
+    if(instances)instances.push(site);
+    else lampParts(site,box);
   }
   function palm(x: number, y: number, z: number, seed: number) {
     palms.plant(x,y,z,6.5+(Math.abs(seed)%7)*.45+.86,2.35);
@@ -58,14 +51,14 @@ function batches() {
 // Metric corridor windows restrict dressing to the loop. Within them every
 // placement follows the installed cross sections, including curved edges.
 // A gap or a bridge must not become land just because scenery is requested.
-export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][], distant:boolean): Layer[] {
+export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][], distant:boolean,instances?:LampSite[]): Layer[] {
   if (x < -2400 || x > 8090 || z < 800 || z > 16000) return [];
   const layers = sectors.flat();
   const earth = layers.filter(l=>l.layer===1).map(l=>l.geometry);
   if (!earth.length) return [];
   const north = roadRows(sectors,false);
   if (!north.size) return [];
-  const brush = batches(), range = distant ? 235 : 122;
+  const brush = batches(instances), range = distant ? 235 : 122;
   const ground = (u:number,v:number) => groundAt(earth,u,v);
   const visible = (u:number,v:number) => Math.abs(u-x)<range && Math.abs(v-z)<range;
   // Reject *all* levels, not just the one that supplied the planting site.

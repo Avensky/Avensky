@@ -142,7 +142,7 @@ function patrolTerms(item: VehicleEntry) {
   const pickup = pickupPatrol(item.id);
   if (pickup) {
     const police = item.id === crewPatrolId && assetAvailable(crewEquipmentUrl);
-    return borderPatrolLabel + " " + pickup.label + (police ? " " + policeEquipmentLabel + " push bar lightbar" : "");
+    return borderPatrolLabel + " " + pickup.label + (police ? " " + policeEquipmentLabel + " push bar lightbar police livery graphics unit 62" : "");
   }
   if (item.id === "review-camry-xv70-hybrid") return "Police city patrol sedan";
   if (item.id === "review-fortuner-sigma4") return "Police patrol SUV";

@@ -541,7 +541,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  };
  const selectBuild=(id:string)=>{
   const next=completeBuilds.find(item=>item.id===id);
-  if(!next || busy || role==="concepts" || next.id===selectedEntry?.id)return;
+  if(!next || busy || streetPending || role==="concepts" || next.id===selectedEntry?.id)return;
   // Selecting a build previews it. Only Drive sends its ID to the server.
   if(editing)setPage("heroes");
   if(inspecting)exitInspection();
@@ -558,7 +558,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   {conversion && <div className="panel-color-title">{fleetFamilyLabel(selectedEntry.id)??selectedEntry.name}</div>}
   <KitGrid label="Complete builds">
    {completeBuilds.map(item=><button type="button" key={item.id} className={kitCardClass} data-family-build={item.id}
-    disabled={busy||(!owner&&!reviewHero)} aria-pressed={selectedEntry.id===item.id} onClick={()=>selectBuild(item.id)}>
+    disabled={busy||streetPending||(!owner&&!reviewHero)} aria-pressed={selectedEntry.id===item.id} onClick={()=>selectBuild(item.id)}>
     <KitFace picture={<VehiclePortrait item={item}/>} label={buildLabel(item.id)??item.name}
      fitted={selectedEntry.id===item.id} badge={personal?undefined:ACCESS_LABELS[item.access]}/>
    </button>)}
@@ -736,7 +736,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     else vehicleToolbars.cycle(root.current,1);
     return;
    }
-   if(action==="up"&&active?.closest("[data-vehicle-zone=tools]")){
+   const customizer=active?.closest(".fleet-customizer");
+   if(action==="up"&&active?.closest("[data-vehicle-zone=tools]")&&
+     (!customizer||active===customizer.querySelector("summary,button:enabled"))){
     const command=root.current.querySelector<HTMLElement>("[data-vehicle-zone=world] button:enabled");
     if(command){command.focus();return;}
    }
@@ -757,6 +759,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    navigateFormRows(root.current,enterBody?null:active as HTMLElement,action,remembered.current,{
     includeHeaderActions:!entry, includeRow:group?row=>wardrobeFocusGroup(row)===group:undefined,
    });
+   const focused=document.activeElement;
+   if(focused!==active&&focused?.closest(".fleet-customizer"))focused.scrollIntoView?.({block:"nearest"});
   }
  },option:direction=>{
   if(useGarageDrive.getState().panelsHidden)return;
@@ -952,7 +956,13 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
      {(trial?fleetPhase==="ready":!referencePreview)?<PreviewZoom vertical visibilityToggle/>:
       <div className="hero-preview-zoom" data-vehicle-zone="zoom" data-controller-row><PreviewVisibilityToggle/></div>}
     </div>
-    {customizing&&trial&&<aside className="fleet-customizer" key={lookKey} aria-label="Customize vehicle" data-vehicle-zone="tools">
+    {customizing&&trial&&<aside className="fleet-customizer" key={lookKey} aria-label="Customize vehicle" data-vehicle-zone="tools"
+      onToggle={event=>{
+       // Opening a panel can collapse a taller sibling above the focused row.
+       const summary=document.activeElement;
+       if(summary?.matches("summary")&&summary.parentElement===event.target)
+        summary.scrollIntoView?.({block:"nearest"});
+      }}>
       {fleetStudioTab==="paint"?<>
       {familyBuilds&&(conversion||!finishAvailable)&&<details className="work-print" name="trial-finish">
        <summary className="kit-summary"><span className="vehicle-choice-art" aria-hidden="true"><FleetPortrait craft={trial}/></span>Body kits</summary><div className="look-menu" data-editor={conversion?"kits":undefined}>{familyBuilds}</div>

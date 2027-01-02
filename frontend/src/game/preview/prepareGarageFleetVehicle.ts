@@ -1,3 +1,4 @@
+import { fitBrzFuelDoor } from "../../vehicles/tools/brzFuelDoor.ts";
 import {garageSurfaces} from "../../vehicles/tools/garageSurfaces.ts";
 import {DEFAULT_WINDOW_TONE,WINDOW_TONES,type WindowTone} from "./windowTones.ts";
 import { CARBON, installWeave } from "../../vehicles/cosmetics/carbonWeave.ts";
@@ -38,6 +39,7 @@ function fleetGlass(tone: WindowTone): MeshStandardMaterial["onBeforeCompile"] {
 export function prepareGarageFleetVehicle(source: Group, model?: string, tone: WindowTone = DEFAULT_WINDOW_TONE) {
   const garageFleetGlass = fleetGlass(tone);
   const root = source.clone(true);
+  if (model === "brz") fitBrzFuelDoor(root);
   let lens: MeshStandardMaterial | undefined;
   let panes: MeshStandardMaterial | undefined;
   const materials = new Map<Material, Map<boolean, Material>>();

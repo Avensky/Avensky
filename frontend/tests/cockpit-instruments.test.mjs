@@ -514,7 +514,7 @@ test("cockpit instruments keep input, display and audio updates independent", as
       await render(h(ParkingBrakeControl, { drift: true }));
       const packet = () => input.getState().input;
       const gear = unpackCockpit(packet().cockpit_mask).gear;
-      let clock = performance.now(), id = 0;
+      let clock = 6_000, id = 0;
       t.mock.method(performance, "now", () => clock);
       const timers = new Map();
       t.mock.method(window, "setTimeout", (fn, ms) => {
@@ -607,6 +607,8 @@ test("cockpit instruments keep input, display and audio updates independent", as
         clock += 210;
         await release();
         assert.equal(packet().parking_brake, 0.35, "pointerup latches even before the first timer");
+        // Crossing 8192 ms makes subtraction report 200.0000000000009 ms.
+        clock = 8_000.005;
         await point("pointerdown");
         clock += 200;
         await release();
@@ -614,6 +616,23 @@ test("cockpit instruments keep input, display and audio updates independent", as
         assert.equal(packet().handbrake, 0, "unlocking at speed must not trigger a drift");
         assert.equal(unpackCockpit(packet().cockpit_mask).gear, gear);
         assert.equal(timers.size, 0);
+
+        // Each reading is sampled separately. Adding 200 to 16200.005
+        // rounds below the recorded release at 16400.005.
+        clock = 16_200.005;
+        await point("pointerdown");
+        clock = 16_400.005;
+        await release();
+        assert.equal(packet().parking_brake, 0, "an exact tap cannot latch");
+        assert.equal(packet().handbrake, 0);
+        assert.equal(timers.size, 0);
+
+        await point("pointerdown");
+        clock += 200.005;
+        await release();
+        assert.equal(packet().parking_brake, 0.333, "even a 5 µs overrun must latch");
+        await click("Parking brake");
+        assert.equal(packet().parking_brake, 0);
 
         // A touch release can synthesize a click on the moving metal cap.
         await point("pointerdown");

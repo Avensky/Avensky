@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avensky · BRZ progressive assembly</title>
+<style>
+:root{color-scheme:dark;--ink:#e9f0f4;--muted:#aec2cb;--line:#354755;--mint:#79e4c3}
+*{box-sizing:border-box}body{margin:0;background:#0c161d;color:var(--ink);font:15px/1.5 system-ui,sans-serif}button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;color:var(--ink);border:1px solid var(--line);padding:9px 15px;border-radius:9px;background:#192934}button:hover{border-color:var(--mint)}button:focus-visible,summary:focus-visible{outline:3px solid var(--mint);outline-offset:3px}button[disabled]{opacity:.46;cursor:default}button[aria-pressed=true]{border-color:var(--mint);background:#1c403f;color:#b1ffe5}
+.wrap{max-width:1280px;width:min(95%,1280px);margin:auto}
+header,.row,.actions,.swatches,.brand,.metrics{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:17px 0}.brand{font-weight:750;letter-spacing:.2em;font-size:13px}.brand svg{width:32px}header small{font-size:12px;color:var(--muted)}
+.stage{isolation:isolate;position:relative;height:clamp(420px,56vh,745px);background:radial-gradient(ellipse 78% 104% at 50% 59%,#516374 0,#324554 37%,#1b2c38 78%,#11202c 100%);border:1px solid var(--line);border-radius:17px;overflow:hidden}
+#view{position:absolute;inset:0}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,3vw,41px);letter-spacing:-.045em;line-height:1.15}h2{font-size:18px;letter-spacing:-.02em}p{color:var(--muted);font-size:14px}.eyebrow{font-size:11px;letter-spacing:.15em;color:var(--mint);font-weight:700;text-transform:uppercase}
+.titles{position:absolute;top:21px;left:25px;pointer-events:none}.titles .eyebrow{margin-bottom:5px}
+#badge{position:absolute;right:23px;top:22px;font-size:12px;background:#0d1929b5;color:#d4e9f1;border-radius:6px;padding:6px 10px;pointer-events:none}
+#busy{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#10212ee8;border:1px solid #4c6a76;padding:12px 18px;text-align:center;font-size:14px;border-radius:9px;pointer-events:none;max-width:82%;width:max-content}
+.swatches{gap:8px}#controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:13px 0 20px}
+.swatches button{width:44px;height:44px;padding:5px;border-radius:50%;background:transparent;border-color:transparent}.swatches i{border-radius:50%;height:100%;display:block;background:var(--c);box-shadow:inset 0 0 0 1px #ffffff30}
+.swatches button[aria-pressed=true]{border-color:var(--mint)}.actions{gap:8px}.guide{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:12px;color:#c3d5dd;pointer-events:none}
+#steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 17px}
+#steps button{display:block;padding:15px;text-align:left;line-height:1.35;border-radius:12px;min-width:0}#steps span{display:block;color:var(--muted);font-size:12px;font-weight:500;line-height:1.35}#steps b{display:block;font-size:17px;letter-spacing:-.02em;margin:6px 0 2px}#steps .id{font-variant-numeric:tabular-nums;font-weight:650;color:#d5e8ea}#steps [aria-pressed=true] .id{color:var(--mint)}
+.metrics{font-size:13px;color:var(--muted);padding:6px 0 14px}.metrics b{color:var(--ink);font-weight:650}.rail{width:100%;display:flex;gap:3px;height:5px;border-radius:3px;overflow:hidden}.rail div{background:var(--line)}.rail .loaded{background:var(--mint)}
+details{border-top:1px solid var(--line);margin:5px 0 28px;padding:16px 0 0}summary{font-weight:600;color:#99daca;cursor:pointer;font-size:14px}details p{margin:10px 0;max-width:920px}#ledger{margin-top:10px;font-size:13px;color:var(--ink)}
+[hidden]{display:none!important}
+@media(max-width:740px){.wrap{width:94%}.stage{height:clamp(285px,85vw,460px)}.titles{left:15px;top:14px}#badge{top:13px;right:13px;font-size:10px}.eyebrow{font-size:10px}header{padding:13px 0}.brand{font-size:11px;gap:8px}.brand svg{width:25px}header small{font-size:11px}.actions{display:grid;grid-template-columns:1fr 1fr 1fr;width:100%;gap:5px}.actions button{padding:7px 4px;font-size:13px}.swatches{margin:auto}.guide{font-size:11px}.metrics{gap:4px;font-size:12px}#steps{gap:6px}#steps button{padding:12px 9px}#steps b{font-size:14px}#steps span{font-size:11px}#steps .id{font-size:11px}#controls{gap:6px;margin:8px 0 14px}h2{font-size:17px}}
+@media(max-width:385px){header small{font-size:10px}.brand{font-size:10px}.actions button{font-size:12px}#steps button{padding:10px 6px}#steps b{font-size:13px}.titles{left:10px}.titles h1{font-size:22px}.titles .eyebrow{font-size:9px}#badge{right:8px}.swatches{gap:3px}}
+</style></head><body>
+<header class="wrap"><div class="brand"><svg viewBox="0 0 36 25" aria-hidden="true"><path d="M1 24 15 1h7L8 24Z" fill="#83e1c8"/><path d="M16 24 25 9l10 15h-8l-2-4-2 4Z" fill="#fff"/></svg>AVENSKY</div><small>BRZ &nbsp; / &nbsp; Engineering preview</small></header>
+<main class="wrap">
+<section class="stage" aria-label="3D BRZ preview"><div id="view"></div><div class="titles"><div class="eyebrow">Progressive assembly</div><h1>BRZ <span style="font-weight:400">Studio</span></h1></div><span id="badge">Exterior</span><div id="busy" role="status">Preparing the exterior…</div><div class="guide">Drag to orbit &nbsp; · &nbsp; Pinch or scroll to zoom</div></section>
+<div id="controls">
+<div class="swatches" aria-label="Body color">
+<button data-s="#2263d4" aria-label="Cobalt blue" title="Cobalt blue" aria-pressed="true"><i style="--c:#2865ce"></i></button>
+<button data-s="#eb5b32" aria-label="Vermilion" title="Vermilion"><i style="--c:#e55a38"></i></button>
+<button data-s="#f4b91a" aria-label="Sun yellow" title="Sun yellow"><i style="--c:#f4b91a"></i></button>
+<button data-s="#def0f2" aria-label="Glacier" title="Glacier"><i style="--c:#e4eef0"></i></button>
+<button data-s="#609e90" aria-label="Sea green" title="Sea green"><i style="--c:#609e90"></i></button>
+</div>
+<div class="actions"><button id="hood" disabled aria-pressed="false">Open hood</button><button id="door" disabled aria-pressed="false">Open door</button><button id="reset">Reset view</button></div>
+</div>
+<div class="row"><h2>Build the same car in three steps</h2></div>
+<div id="steps">
+<button data-index="0" aria-pressed="true"><span class="id">01 · 10.70 MB</span><b>Exterior</b><span>Shell, glass &amp; wheels</span></button>
+<button data-index="1" aria-pressed="false"><span class="id">02 · +3.00 MB</span><b>Hardware</b><span>Engine, lamps &amp; exhaust</span></button>
+<button data-index="2" aria-pressed="false"><span class="id">03 · +4.49 MB</span><b>Cabin</b><span>Seats, dash &amp; controls</span></button>
+</div>
+<div class="rail" aria-hidden="true"><div style="flex:10702904"></div><div style="flex:2998512"></div><div style="flex:4492020"></div></div>
+<div class="metrics"><div id="bytes">0 MB active</div><div id="reused">Preparing the model</div></div>
+<p id="guide">Add hardware to inspect the engine. Add the cabin to open the driver’s door. Your color and viewing angle stay in place through both upgrades.</p>
+<details><summary>What this prototype measures</summary>
+<p id="mode"></p><p>The full 18.19 MB BRZ is split into three parts without duplicating source bytes. The model keeps its existing geometry as new parts arrive. Revisiting an earlier stage hides the later components and keeps them available.</p><p>This is a detail inspection experiment. The 10.70 MB exterior includes four full-resolution wheels, so the 586 KB garage browsing model is still faster to transfer. The lighting, finishes and hinges here are inspection controls. No settings are saved to your vehicle.</p><div id="ledger"></div></details>
+</main>
+__DATA__
+<script>__CODE__</script></body></html>

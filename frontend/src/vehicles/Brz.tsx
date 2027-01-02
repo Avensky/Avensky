@@ -1,3 +1,4 @@
+import { fitBrzFuelDoor } from "./tools/brzFuelDoor";
 import { prepareBrzFactoryRims } from "./tools/brzRimFinish";
 import { cargoView } from "../world/longbedCargo";
 import { cleanRoadMarks } from "./tools/roadIdentity";
@@ -72,6 +73,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
     // Blender VEHICLE_ROOT visible.
     const sourceRoot = scene.getObjectByName(BRZ_ROOT_NAME) ?? scene;
     const root = sourceRoot.clone(true);
+    fitBrzFuelDoor(root);
 
     const extractedWheels = extractBrzWheels(root, !isVehiclePreview);
     for (const wheel of extractedWheels) {

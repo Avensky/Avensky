@@ -91,7 +91,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
   const craft=stagingTestVehicle(id);
   const body=id==="review-fortuner-sigma4" ? "suv" : "sedan";
   const bodyKits = (familyBuilds || (patrol.kit && patrol.key)) ? <details key={patrol.key || id} className="work-print" name="trial-finish">
-    <summary style={{minHeight:44}}>{craft && <KitThumb><FleetPortrait craft={craft}/></KitThumb>}Body kits</summary>
+    <summary data-controller-row style={{minHeight:44}}>{craft && <KitThumb><FleetPortrait craft={craft}/></KitThumb>}Body kits</summary>
     <div className="look-menu">
       {familyBuilds}
       {patrol.kit && patrol.key && <KitGrid label="Patrol equipment">
@@ -110,8 +110,8 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
   {editor && <StreetControls id={id} editor={editor} look={look}/>}
   {id === WRX_STI && <RallyControls key={key} color={tint}/>}
   <details className="work-print" open={paintOpen} onToggle={e=>setPaintOpen(e.currentTarget.open)} name="trial-finish">
-    <summary>Body paint</summary>
-    <div data-controller-row>
+    <summary data-controller-row>Body paint</summary>
+    <div>
       {a80 && <div className="look-menu" role="group" aria-label="1998 paint schemes" data-controller-row data-controller-columns="2">
         <GameButton variant="menu" aria-pressed={!choice.color} onPress={()=>change(factory)}>Emberline</GameButton>
         <GameButton variant="menu" aria-pressed={choice.color==="#c41b24"}
@@ -122,16 +122,16 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
           <GameButton variant="custom" key={color} aria-label={label} aria-pressed={choice.color===color}
             onPress={()=>change({...choice,color})}><span style={{backgroundColor:color}}/></GameButton>)}
       </div>
-      <label>Custom color
+      <label data-controller-row>Custom color
         <input aria-label="Body tint" type="color" value={tint}
           onChange={e=>change({...choice,color:e.target.value})}/>
       </label>
-      <label>Window tint
+      <label data-controller-row>Window tint
         <select aria-label="Window tint" value={tone} onChange={e=>save(e.target.value as WindowTone)}>
           {Object.entries(WINDOW_TONES).map(([value,t])=><option key={value} value={value}>{t.label}</option>)}
         </select>
       </label>
-      <label>Paint finish
+      <label data-controller-row>Paint finish
       <select aria-label="Paint finish" value={choice.color?choice.finish:""}
         onChange={e=>change({color:tint,finish:e.target.value as TrialStyle["finish"]})}>
         <option disabled value="">Factory</option>
@@ -139,7 +139,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
       </select></label>
       {!editor && <small>Saved on this device</small>}
       {builds && <FamilyPaintChoices vehicle={id} builds={builds} apply={change}/>}
-      <button type="button" className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
+      <button type="button" data-controller-row className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
     </div>
   </details>
   {(hasFleetPopups(id) || isEmsVan(id) || id === transportId || id === valleyId || id === lightbodyId || id === WRX_STI || id === "review-wrx-sti-spec-c" ||

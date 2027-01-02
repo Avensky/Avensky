@@ -20,7 +20,7 @@ function PaintChoice({build, apply}: {build: PaintBuild; apply: Apply}) {
       look.finish === "metallic" ? "Metallic" : "Gloss",
   } : choice;
   if (!/^#[0-9a-f]{6}$/i.test(style.color)) return null;
-  return <GameButton variant="menu" data-family-paint={build.id} style={{minHeight:44}}
+  return <GameButton variant="menu" data-controller-row data-family-paint={build.id} style={{minHeight:44}}
     onPress={()=>apply({color:style.color, finish:style.finish})}>
     <i aria-hidden="true" style={{display:"inline-block",width:14,height:14,background:style.color,
       border:"1px solid #ffffff80",borderRadius:"50%",marginRight:6}}/>

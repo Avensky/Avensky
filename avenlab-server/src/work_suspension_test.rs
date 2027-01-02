@@ -511,3 +511,60 @@ fn regional_work_fleet_loaded_ambulances_steer_and_brake_within_their_arch_limit
         assert!(turn(-1.) * turn(1.) < -0.01, "{id}");
     }
 }
+
+#[test]
+fn regional_work_fleet_commercial_empty_and_loaded_braking() {
+    // Native replay uses the current articulated rig and actual payload mass
+    // distribution rather than the old single rigid-body pallet approximation.
+    // The packed white semi has no cargo contract; test it empty only.
+    // Select the reviewed commercial profiles positively. New shared CASES
+    // (e.g. Tactical Transport) own independent replays, not this calibration.
+    let loaded = [
+        "stage-city-bus",
+        "stage-garbage-truck",
+        "stage-heavy-truck-01",
+        "stage-heavy-truck-02",
+        "stage-heavy-truck-03",
+        "stage-medium-truck",
+        "stage-van",
+    ].into_iter().map(|id| {
+        let mut rows = CASES.into_iter().filter(|(case_id, _)| *case_id == id);
+        let row = rows.next().expect("reviewed commercial payload missing");
+        assert!(rows.next().is_none(), "duplicate commercial payload {id}");
+        row
+    });
+    for (id, kg) in loaded.chain([("stage-semi-truck-white-trailer", 0.)]) {
+        for load in [0., kg] {
+            let (mut w, h) = platform(id, false);
+            let c = w.vehicles["driver"].config;
+            if c.pickup.unwrap().work.is_some() {
+                settle(&mut w, h, id, load);
+            } else {
+                for _ in 0..180 { w.step(SIMULATION_DT); }
+            }
+            let deck = w.semis.get(&h).copied();
+            let mass = w.bodies[h].mass() + deck.map_or(0., |d| w.bodies[d].mass());
+            assert!((mass - c.mass - load).abs() < 0.02, "{id}");
+            w.simulation_time_s = 12.;
+            w.vehicles.get_mut("driver").unwrap().brake = 1.;
+            let speed = 10.;
+            w.bodies[h].set_linvel(Vector::z() * speed, true);
+            if let Some(d) = deck { w.bodies[d].set_linvel(Vector::z() * speed, true); }
+            let start = w.bodies[h].translation().z;
+            let mut min_up = 1.0_f32;
+            for _ in 0..420 {
+                w.step(SIMULATION_DT);
+                min_up = min_up.min((w.bodies[h].rotation() * Vector::y()).y);
+                if let Some(d) = deck { min_up = min_up.min((w.bodies[d].rotation() * Vector::y()).y); }
+                if w.bodies[h].linvel().norm() < 0.25 &&
+                    deck.is_none_or(|d| w.bodies[d].linvel().norm() < 0.25) { break; }
+            }
+            let distance = w.bodies[h].translation().z - start;
+            println!("Commercial stop {id} load={load:.0} mass={mass:.0} start={speed:.1} stop={distance:.2} up={min_up:.3}");
+            assert!(w.bodies[h].linvel().norm() < 0.3 && min_up > 0.90, "{id}");
+            assert!(deck.is_none_or(|d| w.bodies[d].linvel().norm() < 0.3), "{id}");
+            assert!((0.0..28.0).contains(&distance), "{id} {distance}");
+            assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded), "{id}");
+        }
+    }
+}

@@ -1,0 +1,56 @@
+{
+  "ae86": {
+    "exposure": 0.84
+  },
+  "brz": {
+    "exposure": 0.77
+  },
+  "camaro": {
+    "exposure": 1.17
+  },
+  "granad-ba1000t": {
+    "exposure": 0.23
+  },
+  "hornet-quadcopter": {
+    "exposure": 0.23
+  },
+  "louisiana": {
+    "exposure": 0.73
+  },
+  "sierra": {
+    "exposure": 1.04
+  },
+  "skyline34": {
+    "exposure": 0.69
+  },
+  "stage-fishing-boat-glb": {
+    "exposure": 1.34
+  },
+  "stage-harbor-rib": {
+    "exposure": 0.52
+  },
+  "stage-perun-f": {
+    "exposure": 1.35
+  },
+  "stage-rescue-helicopter": {
+    "exposure": 1.05
+  },
+  "stage-su47-berkut": {
+    "exposure": 0.23
+  },
+  "stage-tu222": {
+    "exposure": 0.23
+  },
+  "stage-uss-arizona": {
+    "exposure": 1.05
+  },
+  "stage-uss-enterprise": {
+    "exposure": 0.28
+  },
+  "stage-uss-oliver-hazard-perry": {
+    "exposure": 0.32
+  },
+  "stage-uss-virginia": {
+    "exposure": 0.25
+  }
+}
