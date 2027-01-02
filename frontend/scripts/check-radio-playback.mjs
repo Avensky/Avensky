@@ -46,10 +46,13 @@ const vite = await createVite({
   appType: "custom", logLevel: "error",
   define: {"import.meta.env.VITE_RUST_WS_URL": JSON.stringify("ws://localhost:9999")},
 });
+// Run Vite's normal HTML transforms so the browser receives the same staging
+// constants as the app, including the packed asset release.
+const html = await vite.transformIndexHtml("/radio-smoke.html", "<!doctype html><html><head><title>Radio</title></head><body></body></html>");
 const server = createServer((req, res) => {
   if (req.url === "/") {
     res.writeHead(200, {"Content-Type": "text/html"});
-    return res.end("<!doctype html><title>Radio playback check</title>");
+    return res.end(html);
   }
   if (req.url.startsWith("/__staging-assets/")) return gateway.emit("request", req, res);
   vite.middlewares(req, res);
@@ -79,9 +82,14 @@ try {
       element.addEventListener("play", () => {audio = element;});
       return element;
     };
+    const { assetReleaseId } = await import("/src/assets/runtimeAssets.ts");
+    if (assetReleaseId !== id) throw Error("Player did not receive the staging asset release");
     const api = await import("/src/store/radio/radioStore.ts");
+    performance.clearResourceTimings();
+    performance.setResourceTimingBufferSize(1000);
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const seeked = new Set();
+    const direct = {};
     let played = 0;
     for (const file of files) {
       const station = api.radioStations.find(s => s.tracks.some(t => t.file === file));
@@ -92,7 +100,7 @@ try {
       const path = "/__staging-assets/" + id + "/models/radio/" + file + ".bin";
       const fetched = performance.getEntriesByName(location.origin + path).some(t => t.initiatorType === "fetch");
       if (!fetched || !state.playing || state.credits?.id !== track.id || !audio?.currentSrc.startsWith("blob:")) {
-        throw Error("Playback failed for " + file + " " + JSON.stringify({fetched, playing:state.playing, message:state.message, error:audio?.error?.message}));
+        throw Error("Playback failed for " + file + " " + JSON.stringify({fetched, playing:state.playing, protocol:audio?.currentSrc.split(":")[0], message:state.message, error:audio?.error?.message, aac:new NativeAudio().canPlayType("audio/mp4")}));
       }
       const format = file.split(".").pop();
       const start = audio.currentTime;
@@ -106,12 +114,18 @@ try {
         for (let i = 0; i < 120 && (audio.seeking || audio.currentTime <= midpoint); ++i) await sleep(25);
         if (audio.seeking || audio.currentTime <= midpoint || audio.paused) throw Error("Cannot seek " + file);
         seeked.add(format);
+        const probe = new NativeAudio(path);
+        try {
+          await probe.play();
+          direct[format] = !probe.paused;
+        } catch { direct[format] = false; }
+        finally { probe.pause(); probe.removeAttribute("src"); probe.load(); }
       }
       played++;
     }
     await api.setRadioPower(false);
     if (!audio.paused) throw Error("Power off failed");
-    return {played, seeked: [...seeked].sort()};
+    return {played, seeked: [...seeked].sort(), direct};
   }, {id: release.id, files: selected.map(row => row.file)});
   assert.equal(result.played, selected.length);
   assert.equal(requested.size, selected.length);
