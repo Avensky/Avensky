@@ -23,8 +23,9 @@ function directionalStep(phase: number, rig: GaitRig, running: boolean, x: numbe
   const lateral = Math.abs(x), scale = rig.scale;
   // Peak difference in shoe travel for each contact curve is 0.5 / 0.405
   // cycles. Allow a shoe width between the ankles on the closing step.
+  const width = rig.feet.l.ankle[0] - rig.feet.r.ankle[0];
   const spread = Math.max(0, .15 * scale + lateral * stride * (running ? .405 : .5)
-    - (rig.feet.l.ankle[0] - rig.feet.r.ankle[0])) / 2;
+    - width * (pose.stance ?? 1)) / 2;
   const angle = phase * 2 * Math.PI;
   const sway = Math.sin(angle) * .014 * scale;
   let rise = scale * (running ? -.072 : -.026) - .017 * Math.sin(angle * 2);
@@ -42,7 +43,7 @@ function directionalStep(phase: number, rig: GaitRig, running: boolean, x: numbe
     pose.toes![side] = -Math.max(0, pitch);
     pose.knees![side] = [sign * .14 + x * .18, 0, 1];
     // Keep both support targets within leg reach even at maximum width.
-    const dx = limb.ankle[0] + across - limb.hip[0] - sway;
+    const dx = limb.ankle[0] + sign * width * ((pose.stance ?? 1) - 1) / 2 + across - limb.hip[0] - sway;
     const dz = limb.ankle[2] + forward - limb.hip[2];
     const reach = Math.sqrt(Math.max(.01, (.984 * limb.length) ** 2 - dx * dx - dz * dz));
     rise = Math.min(rise, limb.ankle[1] + lift + reach - limb.hip[1]);

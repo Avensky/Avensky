@@ -8,6 +8,24 @@ import { createServer } from "vite";
 import { readFile } from "node:fs/promises";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
+test("garage follow keeps the hero in view and shortens the arm at a parked car", async () => {
+  const { garageMenuCamera } = await import("../src/game/preview/garageMenuCamera.ts");
+  const walker = { x: 0, z: 0, yaw: 0, elevation: .32, obstacles: [] };
+  const shot = garageMenuCamera("vehicle", undefined, walker);
+  for (const [width, height] of [[844, 390], [390, 844]]) {
+    const camera = new THREE.PerspectiveCamera();
+    shot.frame(camera, width, height);
+    camera.updateMatrixWorld();
+    assert.ok(camera.position.z > -3 && camera.position.z < -2.8);
+    const feet = new THREE.Vector3().project(camera), head = new THREE.Vector3(0, 1.88, 0).project(camera);
+    assert.ok(feet.y > -.95 && head.y < .95 && head.y - feet.y > .7);
+    walker.obstacles.push({ x: 0, z: -2, halfWidth: 1, halfLength: .5, yaw: 0 });
+    shot.frame(camera, width, height);
+    assert.ok(camera.position.z > -1.5 && camera.position.z < -1.3, "camera stops before the obstacle");
+    walker.obstacles.pop();
+  }
+});
+
 // Exercise the production camera owner tree. Keeping PerspectiveCamera,
 // PlayerCameraControls and OrbitControls real catches camera ownership/order
 // regressions that a follower-only unit test cannot observe.
@@ -121,7 +139,44 @@ test("production driving camera follows a translated and rotated vehicle across 
       canvas.dispatchEvent(event);
     };
     await frames(); report("default initial");
-    close(localEye(), [0, 2.25, -5.6], "chase starts at the translated, rotated car");
+    const brzChase = [0, 1.89, -4.48];
+    close(localEye(), brzChase, "chase starts at the translated, rotated car");
+    await t.test("road chase frames the rear tyres in landscape and portrait, including a long pickup", async () => {
+      const original = entity;
+      for (const [vehicle_id, width, rear, ground] of [["brz", .89, 2.12, -.65], ["sierra", 1.06, 3.03, -.84]]) {
+        await move({ vehicle_id, collider: { ...collider, chassis_half_extents: [width, .35, rear] } });
+        for (const [w, h] of [[844, 390], [390, 844]]) {
+          await act(async () => store.getState().setSize(w, h, 0, 0));
+          await frames(90);
+          const camera = store.getState().camera;
+          if (w > h) assert.ok(-localEye().z <= (vehicle_id === "brz" ? 4.5 : 6.2));
+          for (const side of [-1, 1]) {
+            const corner = new THREE.Vector3(side * width, ground, -rear)
+              .applyQuaternion(new THREE.Quaternion().fromArray(entity.rotation))
+              .add(new THREE.Vector3().fromArray(entity.position)).project(camera);
+            assert.ok(Math.abs(corner.x) < .94 && Math.abs(corner.y) < .95 && corner.z < 1,
+              `${vehicle_id} ${w}x${h} rear corner ${corner.toArray()}`);
+          }
+        }
+      }
+      await act(async () => store.getState().setSize(844, 390, 0, 0));
+      await move(original);
+    });
+    await t.test("on-foot spawn and follow use the close view and return directly to chase", async () => {
+      const actor = { id: entity.id, feet: [20, 3, 12], speed: 0, grounded: true, yaw: 0 };
+      await act(async () => hub.setState({ actors: { [actor.id]: actor } }));
+      for (const count of [1, 60]) {
+        await frames(count);
+        const camera = store.getState().camera;
+        close(camera.position, [20, 5.26, 8.95], "walker is framed at the same distance on first and subsequent frames");
+        const foot = new THREE.Vector3(...actor.feet).project(camera);
+        const head = new THREE.Vector3(20, 4.88, 12).project(camera);
+        assert.ok(foot.y > -.92 && head.y < .92 && head.y - foot.y > .63, "head and feet occupy at least 31.5% of the view");
+      }
+      await act(async () => hub.setState({ actors: {} }));
+      await frames();
+      close(localEye(), brzChase, "boarding restores the driving camera");
+    });
     const fallback = starterDriverCameraPreset("FIRST_PERSON", "brz");
     let eye = fallback.offset.map((value, index) => value + sourceTranslation[index]);
     const pitch = 15 * Math.PI / 180, yaw = 0;
@@ -294,7 +349,7 @@ test("production driving camera follows a translated and rotated vehicle across 
       assert.equal(cameraAdjustment.getState().session, null);
       assert.equal(game.getState().camera, "DEFAULT");
       assert.deepEqual(vehicleEditor.getState().cameras, {});
-      close(localEye(), [0, 2.25, -5.6], "Cancel returns to the previous chase owner on its first frame");
+      close(localEye(), brzChase, "Cancel returns to the previous chase owner on its first frame");
       assert(!store.getState().camera.view?.enabled, "Cancel clears the same real lens before chase renders");
       assert.equal(store.getState().camera.fov, ordinaryFov);
     });
@@ -318,11 +373,11 @@ test("production driving camera follows a translated and rotated vehicle across 
       await act(async () => game.setState({ camera: "DEFAULT" }));
       await frames();
       const camera = store.getState().camera;
-      close(localEye(), [0, 2.25, -5.6], "chase owns its original vehicle-local offset");
+      close(localEye(), brzChase, "chase owns its original vehicle-local offset");
       assert(!camera.view?.enabled, "the saved first-person frame shift is removed in chase");
       assert.equal(camera.fov, ordinaryFov, "chase restores the preferred FOV");
       const expected = new THREE.PerspectiveCamera(); expected.position.copy(camera.position);
-      expected.lookAt(new THREE.Vector3(0, 1.05, 5.8).applyQuaternion(new THREE.Quaternion().fromArray(entity.rotation))
+      expected.lookAt(new THREE.Vector3(0, 1.89 - 4.48 * Math.tan(.28), 0).applyQuaternion(new THREE.Quaternion().fromArray(entity.rotation))
         .add(new THREE.Vector3().fromArray(entity.position)));
       assert(camera.quaternion.angleTo(expected.quaternion) < 1e-6, "chase has no residual saved roll");
     });

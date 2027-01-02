@@ -164,6 +164,11 @@ export function HubCamera({ player }: { player: string }) {
     seated.current = jump || passenger || transitionFocus || still ? Number(onBench)
       : advanceBusMotion(seated.current, onBench, delta * 1.5);
     const phase = seated.current, blend = phase * phase * (3 - 2 * phase);
+    // Use the same arm on spawn, after a position jump and while following.
+    // Keep the wider cabin framing while seated in a taxi or crossing a door.
+    const cabin = passenger || transitionFocus;
+    const radius = cabin ? 4.8 : 3.05 + .05 * blend;
+    const rise = cabin ? 2 : 1.22 - .17 * blend;
     if (blend) focus.add(lookOffset.current.set(-Math.sin(heading) * setback * blend, 0,
       -Math.cos(heading) * setback * blend));
     if (jump) {
@@ -171,7 +176,7 @@ export function HubCamera({ player }: { player: string }) {
       obstruction.current!.invalidate();
       world.current = hub.world;
       aim.current.copy(focus);
-      eye.current.copy(aim.current).add(lookOffset.current.set(-Math.sin(heading) * 4.8, 2.0, -Math.cos(heading) * 4.8));
+      eye.current.copy(aim.current).add(lookOffset.current.set(-Math.sin(heading) * radius, rise, -Math.cos(heading) * radius));
     }
     lastFeet.current = actor.feet;
     const steer = passenger || transitionFocus ? undefined : hubSteeringYaw(actor);
@@ -184,8 +189,8 @@ export function HubCamera({ player }: { player: string }) {
     aim.current.lerp(focus, follow);
     // Frame the lap and feet from the front quarter without steering the
     // player, changing walking controls or bypassing the wall probe.
-    const bearing = yaw + blend * 2.53, radius = 4.8 - blend * 1.7;
-    const arm = lookOffset.current.set(-Math.sin(bearing) * radius, 2 - .95 * blend, -Math.cos(bearing) * radius);
+    const bearing = yaw + blend * 2.53;
+    const arm = lookOffset.current.set(-Math.sin(bearing) * radius, rise, -Math.cos(bearing) * radius);
     eye.current.copy(aim.current).addScaledVector(arm, Math.min(1, distance / arm.length()) * (1 - follow) + follow);
     obstruction.current!.constrain(aim.current, eye.current, scene.children, undefined, driver);
     camera.position.copy(eye.current);
