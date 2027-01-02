@@ -13,6 +13,10 @@ export function isTacomaConversion(id?: string | null) {
   return !!id && tacomaConversions.includes(id);
 }
 const families: readonly Family[] = [
+  ["Ford Shelby GT500 · 2013", [
+    ["review-shelby-gt500-2013", "Stock"],
+    ["review-shelby-gt500-patrol-2013", "Patrol"],
+  ]],
   ["Electra Glide Police", [[sheriffElectra, "Sheriff"], [cityElectra, "City Police"]]],
   ["GMC Sierra", [
     ["sierra", "1500 AT4X"],

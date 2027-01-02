@@ -240,6 +240,16 @@
     "size": 12008
   },
   {
+    "url": "/textures/vehicles/portraits/review-shelby-gt500-2013.webp",
+    "sha256": "4287df02b6e5660989dcc9ea21f1558c105713ba06f9fc9dcb9ce3e6f6eb1c00",
+    "size": 13638
+  },
+  {
+    "url": "/textures/vehicles/portraits/review-shelby-gt500-patrol-2013.webp",
+    "sha256": "b50b854419c41e5195fb24f098c5ca033abc056a9f28570de546aa88bc7ec14a",
+    "size": 14796
+  },
+  {
     "url": "/textures/vehicles/portraits/review-shvan-92.webp",
     "sha256": "ba7e987f9d966c2aed55f8329060c638887fda8c2a3c0997313dd936e72d6d95",
     "size": 16948
