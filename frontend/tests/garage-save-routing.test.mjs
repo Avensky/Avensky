@@ -4,7 +4,7 @@ import {JSDOM} from 'jsdom';
 import {act, createElement as h, Fragment} from 'react';
 import {createServer} from 'vite';
 
-test('garage routes mobile previews, pending saves, late profile data and local reviews by car and player', async () => {
+test('garage routes mobile previews, pending saves, late profile data and local reviews by car and player', async t => {
   const dom = new JSDOM('<main/>', {url:'http://localhost/', pretendToBeVisual:true});
   const {window} = dom;
   const original = new Map();
@@ -132,6 +132,77 @@ test('garage routes mobile previews, pending saves, late profile data and local 
     assert.deepEqual(draft().appearance.ae86_parts,parts);
     assert.equal(requests.length,2,'a staging review must be local, even with a connected account');
     assert.equal(cache.getState().loadouts.ae86,undefined);
+
+    await t.test('a late BRZ selection keeps custom wheels and equipment-only Rally on their own cars', async () => {
+      await act(async () => root.render(null));
+      requests.length = 0;
+      const {installedGear} = await load('game/heroes/buildRecipe.ts');
+      const first = {body:'#be1732',rimStyle:'wire',rimColor:'#223344'};
+      const second = {body:'#004466',rimStyle:'mesh',rimColor:'#446688'};
+      const collection = active => ({active,counts:{brz:2},finishes:{},veyrite:0});
+      const progression = {
+        default_hero:'brz', cosmetics_revision:0, garage_revision:0, cash:0,
+        garage_vehicles:['brz'], garage_suspension:{}, garage_collection:collection({}),
+        hero_loadouts:{brz:first},
+      };
+      await act(async () => {
+        social.setState({registeredProfile:true,view:{worlds:[],alpha:{skins:[]},
+          profile:{id:'driver',name:'Driver',active_character_id:'one',progression}}});
+        cache.getState().adopt('driver','brz',progression.hero_loadouts);
+        ui.setState({screen:'heroes',workshopEntry:'vehicle',overlay:null,isModeLoading:false});
+        root.render(h(Fragment,null,h(HeroLoadoutSync),h(HeroWorkshop)));
+      });
+      const back = '[data-look-back]';
+      const apply = '.look-commit [role=button]:last-child';
+      await click('[data-vehicle-customize]');
+      await click('[data-look="kits"]');
+      await click('[data-kit-layer="cars"]');
+      await click('[data-car-number="2"]');
+      const selection = requests[0];
+      assert.equal(selection.action,'garage_order');
+      assert.equal(selection.order.kind,'select');
+
+      // Back can unmount the order card while the server is still selecting car 2.
+      await click(back);
+      await click(back);
+      await click('[data-look="rims"]');
+      await click('[aria-label="Wheel type"] [role=button]:last-child');
+      await click(apply);
+      await settle();
+      const wheels = requests[1];
+      assert.equal(wheels.garage_copy,1);
+      assert.equal(wheels.appearance.wheels.front.rim,'wire');
+      assert.equal(wheels.appearance.wheels.rear.face,first.rimColor);
+
+      const switched = {...progression, garage_revision:1, cosmetics_revision:1,
+        garage_collection:collection({brz:2}),hero_loadouts:{brz:second}};
+      await receive(selection,{...switched,character_slot_id:'one',order:selection.order});
+      assert.equal(draft().appearance.body,second.body);
+      assert.equal(draft().appearance.wheels,null);
+      const before = installedGear('brz');
+      await click('[data-look="kits"]');
+      await click('[data-kit-layer="trail"]');
+      await click('[data-trail-package="baja"]');
+      assert.equal(draft().appearance.wheels.front.tread,'mud');
+      await click('[data-trail-kit="rally"]');
+      assert.equal(get('[data-pending-gear]'),null);
+      await click(apply);
+      await receive(wheels,{...progression,cosmetics_revision:1,hero_loadouts:{brz:wheels.appearance}});
+      await settle();
+      assert.equal(requests.length,3);
+      const rally = requests[2];
+      assert.equal(rally.action,'hero_loadout_save');
+      assert.equal(rally.garage_copy,2);
+      assert.equal(rally.make_default,false);
+      assert.equal(rally.appearance.trailKit,'rally');
+      assert.equal(rally.appearance.body,second.body);
+      assert.equal(rally.appearance.rimStyle,second.rimStyle);
+      assert.equal(rally.appearance.rimColor,second.rimColor);
+      assert.ok(!Object.hasOwn(rally.appearance,'wheels'));
+      await receive(rally,{...switched,cosmetics_revision:2,hero_loadouts:{brz:rally.appearance}});
+      assert.equal(draft().appearance.body,second.body);
+      assert.deepEqual(installedGear('brz'),before);
+    });
   } finally {
     if (root) await act(async () => root.unmount());
     await server?.close();

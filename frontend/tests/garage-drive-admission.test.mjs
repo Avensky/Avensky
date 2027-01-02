@@ -966,9 +966,9 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
 
     for (const phase of ["before import", "during join", "after spawn", "explicit Enter World", "other vehicle"]) {
       await t.test(phase, async t => {
-        const cinematic = phase === "explicit Enter World";
+        const explicit = phase === "explicit Enter World";
         const other = phase === "other vehicle";
-        const favorite = cinematic ? "brz" : "supra";
+        const favorite = explicit ? "brz" : "supra";
         const { socket, nextRequest, transitions } = start(t, { favorite });
         t.after(() => { parking.getState().completeDeparture(); });
         const collection = active => ({ counts: { supra: 2, brz: 2 }, active, finishes: {}, veyrite: 0 });

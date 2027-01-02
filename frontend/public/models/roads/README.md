@@ -1,4 +1,4 @@
-# AvenLab map pieces
+# Avensky road and bridge modules
 
 This pack contains 28 individual highway modules and five stone bridge modules. The stone GLBs open as the original 120 m crossing, assembled from ten placements. Open **stone/stone_bridge.lod0.glb** to inspect the finished bridge. Open any **highway/** piece folder for an individual road segment.
 
@@ -15,4 +15,4 @@ Load one visual LOD per instance. LOD0 retains more close detail, LOD1 reduces t
 
 Collision GLBs are physics-only. Build fixed indexed triangle meshes from their POSITION and index buffers. Keep collision independent from visual LOD and exclude collision nodes from the visible scene. On the highway, the driving surface follows the source deck, including curves and grades. Structural rails, walls and supports use simplified collision geometry. Markings and lamp fixtures are visual only. The stone spans retain the source arch contours, with lighter pedestal collision meshes.
 
-The stone pieces and assembled preset carry **destructible = false**. This is an asset catalog flag for the future map integration. World Builder registration, runtime LOD selection and gameplay damage handling are deferred.
+The stone pieces and assembled preset carry **destructible = false**. See the [road kit](../../../src/worldBuilder/roadKit/README.md) for the workbench and [roads](../../../src/worldBuilder/roads/README.md) for placement.

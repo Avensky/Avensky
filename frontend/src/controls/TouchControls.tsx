@@ -12,27 +12,6 @@ import { useControlRelease } from "./useControlRelease";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { wheelPoint } from "./wheelGeometry";
 
-export function ActionButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      {...props}
-      type="button"
-      onKeyDown={(event) => {
-        if (event.code !== "Space" && event.code !== "Enter") return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (!event.repeat && canDrive()) event.currentTarget.click();
-      }}
-      onKeyUp={(event) => {
-        if (event.code === "Space" || event.code === "Enter") {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      }}
-    />
-  );
-}
-
 export function HoldButton({
   onHold,
   disabled,

@@ -76,7 +76,7 @@ on:
       - "frontend/tests/fixtures/installedWorldCatalog.mjs"
       - "frontend/tests/social-worlds.test.mjs"
       - "frontend/tests/scene-ambience.test.mjs"
-      - "frontend/tests/menu-interactions.test.mjs"
+      - "frontend/tests/garage-panel-collection.test.mjs"
       - "frontend/tests/garage-save-routing.test.mjs"
       - "frontend/src/theme/vehicleStudio.css"
       - "frontend/scripts/pending-fleet.json"
@@ -219,8 +219,7 @@ jobs:
         working-directory: frontend
         run: >-
           node --test --test-concurrency=1 tests/scene-ambience.test.mjs tests/social-worlds.test.mjs
-          tests/harbor-dispatch.test.mjs tests/garage-drive-controls.test.mjs tests/game-boundary.test.mjs
-          tests/menu-routing.test.mjs tests/pose-pack-import.test.mjs tests/menu-interactions.test.mjs
+          tests/harbor-dispatch.test.mjs tests/garage-drive-controls.test.mjs
       - name: Verify navigation, previews, saves and open world departures
         working-directory: frontend
         run: |

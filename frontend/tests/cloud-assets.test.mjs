@@ -503,8 +503,11 @@ test("staging Mini pins the original in every source and substitutes exactly one
   const source = receipt.source;
   const mini = receipt.url;
   const tracked = trackedAssets();
-  const approved = collectApprovedPrivateAssets(load("../scripts/staging-private-asset-catalogs.json")
-    .map(p => load("../../" + p)));
+  const approved = collectApprovedPrivateAssets([
+    ...load("../scripts/staging-private-asset-catalogs.json").map(p => load("../../" + p)),
+    load("../scripts/radio-media.json").map(({ file, sha256, bytes }) =>
+      ({ url: "/models/radio/" + file + ".bin", sha256, size: bytes })),
+  ]);
   const base = sealRelease({ assets: tracked });
   const previous = sealRelease({ assets: { ...tracked, ...approved } });
   const runtime = stagingRelease();

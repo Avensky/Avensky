@@ -10,17 +10,20 @@ import type { GarageDepartureTarget } from "./garageDepartureTarget";
 
 // Pin the selected vehicle's copy before loading the world. A delayed selection
 // can change its ride without changing the hero, career or bay projection.
-function sameGarageChoice(vehicle: string | undefined) {
-  const copy = vehicle ? garageCopyNumber(vehicle) : undefined;
+function sameGarageChoice(heroId: string, vehicle = heroId) {
+  const copy = garageCopyNumber(vehicle);
   const profile = useSocialStore.getState().view?.profile;
   const owner = profile?.id, career = profile?.active_character_id;
   const favorite = useHeroLoadouts.getState().defaultHero;
   const projection = projectedVehicle();
+  // A saved trip or explicit workshop choice may override a different bay truck.
+  // A receipt for that unrelated truck cannot invalidate the selected car.
+  const checkBay = !projection || projection.id === heroId;
   return () => {
     const now = useSocialStore.getState().view?.profile;
     return now?.id === owner && now?.active_character_id === career &&
-      useHeroLoadouts.getState().defaultHero === favorite && projectedVehicle() === projection &&
-      (!vehicle || garageCopyNumber(vehicle) === copy);
+      useHeroLoadouts.getState().defaultHero === favorite && garageCopyNumber(vehicle) === copy &&
+      (!checkBay || projectedVehicle() === projection);
   };
 }
 
@@ -44,7 +47,7 @@ export const useGarageParking = create<Departure>()((set, get) => ({
     const room = currentOpenWorld(view);
     const physical = physicalGarage(view);
     const model = HEROES.find(hero => hero.id === heroId)?.vehicle;
-    const sameChoice = sameGarageChoice(model ?? heroId);
+    const sameChoice = sameGarageChoice(heroId, model);
     const run = new AbortController();
     const { signal } = run;
     const active = () => {

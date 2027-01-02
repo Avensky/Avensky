@@ -14,7 +14,7 @@ Import the public API from `store/presentation/index.ts`. Modules inside this se
 
 Change graphics defaults here, then verify the renderer consumer. Visual overrides do not alter Rapier shapes. Keep frame-rate camera values out of React menus; read getState()/refs inside animation loops.
 
-See [all state owners](../README.md) and the [project guide](../../../../docs/PROJECT_GUIDE.md).
+See [all state owners](../README.md).
 
 ## Update frequency by store
 

@@ -80,7 +80,7 @@ for x,z,width,length in markings:
     p=np.concatenate([p,corners]);n=np.concatenate([n,np.tile([0.,1.,0.],(4,1))])
     c=np.concatenate([c,np.tile([.64,.64,.56],(4,1))])
     f=np.concatenate([f,np.array([[start,start+1,start+2],[start,start+2,start+3]],dtype=np.uint32)])
-g={"asset":{"version":"2.0","generator":"AvenLab static carrier baker"},"scene":0,"scenes":[{"nodes":[0]}],
+g={"asset":{"version":"2.0","generator":"Avensky static carrier baker"},"scene":0,"scenes":[{"nodes":[0]}],
    "nodes":[{"mesh":0,"name":"Big E CVN-65"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"COLOR_0":2},"indices":3,"material":0}]}],
    "materials":[{"pbrMetallicRoughness":{"metallicFactor":.18,"roughnessFactor":.83}}],
    "buffers":[],"bufferViews":[],"accessors":[]}

@@ -7,6 +7,7 @@ test -s frontend/dist-staging/index.html
 diff --recursive frontend/public/world-builder frontend/dist-staging/world-builder
 test -z "$(find frontend/dist-staging -type f -iname '*.glb' -print -quit)"
 test ! -e frontend/dist-staging/.asset-release
+test ! -e frontend/dist-staging/audio/radio
 mkdir snapshot
 cp frontend/.asset-release/staging.json snapshot/asset-release.json
 mv frontend/dist-staging snapshot/web
