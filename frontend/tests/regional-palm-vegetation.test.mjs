@@ -1,3 +1,4 @@
+import { weatherAt, weatherPeriod } from "../src/world/weather.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BoxGeometry, Color, Group, Matrix4, MeshStandardMaterial, ShaderLib, Texture } from "three";
@@ -50,9 +51,9 @@ function scene(t) {
   };
   t.after(()=>{life.abort();shape.dispose();mat.map.dispose();mat.dispose();});
   const find = id=>root.getObjectByName("palm-avenue-"+id);
-  const tick=(x,z,now)=>{
+  const tick=(x,z,now,seconds)=>{
     const before=views.length;
-    const change=planting.tick(x,z,now,gl);
+    const change=planting.tick(x,z,now,gl,seconds);
     assert.ok(views.length-before<=1);
     assert.equal(gl.autoClear,true);
     assert.equal(gl.target,saved);
@@ -292,4 +293,31 @@ test("Atlas queue never flashes full trees at distance and both tiers fade toget
   s.tick(0,0,296);
   assert.equal(arrival.value,1);
   assert.equal(s.gl.views.length,2);
+});
+
+test("Same storm bends a tree in the same direction from two cameras and tab ages",t=>{
+  const s=scene(t),b=gardenBrush(42);
+  b.tree([6159,7,9164],9);
+  const layers=b.finish();
+  t.after(()=>layers.forEach(l=>l.geometry.dispose()));
+  s.replace(key,layers);
+  s.requests[0].load("sycamore");
+  let samples=0;
+  for(let sec=0;sec<weatherPeriod*2;sec+=7){
+    const wind=weatherAt(sec,6160,9168);
+    if(wind.storm<.95 || wind.windMps<1)continue;
+    const now=1000+sec*1000;
+    s.tick(6159,9164,now,sec);
+    for(let k=1;k<=6;k++)s.tick(6159,9164,now+k*50,sec);
+    const near=axis(s.find("sycamore"));
+    s.tick(6360,9164,now+4000,sec);
+    const far=axis(s.find("sycamoreFar"));
+    for(const i of [4,5,6,12,13,14])assert.equal(near[i],far[i]);
+    assert.equal(far[12],6159);
+    assert.equal(far[14],9164);
+    assert.ok(near[4]*wind.windX+near[6]*wind.windZ>0);
+    assert.ok(Math.abs(near[4]*wind.windZ-near[6]*wind.windX)<.0001);
+    if(++samples===4)break;
+  }
+  assert.equal(samples,4);
 });

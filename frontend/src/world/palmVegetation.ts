@@ -15,6 +15,7 @@ export type PlantModel = {
 };
 type Install = (id: PlantModelId, model: PlantModel) => void;
 type Layer = { geometry: BufferGeometry };
+type WindAt = (x:number,z:number)=>ReturnType<typeof weatherAt>;
 type Candidate = { plant: PlantPlacement; score: number; metres:number; key:string };
 type Sector = { layers: Layer[]; plants: PlantPlacement[] };
 
@@ -101,12 +102,12 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
           }
         }
       },
-      animate(seconds:number,wind:ReturnType<typeof weatherAt>) {
+      animate(seconds:number,wind:WindAt) {
         if(!plants.length)return;
         const buffer=meshes[0].instanceMatrix;
         for(let i=0;i<plants.length;i++) {
           const p=plants[i];
-          applyTreeWind(buffer.array,16*i,heights[i],wind,seconds,p.x,p.z,palm?1.32:.8);
+          applyTreeWind(buffer.array,16*i,heights[i],wind(p.x,p.z),seconds,p.x,p.z,palm?1.32:.8);
         }
         buffer.needsUpdate=true;
       },
@@ -216,7 +217,7 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
       far?.commit();
       return true;
     },
-    animate(seconds:number,wind:ReturnType<typeof weatherAt>) {
+    animate(seconds:number,wind:WindAt) {
       model.updateTime?.(seconds);
       near.animate(seconds,wind);
       far?.animate(seconds,wind);
@@ -247,6 +248,19 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
   }
   signal.addEventListener("abort",clear,{once:true});
 
+  // Anchor the storm to world space so camera motion and separate clients
+  // cannot change wind direction. Reuse samples across both LODs and species.
+  const windCells=new Map<number,ReturnType<typeof weatherAt>>();
+  let windSeconds=0;
+  const sampleWind:WindAt=(x,z)=>{
+    const i=Math.floor(x/32),j=Math.floor(z/32),key=i*1048576+j;
+    let w=windCells.get(key);
+    if(!w){
+      w=weatherAt(windSeconds,i*32+16,j*32+16);
+      windCells.set(key,w);
+    }
+    return w;
+  };
   function arrange(x: number, z: number, waitForAtlas:boolean) {
     for (const {plants} of sectors.values()) for (const p of plants) {
       const dx=p.x-x, dz=p.z-z;
@@ -281,7 +295,7 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
         if (b) { batches.set(id,b); dirty=true; }
       });
     },
-    tick(x: number, z: number, now: number, gl?:WebGLRenderer) {
+    tick(x: number, z: number, now: number, gl?:WebGLRenderer, worldSeconds?:number) {
       if (!batches.size || !Number.isFinite(x+z+now)) return false;
       // At most one foliage atlas per frame across the whole corridor.
       if(gl) for(const b of batches.values()) if(b.bake(gl,now)) { dirty=true;break; }
@@ -292,8 +306,9 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
       for(const b of batches.values()) if(b.place(now,still,rebuild,!!gl))changed=true;
       if (!still && (changed || now-last>=1000/15)) {
         last=now;
-        const seconds = now/1000, wind = weatherAt(seconds,x,z);
-        for (const b of batches.values()) b.animate(seconds,wind);
+        windSeconds=worldSeconds!==undefined && Number.isFinite(worldSeconds) ? worldSeconds : now/1000;
+        windCells.clear();
+        for (const b of batches.values()) b.animate(windSeconds,sampleWind);
       }
       for(const b of batches.values())if(b.arrive(now,still))changed=true;
       return changed;

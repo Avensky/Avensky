@@ -110,10 +110,10 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
         road.update(x, z);
       }
       fleet?.tick(x,z);
-      planting?.tick(x,z,now,get().gl);
+      const snapshot = useNetworkStore.getState().snapshot;
+      const time = vehiclePresentationSeconds(snapshot);
+      planting?.tick(x,z,now,get().gl,snapshot ? time : undefined);
       if (lamps) {
-        const snapshot = useNetworkStore.getState().snapshot;
-        const time = vehiclePresentationSeconds(snapshot);
         signals?.tick(snapshot ? time : NaN);
         const map = useWorldStore.getState().map;
         const weather = weatherAt(time,x,z);
