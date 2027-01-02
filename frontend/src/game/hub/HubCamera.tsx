@@ -28,7 +28,7 @@ import { recordAppliedPlayerCamera } from "../modes/tools/worldEntryReadiness";
 
 function carTarget(car: PhysicsEntitySnapshot, feet: number[]): HubTarget {
   return { id: car.id, label: car.vehicle_id === "brz" ? "BRZ" : (car.vehicle_id ?? "Vehicle").toUpperCase(),
-    kind: "vehicle", reachable: canReachHubCar(feet, car), rollover: canFlipOnFoot(feet, car) };
+    kind: "vehicle", reachable: canReachHubCar(feet, car, supportsHubWalking), rollover: canFlipOnFoot(feet, car) };
 }
 
 function pickableObject(object: Object3D) {
@@ -224,12 +224,14 @@ export function HubCamera({ player }: { player: string }) {
     ray.current.ray.direction.set(Math.sin(yaw), 0, Math.cos(yaw));
     const aimed = pickHubCar(ray.current.ray, vehicles, 5);
     const aimedQuest = pickQuestTarget(ray.current.ray, quest, actor.feet, 5, uri);
-    const own = vehicles.find(row => row.id === player && supportsHubWalking(row.vehicle_id));
-    const nearby = aimed?.car ?? (own && canReachHubCar(actor.feet, own) ? own : undefined);
+    const candidate = aimed?.car ?? vehicles.find(row => row.id === player && supportsHubWalking(row.vehicle_id));
+    const vehicleTarget = candidate && carTarget(candidate, actor.feet);
+    const nearby = aimed || vehicleTarget?.reachable ? vehicleTarget : undefined;
     const questNearby = nearbyQuestTarget(quest, actor.feet, uri);
-    if (hub.selected?.kind === "object" && (questNearby || nearby && (canReachHubCar(actor.feet, nearby) || canFlipOnFoot(actor.feet, nearby)))) updateHubTarget("selected", null);
+    if (hub.selected?.kind === "object" && (questNearby || nearby?.reachable || nearby?.rollover))
+      updateHubTarget("selected", null);
     updateHubTarget("nearby", aimedQuest && (!aimed || aimedQuest.distance < aimed.distance) ? aimedQuest.target
-      : nearby ? carTarget(nearby, actor.feet) : questNearby ?? null);
+      : nearby ?? questNearby ?? null);
   }, -1);
   return <group ref={marker} visible={false} name="hub-selected-vehicle">
     <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => {}}>
