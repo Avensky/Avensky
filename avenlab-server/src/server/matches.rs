@@ -438,7 +438,14 @@ impl Server {
                 }
             }
         }
+        // Snapshot before detach, release the room lock before the database write.
+        let location = client.garage_departure.is_none().then(|| room.last_location(player)).flatten();
         drop(room);
+        if let (Some(actor), Some(point)) = (client.profile_id.as_deref(), location) {
+            if let Err(error) = self.save_location(actor, point).await {
+                eprintln!("[career] Could not save the last location: {error}");
+            }
+        }
         if let Some(event) = completion {
             if let Err(error) = self.finalize_round(world, &event).await {
                 eprintln!("[career] Leaving result will retry: {error}");

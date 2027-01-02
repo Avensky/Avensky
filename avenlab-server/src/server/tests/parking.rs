@@ -299,6 +299,7 @@ async fn parking_saved_edit_prunes_only_deleted_bays_in_the_target_world() {
             let profile = data.profiles.get_mut(actor).unwrap();
             let career = profile.career_id().to_owned();
             profile.world_resumes.insert(career, crate::social::world_resume::WorldResume {
+                trip: None,
                 world_id: target, world_map: "road_precision".into(),
                 district_id: "world".into(), position: [12., y, 0.],
                 yaw: 0., garage_id: None, kind: crate::social::world_resume::ResumeKind::Parking,
@@ -1323,6 +1324,7 @@ async fn parking_saved_edit_over_shared_map_keeps_other_world_and_legacy_source(
         }
         let profile = data.profiles.get_mut(owner).unwrap();
         profile.world_resumes.insert(profile.career_id().to_owned(), crate::social::world_resume::WorldResume {
+            trip: None,
             world_id: target, world_map: "road_precision".into(), district_id: "world".into(),
             position: [12., 0.8, 0.], yaw: std::f32::consts::FRAC_PI_2, garage_id: None,
             kind: crate::social::world_resume::ResumeKind::Parking, revision: 1,
@@ -1376,6 +1378,7 @@ async fn parking_saved_edit_over_stock_retires_changed_deck_but_preserves_rename
             let mut position: [f32; 3] = serde_json::from_value(marker["position"].clone()).unwrap();
             position[1] += 0.8;
             let checkpoint = WorldResume {
+                trip: None,
                 world_id: id, world_map: map.into(), district_id: "world".into(), position,
                 yaw: (marker["yaw"].as_f64().unwrap() as f32).to_radians(),
                 garage_id: None, kind: ResumeKind::Parking, revision: 1,

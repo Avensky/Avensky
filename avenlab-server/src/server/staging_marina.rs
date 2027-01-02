@@ -182,7 +182,7 @@ impl Server {
             }
             // An older client cannot accidentally start a Palm trial here,
             // and a stale home request must never launch at the marina.
-            if (work && request["garage_start"] != "home") || (!work && request.get("garage_start").is_some()) {
+            if (work && !matches!(request["garage_start"].as_str(), Some("home" | "continue"))) || (!work && request.get("garage_start").is_some()) {
                 return Err("Choose Drive Out from the current Vehicle menu to start at home.".into());
             }
             if !work && matches!(requested, "review-miata-mx5-base" | "review-civic-ek9-spoon" | "review-wrx-sti-sti") {
@@ -240,6 +240,7 @@ impl Server {
         } else { None };
         let runtime = self.runtime(player).await?;
         let driver = self.saved_driver(player).await;
+        let character = self.saved_character(player).await;
         let mut room = runtime.lock().await;
         if room.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(player) || heat.driving(player)) {
             return Err("Finish or leave your team race before changing vehicles.".into());
@@ -277,13 +278,18 @@ impl Server {
         let team = entity.team;
         let mut reply = json!({"world_id":world_id,"vehicle":requested});
         let handle = if work {
-            let home = {
+            let site = {
                 let data = self.data.lock().await;
-                room.garage_departure_site(&data, &actor)
+                room.garage_arrival(&data, &actor, requested, request["garage_start"] == "continue")
+                    .map(Ok).unwrap_or_else(|| Err(room.garage_departure_site(&data, &actor)))
             };
             let room = &mut *room;
-            let (handle, origin) = room.mixed_live.as_mut().ok_or("Free Drive is unavailable.")?
-                .spawn_fitted_garage_vehicle(&mut room.physics, player, requested, team.as_str(), home, config)?;
+            let (handle, origin) = match site {
+                Ok(arrival) => room.arrive_in_garage(player, requested, team.as_str(), config, &arrival)?,
+                Err(home) => room.mixed_live.as_mut().ok_or("Free Drive is unavailable.")?
+                    .spawn_fitted_garage_vehicle(&mut room.physics, player, requested, team.as_str(), home, config)?,
+            };
+            reply["walking"] = json!(room.hub_walking(player));
             if let Some(car) = room.physics.vehicles.get_mut(player) { car.tires.garage_copy = copy; }
             reply["garage_origin"] = json!(origin);
             handle
@@ -305,6 +311,7 @@ impl Server {
         if let Some(entity) = room.game.entities.get_mut(player) {
             entity.last_packet = None;
             entity.driver = Some(driver);
+            entity.character = character.map(std::sync::Arc::new);
             entity.appearance = Default::default();
         }
         room.attach_spawned_vehicle(player, requested, handle);

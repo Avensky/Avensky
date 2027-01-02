@@ -99,6 +99,7 @@ impl Server {
                 {
                     entry["walkable"] = json!(true);
                     entry["regional_garage_fleet"] = json!(true);
+                    entry["physical_garage"] = json!(true);
                     entry["regional_work_fleet"] = json!(true);
                     entry["regional_baja_trial"] = json!(true);
                     // Only a server with the admitted service chassis and a

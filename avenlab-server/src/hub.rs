@@ -9,6 +9,7 @@ mod ledge_catch;
 mod vaulting;
 mod parkour;
 mod greetings;
+mod boarding;
 mod benches;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use rapier3d::{control::KinematicCharacterController, prelude::*};
@@ -154,6 +155,8 @@ struct Actor<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     transition: Option<&'a VehicleTransition>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    boarding: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     taxi: Option<taxi::PassengerFrame<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     bench: Option<&'static str>,
@@ -170,20 +173,27 @@ pub struct Hub {
     characters_revision: u64,
     characters_frame: Option<Arc<str>>,
     transition_id: u64,
+    /// One opt-in per peer. Refer to a unique entry, never to a future attempt.
+    blocks: HashMap<String, u64>,
+    pub(crate) physical_garage: bool,
 }
 
 fn supported_exit(physics: &PhysicsWorld, player: &str, side: f32, animated: bool) -> Option<(Vector<f32>, f32)> {
+    supported_stance(physics, player, side, animated, 0.)
+}
+
+fn supported_stance(physics: &PhysicsWorld, player: &str, side: f32, animated: bool, along: f32) -> Option<(Vector<f32>, f32)> {
     let vehicle = physics.vehicles.get(player)?;
     let body = physics.bodies.get(vehicle.body)?;
     if body.linvel().norm() > 1.0 || (body.rotation() * Vector::y()).y < 0.8 {
         return None;
     }
     let shape = Capsule::new_y(HALF_SEGMENT, RADIUS);
-        let offset = body.rotation() * Vector::new(side * (vehicle.config.chassis_half_extents[0] + 0.55), 0.6, if animated { -0.65 } else { -0.18 });
+        let offset = body.rotation() * Vector::new(side * (vehicle.config.chassis_half_extents[0] + 0.55), 0.6, along + if animated { -0.65 } else { -0.18 });
         let origin = Point::from(*body.translation() + offset);
         let filter = QueryFilter::default().exclude_sensors().exclude_rigid_body(vehicle.body);
         let Some((_, hit)) = physics.query_pipeline.cast_ray_and_get_normal(&physics.bodies, &physics.colliders,
-            &Ray::new(origin, -Vector::y()), 2.7, false, filter) else { return None; };
+            &Ray::new(origin, -Vector::y()), 2.7_f32.max(vehicle.config.chassis_half_extents[1] + 2.), false, filter) else { return None; };
         if hit.normal.y < 0.68 || hit.time_of_impact < 0.1 { return None; }
         let feet = origin.coords - Vector::y() * (hit.time_of_impact - 0.025);
         let center = Isometry::translation(feet.x, feet.y + CENTER, feet.z);
@@ -218,7 +228,7 @@ fn transition_valid(physics: &PhysicsWorld, player: &str, transition: &VehicleTr
     (*body.translation() - Vector::from(transition.position)).norm() <= 0.16
         && body.rotation().angle_to(&UnitQuaternion::from_quaternion(original)) <= 0.10
         && body.linvel().norm() <= 0.65 && !physics.is_defeated(player)
-        && supported_exit(physics, player, transition.side as f32, true)
+        && supported_exit(physics, player, transition.side as f32, ANIMATED_VEHICLES.contains(&transition.vehicle.as_str()))
             .is_some_and(|(feet, _)| (feet - Vector::from(transition.stance)).norm() <= 0.22)
 }
 
@@ -278,24 +288,20 @@ impl Hub {
 
     #[cfg(test)]
     pub(crate) fn place_test_walker(&mut self, id: &str, feet: [f32; 3], grounded: bool) {
-        let feet = Vector::from(feet);
-        self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded, swimming:false, grip:None, vault:None, parkour:None, grip_reserve:climbing::GRIP_SECONDS,
-            fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
-                health:fall_damage::HUMAN_MAX_HEALTH,
-            deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
-            motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None, bench: None });
+        self.walkers.insert(id.into(), Walker::standing(feet.into(), 0., grounded));
     }
     #[cfg(test)]
     pub(crate) fn set_test_walker_recovery(&mut self, id: &str, feet: [f32; 3]) {
         self.walkers.get_mut(id).unwrap().grounded_at = feet.into();
     }
     pub fn remove(&mut self, id: &str) {
+        self.blocks.remove(id);
         if self.visit.as_ref().is_some_and(|stop| stop.driver == id) { self.visit = None; }
         self.greetings.clear_actor(id);
         self.walkers.remove(id);
     }
     pub fn suspend(&mut self, id: &str) {
+        self.blocks.remove(id);
         if self.visit.as_ref().is_some_and(|stop| stop.driver == id) { self.visit = None; }
         self.greetings.clear_actor(id);
         if let Some(walker) = self.walkers.get_mut(id) {
@@ -318,6 +324,7 @@ impl Hub {
         }
     }
     pub fn resume(&mut self, old: &str, new: &str) {
+        self.blocks.remove(old);
         self.greetings.clear_actor(old);
         self.greetings.clear_actor(new);
         if let Some(mut walker) = self.walkers.remove(old) {
@@ -365,6 +372,9 @@ impl Hub {
 
     pub(crate) fn interact_with_readiness(&mut self, id: &str, target: Option<&str>, model: &str, tick: u64,
         physics: &mut PhysicsWorld, mut permitted: impl FnMut([f32; 3], [f32; 3], f32) -> bool) -> Result<(), &'static str> {
+        if let Some(action) = target.filter(|t| t.starts_with("cancel-entry:") || t.starts_with("block-entry:")) {
+            return self.boarding_action(id, action, physics);
+        }
         if let Some(slot) = target.and_then(|t| t.strip_prefix("bench:")) {
             return self.bench_interaction(id, slot, physics, permitted);
         }
@@ -413,6 +423,7 @@ impl Hub {
             return health.road_wear.hood.handle(&mut health.road_parts, target == Some("hood_tie"));
         }
         let entering = self.walkers.contains_key(id);
+        let timed = animated || (entering && self.physical_garage && !vehicle.config.motorcycle);
         let mut chosen = None;
         if let Some(actor) = self.walkers.get(id) {
             if actor.transition.is_some() { return Err("Finish getting in or out of your car first."); }
@@ -420,7 +431,7 @@ impl Hub {
             let nearby = [1.0, -1.0].into_iter().any(|side| {
                 // Tall pickup pivots (especially Rescue 08) are above the
                 // driver's reach check. Reference the door above the sill.
-                let door_y = if !animated && travel::VEHICLES.contains(&model) {
+                let door_y = if !animated && travel::WALKING_MODELS.contains(&model) {
                     (0.80 - vehicle.config.chassis_half_extents[1]).min(0.)
                 } else { 0. };
                 let door = *body.translation() + body.rotation() * Vector::new(
@@ -434,8 +445,8 @@ impl Hub {
                     &Ray::new(Point::from(origin), reach / distance), distance - 0.07, true,
                     QueryFilter::default().exclude_sensors().exclude_rigid_body(vehicle.body)).is_none();
                 if !reachable { return false; }
-                if animated {
-                    let Some((feet, yaw)) = supported_exit(physics, id, side, true) else { return false; };
+                if timed {
+                    let Some((feet, yaw)) = supported_exit(physics, id, side, animated) else { return false; };
                     let path = feet - actor.feet;
                     // A short unobstructed approach keeps the choreography on
                     // the same supported side of the car and vertical layer.
@@ -455,7 +466,7 @@ impl Hub {
                 !nearby { return Err("Stand beside your car door."); }
             let endpoint = chosen.as_ref().map(|(_, feet, _)| *feet).unwrap_or(*body.translation());
             if !permitted(actor.feet.into(), endpoint.into(), RADIUS) { return Err("Wait for this area to finish loading."); }
-            if !animated { self.remove(id); }
+            if !timed { self.remove(id); }
         } else {
             chosen = [1.0, -1.0].into_iter().find_map(|side| supported_exit(physics, id, side, animated)
                 .filter(|(feet, _)| self.walkers.iter().all(|(other, actor)| other == id
@@ -463,21 +474,16 @@ impl Hub {
                     && permitted((*body.translation()).into(), (*feet).into(), RADIUS))
                 .map(|(feet, yaw)| (side, feet, yaw)));
             let (side, feet, yaw) = chosen.ok_or("No clear ground beside your car door.")?;
-            self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw, vertical: 0.0,
-                speed: 0.0, grounded: true, swimming:false, grip:None, vault:None, parkour:None, grip_reserve:climbing::GRIP_SECONDS,
-                fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
-                health:fall_damage::HUMAN_MAX_HEALTH,
-                deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
-                motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None, bench: None });
+            self.walkers.insert(id.into(), Walker::standing(feet, yaw, true));
             if animated { self.walkers.get_mut(id).unwrap().yaw = yaw - side * 0.59; }
         }
-        if animated {
+        if timed {
             let (side, stance, yaw) = chosen.ok_or("No clear ground beside your car door.")?;
             self.transition_id = self.transition_id.saturating_add(1);
             let rotation = body.rotation().quaternion();
             let transition = VehicleTransition {
                 id: self.transition_id, kind: if entering { "enter" } else { "exit" }, vehicle: model.into(),
-                side: side as i8, start_tick: tick, duration_ticks: if entering { ENTER_TICKS } else { EXIT_TICKS },
+                side: side as i8, start_tick: tick, duration_ticks: if !animated { 90 } else if entering { ENTER_TICKS } else { EXIT_TICKS },
                 position: [body.translation().x, body.translation().y, body.translation().z],
                 rotation: [rotation.i, rotation.j, rotation.k, rotation.w],
                 stance: [stance.x, stance.y, stance.z], yaw: yaw - side * 0.59,
@@ -509,6 +515,7 @@ impl Hub {
         let shape = Capsule::new_y(HALF_SEGMENT, RADIUS);
         let dt = SIMULATION_DT;
         let mut entered = Vec::new();
+        self.resolve_boarding(physics, tick);
         for (id, walker) in &mut self.walkers {
             if let Some(until)=walker.dead_until {
                 walker.speed=0.0;
@@ -1201,7 +1208,9 @@ impl Hub {
             health: actor.health,
             dead: actor.dead_until.is_some(), deaths: actor.deaths,
             grip_seconds: actor.grip.as_ref().map_or(actor.grip_reserve,|grip|grip.remaining),
-            transition: actor.transition.as_ref(), taxi: actor.taxi.as_ref().and_then(taxi::Ride::cab_view),
+            transition: actor.transition.as_ref().filter(|t| ANIMATED_VEHICLES.contains(&t.vehicle.as_str())),
+            boarding: actor.transition.as_ref().filter(|t| t.kind == "enter").map(|t| t.id),
+            taxi: actor.taxi.as_ref().and_then(taxi::Ride::cab_view),
         }).collect();
         if actors.is_empty() && self.sent_empty_frame { return None; }
         self.sent_empty_frame = actors.is_empty();
@@ -1256,12 +1265,7 @@ mod tests {
         physics.query_pipeline.update(&physics.colliders);
         let mut hub = Hub::default();
         let feet = Vector::new(0.0, 0.025, 0.0);
-        hub.walkers.insert("avatar".into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded: true, swimming:false, grip:None, vault:None, parkour:None, grip_reserve:climbing::GRIP_SECONDS,
-                fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
-                health:fall_damage::HUMAN_MAX_HEALTH,
-                deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
-                motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None, bench: None });
+        hub.walkers.insert("avatar".into(), Walker::standing(feet, 0., true));
         for tick in 0..60 {
             hub.input("avatar", Motion { z: 1.0, ..Motion::default() }, tick);
             hub.step(&physics, tick);
@@ -1377,6 +1381,58 @@ mod tests {
             hub.step(&physics, 400 + ENTER_TICKS - 1); assert!(hub.walking("owner"));
             hub.step(&physics, 400 + ENTER_TICKS); assert!(!hub.walking("owner"));
         }
+    }
+
+    #[test]
+    fn physical_garage_walk_cancel_block_and_retry_keep_one_car() {
+        let mut world = parked("brz");
+        let mut hub = Hub { physical_garage: true, ..Default::default() };
+        let body = world.vehicles["owner"].body;
+        let original = *world.bodies[body].position();
+        hub.arrive("owner", &mut world, None, |_| true).unwrap();
+        assert!(hub.interact("owner", Some("owner"), "brz", 1, &mut world).is_err());
+        let (stance, _) = supported_exit(&world, "owner", 1., true).unwrap();
+        hub.place_test_walker("owner", stance.into(), true);
+        hub.interact("owner", Some("owner"), "brz", 2, &mut world).unwrap();
+        let first = hub.walkers["owner"].transition.as_ref().unwrap().id;
+        let cancel = format!("cancel-entry:{first}");
+        let stop = format!("block-entry:{first}");
+        hub.place_test_walker("peer", (stance + Vector::z() * 5.).into(), true);
+        assert!(hub.interact("peer", Some(&stop), "brz", 3, &mut world).is_err());
+        let side = original.rotation * Vector::x();
+        for (name, gap) in [("peer", 0.8), ("other", 1.6)] {
+            hub.place_test_walker(name, (stance + side * gap).into(), true);
+            for _ in 0..2 { hub.interact(name, Some(&stop), "brz", 4, &mut world).unwrap(); }
+        }
+        assert_eq!(hub.blocks.len(), 2);
+        assert!(hub.interact("peer", Some(&cancel), "brz", 5, &mut world).is_err());
+        hub.suspend("peer");
+        assert_eq!(hub.blocks.len(), 1);
+        hub.step(&world, 1 + ENTER_TICKS);
+        hub.interact("owner", Some(&cancel), "brz", 1 + ENTER_TICKS, &mut world).unwrap();
+        assert!(hub.blocks.is_empty());
+        assert_eq!(hub.walkers["owner"].feet, stance);
+        hub.interact("owner", Some("owner"), "brz", 400, &mut world).unwrap();
+        assert!(hub.interact("owner", Some(&cancel), "brz", 401, &mut world).is_err());
+        assert!(hub.interact("other", Some(&stop), "brz", 402, &mut world).is_err());
+        hub.step(&world, 400 + ENTER_TICKS);
+        assert!(!hub.walking("owner"));
+        assert_eq!(world.vehicles["owner"].body, body);
+        assert_eq!(*world.bodies[body].position(), original);
+    }
+
+    #[test]
+    fn physical_garage_restores_the_walker_separately_from_the_parked_car() {
+        let mut world = parked("brz");
+        let mut hub = Hub::default();
+        hub.arrive("owner", &mut world, None, |_| true).unwrap();
+        let mut pose = hub.standing_checkpoint("owner", &world).unwrap();
+        pose[3] = 0.63;
+        hub.remove("owner");
+        assert!(hub.arrive("owner", &mut world, Some(pose), |_| false).is_err());
+        assert!(!hub.walking("owner"));
+        hub.arrive("owner", &mut world, Some(pose), |_| true).unwrap();
+        assert_eq!(hub.standing_checkpoint("owner", &world), Some(pose));
     }
 
     #[test]

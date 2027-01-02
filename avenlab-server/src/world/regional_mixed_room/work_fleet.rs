@@ -13,10 +13,12 @@ static ROAD_PILOTS: LazyLock<Vec<String>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../assets/regional-road-fleet.json")).expect("road fleet")
 });
 
+#[cfg(test)]
 fn road_pilot(model: &str) -> bool {
     ROAD_PILOTS.iter().any(|id| id == model)
 }
 
+#[cfg(test)]
 fn work_vehicle(model: &str) -> bool {
     MODELS.iter().any(|id| id == model)
 }
@@ -24,9 +26,19 @@ fn work_vehicle(model: &str) -> bool {
 // No. 27 shares pavement and admission checks with the work fleet, never its jobs.
 pub(super) const BAJA: &str = "review-tacoma-baja";
 
+/// Keep walking and vehicle admission on the same installed road catalog.
+fn fleet_models() -> impl Iterator<Item = &'static str> {
+    [BAJA, "stage-supra-1998", crate::emergency_vehicle::AMBULANCE_ID].into_iter()
+        .chain(electra_glide::ids())
+        .chain(MODELS.iter().chain(ROAD_PILOTS.iter()).map(String::as_str))
+}
+
+pub(crate) fn regional_models() -> impl Iterator<Item = &'static str> {
+    crate::hub::WALKING_VEHICLES.into_iter().chain(fleet_models())
+}
+
 pub(crate) fn palm_vehicle(model: &str) -> bool {
-    model == BAJA || model == "stage-supra-1998" || model == crate::emergency_vehicle::AMBULANCE_ID
-        || work_vehicle(model) || road_pilot(model) || electra_glide::ids().any(|id| id == model)
+    fleet_models().any(|id| id == model)
 }
 
 pub(crate) fn palm_vehicle_config(model: &str) -> Option<VehicleConfig> {
@@ -110,6 +122,40 @@ impl MixedRoom {
     ) -> Result<(RigidBodyHandle, &'static str)> {
         let config = palm_vehicle_config(model).ok_or("Choose a stock Free Drive vehicle.")?;
         self.spawn_fitted_garage_vehicle(w, id, model, team, home, config)
+    }
+
+    /// The caller supplies only a persisted simulation pose. Reuse the same
+    /// collision window, occupancy and fitted chassis admission as a new car.
+    /// A street does not become a permanent streaming pin when someone logs out.
+    pub(crate) fn restore_vehicle(&mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str,
+        grid: [f32; 4], config: VehicleConfig) -> Result<RigidBodyHandle> {
+        self.admit_road_vehicle(w, id, model)?;
+        let pins = self.pins.clone();
+        let result = self.spawn_fitted_at(w, id, model, team, grid, false, config);
+        self.pins = pins;
+        result
+    }
+
+    pub(crate) fn prepare_walker(&mut self, w: &mut PhysicsWorld, [x, _, z, _]: [f32; 4]) -> bool {
+        let Some(pages) = walker_pages(x, z) else { return false; };
+        if pages.is_subset(&self.active) { return true; }
+        let mut wanted = self.active.clone();
+        wanted.extend(pages);
+        self.swap(w, &wanted).is_ok()
+    }
+
+    pub(crate) fn parked_pose(&self, w: &PhysicsWorld, id: &str) -> Option<[f32; 4]> {
+        let car = w.vehicles.get(id)?;
+        let body = w.bodies.get(car.body)?;
+        if !self.walkable() || !body.is_enabled() || car.yard_custody || car.carried_by.is_some()
+            || w.is_defeated(id) || (body.rotation() * Vector::y()).y < 0.9
+            || wheel_support(w, car.config, *body.position()).fixed != car.config.wheels { return None; }
+        let ([x, hint, z], yaw) = drop_pose(w, id, *body.position());
+        let ray = Ray::new(point![x, hint + 0.5, z], -Vector::y());
+        let (_, hit) = w.query_pipeline.cast_ray_and_get_normal(&w.bodies, &w.colliders,
+            &ray, 1., true, QueryFilter::only_fixed().exclude_sensors())?;
+        (hit.normal.y >= 0.9 && hit.time_of_impact > 0.01)
+            .then_some([x, ray.origin.y - hit.time_of_impact, z, yaw])
     }
 
     // Preserve the fixed start for repeatable native course and braking tests.

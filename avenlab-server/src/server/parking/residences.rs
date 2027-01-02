@@ -21,7 +21,7 @@ impl WorldRuntime {
             || self.parking_bays().any(|bay| !Residence::ALL.iter().any(|home| home.marker() == bay.id))
     }
 
-    fn residence_bay(&self, home: Residence, document: Option<&Value>) -> Option<Bay<'_>> {
+    pub(super) fn residence_bay(&self, home: Residence, document: Option<&Value>) -> Option<Bay<'_>> {
         let mut candidates = self.parking_bays().filter(|bay| bay.id == home.marker());
         let bay = candidates.next()?;
         (candidates.next().is_none()
@@ -258,6 +258,7 @@ impl WorldRuntime {
                 let p = pose.translation.vector;
                 let forward = pose.rotation * Vector::z();
                 let checkpoint = WorldResume {
+                    trip: None,
                     world_id: world,
                     world_map: map,
                     district_id: home.district().into(),

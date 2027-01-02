@@ -26,7 +26,7 @@ mod cays_bay;
 mod logan_crossing;
 pub(crate) use teleport::drop_pose;
 mod work_fleet;
-pub(crate) use work_fleet::{palm_vehicle, palm_vehicle_config, work_fleet_configured};
+pub(crate) use work_fleet::{regional_models, palm_vehicle, palm_vehicle_config, work_fleet_configured};
 use work_fleet::footprint;
 
 type Keys = BTreeSet<Key>;

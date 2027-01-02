@@ -1,5 +1,6 @@
 //! Stable, private Free Drive reservations. Requests never supply a bay or pose.
 mod residences;
+mod continuity;
 use super::*;
 use crate::social::residence::Residence;
 use crate::world::authored_layout::LayoutObject;
@@ -414,6 +415,7 @@ impl Server {
                             .map_or(Some(1), |v| v.revision.checked_add(1));
                         if let Some(revision) = revision {
                             let next = crate::social::world_resume::WorldResume {
+                                trip: None,
                                 world_id: world, world_map: map_id,
                                 // District boundaries are not yet georeferenced.
                                 district_id: "world".into(),

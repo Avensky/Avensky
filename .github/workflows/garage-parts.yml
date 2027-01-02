@@ -2,6 +2,9 @@ name: Garage parts check
 on:
   pull_request:
     paths:
+      - "avenlab-server/src/hub/boarding.rs"
+      - "avenlab-server/src/server/parking/continuity.rs"
+      - "avenlab-server/src/social/world_resume.rs"
       - "frontend/scripts/garage-*.mjs"
       - "frontend/scripts/benchmark-*.mjs"
       - "frontend/scripts/audit-wheel-clearance.mjs"
@@ -350,6 +353,7 @@ jobs:
       - name: Verify road damage, panel paint and account round trips
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml -- \
+            physical_garage hub::boarding:: hub::tests::animated_transition hub::tests::transition_cancels social::world_resume:: \
             regional_work_fleet regional_bus_riders_change_pose_in_motion_and_return_to_parked_car trucks_stay_upright_over_one_sided_bumps \
             coast_ vehicle_tuning:: powertrain::thermal_recovery_tests:: staging_test_vehicles_accelerate marina_accepts_ground_fleet road_hulls:: road_damage:: roadside:: rollover:: rescue::tests::righting a_scraping_chassis actual_front_guard_survives drift_pad_streamed_sr905 road_hull_recovery road_part authored_bays_service sandbox_service rapier_wall_impact \
             bottomed_road_fleet road_trial_floors garage_matches_resolved_chassis marina_forklift impact_guard_still_settles vehicle_changes_keep_owner every_config_spawns \

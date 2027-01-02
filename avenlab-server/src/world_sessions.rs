@@ -39,6 +39,12 @@ pub(crate) enum SpawnSite {
     PalmAvenue { west: bool },
     PalmFlyover { left: bool },
     Home(Option<([f32; 4], &'static str)>),
+    Physical(GarageArrival),
+}
+
+pub(crate) struct GarageArrival {
+    pub home: Option<([f32; 4], &'static str)>,
+    pub resume: Option<crate::social::world_resume::WorldResume>,
 }
 
 pub struct WorldRuntime {
@@ -378,13 +384,20 @@ impl WorldRuntime {
             .get(id)
             .ok_or("Join a world before spawning.")?;
         let team = entity.team;
+        let same_model = entity.vehicle_id.as_deref() == Some(vehicle);
         let newly_spawned = !self.physics.vehicles.contains_key(id);
         if newly_spawned && let Some(live) = &self.strand_live {
             live.admit_vehicle(vehicle,self.physics.vehicles.len())?;
         }
         let mut origin = None;
         let mut installed_home = None;
-        if newly_spawned && let Some(live) = &mut self.mixed_live {
+        if newly_spawned && let SpawnSite::Physical(ref arrival) = site {
+            let base = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
+            let config = crate::vehicle_tuning::regional_ride(base, home_ride)?;
+            let (body, label) = self.arrive_in_garage(id, vehicle, team.as_str(), config, arrival)?;
+            origin = Some(label);
+            installed_home = Some(body);
+        } else if newly_spawned && let Some(live) = &mut self.mixed_live {
             if vehicle != "brz" && self.round.is_none() && crate::hub::supports_vehicle(vehicle)
                 && let SpawnSite::Home(home) = site
             {
@@ -419,7 +432,7 @@ impl WorldRuntime {
             let live = self.mixed_live.as_mut().ok_or("Point Loma is not installed.")?;
             live.spawn_point_loma(&mut self.physics, id, vehicle, team.as_str())?
         } else if let Some(current) = self.physics.vehicles.get(id) {
-            if entity.vehicle_id.as_deref() != Some(vehicle) {
+            if !same_model {
                 return Err("Your active vehicle differs from this request. Leave the current world, then return from Garage to change cars.".into());
             }
             current.body
@@ -473,6 +486,7 @@ impl WorldRuntime {
         let mut ready = json!({"type":"spawn_ready","player_id":id,"vehicle":vehicle,
             "map":self.physics.active_map_id(),"newly_spawned":newly_spawned});
         if let Some(label) = origin {
+            ready["walking"] = json!(self.hub_walking(id));
             ready["garage_origin"] = json!(label);
         }
         let _ = tx.send(ready.to_string());
