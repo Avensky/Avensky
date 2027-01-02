@@ -85,8 +85,8 @@ fn regional_ib_powered_shop_entries(){
     for s in sites().unwrap(){
         for &[u,_] in &s.doors {
             let (mut w,mut room)=palm_fixture();
-            // Begin on Evergreen, Second or Seventh before crossing the driveway.
-            let v=if s.dz>0. {-26.0} else if s.dx<0. {-18.2} else {-17.365};
+            // Begin on Evergreen, Second or Fifth before crossing the driveway.
+            let v=if s.dz>0. {-24.0} else if s.x<3200. {-18.2} else {-13.02};
             let x=s.x+s.dz*u+s.dx*v;
             let z=s.z-s.dx*u+s.dz*v;
             room.swap(&mut w,&race_pages(x,z,0.,0.).unwrap()).unwrap();

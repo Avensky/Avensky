@@ -12,11 +12,13 @@ function height(x,z){
 const streets=JSON.parse(readFileSync(world+"ibShoreRoads.json","utf8"));
 const second=streets.vertices.filter(([x,,z])=>x>3113000&&x<3114000&&z>14664000&&z<14686500)
   .map(p=>p.map(n=>n/1000)).sort((a,b)=>a[2]-b[2]);
+const fifth=streets.vertices.filter(([x,,z])=>x>3788000&&x<3789000&&z>14660000&&z<14690000)
+  .map(p=>p.map(n=>n/1000)).sort((a,b)=>a[2]-b[2]);
 const sites=[
   // front centre, floor, inward direction, width, depth, clear height, bays, approach length
-  ["Home Bay","residential",3420,15157.4,7.12,0,1,10,13,4.1,1,16,"#278c89"],
+  ["Home Bay","residential",3424.5,15155.4,7.16,0,1,10,13,4.1,1,18.52,"#278c89"],
   ["Block Auto","commercial",3099,14675,3.94,-1,0,16,16,4.8,2,14.74,"#cf552c"],
-  ["The Fitter","commercial",4201,14694,6.25,1,0,22,22,6.2,2,11.365,"#196270"]
+  ["The Fitter","commercial",3779,14675,6.56,-1,0,22,22,6.2,2,9.38,"#196270"]
 ];
 const round=n=>Math.round(n*10000)/10000;
 function build([name,use,x,z,y,dx,dz,w,d,h,bays,run,accent]){
@@ -55,11 +57,11 @@ function build([name,use,x,z,y,dx,dz,w,d,h,bays,run,accent]){
   }
   if(use==="residential"){
     // Attached bungalow shell on the high side of the lot.
-    box(10,1,7,10,5,11,wall);
-    box(10,3.68,7,11,.36,12,dark);
-    box(8,1.24,1.44,1.4,2.5,.12,accent);
-    box(12,1.86,1.44,4,1.4,.12,glass);
-    for(const u of [11,12,13])box(u,1.86,1.36,.065,1.42,.05,wall,false);
+    box(8,1,7,6,5,11,wall);
+    box(8,3.68,7,6.6,.36,12,dark);
+    box(6.4,1.24,1.44,1.4,2.5,.12,accent);
+    box(9,1.86,1.44,2.6,1.4,.12,glass);
+    for(const u of [8.4,9,9.6])box(u,1.86,1.36,.065,1.42,.05,wall,false);
   }
   if(name==="The Fitter"){
     // Roof is the solid landing surface. Paint has no extra collision.
@@ -71,20 +73,21 @@ function build([name,use,x,z,y,dx,dz,w,d,h,bays,run,accent]){
     box(0,h+.915,d/2,4,.025,.85,"#ffffff",false);
   }
   const width=use==="residential"?5:w-1;
+  const edge=name==="The Fitter"?fifth:second;
   function row(t,u){
     const [a,,b]=point(u,0,-run);
-    let start=height(a,b)+.004;
-    if(name==="Block Auto"){
-      const i=second.findIndex(p=>p[2]>=b);
-      if(i<1)throw Error("Second Street edge needs review");
-      const [,h0,z0]=second[i-1], [,h1,z1]=second[i];
+    let start=height(a,b)+.032;
+    if(use==="commercial"){
+      const i=edge.findIndex(p=>p[2]>=b);
+      if(i<1)throw Error("Street edge needs review");
+      const [,h0,z0]=edge[i-1], [,h1,z1]=edge[i];
       start=h0+(h1-h0)*(b-z0)/(z1-z0)+.002;
     }
     return point(u*(1+(w/width-1)*t),(start-y)*(1-t),-run*(1-t));
   }
   function quad(a,b,c,e){faces.push([a,c,b],[b,c,e]);}
   const offsets=[-width/2,width/2];
-  if(name==="Block Auto")for(const [,,b] of second)if(Math.abs(b-z)<width/2)offsets.push(b-z);
+  if(use==="commercial")for(const [,,b] of edge)if(Math.abs(b-z)<width/2)offsets.push(b-z);
   if(name==="The Fitter")offsets.push(-7,-3,0,3,7);
   offsets.sort((a,b)=>a-b);
   for(let i=0;i<8;i++)for(let k=1;k<offsets.length;k++){
