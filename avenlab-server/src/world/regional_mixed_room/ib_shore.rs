@@ -23,7 +23,8 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
         }
         triangles.push(tri);
     }
-    catalog.add_ib_shore(&triangles, groups).map_err(str::to_owned)
+    catalog.add_ib_shore(&triangles, groups, crate::weather::pavement::PAVEMENT_TAG)
+        .map_err(str::to_owned)
 }
 
 #[test]

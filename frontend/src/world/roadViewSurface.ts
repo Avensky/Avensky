@@ -111,7 +111,8 @@ export function streamRoadSectors(
   let streets:Window,ramp:Window;
   const groundBlocks = installedStreetGroundBlocks(manifest);
   let eighth = ibEighthInstallations.has(manifest) ? streetStream(eighthBlocks()) : undefined;
-  let shore = ibShoreInstallations.has(manifest) ? streetStream(ibShoreBlocks()) : undefined;
+  const hasShore = ibShoreInstallations.has(manifest);
+  let shore:Window;
   let ground = groundBlocks ? streetStream(groundBlocks) : undefined;
   let wanted = new Set<string>();
   async function compose(key: string) {
@@ -176,7 +177,13 @@ export function streamRoadSectors(
       // Dirt follows its own block owners and never marks a road ready.
       ground?.update(x,z);
       eighth?.update(x,z);
-      shore?.update(x,z);
+      if (hasShore) {
+        const margin=streetBlockSize+streetBlockReach+32;
+        const near=x>=2908-margin && x<=4550+margin && z>=14642-margin && z<=15470+margin;
+        if(near && !shore)shore=streetStream(ibShoreBlocks());
+        shore?.update(x,z);
+        if(!near && shore && !shore.active.size)shore=undefined;
+      }
       if (caysBay) stream("cays-bay-repair",nearCaysBay(x,z,450,caysExtended),()=>caysBaySurface(caysExtended));
       if (crossing) {
         stream("palm-crossing",x>=6230 && x<=7640 && z>=13860 && z<=15290,()=>palmCrossing(exit4));

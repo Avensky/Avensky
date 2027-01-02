@@ -441,8 +441,8 @@ impl Catalog {
     }
 
     // Only the western IB installation can use this dry street envelope.
-    pub(crate) fn add_ib_shore(&mut self, triangles: &[[[f32; 3]; 3]], groups: InteractionGroups) -> Result<()> {
-        self.add_clipped(triangles, groups, crate::weather::pavement::PAVEMENT_TAG, false, true)
+    pub(crate) fn add_ib_shore(&mut self, triangles: &[[[f32; 3]; 3]], groups: InteractionGroups, tag: u128) -> Result<()> {
+        self.add_clipped(triangles, groups, tag, false, true)
     }
 
     fn add_clipped(
