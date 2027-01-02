@@ -55,3 +55,25 @@ against water crossings and structures before fitting a slope or planting.
 | cut | 14275–14825 | 14325–14875 |
 | cut | 14900–15150 | 14925–15175 |
 | cut | 15350–15550 | 15375–15575 |
+
+## Base pavement screen
+
+The Palm native drive job checks the pinned private collision pack on main.
+It reports counts per side in 2 km bins, using the beginning station as the label.
+The last bin ends at the end of its trace. No private geometry leaves the runner.
+
+At each public survey point, sample pavement at the centre and 0.85, 3 and 6 m
+to either side, normal to the local trace. Treat separate deck heights as
+ambiguous. A single deck must stay within 12 cm plus 8 percent of the lateral
+distance in metres. The trial thresholds screen for gaps and abrupt steps.
+
+- `missing` means the trace centre missed base pavement.
+- `multiple` means a sample encountered distinct elevations with a supported centre.
+- `wheelGap` means either 0.85 m probe lacked compatible pavement.
+- `limited` means the centre and wheel pair passed but a wider probe failed.
+- `wide` means all seven samples passed.
+
+A Census trace can miss the actual lane. The 25 m spacing can also skip short
+gaps. Review flagged areas against authored overlays, especially the Palm
+crossing. These counts cannot establish lane continuity, shoulder width, deck
+clearance or a successful drive.
