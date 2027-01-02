@@ -216,7 +216,10 @@ function isOuterCupOpening(point: Vector3) {
 function isUnderbustOpening(point: Vector3) {
   // Vesper bind space. The inner armhole curves forward below the upper edge.
   const underarm = point.y > 1.234 && Math.abs(point.x) > .10 && point.z > -.05 && point.z < .065;
-  return point.y > 1.270 || isOuterCupOpening(point)
+  // The low center of the push-up cut exposes a narrow strip between the vest panels.
+  // Keep the donor here and let the selected bra apply its own coverage.
+  const neckline = point.z > .08 && Math.abs(point.x) < .015 && point.y > 1.244;
+  return point.y > 1.270 || neckline || isOuterCupOpening(point)
     || underarm || (point.z < 0 && point.y > 1.215 && (point.y > 1.240 || Math.abs(point.x) < .10));
 }
 
