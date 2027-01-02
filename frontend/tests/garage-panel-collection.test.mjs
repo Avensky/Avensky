@@ -53,6 +53,7 @@ test("a second car, its crystal paint and its receipts stay on the selected care
     await act(async()=>root.render(h(HeroWorkshop)));
     const click = selector => act(async()=>{assert.ok(get(selector),selector);get(selector).click();});
     const kits='[data-look="kits"]';
+    assert.equal(get("[data-car-copy]"),null,"a single vehicle needs no copy number");
     await click("[data-vehicle-customize]");
     await click(kits);
     await click("[data-kit-layer=cars]");
@@ -137,6 +138,114 @@ test("a second car, its crystal paint and its receipts stay on the selected care
       assert.equal(inventory().cash,28000);
       assert.deepEqual(inventory().garage_vehicles,["supra",id]);
       assert.equal(get(card),null);
+    });
+
+    await t.test("the workshop and shared garage stay on the displayed copy", async t => {
+      const truck="review-strand-rescue-08";
+      const world={id:14,map:"binational_practice",listed:true,locked:false,mode:null,regional_garage_fleet:true};
+      const {projectedVehicle,useGarageProjection}=await load("game/preview/garageProjection.ts");
+      const {useGarageParking:parking}=await load("game/preview/garageParkingStore.ts");
+      const {HeroSaveQueue}=await load("game/heroes/HeroSaveQueue.ts");
+      await act(async()=>root.render(null));
+      await career("copies");
+      const view=store.getState().view;
+      const titles=["supra",truck];
+      const garage={counts:{supra:2,[truck]:2},active:{},finishes:{},veyrite:0};
+      store.setState({view:{...view,worlds:[world],main_world_id:world.id,regional_world_id:world.id,
+        profile:{...view.profile,progression:{...inventory(),garage_vehicles:titles,garage_collection:garage}}}});
+      useHeroLoadouts.getState().adopt("driver","supra",inventory().hero_loadouts);
+      await act(async()=>root.render(h(HeroWorkshop)));
+      const number=()=>get(".vehicle-identity [data-car-copy]")?.textContent;
+      const notice=()=>get('.screen-notice-copy[role="alert"]')?.textContent;
+      const delaySelect=(vehicle,number)=>{
+        const p=inventory();
+        const order={kind:"select",vehicle,number,avb:0,veyrite:0,revision:p.garage_revision,cosmetics:p.cosmetics_revision};
+        const selected=placeOrder("driver","copies",order);
+        const request=sent.at(-1);
+        assert.equal(request.action,"garage_order");
+        assert.deepEqual(request.order,order);
+        return ()=>act(async()=>{
+          client.receiveSocialResult({request_id:request.request_id,ok:true,data:{
+            order,character_slot_id:"copies",garage_revision:order.revision+1,cosmetics_revision:order.cosmetics+1,
+            garage_collection:{...garage,active:{...p.garage_collection.active,[vehicle]:number}},
+            garage_vehicles:titles,cash:p.cash,garage_suspension:{},hero_loadouts:p.hero_loadouts,
+          }});
+          assert.equal(await selected,true);
+        });
+      };
+
+      // Only delay the save boundary. Use real selection receipts and buttons.
+      const place='[data-project-vehicle="supra"]';
+      for(const [action,next] of [[place,2],['[data-vehicle-drive="supra"]',1]]){
+        const gate=Promise.withResolvers();
+        const flush=t.mock.method(HeroSaveQueue.prototype,"flush",()=>gate.promise);
+        const confirmSelection=delaySelect("supra",next);
+        const before=sent.length;
+        assert.equal(number(),"Car #"+(3-next));
+        await click(action);
+        assert.equal(flush.mock.callCount(),1);
+        await confirmSelection();
+        await act(async()=>gate.resolve(true));
+        flush.mock.restore();
+        assert.equal(useUIStore.getState().screen,"heroes");
+        assert.equal(projectedVehicle(),null);
+        assert.equal(sent.length,before);
+        assert.equal(number(),"Car #"+next);
+        assert.match(notice(),/selected car changed/i);
+      }
+
+      // A second copy of a standalone truck has its own identity, even though
+      // the title, model, character and destination all still match.
+      await click('[data-fleet-craft="'+truck+'"]');
+      assert.equal(number(),"Car #1");
+      const changeTruck=delaySelect(truck,2);
+      await click('[data-vehicle-drive="'+truck+'"]');
+      const join=sent.at(-1);
+      assert.equal(join.action,"world_join");
+      await changeTruck();
+      await reply({world_id:world.id,map:world.map,garage_departure:join.garage_departure});
+      const release=sent.at(-1);
+      assert.deepEqual([release.action,release.garage_departure,release.entered],
+        ["garage_departure_finish",join.garage_departure,false]);
+      await reply({});
+      assert.equal(number(),"Car #2");
+      assert.match(notice(),/selected car changed/i);
+      assert.equal(sent.some(p=>p.action==="staging_fleet_select"),false);
+      assert.equal(useUIStore.getState().screen,"heroes");
+
+      await click('[data-project-vehicle="'+truck+'"]');
+      assert.equal(useUIStore.getState().screen,"main");
+      const placed=projectedVehicle();
+      assert.equal(placed?.id,truck);
+      await act(async()=>root.render(null));
+      try {
+        // A placed vehicle in the walkable world uses the same ticket as a hero.
+        const room={...world,physical_garage:true,walkable:true};
+        store.setState({view:{...store.getState().view,worlds:[room]}});
+        await delaySelect("supra",2)();
+        assert.equal(projectedVehicle(),placed,"another model does not disturb the truck");
+        const changePlaced=delaySelect(truck,1);
+        const before=sent.length;
+        const entering=parking.getState().startDeparture(placed.id,()=>true);
+        await t.waitFor(()=>assert.equal(sent[before]?.action,"world_join"));
+        const ticket=sent[before].garage_departure;
+        assert.ok(ticket);
+        await changePlaced();
+        assert.notEqual(projectedVehicle(),placed);
+        assert.equal(projectedVehicle()?.id,truck);
+        await reply({world_id:room.id,map:room.map,garage_departure:ticket});
+        await entering;
+        assert.deepEqual(sent.slice(before).map(p=>p.action),["world_join","garage_departure_finish"]);
+        assert.equal(sent.at(-1).entered,false);
+        assert.equal(sent.at(-1).garage_departure,ticket);
+        await reply({});
+        assert.equal(parking.getState().departurePhase,null);
+        assert.equal(parking.getState().departureTarget,null);
+        assert.equal(useHeroLoadouts.getState().defaultHero,"supra");
+      } finally {
+        parking.getState().completeDeparture();
+        useGarageProjection.setState({selection:null});
+      }
     });
   } finally {
     if(root) await act(async()=>root.unmount());

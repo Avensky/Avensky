@@ -3,7 +3,6 @@ import { useThree } from "@react-three/fiber";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { vehicleModelUrl } from "../../vehicles/assetCatalog";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
-import { useGarageParking } from "./garageParkingStore";
 import { worldEntryFailure } from "../alpha/worldEntryLoading";
 
 /** Preserve the cause so a failed lazy JS chunk offers the existing explicit
@@ -20,8 +19,7 @@ export class GarageVehicleBoundary extends Component<{ model: VehicleModelId | u
   }
 }
 
-/** A cold car can take time to decode, but never strands Enter World or Drive.
- * Throw through the same boundary as a failed GLB so Retry owns a fresh attempt. */
+/** Stop waiting for a failed preview. The world loader has its own readiness deadline. */
 export function LoadingGarageVehicle() {
   const [expired, setExpired] = useState(false);
   useLayoutEffect(() => {
@@ -38,7 +36,6 @@ function UnavailableGarageVehicle({ model, error }: { model: VehicleModelId | un
     // Clear only the unsuccessful request. A completed source remains cached
     // across garage departure and the world, and across ordinary cancellation.
     if (model && !worldEntryFailure(error).reloadRequired) useAssetGLTF.clear(vehicleModelUrl(model));
-    useGarageParking.getState().failVehicleLoad(error);
     invalidate();
   }, [model, error, invalidate]);
   return null;

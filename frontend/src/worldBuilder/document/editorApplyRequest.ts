@@ -1,3 +1,4 @@
+import { socialPacket } from "../../net/socialPacket.ts";
 import type { MapDocument } from "./mapDocument.ts";
 
 export const LIVE_EDITOR_REQUEST_BYTES = 1024 * 1024;
@@ -59,9 +60,13 @@ function structuralKey(value: unknown): string {
     ? Object.fromEntries(Object.keys(entry).sort().map(key => [key, entry[key]])) : entry);
 }
 
+export function editorApplyCommand(request: EditorApplyRequest) {
+  return ["editor_apply", request] as const;
+}
+
 /** Includes the envelope added by requestSocial, reserving its longest safe sequence ID. */
 export function editorApplyRequestBytes(request: EditorApplyRequest) {
-  return bytes({ type: "social_request", ...request, action: "editor_apply", request_id: "social-" + Number.MAX_SAFE_INTEGER });
+  return bytes(socialPacket(...editorApplyCommand(request), "social-" + Number.MAX_SAFE_INTEGER));
 }
 
 export function needsInstalledEditorBase(document: MapDocument, options: EditorApplyOptions = {}) {

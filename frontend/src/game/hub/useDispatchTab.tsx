@@ -1,3 +1,4 @@
+import { vehicleReclaim } from "./vehicleReclaim";
 import { parkingReasons } from "../../store/missions/parkingTow";
 import type { MenuRow, MenuTab } from "../../components/menus/TabbedMenu";
 import { DispatchSummary } from "./DispatchSummary";
@@ -25,17 +26,15 @@ function rowsFor(board: DispatchBoard, busy: boolean) {
       value: "GPS", adjustable: false, action: () => useNavigationStore.getState().setDestination(destination) });
   }
 
+  const reclaim = vehicleReclaim(board, busy);
+  if (reclaim) rows.push(reclaim);
   if (yard.held) {
-    command("yard_reclaim", `Reclaim vehicle · Bay ${yard.bay}`, "Walk to the release office or stand beside your vehicle.", yard.can_reclaim, undefined, "Free");
     route(towYard.entrance, "");
     return rows;
   }
   const city = board.parking_tow;
   const impound = city?.active;
   if (impound?.stage === "awaiting_bay") {
-    if (impound.overflow) {
-      command("yard_reclaim", "Reclaim my vehicle", "Stand beside your car at the workshop or at the yard counter.", impound.can_reclaim, undefined, "Free");
-    }
     const destination = { x: impound.x, y: impound.y, z: impound.z };
     rows.push({ id: "dispatch-gps", label: impound.overflow ? "Route to workshop parking overflow" : `Locate my ${impound.vehicle.toUpperCase()}`, value: "GPS", adjustable: false,
       action: () => useNavigationStore.getState().setDestination(destination) });

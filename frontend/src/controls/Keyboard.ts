@@ -137,11 +137,6 @@ export function Keyboard() {
         if (!event.ctrlKey && !event.metaKey && !event.altKey) event.preventDefault();
         return;
       }
-      if (event.code === "KeyF" && ui.screen === "main" && !ui.overlay && !ui.isModeLoading &&
-          !performanceOverlayHasFocus() && !event.altKey && !event.metaKey && !event.ctrlKey) {
-        const drive = document.querySelector<HTMLElement>('[data-garage-drive-start]:not([aria-disabled="true"])');
-        if (drive) { event.preventDefault(); drive.click(); return; }
-      }
       if (event.code === "KeyP" && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey &&
           ui.screen === "sandbox" && !ui.isModeLoading && !performanceOverlayHasFocus() && !useTextKeyboardStore.getState().session &&
           ui.overlay === null && canDrive()) {

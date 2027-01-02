@@ -97,7 +97,8 @@ test("real App removes the startup cover and opens the latest main menu without 
     assert.deepEqual(Array.from(main.querySelectorAll("[data-station-anchor]"), station => station.dataset.stationAnchor), [
       "enter_world", "wardrobe", "vehicle", "world_editor",
     ]);
-    assert.ok(main.querySelector('[aria-label="Continue"]'));
+    assert.equal(main.querySelector('[aria-label="Continue"]'), null, "no duplicate entry action");
+    assert.equal(main.querySelectorAll('[data-station-anchor="enter_world"] [role="button"]').length, 1);
     assert.equal(
       document.querySelector("canvas"),
       null,

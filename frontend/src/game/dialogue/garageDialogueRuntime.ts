@@ -71,7 +71,7 @@ function readActor(): (DialogueActor & { voice: CharacterVoiceId }) | null {
 }
 function liveContext(): GarageDialogueContext | null {
   const ui = useUIStore.getState(), parking = useGarageParking.getState();
-  if (ui.overlay || ui.isModeLoading || ui.mainWorldJoining || parking.driving || parking.departurePhase) return null;
+  if (ui.overlay || ui.isModeLoading || ui.mainWorldJoining || parking.departurePhase) return null;
   if (ui.screen === "heroes") return "heroes";
   if (ui.screen !== "main") return null;
   return useGarageEditor.getState().page ? "world_editor" : "garage";

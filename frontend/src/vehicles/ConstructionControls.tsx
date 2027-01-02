@@ -18,6 +18,7 @@ import { useGameStore } from "../store/presentation/gameStore";
 import { useUIStore } from "../store/menus/uiStore";
 import { currentStagingMarina } from "../game/social/stagingFleet";
 import { bayLabel, haulingOffers } from "../game/hub/jobsModel";
+import { selectFleetVehicle } from "../net/fleetSelection";
 import { requestSocial } from "../net/socialClient";
 import { assetAvailable } from "../assets/runtimeAssets";
 import { stagingTestVehicle } from "./stagingTestVehicles";
@@ -74,7 +75,7 @@ function HaulHandoff({ target, children }: { target: ConstructionVehicle; childr
     setError("");
     useInputStore.getState().releaseControls();
     try {
-      await requestSocial("staging_fleet_select", { world_id: worldId, vehicle: target });
+      await selectFleetVehicle(worldId, target, { route: "work" });
       if (currentStagingMarina(useSocialStore.getState().view)?.id === worldId) {
         useGameStore.setState({ camera: "DEFAULT" });
       }

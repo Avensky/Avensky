@@ -17,8 +17,8 @@ export function useGarageWalk(pivot: RefObject<Group | null>, walker?: GarageWal
   const layout = usePersonalGarage(s => s.layout);
   const blocked = useUIStore(s => s.screen !== "main" || !!s.overlay || s.mainWorldJoining || s.isModeLoading);
   const editing = useGarageEditor(s => !!s.page);
-  const driving = useGarageParking(s => s.driving || !!s.departurePhase);
-  const active = walker && !blocked && !editing && !driving;
+  const arriving = useGarageParking(s => !!s.departurePhase);
+  const active = walker && !blocked && !editing && !arriving;
   const invalidate = useThree(s => s.invalidate);
   const lastCar = useRef({ x: 0, z: 0, yaw: 0, width: 0, length: 0 });
   const room = useMemo(() => ({
@@ -34,7 +34,7 @@ export function useGarageWalk(pivot: RefObject<Group | null>, walker?: GarageWal
       return;
     }
     if (!active) return;
-    walker.enterRoom(room.obstacles, garageParkingPose, garageParkingFootprint.width);
+    walker.enterRoom(room.obstacles);
     actor.position.set(walker.x, 0, walker.z);
     actor.rotation.set(0, walker.yaw, 0);
     const motion = getGarageMotion();
@@ -51,7 +51,7 @@ export function useGarageWalk(pivot: RefObject<Group | null>, walker?: GarageWal
       motion.steer = undefined;
       motion.onFoot = false;
       release();
-      walker.leaveRoom(useGarageParking.getState().driving);
+      walker.stop();
     };
   }, [active, invalidate, pivot, room, walker]);
 

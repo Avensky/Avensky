@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
-import { approachBay, bodySpan, fitsGarage, initialGaragePose, moveGarageCar, rearClearOfBays } from "../src/game/preview/garageParkingPhysics.ts";
+import { approachBay, fitsGarage, initialGaragePose } from "../src/game/preview/garageParkingPhysics.ts";
 import { readFile } from "node:fs/promises";
 import { deliveryModels } from "../src/game/hub/longbed.ts";
 import { HARBOR_WORKSHOP_LAYOUT, HARBOR_WORKSHOP_LIFTS_LAYOUT } from "../src/game/preview/harborWorkshopLayout.ts";
@@ -14,11 +14,7 @@ import { GARAGE_PARKING, GARAGE_BAY_LIMIT, clearSavedBay, validateGarageRoomLayo
 
 const coupe = { width: 2.03, length: 4.34, height: 1.24 };
 const pickup = { width: 2.41, length: 5.81, height: 1.95 };
-const gas = { throttle: 1, steer: 0, brake: 0 }, reverse = { ...gas, throttle: -1 };
-const open = () => 1, closed = () => 0;
-function advance(pose, car, control, seconds, door = open, hz = 60) {
-  for (let i = 0; i < Math.round(seconds * hz); ++i) moveGarageCar(pose, car, control, 1 / hz, door);
-}
+const open = () => 1;
 
 test("one fixed platform clears every furnished room and the centre door at full size", () => {
   const spawn = initialGaragePose();
@@ -48,30 +44,6 @@ test("longbed support agrees with the server's solo delivery list", async () => 
   assert.deepEqual([...deliveryModels.keys()].sort(), [...block.matchAll(/"([^"]+)"/g)].map(m => m[1]).sort());
 });
 
-test("the car and largest pickup leave their stall only under input and only through a clear shutter", () => {
-  for (const car of [coupe, pickup]) {
-    const pose = initialGaragePose(), spawn = { ...pose };
-    assert.ok(fitsGarage(pose.x, pose.z, pose.yaw, car, closed));
-    advance(pose, car, { ...gas, throttle: 0 }, 5);
-    assert.deepEqual(pose, spawn);
-    advance(pose, car, gas, 8, closed);
-    const wall = GARAGE_BAY_DOORS[0].position[2];
-    assert.equal(approachBay(pose, car), 1);
-    assert.equal(pose.speed, 0);
-    assert.ok(pose.z + car.length / 2 < wall);
-    assert.ok(wall - pose.z - car.length / 2 < .25);
-    const waiting = { ...pose };
-    advance(pose, car, gas, 2, () => (car.height - .04) / GARAGE_BAY_DOORS[0].height);
-    assert.ok(Math.abs(waiting.z - pose.z) < .01);
-    advance(pose, car, gas, 3);
-    assert.ok(rearClearOfBays(pose, car));
-    advance(pose, car, { ...gas, throttle: 0, brake: 1 }, 1);
-    assert.equal(pose.speed, 0);
-    advance(pose, car, reverse, 6);
-    assert.ok(pose.z < wall - car.length / 2);
-  }
-});
-
 test("each bay accepts an aligned car, and the door jambs, walk-outs, crane and desk block it", () => {
   for (const [i,bay] of GARAGE_BAY_DOORS.entries()) {
     const [x,,z] = bay.position;
@@ -83,135 +55,6 @@ test("each bay accepts an aligned car, and the door jambs, walk-outs, crane and 
   for (const prop of [GARAGE_WORKSHOP.desk, GARAGE_WORKSHOP.crane, GARAGE_WORKSHOP.toolbox, GARAGE_WORKSHOP.lockers])
     assert.equal(fitsGarage(prop.x,prop.z,prop.yaw,coupe,open),false);
   assert.equal(fitsGarage(9,2,0,coupe,open),false);
-});
-
-test("steering follows the direction of travel and movement is stable across frame rates", () => {
-  const poses = [30,60,120].map(hz => {
-    const p = { x:2, z:0, yaw:0, speed:0 };
-    advance(p,coupe,{ ...gas, steer:.4 },1,open,hz);
-    return p;
-  });
-  for (const p of poses) {
-    assert.ok(p.x < 2 && p.yaw < 0 && p.z > 0);
-    assert.ok(Math.abs(p.x-poses[0].x) < .005 && Math.abs(p.z-poses[0].z) < .005);
-  }
-  const p = { x:2,z:0,yaw:0,speed:0 };
-  advance(p,coupe,{ ...reverse, steer:.4 },1);
-  assert.ok(p.yaw > 0 && p.z < 0);
-  assert.equal(bodySpan(coupe,0).z,coupe.length/2);
-});
-
-// Keep cold Vite initialization outside the timed admission assertions. On a
-// loaded worker it can consume the entire 10-second behavior budget.
-test("holding the exit sends one deployment, and canceled and failed admissions release the driver", { timeout: 60000 }, async t => {
-  const fixture = "virtual:garage-admission-fixture";
-  const fixtureModule = "\0" + fixture;
-  const server = await createServer({
-    root: fileURLToPath(new URL("..", import.meta.url)),
-    appType: "custom",
-    logLevel: "error",
-    optimizeDeps: { noDiscovery: true, include: [] },
-    server: { middlewareMode: true, hmr: false, ws: false },
-    plugins: [{
-      name: "garage-admission-fixture",
-      enforce: "pre",
-      resolveId(id) {
-        if (id.endsWith("/driveIntoOpenWorld") || id === fixture) return fixtureModule;
-      },
-      load(id) {
-        if (id !== fixtureModule) return;
-        return `
-          let notify;
-          export let count = 0;
-          export const nextAttempt = () => new Promise(resolve => { notify = resolve; });
-          export const driveIntoOpenWorld = (hero, valid) => new Promise((resolve, reject) => {
-            ++count;
-            notify({ hero, valid, resolve, reject });
-          });
-        `;
-      },
-    }],
-  });
-  try {
-    const { useGarageParking: store, setParkingInput, readParkingInput } =
-      await server.ssrLoadModule("/src/game/preview/garageParkingStore.ts");
-    const net = await server.ssrLoadModule(fixture);
-    const { resolveGarageVehicle } = await server.ssrLoadModule("/src/game/preview/garageProjection.ts");
-    const { useHeroLoadouts } = await server.ssrLoadModule("/src/vehicles/cosmetics/heroLoadouts.ts");
-    await t.test("timed admission behavior after fixture setup", { timeout: 10000 }, async () => {
-      const craft = {id: "review-tacoma-baja", label: "Baja No. 27"};
-      const selection = {id: craft.id, craft, main: "brz", owner: "garage"};
-      const truck = resolveGarageVehicle("brz", selection, null, false);
-      assert.equal(truck.model, undefined, "no borrowed BRZ camera or renderer");
-      assert.equal(truck.key, craft.id);
-      assert.equal(truck.heroId, craft.id);
-      assert.equal(resolveGarageVehicle("brz", selection, "sierra", false).key, "sierra");
-      assert.equal(resolveGarageVehicle("sierra", selection, null, true).heroId, "brz");
-      assert.equal(resolveGarageVehicle("sierra", null, null, false).heroId, "sierra");
-      store.getState().start();
-      const assetAttempt = store.getState().vehicleLoadAttempt;
-      setParkingInput("touch", 1, -1);
-      store.getState().failVehicleLoad("The detailed car could not load.");
-      assert.deepEqual(readParkingInput(), { throttle: 0, steer: 0, brake: 0 });
-      assert.equal(store.getState().vehicleLoadFailed, true);
-      store.getState().retryDeparture("brz");
-      assert.equal(store.getState().vehicleLoadAttempt, assetAttempt + 1);
-      assert.equal(store.getState().error, "");
-      assert.equal(net.count, 0, "retrying a failed parked model cannot spawn a car still inside the garage");
-      const receive = net.nextAttempt();
-      setParkingInput("touch", 1, -1);
-      assert.deepEqual(readParkingInput(), { throttle: 1, steer: -1, brake: 0 });
-      const pending = store.getState().depart("brz");
-      await store.getState().depart("brz");
-      const first = await receive;
-      assert.equal(net.count, 1);
-      assert.equal(first.hero, "brz");
-      assert.deepEqual(readParkingInput(), { throttle: 0, steer: 0, brake: 0 });
-      assert.ok(first.valid());
-      store.getState().park();
-      assert.ok(first.valid(), "Park does not abandon an already submitted deployment");
-      store.getState().leave();
-      store.getState().start();
-      assert.equal(first.valid(), false);
-      first.reject(Error("Stale response"));
-      await pending;
-      assert.equal(store.getState().error, "");
-
-      await store.getState().depart("skyline");
-      assert.equal(net.count, 1, "a retry cannot spawn a different vehicle from the boarded car");
-      assert.match(store.getState().error, /vehicle changed/);
-      const receiveRetry = net.nextAttempt();
-      const retry = store.getState().depart("brz");
-      const second = await receiveRetry;
-      second.reject(Error("The Harbor is full"));
-      await retry;
-      assert.ok(store.getState().driving);
-      assert.equal(store.getState().joining, false);
-      assert.equal(store.getState().error, "The Harbor is full");
-      store.getState().clearError();
-      assert.equal(store.getState().error, "");
-
-      const disconnected = net.nextAttempt();
-      const lost = store.getState().depart("brz");
-      (await disconnected).resolve(false);
-      await lost;
-      assert.equal(store.getState().joining, false);
-      assert.match(store.getState().error, /connection changed/);
-
-      const stale = net.nextAttempt();
-      const joining = store.getState().depart("brz");
-      const ticket = await stale;
-      useHeroLoadouts.setState({ defaultHero: "sierra" });
-      assert.equal(ticket.valid(), false);
-      ticket.resolve();
-      await joining;
-      assert.equal(store.getState().joining, false);
-      assert.equal(store.getState().driving, false, "a changed driver cannot inherit the previous attempt");
-      assert.equal(store.getState().error, "");
-    });
-  } finally {
-    await server.close();
-  }
 });
 
 test("walking slides along walls without phantom steps", () => {
@@ -239,10 +82,10 @@ test("walking respects the current layout and the live parking footprint", () =>
   assert.ok(advanceGarageWalk(p, -.5, 0, walls) > .49);
 });
 
-test("third person persists across workshops, runs on command and dismounts beside the parked truck", () => {
+test("third person persists across workshops and runs on command", () => {
   const actor = roomWalker("driver-A"), car = initialGaragePose();
   const walls = garageWalkObstacles(GARAGE_WORKSHOP, car, pickup);
-  actor.enterRoom(walls, car, pickup.width);
+  actor.enterRoom(walls);
   assert.equal(actor.yaw, Math.PI + .22);
   assert.equal(nearbyGarageAction(actor, garageWalkLandmarks(GARAGE_WORKSHOP), car, pickup), null);
   let available = false;
@@ -253,18 +96,13 @@ test("third person persists across workshops, runs on command and dismounts besi
   for (let i = 0; i < 60; i++) actor.step(0, -1, 1/60, walls, true);
   assert.ok(actor.running && Math.abs(actor.distance - 3.55) < 1e-6);
   unbind();
-  actor.leaveRoom(false);
+  actor.stop();
   const before = actor.z;
   assert.equal(roomWalker("driver-A"), actor);
   assert.notEqual(roomWalker("driver-B"), actor);
-  actor.enterRoom(walls, car, pickup.width);
+  actor.enterRoom(walls);
   assert.equal(actor.running, false);
   assert.equal(actor.z, before);
-  actor.leaveRoom(true);
-  Object.assign(car, { x: 0, z: 2, yaw: Math.PI / 2 });
-  actor.enterRoom(walls, car, pickup.width);
-  assert.ok(Math.abs(actor.z - (car.z - pickup.width/2 - .65)) < 1e-6);
-  assert.equal(nearbyGarageAction(actor, garageWalkLandmarks(GARAGE_WORKSHOP), car, pickup), "drive");
 });
 
 test("the projector follows the tool chest and the rotated car remains accessible from every side", () => {
@@ -277,8 +115,8 @@ test("the projector follows the tool chest and the rotated car remains accessibl
   assert.equal(action(5, 3), "vehicle");
   assert.equal(action(7.5, -.35), null, "old projector is inactive");
   for (const side of [1, -1]) {
-    assert.equal(action(side * 3.8, 1), "drive");
-    assert.equal(action(0, 1 + side * 2.1), "drive");
+    assert.equal(action(side * 3.8, 1), "enter_world");
+    assert.equal(action(0, 1 + side * 2.1), "enter_world");
   }
   const bounds = garageWalkObstacles(moved, car, pickup);
   assert.equal(garageSightline({x: 0, z: -1.1}, 0, -1, 3.5, bounds), 3.5);

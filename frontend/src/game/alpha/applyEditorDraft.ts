@@ -10,7 +10,7 @@ import { includesHouse16 } from "../../worldBuilder/models/modernHouse16";
 import { house16Delivered } from "../../worldBuilder/models/modernHouse16Art";
 import { assertCornerHotelAccessReady } from "../../worldBuilder/models/cornerHotelAccess";
 import { cornerHotelAccessAvailable } from "../../worldBuilder/models/cornerHotelAccessArt";
-import { encodeEditorApplyRequest, needsInstalledEditorBase } from "../../worldBuilder/document/editorApplyRequest";
+import { editorApplyCommand, encodeEditorApplyRequest, needsInstalledEditorBase } from "../../worldBuilder/document/editorApplyRequest";
 import { loadInstalledEditorBase } from "../../worldBuilder/state/installedEditorBase";
 
 /** Server swaps the isolated editor runtime only after complete validation. */
@@ -42,5 +42,5 @@ export async function applyEditorDraft(worldId?: number, testVehicle?: string, r
   if (worldId !== undefined && worldId === useSocialStore.getState().view?.main_world_id &&
       worldId !== useWorldProjectStore.getState().activeSavedWorldId)
     throw Error("Load the shared town before saving changes to it.");
-  return requestSocial("editor_apply", encodeEditorApplyRequest(document, options, base));
+  return requestSocial(...editorApplyCommand(encodeEditorApplyRequest(document, options, base)));
 }

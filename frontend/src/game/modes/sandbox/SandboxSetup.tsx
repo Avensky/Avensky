@@ -1,7 +1,8 @@
-import { ridePayload } from "../../../net/rideSetup";
+import { requestVehicleSpawn } from "../../../net/vehicleSpawn";
+import { enterVehicleWorld } from "../../alpha/sessionActions";
 import { useConnectionView } from "../../../store/session/networkViews";
-import { useGameStore, useSelectionStore, useUIStore } from "../../../store";
-import { useRenderSettingsStore } from "../../../store/presentation/renderSettingsStore";
+import { useSelectionStore, useUIStore } from "../../../store";
+import { useNetworkStore } from "../../../store/session/networkStore";
 import { ControllerAction } from "../../../components/controller";
 import { socket } from "../../../net/rustSocket";
 
@@ -28,31 +29,32 @@ export function SandboxSetup({ collapsed, setCollapsed }: Sandbox) {
   );
   const choices = useRef<HTMLDivElement>(null);
 
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => { pending.current?.abort(); pending.current = null; }, [map.id, vehicle.id]);
   const startSandbox = useCallback(() => {
     if(!map.id){setSpawnError("No installed worlds available. Refresh your world list.");return;}
     if (!connected || !socket || socket.readyState !== WebSocket.OPEN) {
       setSpawnError("Connecting to the game server. Try again when connected.");
       return;
     }
+    if (pending.current) return;
     setSpawnError("");
-    useRenderSettingsStore.getState().startSandbox();
-
-    socket?.send?.(
-      JSON.stringify({
-        type: "spawn_request",
-        vehicle: vehicle.id, ...ridePayload(vehicle.id),
-        map: map.id,
-        mode: "sandbox",
-      }),
-    );
-
-    setScreen("sandbox");
-    useGameStore.setState({
-      camera: "DEFAULT",
+    const controller = new AbortController();
+    pending.current = controller;
+    const connection = socket;
+    void requestVehicleSpawn(connection, { vehicle: vehicle.id, map: map.id, mode: "sandbox" },
+      useNetworkStore.getState().playerId, controller.signal).then(() => {
+      if (!controller.signal.aborted && socket === connection && useUIStore.getState().screen === "sandbox_setup")
+        enterVehicleWorld(map.id);
+    }).catch(error => {
+      if (!controller.signal.aborted) setSpawnError(error instanceof Error ? error.message : "Spawn failed.");
+    }).finally(() => {
+      if (pending.current === controller) pending.current = null;
     });
-  }, [connected, map.id, setScreen, vehicle.id]);
+  }, [connected, map.id, vehicle.id]);
 
   const exitSandboxSetup = useCallback(() => {
+    pending.current?.abort();
     setScreen("main");
   }, [setScreen]);
 

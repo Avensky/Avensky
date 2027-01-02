@@ -10,7 +10,7 @@ import { cancelHubConversation } from "../game/hub/hubQuestClient";
 import {requestNearestRevive,isMechanicPlayer} from '../combat/reviveTargets';
 import {isGuardDpsPlayer,requestGuardBoost,requestTankBarrier,requestDiveShield,isDiveShieldPlayer} from '../combat/guardBoost';
 import {useScoreboardStore} from "../store/hud/scoreboardStore";
-import { setParkingInput, useGarageParking } from "../game/preview/garageParkingStore";
+import { useGarageParking } from "../game/preview/garageParkingStore";
 import {activeBoatPropulsion} from "../vehicles/activeBoatPropulsion";
 import {controllerDrive} from "./controllerDrive";
 import { activateBusAction, activateWaterReturn, cycleDrivingCamera } from "./drivingCamera";
@@ -93,7 +93,6 @@ export function GameController() {
     const release = (retainRecovery = false) => {
       releaseRecoveryOrbitInput();
       if (!retainRecovery) { recoverySession = null; recoveryArmed = false; }
-      setParkingInput("controller");
       releaseHubMove("gamepad");
       footArmed = false;
       footLookAt = 0;
@@ -240,9 +239,7 @@ export function GameController() {
       const ui = useUIStore.getState();
       const parking = useGarageParking.getState();
       const textOwnsPreview = isTypingTarget(document.activeElement) || Boolean(useTextKeyboardStore.getState().session);
-      const liveInput = !textOwnsPreview && (canDrive() ||
-        (ui.screen === "main" && !ui.overlay && !ui.isModeLoading &&
-          parking.driving && !parking.joining && !parking.departurePhase));
+      const liveInput = !textOwnsPreview && canDrive();
       const analogActivity = pad.axes.some(value => Math.abs(value) >= (liveActivityActive ? .25 : .5)) ||
         [6, 7].some(index => (pad.buttons[index]?.value ?? 0) >= (liveActivityActive ? .1 : .15));
       if (liveInput && ((analogActivity && !liveActivityActive) || edges.some(Boolean)))
@@ -253,26 +250,9 @@ export function GameController() {
           if (edges[1]) parking.cancelDeparture();
           return;
         }
-        if (parking.driving) {
-          if (edges.some(Boolean)) reportMenuDevice("controller");
-          if (parking.joining) return;
-          if (edges[3]) { parking.park(); return; }
-          if (edges[8] && !pressed(4) && !pressed(5)) parking.cycleCamera();
-          if (edges[0] && parking.error) {
-            document.querySelector<HTMLElement>("[data-garage-retry]")?.click();
-            return;
-          }
-          const pedals = controllerDrive(trigger(pad.buttons[7]?.value), trigger(pad.buttons[6]?.value), 0, true);
-          setParkingInput("controller", pedals.throttle, calibratedSteering(pad.axes[0], usePreferencesStore.getState()), Math.max(pedals.brake, Number(pressed(1))));
-          return;
-        }
         if (edges[3] && menuArmed && !useTextKeyboardStore.getState().session) {
           const undo = document.querySelector<HTMLElement>('[data-garage-undo] [role="button"]:not([aria-disabled="true"])');
           if (undo) { reportMenuDevice("controller"); undo.click(); return; }
-        }
-        if (edges[2] && menuArmed && !useTextKeyboardStore.getState().session) {
-          const button = document.querySelector<HTMLElement>('[data-garage-drive-start]:not([aria-disabled="true"])');
-          if (button) { reportMenuDevice("controller"); button.click(); return; }
         }
       }
       // Statistics is a passive overlay: ordinary driving continues beneath it.

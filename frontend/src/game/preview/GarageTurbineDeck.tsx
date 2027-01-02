@@ -4,11 +4,9 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Vector3, type Group, type Object3D } from "three";
 import { selectedGarageTheme } from "../../theme/catalog";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
-import { garageParkingFootprint, garageParkingPose } from "./garageParkingCamera";
+import { garageParkingFootprint } from "./garageParkingCamera";
 import { createTireSampler } from "./garageTirePressure";
-import { useGarageParking } from "./garageParkingStore";
 import { useGarageDrive } from "./garageDriveStore";
-import { boardingDoor } from "./garageBoarding";
 import { prepareGaragePointLights } from "./garagePointLights";
 import { createGarageTurbine } from "./garageTurbine";
 import { GARAGE_PARKING } from "./garageServiceLayout";
@@ -31,7 +29,7 @@ export function GarageTurbineDeck({ radius = GARAGE_PARKING.radius, parked = fal
   const group = useRef<Group>(null);
   const vehicle = useRef<Object3D>(null);
   const sampleTires = useMemo(() => createTireSampler(), []);
-  const contacts = useRef({ point: new Vector3(), feet: [] as Object3D[], latched: false });
+  const contacts = useRef({ point: new Vector3(), feet: [] as Object3D[] });
   const invalidate = useThree(state => state.invalidate);
   const limited = useThree(s=>softwareGarage(s.gl));
   const demand = useThree(state => state.frameloop === "demand");
@@ -87,17 +85,8 @@ export function GarageTurbineDeck({ radius = GARAGE_PARKING.radius, parked = fal
       sampleTires(parked ? car.children[0] : car, root, car.userData.model, deck.press,
         parked ? garageParkingFootprint : undefined, !parked);
     }
-    const parking = useGarageParking.getState(), phase = parking.departurePhase;
     const drive = useGarageDrive.getState().stage;
-    const boarding = parked ? phase === "boarding" : drive === "opening" || drive === "entering" || drive === "closing";
-    if (parked) {
-      // Closing the door at the end of boarding must not stop the turbine.
-      if (!boarding) contacts.current.latched = false;
-      else if (boardingDoor.opening > .001) contacts.current.latched = true;
-    }
-    const overDeck = Math.hypot(garageParkingPose.x - home.x, garageParkingPose.z - home.z) < radius;
-    const engaged = parked ? overDeck && (contacts.current.latched || phase === "rolling" || parking.driving)
-      : boarding || drive === "driving";
+    const boarding = !parked && (drive === "opening" || drive === "entering" || drive === "closing");
     if (boarding) {
       const { feet, point } = contacts.current;
       if (!feet.length || !onStage(feet[0], scene)) {
@@ -114,8 +103,7 @@ export function GarageTurbineDeck({ radius = GARAGE_PARKING.radius, parked = fal
       }
     } else contacts.current.feet.length = 0;
     const still = reduced || Boolean(reducedOS && reducedOS.matches);
-    const speed = parked ? garageParkingPose.speed : drive === "driving" ? 1 : 0;
-    if (deck.advance(delta, engaged, still, speed)) invalidate();
+    if (deck.advance(delta, boarding, still, 0)) invalidate();
   }, -.1);
   return <group ref={group} position={position} name="garage-display-platform">
     <primitive object={deck.mesh} dispose={null} />

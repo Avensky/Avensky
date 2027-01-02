@@ -1,10 +1,9 @@
 import { Suspense, useCallback, useLayoutEffect, useMemo } from "react";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
-import { useSocialStore } from "../../store/social/socialStore";
 import type { CharacterChoice } from "../characters/characterCatalog";
 import { useUIStore } from "../../store/menus/uiStore";
 import { GarageDeviceCue } from "../characters/garageDeviceCue";
-import { beginGarageDevice, endGarageDevice, presentGarageDevice, updateGarageDeviceActivity } from "./garageDeviceSession";
+import { beginGarageDevice, endGarageDevice, presentGarageDevice, updateGarageDeviceActivity, useGarageOwner } from "./garageDeviceSession";
 import { GarageDriver } from "../characters/GarageDriver";
 import { roomWalker } from "./garageWalkInput";
 import { PreviewContactShadow } from "./PreviewContactShadow";
@@ -13,12 +12,9 @@ import { PreviewContactShadow } from "./PreviewContactShadow";
  * device takes over input. This is a room-space sibling of the vehicle, not
  * a child of its turntable, loading boundary, or inspection camera. */
 export function GarageDeviceActor({ choice, activity }: { choice: CharacterChoice; activity: string }) {
-  const parkingKey = useSocialStore(s => {
-    const profile = s.view?.profile;
-    return profile ? JSON.stringify([profile.id, profile.active_character_id]) : "local";
-  });
+  const parkingKey = useGarageOwner();
   const walker = useMemo(() => roomWalker(parkingKey), [parkingKey]);
-  const token = useMemo(() => ({}), [parkingKey]);
+  const token = useMemo(() => ({ owner: parkingKey }), [parkingKey]);
   useLayoutEffect(() => {
     beginGarageDevice(parkingKey, token);
     return () => endGarageDevice(token, useUIStore.getState().screen === "main");

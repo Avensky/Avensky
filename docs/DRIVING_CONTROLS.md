@@ -220,13 +220,9 @@ Individual hints and hit notices have a visible Clear control; the compact
 mission area also lets the player clear its update. New confirmed events can
 still appear afterward. A dismissed old event does not restart its popup.
 
-The saved **Driving hints** preference still controls the private garage's
-Steer/Gas/Brake hints. Its Clear action and Settings' Keyboard, Controller and
-HUD tabs retain that preference. Changing it, reconnecting or restoring saved
-settings must not recreate the removed world Actions toolbar or its brake
-strip. It does not hide Camera, Comms, Get out, functional pedal labels or
-admission errors, and does not change bindings, braking or the separate
-on-foot help.
+The saved **Driving hints** preference controls optional prompts. Preserve
+the setting across reconnection. Hiding hints leaves Camera, Comms, Get out,
+functional pedals, admission errors and separate on-foot help available.
 
 Open **Mission Log** with **L**, **Phone → Mission Log** or Actions.
 The fitted console hides the top-right summary by default. Selecting the
@@ -291,19 +287,16 @@ Shift + F3 opens its details. Focused performance controls retain their own
 input handling. Controller button names refer to the
 browser's standard gamepad mapping, using Xbox-style labels.
 
-## Private garage Drive
+## Garage and Free Drive
 
-The manual Drive option keeps the same meaning for the essentials: **F / Y**
-parks and returns to the garage stations; **Esc** also parks. **C / F6 / View**
-switch between its existing **Chase** and **Driver** views. Camera and Park are
-also visible buttons. B applies the preview's low-speed brake instead of
-immediately parking the car. Space remains a brake too. The preview has one
-brake axis and does not simulate a separate drifting handbrake.
+The installed garage uses the world controller on both sides of the door. Walk
+within reach, use the contextual interaction or F / Y, and stay in reach until
+seated. Movement, Escape, controller B or touch cancellation can interrupt the
+attempt. The server checks nearby players and resolves the seat once.
 
-The cinematic Enter World departure retains its authored boarding and shutter
-camera. Manual controls lock while world admission is pending. An unsuccessful
-admission offers Retry without inventing a successful spawn or changing the
-selected character or vehicle.
+Enter World owns menu admission and retry. A static workshop display consumes
+no vehicle input. Rooms with menu walking can highlight nearby stations.
+Cockpit inspection only changes presentation.
 
 ## Maintenance and verification
 
@@ -314,7 +307,7 @@ Use the active input device for glyphs, including a controller connected to a
 phone, and read
 remappable keys from preferences. Keep touch targets at least 44 px and the
 Pause cog inside the safe area, clear of the map and interactions. Walking,
-driving, garage preview, menus and text entry each own their inputs explicitly.
+driving, inspection, menus and text entry each own their inputs explicitly.
 
 When changing this contract, exercise the production keyboard/gamepad handlers:
 
@@ -336,8 +329,8 @@ When changing this contract, exercise the production keyboard/gamepad handlers:
   disabled reasons, one server request per press, Comms/map Back paths and
   Mission Log/Controls return focus. Swipes and pointer cancellation must not
   activate a tile; stale sessions must not perform actions in a new room.
-- Drive in the private garage: B brakes, Y parks, View changes view, admission
-  locks input, and failed admission can retry.
+- Repeat the same inputs inside the garage and on the road. Cancel an entry,
+  retry after a failed admission and cross the door with no control change.
 - Inspect the compact mission entry and expanded Mission Log in desktop, phone
   portrait and short landscape, including a controller active on a phone and
   hidden instruments. Clear must dismiss presentation while preserving quest

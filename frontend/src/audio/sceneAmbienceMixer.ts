@@ -6,19 +6,17 @@ type AmbienceRoute = {
   screen: string;
   loading: boolean;
   holdingGarage: boolean;
-  outside: boolean;
-  shutterOpen: boolean;
   harborWorld: boolean;
 };
 
 export function sceneAmbienceMix(route: AmbienceRoute): Mix {
-  if (route.holdingGarage || route.outside || (route.screen === "sandbox" && !route.loading && route.harborWorld)) {
+  if (route.holdingGarage || (route.screen === "sandbox" && !route.loading && route.harborWorld)) {
     return { garage: 0, harbor: 1 };
   }
   if (route.loading || route.screen === "sandbox" || route.screen === "world_builder" || route.screen === "loading") {
     return { garage: 0, harbor: 0 };
   }
-  return route.shutterOpen ? { garage: .48, harbor: .68 } : { garage: 1, harbor: 0 };
+  return { garage: 1, harbor: 0 };
 }
 
 /** Build quiet, periodic room tone without a per-frame synth or an external download. */

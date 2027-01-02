@@ -128,7 +128,7 @@
   --frame-line-width: 1px;
 }
 .garage-main-menu:has(header :focus) .garage-station-face { background: var(--garage-menu-row); }
-.garage-main-menu :is(.garage-menu-continue, .garage-menu-drive) {
+.garage-main-menu .garage-menu-continue {
   position: absolute;
   right: var(--garage-right);
   bottom: var(--garage-bottom);
@@ -147,10 +147,9 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.garage-main-menu .garage-menu-drive { left: var(--garage-left); right: auto; }
-.garage-main-menu :is(.garage-menu-continue, .garage-menu-drive):focus-visible { outline: 0; text-decoration: underline; text-underline-offset: .25em; }
+.garage-main-menu .garage-menu-continue:focus-visible { outline: 0; text-decoration: underline; text-underline-offset: .25em; }
 @media (hover: hover) {
-  .garage-main-menu :is(.garage-menu-continue, .garage-menu-drive):hover { color: var(--garage-menu-accent); }
+  .garage-main-menu .garage-menu-continue:hover { color: var(--garage-menu-accent); }
 }
 .garage-menu-notice {
   position: absolute;
@@ -185,7 +184,7 @@
   .garage-station-face { padding-inline: .48em; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-reduce-motion="true"]) .garage-main-menu > :is(header,.garage-menu-stations,.garage-menu-continue,.garage-menu-drive) {
+  html:not([data-reduce-motion="true"]) .garage-main-menu > :is(header,.garage-menu-stations,.garage-menu-continue) {
     animation: garage-main-reveal 240ms ease-out both;
   }
 }
@@ -281,8 +280,7 @@ html[data-high-contrast="true"] .garage-station-button[data-selected="true"] .me
   outline: 2px solid var(--garage-menu-accent);
   outline-offset: 2px;
 }
-.garage-main-menu[data-on-foot] .garage-menu-continue,
-.garage-main-menu[data-beside-car] .garage-menu-drive {
+.garage-main-menu[data-on-foot] .garage-menu-continue {
   right: auto;
   left: 50%;
   transform: translateX(-50%);
@@ -297,10 +295,8 @@ html[data-high-contrast="true"] .garage-station-button[data-selected="true"] .me
   justify-content: center;
   clip-path: polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);
 }
-.garage-main-menu[data-roaming] .garage-menu-continue,
-.garage-main-menu[data-beside-car] .garage-menu-drive { bottom: calc(var(--garage-bottom) + 55px); }
+.garage-main-menu[data-roaming] .garage-menu-continue { bottom: calc(var(--garage-bottom) + 55px); }
 .garage-main-menu[data-on-foot] .garage-menu-continue .menu-icon { width: 1.2em; height: 1.2em; flex: none; }
-.garage-main-menu[data-on-foot] .garage-menu-drive strong { font-weight: 800; }
 .garage-main-menu[data-on-foot] .garage-projection-label { color: #7feaff; display: block; font-size: .72em; }
 .garage-main-menu[data-on-foot] .garage-walk-hint {
   left: 50%;
@@ -315,8 +311,7 @@ html[data-high-contrast="true"] .garage-station-button[data-selected="true"] .me
 @media (max-width: 740px) {
   .garage-main-menu[data-on-foot] .garage-walk-hint,
   .garage-main-menu[data-on-foot]:not([data-roaming]) .garage-menu-continue { display:none; }
-  .garage-main-menu[data-roaming] .garage-menu-continue,
-  .garage-main-menu[data-beside-car] .garage-menu-drive {
+  .garage-main-menu[data-roaming] .garage-menu-continue {
     left: auto;
     right: var(--garage-right);
     transform: none;

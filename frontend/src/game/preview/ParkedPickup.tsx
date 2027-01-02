@@ -4,7 +4,7 @@ import { Box3, Group } from "three";
 import { parkedVehiclePlacement } from "./garagePlacement";
 import { GARAGE_BAY_LIMIT } from "./garageServiceLayout";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
-import { bajaDetail, isTrophyTruck, trophyFit } from "../../vehicles/tacomaBaja";
+import { bajaDetail, isTrophyTruck } from "../../vehicles/tacomaBaja";
 import { fitBajaCoilovers } from "../../vehicles/tools/bajaWheels";
 import { normalizedWheels } from "../../vehicles/tools/normalizedWheels";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces";
@@ -13,7 +13,6 @@ import { useTrialPaint } from "../../vehicles/cosmetics/useTrialPaint";
 import { useWorkPrint } from "../../vehicles/cosmetics/useWorkPrint";
 import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { loadTrialPreview } from "./loadTrialPreview";
-import { garageParkingPose } from "./garageParkingCamera";
 import type { CarFootprint } from "./garageParkingPhysics";
 import { PreviewContactShadow } from "./PreviewContactShadow";
 import { LoadingGarageVehicle } from "./GarageVehicleLoading";
@@ -39,14 +38,13 @@ function preparePickup(vehicle:StagingTestVehicle, shell:Group) {
   if (footprint.width > GARAGE_BAY_LIMIT.width || footprint.height > GARAGE_BAY_LIMIT.height ||
       footprint.length > GARAGE_BAY_LIMIT.length) throw Error("Pickup does not fit the garage bay.");
   group.position.fromArray(offset);
-  return {group,shell,axles,wheels,radius:trophy?trophyFit.wheelRadius:vehicle.wheelRadius,footprint};
+  return {group,shell,axles,footprint};
 }
 
 type Pickup=ReturnType<typeof preparePickup>;
 function PickupRig({vehicle,onFootprint,rig}:Props & {rig:Pickup}) {
   const progress=useRef(0);
   const reduced=usePreferencesStore(s=>s.reducedMotion);
-  const previous=useRef({ ...garageParkingPose });
   const invalidate=useThree(s=>s.invalidate);
   const {shell,axles,footprint}=rig;
   useLayoutEffect(()=>prepareTrialSurfaces(vehicle.id,shell,axles),[vehicle.id,shell,axles]);
@@ -54,7 +52,6 @@ function PickupRig({vehicle,onFootprint,rig}:Props & {rig:Pickup}) {
   useStreetPickup(shell, vehicle.id, paintKey, axles);
   useWorkPrint(shell,vehicle.id,true);
   useLayoutEffect(()=>{
-    previous.current={...garageParkingPose};
     onFootprint?.(footprint);
     invalidate();
   },[onFootprint,footprint,invalidate]);
@@ -63,16 +60,6 @@ function PickupRig({vehicle,onFootprint,rig}:Props & {rig:Pickup}) {
       progress.current=reduced ? 1 : Math.min(1,progress.current+Math.min(.07,dt)*1.3);
       invalidate();
     }
-    if (!onFootprint) return;
-    const p=garageParkingPose, last=previous.current;
-    const distance=(p.x-last.x)*Math.sin(p.yaw)+(p.z-last.z)*Math.cos(p.yaw);
-    const yaw=p.yaw-last.yaw;
-    const wheelAngle=Math.abs(distance)>.00001?Math.atan(3.27*Math.sin(yaw)/distance):0;
-    for (const wheel of rig.wheels) {
-      if (wheel.definition.steers) wheel.pivot.rotation.set(0,Math.max(-.61,Math.min(.61,wheelAngle)),0);
-      if (Math.abs(distance)<1) wheel.spin.rotateX(distance/rig.radius);
-    }
-    Object.assign(last,p);
   },-.7);
   return <group name="garage-parked-vehicle" userData={{model:vehicle.id,tier:"full"}}>
     <primitive object={rig.group} dispose={null}/>

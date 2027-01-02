@@ -22,13 +22,12 @@ export function canDriveGarageHero(id: string | null | undefined, view: SocialVi
   return !stagingRoadViewRequested();
 }
 
-/** Called after workshop saves flush. The normal Enter World flow owns the
- * boarding animation, cancellation, admission, spawn and failure notices. */
+/** Workshop selection goes through the same Enter World request as the main menu. */
 export function driveGarageHero(id: string, fleet = false) {
   const ui = useUIStore.getState();
   const parking = useGarageParking.getState();
   if (ui.screen !== "heroes" || ui.overlay || ui.isModeLoading || ui.mainWorldJoining ||
-      parking.driving || parking.joining || parking.departurePhase || parking.committingDeparture) return;
+      parking.departurePhase) return;
   const { view } = useSocialStore.getState();
   if (!view?.profile || view.profile.id !== useHeroLoadouts.getState().ownerId ||
       (fleet ? !physicalGarage(view) : !canDriveGarageHero(id, view)))

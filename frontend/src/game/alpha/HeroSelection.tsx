@@ -1,3 +1,4 @@
+import { LEAVE_WORLD } from "../../net/worldMembership";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { useConnectionView } from "../../store/session/networkViews";
 import {useScoreboardStore} from '../../store/hud/scoreboardStore';
@@ -16,7 +17,7 @@ import {
 import { useSocialStore } from "../../store/social/socialStore";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useUIStore } from "../../store/menus/uiStore";
-import { requestSocial } from "../../net/socialClient";
+import { cancelSessionMode, requestSocial, selectSessionHero } from "../../net/socialClient";
 import { useSelectionNavigation } from "./useSelectionNavigation";
 import { navigateFormRows } from "../social/formRows";
 import type { MenuAction } from "../../controls/inputRouting";
@@ -116,7 +117,7 @@ export function HeroSelection({ overlay = false }: { overlay?: boolean } = {}) {
       setBusy(true);
       try {
         if (selection.hero && current)
-          await requestSocial("hero_select", { hero: "" });
+          await selectSessionHero("");
         selection.clearHero();
         setStatus("");
         root.current?.focus({ preventScroll: true });
@@ -139,7 +140,8 @@ export function HeroSelection({ overlay = false }: { overlay?: boolean } = {}) {
     pending.current = true;
     setBusy(true);
     try {
-      await requestSocial(parent === "main" ? "world_leave" : "mode_cancel");
+      if (parent === "main") await requestSocial(LEAVE_WORLD);
+      else await cancelSessionMode();
       useUIStore.getState().setScreen(parent);
     } catch (error) {
       setStatus((error as Error).message);
@@ -169,7 +171,7 @@ export function HeroSelection({ overlay = false }: { overlay?: boolean } = {}) {
           else if (inMode || customWorld) await deploySelectedHero();
           else throw Error("Return to mode selection to find a server first.");
         } else {
-          if (inMode) await requestSocial("hero_select", { hero: id });
+          if (inMode) await selectSessionHero(id);
           useAlphaStore.getState().chooseHero(id);
           setStatus("");
         }

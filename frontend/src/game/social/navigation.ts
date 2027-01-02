@@ -1,3 +1,5 @@
+import { worldJoin } from "../../net/worldMembership";
+import type { SocialCommand } from "./types";
 import { requestSocial } from "../../net/socialClient";
 import { currentOpenWorld } from "./openWorld";
 import { useSelectionStore } from "../../store/selection/selectionStore";
@@ -6,7 +8,16 @@ import { useUIStore } from "../../store/menus/uiStore";
 import { useAlphaStore } from "../../store/alpha/alphaStore";
 import { useSocialStore } from "../../store/social/socialStore";
 
-/** The existing garage remains the sole owner of the selected vehicle/spawn. */
+/** Invites, the room list and newly created rooms all use the same command.
+ * Garage admission uses the same wire format with a cancellable ticket. */
+export function joinLobby(command: SocialCommand, destination: number | string, password?: string) {
+  const fields = typeof destination === "string"
+    ? { code: destination.trim(), password: password ?? "" }
+    : { world_id: destination, ...(password !== undefined && { password }) };
+  return command(...worldJoin(fields), "World joined");
+}
+
+/** Bind the confirmed lobby map before presenting the vehicle choices. */
 export function enterWorld(result: Record<string, unknown>, mode?: "sandbox") {
   const index = useWorldCatalog.getState().maps.findIndex((map) => map.id === result.map);
   if (index < 0)
@@ -48,7 +59,7 @@ export async function admitOpenWorld(stillJoining: () => boolean, prepare?: (wor
   const admission = (async () => {
     const joined = scopedJoin ? await scopedJoin(world.id) : view.current_world_id === world.id
       ? { world_id: world.id, map: world.map }
-      : await requestSocial("world_join", { world_id: world.id }, admissionMs);
+      : await requestSocial(...worldJoin({ world_id: world.id }), admissionMs);
     if (joined.world_id !== world.id || joined.map !== world.map)
       throw Error("The server assigned a different world. Return to the garage and try again.");
   })();

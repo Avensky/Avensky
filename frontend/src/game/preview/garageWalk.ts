@@ -5,7 +5,7 @@ import {
 
 import type { GarageMenuStation, garageWalkLandmarks } from "./garageMenuLandmarks.ts";
 
-export type GarageReach = GarageMenuStation | "drive" | null;
+export type GarageReach = GarageMenuStation | null;
 export type WalkPose = { x: number; z: number; yaw: number };
 const radius = .28;
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
@@ -81,23 +81,12 @@ export function advanceGarageWalk(pose: WalkPose, deltaX: number, deltaZ: number
 // this controller, so following the actor does not re-render the menu each frame.
 export function newGarageWalker(yaw: number, owner: string) {
   return {
-    x: 0, z: 0, yaw, owner, elevation: .32, returnToCar: false,
+    x: 0, z: 0, yaw, owner, elevation: .32,
     forward: 0, right: 0, moving: false, running: false, distance: 0, near: -1,
     obstacles: [] as readonly GarageParkingObstacle[],
-    enterRoom(obstacles: readonly GarageParkingObstacle[], car: WalkPose, width: number) {
-      if (this.returnToCar) {
-        const side = width / 2 + .65;
-        this.x = car.x + Math.cos(car.yaw) * side;
-        this.z = car.z - Math.sin(car.yaw) * side;
-        this.yaw = car.yaw;
-        this.returnToCar = false;
-      }
+    enterRoom(obstacles: readonly GarageParkingObstacle[]) {
       this.obstacles = obstacles;
       advanceGarageWalk(this, 0, 0, obstacles);
-    },
-    leaveRoom(driving: boolean) {
-      this.stop();
-      if (driving) this.returnToCar = true;
     },
     stop() {
       this.moving = this.running = false;
@@ -150,7 +139,7 @@ export function nearbyGarageAction(actor: WalkPose, landmarks: ReturnType<typeof
   const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
   const edge = Math.hypot(Math.max(0, Math.abs(dx*c - dz*s) - size.width/2),
     Math.max(0, Math.abs(dx*s + dz*c) - size.length/2));
-  let action: GarageReach = edge < 1.15 ? "drive" : null;
+  let action: GarageReach = edge < 1.15 ? "enter_world" : null;
   let best = action ? edge + .65 : 1.85;
   for (const id of stationIds) {
     const target = landmarks[id];

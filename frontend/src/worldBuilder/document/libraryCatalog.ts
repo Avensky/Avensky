@@ -61,7 +61,8 @@ function chunk(side: 2 | 3): Piece {
     parts,
   };
 }
-function mountainFabrication(carvedCurve90 = false): LayoutPart[] {
+function mountainFabrication(cut: "curve" | "canal"): LayoutPart[] {
+  const center = cut === "canal" ? 36 : 24;
   const extent = 72, height = 36, cell = 12, parts: LayoutPart[] = [];
   const tunnelCenter = (x: number, z: number) => {
     const angle = Math.max(-Math.PI / 2, Math.min(0, Math.atan2(z - 48, x)));
@@ -86,14 +87,18 @@ function mountainFabrication(carvedCurve90 = false): LayoutPart[] {
       };
       for (let zi = 0; zi <= extent / cell; zi++) {
         const z = cell / 2 + zi * cell;
-        const rock = zi < extent / cell && Math.hypot(x - 24, z - 24) <= hillRadius &&
-          // The 90° road bore is a subtraction from the rock cells. Leave a
-          // 12 m high opening around the measured H27 highway bend centerline.
-          !(carvedCurve90 && y < 12 && tunnelCenter(x, z) < 18);
+        // Both cuts remove cells from the lowest 12 m layer. The road
+        // follows the H27 bend. The canal leaves a straight 24 m channel.
+        const rock = zi < extent / cell && Math.hypot(x - center, z - center) <= hillRadius &&
+          !(y < 12 && (cut === "canal" ? Math.abs(x - extent / 2) : tunnelCenter(x, z)) < 18);
         if (rock && runStart < 0) runStart = zi;
         else if (!rock) flush(zi);
       }
     }
+  }
+  if (cut === "canal") {
+    parts.push(box([0,.045,0],[.34,.09,1],"#515354"));
+    parts.push(box([0,.17,0],[.33,.015,1],"#28748b",false));
   }
   return parts;
 }
@@ -114,39 +119,6 @@ function mountainSegmentParts(width: number, height: number): LayoutPart[] {
       ));
     }
   }
-  return parts;
-}
-function mountainCanalParts(): LayoutPart[] {
-  const extent = 72, height = 36, cell = 12, parts: LayoutPart[] = [];
-  for (let y = cell / 2; y < height; y += cell) {
-    const layer = Math.floor(y / cell), hillRadius = 48 - layer * 12;
-    for (let xi = 0; xi < extent / cell; xi++) {
-      const x = cell / 2 + xi * cell;
-      let runStart = -1;
-      const flush = (end: number) => {
-        if (runStart < 0) return;
-        const runLength = (end - runStart) * cell;
-        const runCenter = (runStart + end) * cell / 2 - extent / 2;
-        const shade = layer === 0 ? "#6f7779" : layer === 1 ? "#7c8586" : "#8b9290";
-        parts.push(box(
-          [(x - extent / 2) / extent, y / height, runCenter / extent],
-          [cell / extent, cell / height, runLength / extent], shade,
-        ));
-        runStart = -1;
-      };
-      for (let zi = 0; zi <= extent / cell; zi++) {
-        const z = cell / 2 + zi * cell;
-        // Carve a straight 24 m waterway from bank to bank through the lower
-        // 12 m of the rock cells. The seabed/water remain separate parts.
-        const rock = zi < extent / cell && Math.hypot(x - 36, z - 36) <= hillRadius &&
-          !(y < 12 && Math.abs(x - extent / 2) < 18);
-        if (rock && runStart < 0) runStart = zi;
-        else if (!rock) flush(zi);
-      }
-    }
-  }
-  parts.push(box([0,.045,0],[.34,.09,1],"#515354"));
-  parts.push(box([0,.17,0],[.33,.015,1],"#28748b",false));
   return parts;
 }
 const outline = (color: string): LayoutPart[] => [
@@ -240,12 +212,12 @@ export const EXTRA_PIECES: Piece[] = [
   {
     id:"mountain-curved-tunnel",label:"Mountain fabrication · curved tunnel cut",category:"tunnels",collection:"Mountain Builder Kit",
     description:"Rock cells leave a curved 90° bore for the measured H27 wide highway bend · separate road surface · 12 m opening.",
-    size:[72,36,72],color:"#7c8586",parts:mountainFabrication(true),
+    size:[72,36,72],color:"#7c8586",parts:mountainFabrication("curve"),
   },
   {
     id:"mountain-canal-cut",label:"Mountain canal · excavated passage",category:"blocks",collection:"Mountain Builder Kit",
     description:"Straight 24 m canal cut through a 72 m rock module · solid bed · separate non-solid water surface.",
-    size:[72,36,72],color:"#7c8586",parts:mountainCanalParts(),
+    size:[72,36,72],color:"#7c8586",parts:mountainFabrication("canal"),
   },
   {
     id:"mountain-waterfall-roadblock",label:"Waterfall · rock road blocker",category:"blocks",collection:"Mountain Builder Kit",

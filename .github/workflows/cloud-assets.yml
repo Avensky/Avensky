@@ -39,6 +39,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
+      - name: Check gameplay ownership across the game and server
+        run: node frontend/scripts/garage-ownership.mjs --audit
       - name: Keep previously downloaded radio files out of staging
         run: |
           mkdir -p frontend/public/audio/radio
@@ -145,7 +147,7 @@ jobs:
         run: |
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
             package.json package-lock.json src/components src/controls src/game/{menus,modes,stats} src/game/GameUI.tsx \
-            src/game/characters/AccountSettings.tsx src/store/{menus,presentation} \
+            src/game/characters/AccountSettings.tsx src/game/{heroes,preview,social} src/store/{menus,presentation} \
             tests/{menu-interactions,menu-routing,alpha-ui,compact-prematch-preview,startup-menu,garage-profile-panel,debug-menu,physical-controls,match-presentation,scoreboard,pose-pack-import}.test.mjs; then
             echo "Menu and input files are unchanged."
           else

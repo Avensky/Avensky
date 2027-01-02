@@ -1,14 +1,13 @@
 import { MathUtils } from "three";
 import type { DriveStage } from "./garageDriveStore";
 
-export const DRIVE_OUT_DURATION = 6.7;
 export const GARAGE_ENTRY_START_SECONDS = 1.25;
 export const GARAGE_ENTRY_DURATION = 4.14;
 
-export function sampleDriveOut(seconds: number) {
+export function sampleCockpitEntry(seconds: number) {
   const ease = (start: number, end: number) => MathUtils.smoothstep(seconds, start, end);
   const stage: DriveStage = seconds < GARAGE_ENTRY_START_SECONDS ? "opening" : seconds < 3.05 ? "entering"
-    : seconds < GARAGE_ENTRY_DURATION ? "closing" : seconds < DRIVE_OUT_DURATION ? "driving" : "finished";
+    : seconds < GARAGE_ENTRY_DURATION ? "closing" : "station";
   // Establish the exterior grip before swinging the door, then release before entry.
   const closeDoor = ease(3.08, 3.86);
   return {
@@ -18,12 +17,11 @@ export function sampleDriveOut(seconds: number) {
     faceDoor: ease(.02, .47),
     closeDoor,
     enter: MathUtils.clamp((seconds - GARAGE_ENTRY_START_SECONDS) / 1.8, 0, 1),
-    travel: 3.9 * ease(GARAGE_ENTRY_DURATION, DRIVE_OUT_DURATION),
-    brake: ease(6, 6.6),
+    travel: 0, brake: 0,
   };
 }
 
-export type DriveOutPose = ReturnType<typeof sampleDriveOut> & { insidePull?: number; supportStep?: number };
+export type DriveOutPose = ReturnType<typeof sampleCockpitEntry> & { insidePull?: number; supportStep?: number };
 
 export const BRZ_ENTRY_SECONDS = 4.85;
 export const BRZ_EXIT_SECONDS = 3.75;
@@ -33,7 +31,7 @@ export const BRZ_EXIT_SECONDS = 3.75;
 const ENTRY_SWING = .75;
 
 export function sampleBrzEntry(seconds: number, lowCoupe = true): DriveOutPose {
-  const base = sampleDriveOut(seconds);
+  const base = sampleCockpitEntry(seconds);
   const ease = (start: number, end: number) => MathUtils.smoothstep(seconds, start, end);
   const closeDoor = ease(3.64, 4.55);
   // Plant the hand before the panel moves. Keep it on the pull through

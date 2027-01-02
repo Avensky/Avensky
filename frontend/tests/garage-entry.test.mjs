@@ -26,7 +26,7 @@ test('the door opens independently, entry keeps planted shoes stable, and seated
   try {
     const { prepareGarageCockpit, sampleCockpitMotion } = await vite.ssrLoadModule('/src/game/preview/garageCockpit.ts');
     const { BRZ_ENTRY_SECONDS, BRZ_EXIT_SECONDS, GARAGE_ENTRY_START_SECONDS,
-      sampleBrzEntry, sampleBrzExit, sampleDriveOut } =
+      sampleBrzEntry, sampleBrzExit, sampleCockpitEntry } =
       await vite.ssrLoadModule('/src/game/preview/garageDriveMotion.ts');
     const { GARAGE_STATIONS } = await vite.ssrLoadModule('/src/game/preview/garageStations.ts');
     for (const gender of ['female', 'male']) for (const side of [-1, 1]) {
@@ -50,17 +50,17 @@ test('the door opens independently, entry keeps planted shoes stable, and seated
       const initialRotation = Object.fromEntries(feet.map(name => [name, orientation(name)]));
       const cabin = prepareGarageCockpit(car, [], { pivot: door, axis: 'y', open: side * 1.2, angle: 0 }, station)(driver, motion);
       assert(cabin);
-      cabin.sample(null, 0, sampleDriveOut(1.2));
+      cabin.sample(null, 0, sampleCockpitEntry(1.2));
       assert.equal(door.rotation.y, side * 1.2);
       for (const [name, point] of Object.entries(starting)) assert(position(name).distanceTo(point) < .001, `${gender} ${name} stays put while the door opens`);
-      cabin.sample(null, 0, sampleDriveOut(1.70));
+      cabin.sample(null, 0, sampleCockpitEntry(1.70));
       assert(position(trailing).distanceTo(starting[trailing]) < .025, 'supporting ankle stays planted');
       assert(orientation(trailing).angleTo(initialRotation[trailing]) < .001, 'supporting shoe does not swivel with the knee');
       assert(position(leading).y > starting[leading].y + .07, 'leading shoe rises over the sill');
       let previousFeet = initialRotation;
       let previousRoot = driver.getWorldQuaternion(new Quaternion());
       for (let frame = 0; frame <= 249; frame++) {
-        cabin.sample(null, 0, sampleDriveOut(frame / 60));
+        cabin.sample(null, 0, sampleCockpitEntry(frame / 60));
         const rotation = driver.getWorldQuaternion(new Quaternion());
         if (frame) assert(rotation.angleTo(previousRoot) < .10, 'the torso turns smoothly into the forward seated pose');
         previousRoot = rotation;
@@ -127,12 +127,12 @@ test('the door opens independently, entry keeps planted shoes stable, and seated
       const cabin = prepareGarageCockpit(car, [], { pivot, handle, axis: 'y', open: -side * 1.1, angle: 0 }, station)(driver, motion);
       const knuckle = driver.getObjectByName(side > 0 ? 'middle_01_l' : 'middle_01_r');
       const contactError = () => knuckle.getWorldPosition(new Vector3()).distanceTo(handle.getWorldPosition(new Vector3()));
-      cabin.sample(null, 0, sampleDriveOut(0));
+      cabin.sample(null, 0, sampleCockpitEntry(0));
       assert(contactError() > .25);
-      cabin.sample(null, 0, sampleDriveOut(.47));
+      cabin.sample(null, 0, sampleCockpitEntry(.47));
       assert.equal(pivot.rotation.y, 0);
       assert(contactError() < .085, `side ${side} reaches the closed exterior handle (${contactError()})`);
-      cabin.sample(null, 0, sampleDriveOut(.74));
+      cabin.sample(null, 0, sampleCockpitEntry(.74));
       assert(Math.abs(pivot.rotation.y) > .15);
       assert(contactError() < .085, `side ${side} tracks the handle as it swings (${contactError()})`);
       cabin.stop();
@@ -155,10 +155,10 @@ test('the door opens independently, entry keeps planted shoes stable, and seated
     const brzCabin = prepareGarageCockpit(brz, [], { pivot: brzDoor, handle: brzHandle, axis: 'y',
       open: brzDoor.rotation.y, angle: brzDoor.rotation.y }, GARAGE_STATIONS.brz)(brzDriver, brzMotion, true, true);
     assert(brzCabin);
-    brzCabin.sample(null, 0, sampleDriveOut(GARAGE_ENTRY_START_SECONDS));
+    brzCabin.sample(null, 0, sampleCockpitEntry(GARAGE_ENTRY_START_SECONDS));
     assert(facing.angleTo(brzDriver.getWorldQuaternion(new Quaternion())) < .001, 'entry starts in the door-opening stance');
     assert(ankle('l').distanceTo(leftPlant) < .001 && ankle('r').distanceTo(rightPlant) < .001, 'entry begins without moving either shoe');
-    brzCabin.sample(null, 0, sampleDriveOut(GARAGE_ENTRY_START_SECONDS + .46));
+    brzCabin.sample(null, 0, sampleCockpitEntry(GARAGE_ENTRY_START_SECONDS + .46));
     assert(ankle('l').distanceTo(leftPlant) < .025, 'the left shoe supports the driver during the first step');
     assert(ankle('r').y > rightPlant.y + .06, 'the right shoe leads into the left-side seat');
     brzCabin.stop();
@@ -172,10 +172,10 @@ test('the door opens independently, entry keeps planted shoes stable, and seated
       open: brzDoor.rotation.y, angle: brzDoor.rotation.y }, GARAGE_STATIONS.brz, passengerSeat)(brzDriver, brzMotion, true, true);
     assert(passenger);
     const waitingLeft = ankle('l'), waitingRight = ankle('r');
-    passenger.sample(null, 0, sampleDriveOut(GARAGE_ENTRY_START_SECONDS + .46));
+    passenger.sample(null, 0, sampleCockpitEntry(GARAGE_ENTRY_START_SECONDS + .46));
     assert(ankle('r').distanceTo(waitingRight) < .025, 'the right shoe stays planted at the passenger door');
     assert(ankle('l').y > waitingLeft.y + .06, 'the passenger steps in with the left foot');
-    passenger.sample(null, 0, sampleDriveOut(4.14));
+    passenger.sample(null, 0, sampleCockpitEntry(4.14));
     const joint = name => brzDriver.getObjectByName(name).getWorldPosition(new Vector3());
     const passengerHip = joint('thigh_l').lerp(joint('thigh_r'), .5);
     assert(Math.hypot(passengerHip.x - passengerSeat.x, passengerHip.z - passengerSeat.z) < .01);
