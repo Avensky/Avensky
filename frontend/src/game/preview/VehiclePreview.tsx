@@ -147,8 +147,6 @@ export function VehiclePreview({
   const panelEmote = useCharacterPreviewStore(s => vehicleEmotes ? s.emote?.id : undefined);
   const fittingToCar = useCharacterPreviewStore(s => vehicleEmotes && (s.emote?.id === GARAGE_LEAN_ID || isMirrorMakeupEmote(s.emote?.id)));
   const vehicleId = awaitingHero ? selected ?? (driverStage ? favorite : undefined) : favorite;
-  // Selection and its loading status respond immediately. Keep the last painted
-  // vehicle in the same Suspense boundary while the next model is being decoded.
   const pageVisible = usePageVisible();
   const covered = useUIStore(s => workshop && (!!s.overlay || s.isModeLoading));
   const stageVisible = stationActive || (pageVisible && !covered);
@@ -184,8 +182,8 @@ export function VehiclePreview({
   const hasStageVehicle = Boolean(vehicleId && (!workshop || browseVehicle === vehicleId || detailedVehicle === vehicleId));
   // A failed detail request does not invalidate the painted exterior retained
   // beneath it. Keep its turntable and framing ready when returning to browse.
-  const stageReady = fleetVehicle ? fleetPhase === "ready" : Boolean(hasStageVehicle && vehicleId === settledVehicle
-    && (vehicleResult?.available || (workshop && browseVehicle === vehicleId)));
+  const stageReady = stageVisible && !characterOnly && (fleetVehicle ? fleetPhase === "ready" : Boolean(hasStageVehicle && vehicleId === settledVehicle
+    && (vehicleResult?.available || (workshop && browseVehicle === vehicleId))));
   const showPlatform = stageReady && !characterOnly;
   const [roomReady, setRoomReady] = useState(false);
   useEffect(() => () => onRoomReadyChange?.(false), [onRoomReadyChange]);
@@ -266,7 +264,7 @@ export function VehiclePreview({
     requestFrame();
   }, [detail, detailActive, garageOpen, requestFrame]);
   useLayoutEffect(() => {
-    if (!workshop || wardrobeOpen) return;
+    if (!workshop || wardrobeOpen || !stageReady) return;
     return useVehicleBrowsePreview.subscribe((state, previous) => {
       if (state.resetView === previous.resetView) return;
       const orbit = fittingOrbit.current!;
@@ -274,7 +272,7 @@ export function VehiclePreview({
       cameraAim.current!.held = false;
       requestFrame();
     });
-  }, [workshop, wardrobeOpen, requestFrame]);
+  }, [workshop, wardrobeOpen, stageReady, requestFrame]);
   const finishOrbit = useCallback(() => {
     if (wardrobeOpen) orbitIdle.current?.arm();
   }, [wardrobeOpen]);
@@ -326,7 +324,9 @@ export function VehiclePreview({
     : driverStage && aspect >= 1 ? Math.max(33, verticalFov(75)) : Math.max(60, verticalFov(75));
   const cameraPosition = driverStage ? DRIVER_STAGE_CAMERA : STANDARD_STAGE_CAMERA;
   useLayoutEffect(() => { requestFrame(); }, [stageVisible, width, height, driverStage, heroLayout, sandboxPicker, wardrobeOpen, characterOnly, workshop, zoom, reducedMotion, requestFrame, garageView, garageTab, vehicleId, fleetVehicle, fleetPhase, fullInspection, customizing, catalogLeft, inspectionView, detailedVehicle, settledVehicle, stationActive, insideCar, panelsHidden]);
-  useLayoutEffect(() => useCharacterPreviewStore.subscribe(() => requestFrame()), [requestFrame]);
+  useLayoutEffect(() => {
+    if (stageVisible && wardrobeOpen) return useCharacterPreviewStore.subscribe(() => requestFrame());
+  }, [stageVisible, wardrobeOpen, requestFrame]);
   useFrame(({ frameloop, invalidate, scene }, delta) => {
     if (!stageVisible) return;
     // Keep one actor parent for cockpit motion and cancel that transform in
@@ -644,16 +644,16 @@ export function VehiclePreview({
     <>
       <GarageEnvironment onSettled={roomSettled} showroomEffects={!wardrobeOpen} />
       {fittingRoom && roomReady && <FittingMirrorDisplay />}
-      {!fleetVehicle && loadLabel && <PreviewLoadingStatus label={loadLabel} />}
+      {stageVisible && !fleetVehicle && loadLabel && <PreviewLoadingStatus label={loadLabel} />}
       <PerspectiveCamera ref={cameraRef} name="garage-preview-camera" makeDefault>
         {fittingOrbitEnabled && <FittingCameraOrbit onDrag={orbitCamera} onDragEnd={finishOrbit} />}
       </PerspectiveCamera>
 
       {deviceDriver && <GarageDeviceActor choice={deviceDriver} activity={JSON.stringify([vehicleId, fleetVehicle?.id, garageTab, fullInspection, customizing, inspectionView, detail])} />}
       <group position={workshop && !wardrobeOpen ? bayCenter : undefined}>
-      <PreviewTurntable onReady={setTurntable} inspectExterior={exteriorInspection} spin={showPlatform && !workshop && !wardrobeOpen && !stationary && !reducedMotion && garageView === "Showroom"}
+      <PreviewTurntable onReady={setTurntable} inspectExterior={exteriorInspection && stageReady} spin={showPlatform && !workshop && !wardrobeOpen && !stationary && !reducedMotion && garageView === "Showroom"}
         onStickOrbit={exteriorInspection && fittingOrbitEnabled && stageReady ? orbitBy : undefined}
-        locked={inspectionView!=="Exterior" || detailActive || (!vehicleId && !fleetVehicle) || wardrobeOpen || stationActive && garageView !== "Showroom"} restoreAngle={wardrobeOpen}>
+        locked={!stageReady || inspectionView!=="Exterior" || detailActive || (!vehicleId && !fleetVehicle) || wardrobeOpen || stationActive && garageView !== "Showroom"} restoreAngle={wardrobeOpen}>
         <group rotation={[0, Math.PI / 2, 0]}>
           <group ref={motion}>
             {activeDriver && (characterOnly || driverPose) && <group ref={characterActor} matrixAutoUpdate={!characterOnly}
@@ -670,10 +670,10 @@ export function VehiclePreview({
                 </GarageDeviceCue.Provider>
               </GaragePanelTarget.Provider>
             </group>}
-            {stageVisible && fleetVehicle && (fleetPhase === "loading" || fleetPhase === "ready") &&
+            {fleetVehicle && ((stageVisible && fleetPhase === "loading") || fleetPhase === "ready") &&
               <AssetBoundary key={fleetVehicle.id} fallback={null} onError={() => settleFleetPreview(fleetVehicle, "failed")}>
                 <Suspense fallback={null}>
-                  <GarageFleetPreview vehicle={fleetVehicle}/>
+                  <GarageFleetPreview vehicle={fleetVehicle} active={stageVisible}/>
                 </Suspense>
               </AssetBoundary>}
             {displayedVehicleId && <Suspense fallback={null}>

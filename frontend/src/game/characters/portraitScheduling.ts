@@ -1,7 +1,6 @@
 import { pageVisible, watchPageVisibility } from "../preview/pageVisibility";
 import { useUIStore } from "../../store/menus/uiStore";
 
-
 const PORTRAIT_QUIET_MS = 900;
 const ROSTER_IDLE_TIMEOUT_MS = 1200;
 const portraitActivity = ["pointerdown", "pointerup", "pointermove", "click", "wheel", "keydown", "avenlab:main-menu-action", "avenlab:panel-action"] as const;
@@ -62,29 +61,32 @@ function startReady(deadline?: IdleDeadline) {
     if (deadline?.didTimeout && !isCatalogTile(task.preview)) continue;
     if (pageVisible() && portraitMenuAllowsWork(useUIStore.getState(), task.preview))
       task.cancel = task.work();
+    else task.due = Infinity;
   }
   schedule();
 }
 
 function schedule() {
   if (timer !== undefined || idle !== undefined || !pageVisible()) return;
-  let next = Infinity, bounded = false;
+  let next = Infinity, catalogDue = Infinity;
   const now = performance.now();
   for (const task of tasks) {
     if (task.cancel || !Number.isFinite(task.due)) continue;
     next = Math.min(next, task.due);
-    if (isCatalogTile(task.preview) && task.due <= now) bounded = true;
+    if (isCatalogTile(task.preview)) catalogDue = Math.min(catalogDue, task.due);
   }
   if (!Number.isFinite(next)) return;
   if (next > now) {
     timer = window.setTimeout(() => { timer = undefined; schedule(); }, Math.ceil(next - now));
   } else if (window.requestIdleCallback) {
-    idle = window.requestIdleCallback(startReady, bounded ? { timeout: ROSTER_IDLE_TIMEOUT_MS } : undefined);
+    const timeout = ROSTER_IDLE_TIMEOUT_MS + Math.max(0, Math.ceil(catalogDue - now));
+    idle = window.requestIdleCallback(startReady, Number.isFinite(timeout) ? { timeout } : undefined);
   } else startReady();
 }
 
 function refresh(activity = false) {
-  clearWake();
+  // A pending timer rechecks the deadline, even during a continuous drag.
+  if (!activity || idle !== undefined) clearWake();
   const due = performance.now() + PORTRAIT_QUIET_MS;
   const state = useUIStore.getState();
   for (const task of tasks) {

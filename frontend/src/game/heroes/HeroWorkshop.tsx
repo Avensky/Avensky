@@ -333,13 +333,13 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    if(next==="all")setFleetChoice(undefined);
   }
  };
+ // Entering the editor on an already open review keeps the painted model.
+ const requested3D=inspecting || (!!reviewHero && !!reviewTrial && trial?.id===reviewTrial);
  useLayoutEffect(()=>{
-  // Only a requested inspection (including an explicit review link) owns a model.
-  const requested3D=inspecting || (!!reviewHero && trial?.id===reviewTrial);
   useVehicleBrowsePreview.setState({fleetVehicle:trial??null,fleetIllustration:illustrated,
     fleetPhase:trial&&requested3D?"loading":"card",fleetSpec:undefined});
   return ()=>useVehicleBrowsePreview.setState({fleetVehicle:null,fleetIllustration:false,fleetPhase:"card",fleetSpec:undefined});
- },[trial,illustrated,inspecting,reviewHero,reviewTrial]);
+ },[trial,illustrated,requested3D]);
  useLayoutEffect(()=>{
   if(page!=="heroes")useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
   return ()=>useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
@@ -827,7 +827,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  };
  const vehicleReference=referencePreview&&definition&&<figure className="vehicle-reference-preview" data-vehicle-reference={definition.vehicle} aria-label={`${headerVehicle?.name??definition.name} reference preview`}>
   <HeroPortrait hero={definition.id} appearance={appearance} cacheOnly showStyleStatus={false}/>
-  <figcaption><strong>{headerVehicle?.name??definition.name}</strong><span>{noRenderer?"3D garage unavailable. Showing vehicle portrait.":editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":inspecting||reviewHero===definition.id?"Preparing 3D preview…":"Reference preview. Select Customize for 3D."}</span></figcaption>
+  <figcaption><strong>{headerVehicle?.name??definition.name}</strong><span>{noRenderer?"3D garage unavailable. Showing vehicle portrait.":editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":inspecting||reviewHero===definition.id?<MenuLoadingStatus>Preparing 3D preview…</MenuLoadingStatus>:"Reference preview. Select Customize for 3D."}</span></figcaption>
  </figure>;
  const retryCharacter=()=>{
   setCharacterReady(false);
