@@ -1,0 +1,28 @@
+name: Inspect shared surfaces and radio consumers
+on:
+  pull_request:
+    paths: [.github/workflows/review-menu-radio.yml]
+permissions:
+  contents: read
+jobs:
+  references:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Count clients and identify duplicate surfaces
+        run: |
+          python3 - <<'PY'
+          import subprocess, re, pathlib, json, collections
+          files = subprocess.check_output(['git','ls-files','frontend']).decode().splitlines()
+          texts = {f.removeprefix('frontend/'):pathlib.Path(f).read_text(errors='ignore') for f in files if re.search(r'\.(tsx?|jsx?|mjs|css)$',f)}
+          out = {}
+          for term in ['radioStations','previews.json','previewNumber','previewStation','reviewTracks','RadioCatalog','RadioPanel','Listener ratings','Full tracks','Browse by station','catalog-pager','catalog-filters','Radio catalog','stationLineup','MenuFrameHeader','MenuFooter','SceneTabHeader','CharacterHeaderProfile','MenuTabButton','KitFace','KitCard','SecondaryTabRow','menu-frame-footer','menu-frame-header','aria-label="Next page"','aria-label="Previous page"','radio-style-buttons','radio-track-name']:
+              out[term]=[f for f,t in texts.items() if term in t]
+          print("AUDIT " + json.dumps(out))
+          for f,t in texts.items():
+              if f.endswith('tsx') and re.search(r'<(header|footer)\b',t) and re.search(r'Back|Profile|Menu', t) and not re.search(r'MenuFrameHeader|SceneTabHeader|MenuFooter|GarageEntryHeader',t):
+                  print("SHELL",f)
+          PY
