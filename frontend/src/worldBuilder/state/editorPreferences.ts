@@ -5,8 +5,6 @@ import { usePreferencesStore } from "../../store/preferences";
 import { UI_THEMES } from "../../theme/catalog";
 import type { DetailPreference } from "../vehicles/vehicleCatalog";
 type Preferences = {
-  libraryVisible: boolean;
-  toggleLibrary: () => void;
   inspector: "open" | "compact" | "hidden";
   setInspector: (mode: "open" | "compact" | "hidden") => void;
   detail: DetailPreference;
@@ -17,8 +15,6 @@ type Preferences = {
 export const useEditorPreferences = create<Preferences>()(
   persist(
     (set) => ({
-      libraryVisible: true,
-      toggleLibrary: () => set(s => ({libraryVisible:!s.libraryVisible})),
       inspector: "open",
       setInspector: (inspector) => {
         if (["open", "compact", "hidden"].includes(inspector))
@@ -34,7 +30,6 @@ export const useEditorPreferences = create<Preferences>()(
     {
       name: "avenlab-world-editor-preferences-v1",
       partialize: (s) => ({
-        libraryVisible: s.libraryVisible,
         inspector: s.inspector,
         chunkGuide: s.chunkGuide,
         detail: s.detail,
@@ -43,7 +38,6 @@ export const useEditorPreferences = create<Preferences>()(
         const value = stored as Partial<Preferences> | null;
         return {
           ...current,
-          libraryVisible: typeof value?.libraryVisible === "boolean" ? value.libraryVisible : true,
           ...(value?.inspector &&
           ["open", "compact", "hidden"].includes(value.inspector)
             ? { inspector: value.inspector }
