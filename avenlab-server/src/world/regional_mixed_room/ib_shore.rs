@@ -163,3 +163,61 @@ fn regional_ib_powered_brz_crosses_blocks_and_turnoffs() {
         assert_eq!(sequence,expected,"unexpected surface sequence at {label}");
     }
 }
+
+#[test]
+fn regional_ib_brz_continuous_residential_crossings() {
+    use super::{race_pages, tests::palm_fixture, wheel_support, SIMULATION_DT};
+    use rapier3d::prelude::*;
+    // Cross two streets in one powered run. The two directions exercise
+    // different 320 m client blocks and many 10 m native page changes.
+    for (label,x,z,dx,dz,first,second) in [
+        ("Donax and Elm",3200.,14775.,0_f32,1_f32,34.,275.),
+        ("Second and Third",3080.,14940.,1.,0.,36.,236.),
+    ] {
+        let (mut w,mut room)=palm_fixture();
+        room.swap(&mut w,&race_pages(x,z,0.,0.).unwrap()).unwrap();
+        let ray=Ray::new(point![x,25.,z],-Vector::y());
+        let (_,distance)=w.query_pipeline.cast_ray(&w.bodies,&w.colliders,&ray,26.,true,
+            QueryFilter::only_fixed().exclude_sensors()).unwrap();
+        let fit=crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+        let h=room.street_departure(&mut w,"ib","brz","red",
+            [x,25.-distance,z,dx.atan2(dz)],fit).unwrap();
+        let mut sequence=Vec::new();
+        let mut progress=0.;
+        for tick in 0..4200 {
+            if tick>=90 {
+                let speed=w.bodies[h].linvel().norm();
+                let car=w.vehicles.get_mut("ib").unwrap();
+                car.throttle=((10.-speed)*0.30).clamp(0.,0.55);
+                car.brake=((speed-11.)*0.15).clamp(0.,0.35);
+            }
+            assert!(room.before_step(&mut w),"{label} failed residency at {progress}");
+            w.step(SIMULATION_DT);
+            let moved=*w.bodies[h].position();
+            room.after_step(&mut w);
+            if tick<90 {continue;}
+            let body=&w.bodies[h];
+            let p=body.translation();
+            progress=(p.x-x)*dx+(p.z-z)*dz;
+            let drift=(p.x-x)*dz-(p.z-z)*dx;
+            assert!(drift.abs()<50.,"{label} left its block at {progress}, drift {drift}");
+            assert_eq!(*body.position(),moved,"{label} recovery at {progress}");
+            assert_eq!(w.vehicles["ib"].handbrake,0.,"{label} auto-park at {progress}");
+            let support=wheel_support(&w,fit,moved);
+            let loaded=w.wheels[&h].iter().filter(|wheel|wheel.grounded).count();
+            assert_eq!(support.fixed,4,"{label} missing support at {progress}");
+            assert!(loaded>=3,"{label} only {loaded} contacts at {progress}");
+            if loaded==4 && support.nearby==4 && matches!(support.pavement,0|4)
+                && sequence.last()!=Some(&support.pavement) {
+                if support.pavement==4 {
+                    let expected=if sequence.len()==1 {first} else {second};
+                    assert!((progress-expected).abs()<10.,"{label} unexpected crossing at {progress}");
+                }
+                sequence.push(support.pavement);
+            }
+            if progress>=300. {break;}
+        }
+        assert!(progress>=300.,"{label} stopped after {progress} metres");
+        assert_eq!(sequence,vec![0,4,0,4,0],"{label} surface order");
+    }
+}
