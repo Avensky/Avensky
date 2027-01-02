@@ -67,7 +67,12 @@ export function cargoEquipment(id: string, root: Object3D) {
 // Framing only. Keep the source bounds used by engine and tire views.
 export function equipmentBounds(bounds: Box3, id: string) {
   const box = bounds.clone();
-  if (id === "stage-heavy-truck-03") {
+  // Frame the largest fitted F-450 from the start. Switching the bumper
+  // guard and rack bar must not shift the camera or alter physical bounds.
+  if (id === "review-f450-platinum") {
+    box.max.z = Math.max(box.max.z, 3.400);
+    box.max.y = Math.max(box.max.y, 2.590);
+  } else if (id === "stage-heavy-truck-03") {
     box.max.y += 2.1;
     box.max.x += .45;
     box.min.x -= .45;

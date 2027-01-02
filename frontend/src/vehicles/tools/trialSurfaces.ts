@@ -1,3 +1,4 @@
+import { fitF450Spare } from "./f450Spare.ts";
 import { prepareMiataWheels } from "./miataWheels.ts";
 import { fitMiataExhaust } from "./miataExhaust.ts";
 import { prepareAmbulanceSurfaces, shvanAmbulance, vitoAmbulance } from "../ems/surfaces.ts";
@@ -602,9 +603,11 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const mirrors = roots.map(root => fitVehicleMirrors(root, id));
   const external = roots.map(root => fitAdventureMirrors(id, root));
   const releaseAlloys = prepareUtilityAlloys(id, ...roots);
+  const releaseSpare = id==="review-f450-platinum" ? fitF450Spare(...roots) : undefined;
   const releaseMiata = roots[0] && miataFitId(id) === "review-miata-mx5-mx5" ? prepareMiataWheels(roots[0]) : undefined;
   return () => {
     releaseMiata?.();
+    releaseSpare?.();
     releaseAlloys?.();
     for (const restore of external) restore?.();
     for (const restore of mirrors) restore?.();
