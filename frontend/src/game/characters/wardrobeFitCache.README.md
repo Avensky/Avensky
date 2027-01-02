@@ -111,15 +111,19 @@ part, a changed source array, a different variant, or a later invocation cannot
 reuse stale data. `seatHem`'s supporting profile arrays and coverage BVHs remain
 fixed during that call; its ray is overwritten scratch state.
 
-The table stores 15 Float64 values per entry: input XYZ, output XYZ, and nine
-derivative components. Hash collisions are checked with exact values, including
+Each entry stores six Float64 values for input and output XYZ. Only moved
+points with normals need a Jacobian. Those nine Float64 components per point
+occupy consecutive rows in pages of up to 256 rows (18 KiB each). A one-based
+Uint16 index links each point to its row. Both indices fit the 30,000-entry cap. Hash collisions are checked with exact values, including
 signed zero. Each vertex still reads and transforms its own normal and tangent
 in the original arithmetic order; tangent handedness, UVs, skin data, source
 geometry, and result ownership are preserved. Intermediate values are never
 rounded into Float32 before shading calculations.
 
 At most 30,000 entries and 16 probes are permitted. Typed arrays consume at most
-3,892,168 bytes per table, including its 24-byte scratch key. Native standard
+3,791,096 bytes per table, including its 24-byte scratch key. The initial allocation
+is at most 1,631,096 bytes and adds up to 118 pages on demand. The preparation
+audit counts those pages as they are allocated. Native standard
 BufferAttribute/InterleavedBufferAttribute position getters are supported;
 custom getters, Float16 decoding, unsupported item size/count, nonfinite keys
 or point results, and exhausted admission/probe budgets compute normally.
@@ -139,7 +143,7 @@ The [performance README](../../../../performance/README.md#third-pass-exact-fitt
 and [raw timing report](../../../../performance/reports/wardrobe-warp-reuse-timing-2026-11-18.json)
 provide input scope, alternating order, distributions and reproduction commands.
 
-Actual desktop cold rays fall from 505,709 to 334,417. That fit uses five temporary
+In the earlier eager-allocation benchmark, actual desktop cold rays fell from 505,709 to 334,417. That fit uses five temporary
 tables, with 6,044,997 cumulative buffer bytes and a largest table of 2,870,202
 bytes; all recorded inputs fit without admission/probe fallback. Warm cases
 allocate no table. The updated count tool observes vertices before lookup and
