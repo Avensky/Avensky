@@ -242,7 +242,12 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
 
     await t.test("Whole-car reset restores every cabin color and fitted upgrade only on the selected copy", async () => {
       const {ridePayload,saveRide} = await load("net/rideSetup.ts");
-      const { useBrzCabinStudio } = await load("game/heroes/vehicleStudioStore.ts");
+      const { useBrzCabinStudio, useVehicleStudioStore } = await load("game/heroes/vehicleStudioStore.ts");
+      const { savedTune, commitTune } = await load("vehicles/tuning/store.ts");
+      const { zero } = await load("vehicles/tuning/geometry.ts");
+      const { drivetrainProfileFor } = await load("game/heroes/vehicleDrivetrainOptions.ts");
+      const { useKits, customize } = await load("vehicles/nitrousInventory.ts");
+      const tune={...zero,front:{...zero.front,offset:10},brakes:115,bias:51,surface:"Carbon"};
       const { useCabinLayout, setCabinLayout } = await load("game/heroes/cabinLayout.ts");
       const choose = number => setGarageCopyContext(profile,slot,{brz:number});
       const colors = () => useBrzCabinStudio.getState().colors;
@@ -258,11 +263,15 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
           choose(copy);
           for (const [part, color] of Object.entries(trim)) useBrzCabinStudio.getState().setColor(part,color);
           setCabinLayout("brz",copy===1?"bottle":"empty");
+          customize("brz",{color:"Jade",size:"Compact"});
+          commitTune("brz",tune);
+          useVehicleStudioStore.getState().setTransmission("brz","automatic");
           saveBuild("brz",{gearbox:"sport",induction:"twin",stages:{engine:2,turbo:1,nitrous:1,tires:2,suspension:1}});
           saveTires("brz",{compound:"rain",front:-1,rear:-2});
           saveRide("brz",ridePresets.Circuit);
         }
       });
+      const bottles=structuredClone(useKits.getState().brz);
       const original = ridePayload("brz");
       assert.equal(original.ride.gearbox,"sport");
       assert.equal(original.ride.stages.engine,2);
@@ -278,6 +287,8 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
       assert.equal(document.activeElement,get(restore));
       assert.equal(useCabinLayout.getState().brz,"bottle");
       assert.deepEqual(ridePayload("brz"),original);
+      assert.deepEqual(savedTune("brz"),tune);
+      assert.equal(useVehicleStudioStore.getState().transmissions.brz,"automatic");
       assert.deepEqual(colors(),first);
 
       await click(restore);
@@ -289,11 +300,16 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
       assert.deepEqual(buildFor("brz"),{gearbox:"stock",stages:{}});
       assert.deepEqual(colors(),{});
       assert.deepEqual(useBrzCabinStudio.getState().savedColors,{});
+      assert.deepEqual(savedTune("brz"),zero);
+      assert.equal(useVehicleStudioStore.getState().transmissions.brz,drivetrainProfileFor("brz").defaultTransmission);
+      assert.deepEqual(useKits.getState().brz,bottles);
       assert.deepEqual(useSocialStore.getState().view.profile.progression,inventoryBefore);
       assert.equal(localStorage.getItem(key),recipesBefore);
       await act(async () => choose(2));
       assert.equal(useCabinLayout.getState().brz,"empty");
       assert.deepEqual(colors(),second);
+      assert.deepEqual(savedTune("brz"),tune);
+      assert.equal(useVehicleStudioStore.getState().transmissions.brz,"automatic");
       const other = ridePayload("brz");
       assert.equal(other.ride.gearbox,"sport");
       assert.equal(other.ride.stages.engine,2);

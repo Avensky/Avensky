@@ -408,7 +408,7 @@ test("the workshop keeps one card per family and selects the exact build", async
       }
     });
 
-    await t.test("1998 Supra returns focus through setup layers without replacing the preview", async () => {
+    await t.test("1998 Supra returns focus through setup layers without replacing the preview", async supraTest => {
       const { useSocialStore } = await load("store/social/socialStore.ts");
       const { useHeroLoadouts } = await load("vehicles/cosmetics/heroLoadouts.ts");
       const { settleFleetPreview } = await load("game/preview/vehicleBrowsePreviewStore.ts");
@@ -466,10 +466,13 @@ test("the workshop keeps one card per family and selects the exact build", async
         assert.equal(preview.getState().fleetPhase, "ready");
         assert.equal(useHeroLoadouts.getState().defaultHero, "brz");
 
-        await t.test("A80 resets the selected car even with stock paint, preserving the other copy", async () => {
+        await supraTest.test("A80 resets the selected car even with stock paint, preserving the other copy", async () => {
           const {saveTires,saveRide,ridePresets,fleetSuspension} = await load("net/rideSetup.ts");
           const {setCabinLayout,fleetBottleSelection} = await load("game/heroes/cabinLayout.ts");
           const {DEFAULT_WINDOW_TONE} = await load("game/preview/windowTones.ts");
+          const {zero} = await load("vehicles/tuning/geometry.ts");
+          const {commitTune,savedTune} = await load("vehicles/tuning/store.ts");
+          const tune={...zero,brakes:140,spring:120,rear:{...zero.rear,offset:20}};
           const id = supra.id;
           const select = copy => act(async()=>useSocialStore.setState(({view})=>({
             view:{...view,profile:{...view.profile,progression:{...view.profile.progression,
@@ -484,6 +487,7 @@ test("the workshop keeps one card per family and selects the exact build", async
           const install = () => act(async()=>{
             saveTires(id,{compound:"rain",front:0,rear:0,width:1});
             saveRide(id,ridePresets.Circuit);
+            commitTune(id,tune);
             setCabinLayout(id,"bottle");
           });
           const payload = () => ({...fleetSuspension(id),...fleetBottleSelection(id)});
@@ -515,10 +519,12 @@ test("the workshop keeps one card per family and selects the exact build", async
           focused(reset);
           assert.deepEqual(payload(),{nitrous_bottle:false});
           assert.equal(get(glass).value,DEFAULT_WINDOW_TONE);
+          assert.deepEqual(savedTune(id),zero);
           assert.deepEqual(useSocialStore.getState().view.profile.progression,inventory);
           await select(2);
           assert.deepEqual(payload(),other);
           assert.equal(get(glass).value,"bronze");
+          assert.deepEqual(savedTune(id),tune);
           assert.equal(get('[aria-label="Body tint"]').value,"#c41b24");
           await click(reset);
           await select(1);
