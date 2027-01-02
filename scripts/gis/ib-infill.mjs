@@ -52,6 +52,27 @@ const commercial=[
   {address:"1135 Palm",kind:"drive-through",range:[node("11th"),node("12th")]}
 ];
 const civic=[{kind:"library",area:"City Hall and Veterans Park vicinity",keep:"preserve park and schools"}];
-const plan={status:"review-only",candidates,commercial,civic};
+// These are review requirements, not permission to place buildings.
+const homeFit={
+  "compact home":{vehicle:[5.3,2.2,2],bay:[6.6,3.6,2.6]},
+  "family home":{vehicle:[7,2.6,2.9],bay:[9,4.4,3.5]},
+  "large home":{vehicle:[12,3,4.1],bay:[15,6,4.8]}
+};
+for(const p of candidates){
+  const {vehicle,bay}=homeFit[p.type];
+  if(bay.some((v,i)=>v<=vehicle[i])||p.depth<bay[0]+2||p.width<bay[1]+5)throw Error("Invalid home fit");
+  p.vehicleLWH=vehicle;
+  p.clearBayLWH=bay;
+  p.roofPadReview=p.type==="large home"&&Math.min(p.width,p.depth)>=20;
+}
+for(const p of commercial.filter(p=>p.kind==="drive-through")){
+  p.design={layout:null,entry:null,order:[],pickup:null,escape:null,exit:null,
+    checks:["queue wholly on parcel","continuous accessible walk","no bus or bike conflict",
+      "pickup and bypass swept paths","delivery access","forward exit"]};
+}
+const plan={status:"review-only",gates:["pilot street drives and fixed collision","parcel and use match",
+  "measured asset and entrance fit","shared instances and collider transforms","drive in and out",
+  "doorway and interior walk","roof and rotor clearance where applicable","staging review"],
+  candidates,commercial,civic};
 if(!candidates.length||new Set(candidates.map(p=>p.x+":"+p.z)).size!==candidates.length)throw Error("Invalid housing queue");
 console.log(JSON.stringify(plan,null,2));

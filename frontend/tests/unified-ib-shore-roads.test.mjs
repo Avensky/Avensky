@@ -235,6 +235,9 @@ test("IB infill reserves review sites without installing unverified lots",()=>{
   assert.equal(new Set(plan.candidates.map(p=>p.type)).size,3);
   assert.ok(plan.candidates.every(p=>p.x<3500 && p.relief<=.7));
   assert.equal(plan.commercial.filter(p=>p.kind==="drive-through").length,2);
+  assert.ok(plan.candidates.every(p=>p.clearBayLWH.every((v,i)=>v>p.vehicleLWH[i])));
+  assert.ok(plan.candidates.some(p=>p.roofPadReview));
+  assert.ok(plan.commercial.filter(p=>p.design).every(p=>!p.design.layout && p.design.checks.length>=5));
   assert.ok(plan.civic.some(p=>p.kind==="library"));
 });
 
