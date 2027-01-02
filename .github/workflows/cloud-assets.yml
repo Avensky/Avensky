@@ -131,7 +131,7 @@ jobs:
       - run: node --test frontend/tests/game-boundary.test.mjs frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/rook-model-paths.test.mjs
       - name: Check registered vehicle paths and the browser catalog
         run: node --test frontend/tests/vehicle-asset-catalog.test.mjs frontend/tests/vehicle-catalog-mirror.test.mjs frontend/tests/aircraft-transfer.test.mjs frontend/tests/world-item-inspection-catalog.test.mjs frontend/tests/world-item-inspection-ui.test.mjs
-      - run: node --test frontend/tests/vehicle-wheel-studio.test.mjs frontend/tests/garage-vehicle-paint.test.mjs frontend/tests/fleet-material-library.test.mjs
+      - run: node --test frontend/tests/vehicle-wheel-studio.test.mjs frontend/tests/garage-vehicle-paint.test.mjs frontend/tests/fleet-material-library.test.mjs frontend/tests/brz-gauge-clearance.test.mjs
       - run: node --test deploy/staging-access/portal.test.mjs
       - name: Check which suites apply to this change
         id: scope
