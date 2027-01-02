@@ -241,3 +241,28 @@ test("garage environment bounce and the projected tire compile into distinct sha
     assert.deepEqual(garage.filter(name => names.has(name)), []);
   } finally { restore(); release(); }
 });
+
+test("Spec C rubber fits only the measured sidewalls and tread on each corner", () => {
+  const id = "review-wrx-sti-spec-c";
+  for (const corner of ["fl", "fr", "bl", "br"]) {
+    for (const [suffix, material, vertices, indices, mode] of [
+      ["1", "mat_11", 160, 540, -1],
+      ["2", "mat_12", 123, 480, 1],
+    ]) {
+      const node = new Mesh(bands(vertices, indices), stock(material));
+      node.name = "x0_tyre_" + corner + "_" + suffix;
+      const group = new Group().add(node);
+      const release = applyStockRubber(group, id);
+      assert.ok(hasStockRubber(node), node.name);
+      assert.deepEqual(compile(node.material).uniforms.rubberLayout.value, [0, mode]);
+      release();
+      const restore = applyStockRubber(group, "review-wrx-sti-sti");
+      assert.equal(hasStockRubber(node), false);
+      restore();
+      node.name = "x0_rim_" + corner + "_" + suffix;
+      const restoreRim = applyStockRubber(group, id);
+      assert.equal(hasStockRubber(node), false);
+      restoreRim();
+    }
+  }
+});
