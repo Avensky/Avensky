@@ -111,22 +111,23 @@ test("every pavement corner and face centre stays above the native ground diagon
   }
 });
 
-test("Elm walk and driveway interiors have continuous concrete coverage",()=>{
+test("Elm walk and residential driveway interiors have continuous concrete coverage",()=>{
   const triangles=walks.faces.map(face=>face.map(i=>walks.vertices[i].map(v=>Math.fround(v/1000))));
   const bins=new Map();
   for(const t of triangles){
     const xs=t.map(p=>Math.floor(p[0]/10));
-    for(let key=Math.min(...xs);key<=Math.max(...xs);key++){
+    const zs=t.map(p=>Math.floor(p[2]/10));
+    for(let i=Math.min(...xs);i<=Math.max(...xs);i++)for(let j=Math.min(...zs);j<=Math.max(...zs);j++){
+      const key=i+10000*j;
       if(!bins.has(key))bins.set(key,[]);
       bins.get(key).push(t);
     }
   }
-  const line=trace.links.elmBeach;
-  function probe(x,d){
+  function probe(line,x,d){
     const i=line.findIndex(p=>p[0]>=x);
     const [a,b]=line[i-1],[u,v]=line[i];
     const z=b+(v-b)*(x-a)/(u-a)+d;
-    assert.ok(bins.get(Math.floor(x/10))?.some(t=>t.every(([p,,q],j)=>{
+    assert.ok(bins.get(Math.floor(x/10)+10000*Math.floor(z/10))?.some(t=>t.every(([p,,q],j)=>{
       const [r,,s]=t[(j+1)%3];
       return (r-p)*(z-q)-(s-q)*(x-p)<=0;
     })),"missing concrete at "+[x,z]);
@@ -134,9 +135,24 @@ test("Elm walk and driveway interiors have continuous concrete coverage",()=>{
   for(const side of [-1,1]){
     // Fifth ends on the north side. Connecticut meets only the south.
     const east=side<0?[[3533,3781],[3801,4193]]:[[3545,4130],[4152,4193]];
-    for(const [a,b] of [[2924,3105],[3126,3306],[3326,3511],...east])
-      for(let x=a;x<=b;x+=.25)for(const d of [3.85,4.55,5.25])probe(x,d*side);
-    for(const x of [3010,3200,3420,3650,3930,4170])for(const offset of [-2.4,0,2.4])
-      for(let d=4;d<=9.75;d+=.25)probe(x+offset,d*side);
+    function check(line,ranges,access){
+      for(const [a,b] of ranges)
+        for(let x=a;x<=b;x+=.25)for(const d of [3.85,4.55,5.25])probe(line,x,d*side);
+      for(const x of access)for(const offset of [-2.4,0,2.4])
+        for(let d=4;d<=9.75;d+=.25)probe(line,x+offset,d*side);
+    }
+    const west=[[2924,3105],[3126,3306],[3326,3511]];
+    check(trace.links.elmBeach,[...west,...east],[3010,3200,3420,3650,3930,4170]);
+    const blocks=[[2926,3103],[3129,3305],[3329,3507]];
+    check(trace.links.donaxBeach,blocks,[3010,3200,3420]);
+    for(const line of [[[2914.5,14728.52],[3117.13,14728.88],[3317.59,14730.23],[3517.78,14729.03]],
+      [[2914.11,14887.93],[3116.18,14889.17],[3317.49,14890.2],[3522,14891.44]],
+      [[2914.1,14968.96],[3115.8,14969.66],[3316.27,14970.34],[3521.62,14971.59]],
+      [[2913.72,15128.26],[3115.13,15129.84],[3316.55,15130.86],[3534.95,15132.01]],
+      [[2913.05,15209.29],[3114.47,15209.99],[3316.83,15211.34],[3534.38,15212.16]],
+      [[2913.05,15288.89],[3115.69,15290.8],[3315.88,15291.71],[3534.29,15291.97]],
+      [[2913.04,15369.59],[3113.8,15371.5],[3315.51,15371.86],[3533.35,15372.45]]]){
+      check(line,blocks,[3010,3200,3420]);
+    }
   }
 });

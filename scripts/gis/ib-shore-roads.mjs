@@ -76,6 +76,7 @@ for(const key of ["second","third","fourthNorth","fourthSouth","fifth","connecti
 // Match each east-facing Seacoast arm to its nearest 2nd, 3rd and 4th
 // Street trace vertices. The links between anchors are estimated.
 const crossStreets=["Dahlia","Daisy","Date","Evergreen","Elder","Elkwood","Ebony"];
+const residential=[links.donaxBeach];
 const turns=[];
 function corners(line,indices,vertical=[-1,1]){
   for(const i of indices){
@@ -104,6 +105,7 @@ for(const name of crossStreets){
   if(ends.length!==1)throw Error("Check Fourth Street tie for "+name);
   const line=[start,...anchors,ends[0]];
   road(name,line,local);
+  residential.push(line);
   corners(line,[0,1,2,3]);
 }
 // Round off the county offset between the two Elm junctions at Seventh.
@@ -219,6 +221,11 @@ function cook(concrete){
       if(Math.abs(area)<=1000)continue;
       const p=vertices[a],u=vertices[b].map((v,j)=>v-p[j]),v=vertices[c].map((n,j)=>n-p[j]);
       if(Math.hypot(u[1]*v[2]-u[2]*v[1],u[0]*v[1]-u[1]*v[0])>.18*Math.abs(area))continue;
+      // Recheck after conversion to the engine's float coordinates.
+      const [r,s,t]=[a,b,c].map(k=>vertices[k].map(n=>Math.fround(n/1000)));
+      const e=s.map((n,j)=>n-r[j]),f=t.map((n,j)=>n-r[j]);
+      const det=e[0]*f[2]-e[2]*f[0];
+      if(det*Math.sign(area)<=1e-7 || Math.hypot(e[1]*f[2]-e[2]*f[1],e[0]*f[1]-e[1]*f[0])>.18*Math.abs(det))continue;
       faces.push(area<0?[a,b,c]:[a,c,b]);
     }
   }
@@ -298,14 +305,19 @@ function cook(concrete){
 const {vertices,faces}=cook(false);
 // Add concrete last. Subtract the entire road union including corner
 // returns before emitting flush walks on the same ground triangles.
-const elm=[...links.elmBeach,elmJoin];
-road("walk",elm,()=>local()+1.8);
-// Estimated paired lot accesses at cross-block driving lines.
-// Flare to 6 m at the walk and taper to 5 m at the lot.
-for(const x of [3010,3200,3420,3650,3930,4170])for(const side of [-1,1]){
-  const point=(dx,d)=>[x+dx,sample(elm,0,x+dx)[1]+side*d];
-  strip("walk",[point(-3,5.45),point(3,5.45),point(2.5,10),point(-2.5,10)]);
+function frontage(line,access){
+  const edge=local()+1.8;
+  road("walk",line,()=>edge);
+  // Estimated paired lot accesses. Flare to 6 m at the walk and
+  // taper to 5 m at the lot. Leave both ends inside the traced block.
+  for(const x of access)for(const side of [-1,1]){
+    const point=(dx,d)=>[x+dx,sample(line,0,x+dx)[1]+side*d];
+    strip("walk",[point(-3,edge),point(3,edge),point(2.5,10),point(-2.5,10)]);
+  }
 }
+const west=[3010,3200,3420];
+frontage([...links.elmBeach,elmJoin],[...west,3650,3930,4170]);
+for(const line of residential)frontage(line,west);
 const walks=cook(true);
 // Probe inside, centre and outer wheel paths after conversion to engine
 // precision. A missing face or a second asphalt owner is a generation error.
@@ -333,12 +345,16 @@ for(const [x,z,sx,sz] of turns)for(let i=0;i<=48;i++){
 // A dry 10 m page boundary between Third and Fourth. The west and
 // east sections are cooked independently, retaining the per-deck limit.
 const boundaryMM=Math.round((ib.patches[0].x+520)*1000);
-// Native installation combines both materials in each section.
-const parts=[0,0];
-for(const surface of [{vertices,faces},walks])for(const face of surface.faces){
-  const xs=face.map(i=>surface.vertices[i][0]);
-  if(Math.min(...xs)<boundaryMM&&Math.max(...xs)>boundaryMM)throw Error("Road straddles page split");
-  parts[Number(Math.max(...xs)>boundaryMM)]++;
+// Validate both materials independently against the native deck budget.
+const parts=[];
+for(const surface of [{vertices,faces},walks]){
+  const counts=[0,0];
+  for(const face of surface.faces){
+    const xs=face.map(i=>surface.vertices[i][0]);
+    if(Math.min(...xs)<boundaryMM&&Math.max(...xs)>boundaryMM)throw Error("Road straddles page split");
+    counts[Number(Math.max(...xs)>boundaryMM)]++;
+  }
+  parts.push(...counts);
 }
 if(parts.some(n=>!n||n>20480))throw Error("Check native deck budget");
 // The 12 m/s braking horizon extends beyond the west and south curbs.

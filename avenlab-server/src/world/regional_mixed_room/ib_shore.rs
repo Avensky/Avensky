@@ -10,8 +10,9 @@ struct Mesh {
 }
 
 pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Result<()> {
-    let mut sections = [Vec::new(), Vec::new()];
     for data in [include_str!("../ibShoreRoads.json"), include_str!("../ibShoreWalks.json")] {
+        // Each material has its own bounded west and east decks.
+        let mut sections = [Vec::new(), Vec::new()];
         let mesh: Mesh = serde_json::from_str(data).map_err(|_| "invalid IB shore pavement")?;
         if mesh.boundary_mm != 3_415_635 { return Err("invalid IB page split".into()); }
         for face in mesh.faces {
@@ -31,13 +32,13 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
             }
             sections[east as usize].push(tri);
         }
-    }
-    if sections.iter().any(|section| section.is_empty() || section.len() > super::super::circuit_mixed::LIMIT) {
-        return Err("invalid IB section size".into());
-    }
-    for section in sections {
-        catalog.add_ib_shore(&section, groups, crate::weather::pavement::PAVEMENT_TAG)
-            .map_err(str::to_owned)?;
+        if sections.iter().any(|section| section.is_empty() || section.len() > super::super::circuit_mixed::LIMIT) {
+            return Err("invalid IB section size".into());
+        }
+        for section in sections {
+            catalog.add_ib_shore(&section, groups, crate::weather::pavement::PAVEMENT_TAG)
+                .map_err(str::to_owned)?;
+        }
     }
     Ok(())
 }
@@ -126,6 +127,14 @@ fn regional_ib_shore_side_streets_meet_palm_and_elm_without_a_curb_step() {
         (3517.5,14652.4,0.,1.), (3792.02,14654.5,0.,1.),
         (4183.635,14734.8,0.,1.), (4202.0,15055.8,1.,0.),
         (4338.81,15060.43,1.,0.),
+        (3010.,14808.6,0.,1.), (3200.,14809.24,0.,1.), (3420.,14809.39,0.,1.), // Donax
+        (3010.,14728.69,0.,1.), (3200.,14729.44,0.,1.), (3420.,14729.62,0.,1.), // Dahlia
+        (3010.,14888.52,0.,1.), (3200.,14889.6,0.,1.), (3420.,14890.82,0.,1.), // Daisy
+        (3010.,14969.29,0.,1.), (3200.,14969.95,0.,1.), (3420.,14970.97,0.,1.), // Date
+        (3010.,15129.02,0.,1.), (3200.,15130.27,0.,1.), (3420.,15131.4,0.,1.), // Evergreen
+        (3010.,15209.63,0.,1.), (3200.,15210.56,0.,1.), (3420.,15211.73,0.,1.), // Elder
+        (3010.,15289.8,0.,1.), (3200.,15291.18,0.,1.), (3420.,15291.83,0.,1.), // Elkwood
+        (3010.,15370.51,0.,1.), (3200.,15371.65,0.,1.), (3420.,15372.14,0.,1.), // Ebony
         (3010.,15048.52,0.,1.), (3200.,15048.97,0.,1.),
         (3420.,15050.23,0.,1.), (3650.,15052.52,0.,1.),
         (3930.,15054.29,0.,1.), (4170.,15055.24,0.,1.),
@@ -159,13 +168,21 @@ fn regional_ib_powered_brz_crosses_blocks_and_turnoffs() {
     use super::{race_pages, tests::palm_fixture, wheel_support, SIMULATION_DT};
     use rapier3d::prelude::*;
     // Travel south on engine power only. Start on Palm at the four lowered
-    // walk openings, then drive across Donax and Elm from the adjoining dirt.
+    // walk openings, then drive across the residential roads from the adjoining dirt.
     for (label,x,z,crossing) in [
         ("second",3117.41,14646.,false),
         ("third",3317.6,14644.,false),
         ("fourth",3517.5,14646.,false),
         ("fifth",3792.02,14648.,false),
-        ("donax",3200.,14796.,true),
+        ("Donax",3010.,14795.60,true),
+        ("Donax east of Second",3200.,14796.,true),
+        ("Dahlia",3200.,14716.44,true),
+        ("Daisy",3420.,14877.82,true),
+        ("Date",3010.,14956.29,true),
+        ("Evergreen",3200.,15117.27,true),
+        ("Elder",3420.,15198.73,true),
+        ("Elkwood",3010.,15276.80,true),
+        ("Ebony",3200.,15358.65,true),
         // Begin and finish three metres beyond the ten metre apron limits.
         ("Elm near Seacoast",3010.,15035.52,true),
         ("Elm east of Second",3200.,15035.97,true),
