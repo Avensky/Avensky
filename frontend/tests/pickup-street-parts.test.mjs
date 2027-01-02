@@ -335,10 +335,14 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     window.history.replaceState({},"","/?garage-vehicle="+crew);
     await act(async()=>root.render(h(HeroWorkshop)));
     const cab=id=>'[data-family-build="'+id+'"]';
-    const inspect=async id=>{
+    const inspect=async (id,switched=false)=>{
       assert.equal(get("[data-vehicle-favorite]").dataset.vehicleFavorite,id);
       assert.ok(get('[data-fleet-launch="'+id+'"]'));
-      await click("[data-vehicle-inspect][aria-pressed=false]");
+      if(switched){
+        assert.ok(get("[data-vehicle-inspect][aria-pressed=true]"));
+        assert.ok(get(cab(id)).closest("details").open);
+        assert.equal(document.activeElement?.dataset.familyBuild,id);
+      }else await click("[data-vehicle-inspect][aria-pressed=false]");
       assert.deepEqual([...document.querySelectorAll("[data-family-build]")].map(b=>b.dataset.familyBuild),[ford,crew]);
       assert.equal(get(cab(id)).getAttribute("aria-pressed"),"true");
       const rendered=(selector,build)=>assert.equal(get(selector+" img")?.getAttribute("src"),
@@ -368,13 +372,13 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     assert.deepEqual(readStreetParts(crew).patrol,crewPolice);
     assert.equal(get(cab(ford)).disabled,false);
     await click(cab(ford));
-    await inspect(ford);
+    await inspect(ford,true);
     assert.equal(get("[data-police-set]"),null);
     await click("[data-street-set]");
     assert.ok(get(cab(crew)).disabled);
     await click("[data-street-discard]");
     await click(cab(crew));
-    await inspect(crew);
+    await inspect(crew,true);
     assert.equal(get("[data-police-set]").getAttribute("aria-pressed"),"true");
     assert.deepEqual(readStreetParts(ford),stock);
     assert.equal(useSocialStore.getState().view.profile.progression,both);

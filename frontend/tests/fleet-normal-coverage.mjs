@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
 import { Texture, TextureLoader } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
@@ -50,13 +52,21 @@ test("normalized fleet reuses only the pinned normal through the GLTFParser plug
   for (const [key, value] of Object.entries({
     self: globalThis, document: {}, HTMLImageElement: Image,
     createImageBitmap: () => { throw Error("unexpected bitmap decode"); },
-    __STAGING_ASSET_RELEASE__: { id, paths: {} },
   })) {
     const old = Object.getOwnPropertyDescriptor(globalThis, key);
     Object.defineProperty(globalThis, key, { value, configurable: true });
     t.after(() => old ? Object.defineProperty(globalThis, key, old) : delete globalThis[key]);
   }
-  const { embeddedTextureImages } = await import("../src/assets/embeddedTextureImages.ts");
+  // The shared suite can load the garage before this fixture runs. Use
+  // a separate module graph for the synthetic release and its image cache.
+  const vite = await createServer({
+    root: fileURLToPath(new URL("..", import.meta.url)), configFile: false, appType: "custom", logLevel: "error",
+    server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true, entries: [] },
+    define: { __STAGING_ASSET_RELEASE__: JSON.stringify({ id, paths: {} }) },
+  });
+  t.after(() => vite.close());
+  const { embeddedTextureImages } = await vite.ssrLoadModule("/src/assets/embeddedTextureImages.ts");
   const loader = new GLTFLoader().register(embeddedTextureImages);
   let decodes = 0, hashes = 0;
   t.mock.method(TextureLoader.prototype, "load", (url, onLoad) => {
