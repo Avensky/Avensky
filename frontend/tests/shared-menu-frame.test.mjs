@@ -42,7 +42,16 @@ test('Career, Settings and Worlds/Social share themed controller chrome without 
      assert.deepEqual(writes, ['--menu-text-scale']);
      assert.equal(style.getPropertyValue('--menu-text-scale'), String(scale));
     }
-    await update({garageEffects:{accentBrightness:1.5}});
+    const changes = [];
+    const observer = new dom.window.MutationObserver(records => changes.push(...records));
+    observer.observe(html, {attributes:true});
+    try {
+     await update({garageEffects:{accentBrightness:1.5}});
+     changes.push(...observer.takeRecords());
+     assert.deepEqual(changes.map(record => record.attributeName), ['data-garage-brightness']);
+    } finally {
+     observer.disconnect();
+    }
     assert.deepEqual(writes, []);
     assert.equal(html.dataset.garageBrightness, '1.5');
     await update({highContrast:true, reducedMotion:true});
