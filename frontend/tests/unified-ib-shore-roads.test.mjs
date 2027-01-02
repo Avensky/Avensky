@@ -86,3 +86,24 @@ test("braking margins remain dry and connected without duplicating existing grou
   }
   assert.equal(cells,4*(86+27+160));
 });
+
+test("every pavement corner and face centre stays above the native ground diagonal",()=>{
+  const patches=[...ib.patches,old.patches[1]];
+  const points=mesh.vertices.map(p=>p.map(v=>Math.fround(v/1000)));
+  function check([x,y,z]){
+    for(const p of patches){
+      const u=(x-p.x)/p.step,v=(z-p.z)/p.step;
+      const i=Math.floor(u),j=Math.floor(v);
+      const corners=[p.rows[j]?.[i],p.rows[j]?.[i+1],p.rows[j+1]?.[i],p.rows[j+1]?.[i+1]];
+      if(!corners.every(n=>n>-32768))continue;
+      const [nw,ne,sw,se]=corners,a=u-i,b=v-j;
+      const h=a+b<=1?nw*(1-a-b)+ne*a+sw*b:se*(a+b-1)+ne*(1-b)+sw*(1-a);
+      assert.ok(y-h/(p.step===5?ib.unitsPerMetre:100)>.023,"dirt through road at "+[x,z]);
+      return;
+    }
+    assert.fail("no ground below "+[x,z]);
+  }
+  points.forEach(check);
+  for(const [a,b,c] of mesh.faces)
+    check(points[a].map((v,i)=>(v+points[b][i]+points[c][i])/3));
+});

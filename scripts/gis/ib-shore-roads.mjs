@@ -118,6 +118,9 @@ function vertex([x,z,h]){
   if(x>4490&&z>15445)y+=(2.86-.021*Math.abs(z-15462.16)-y)*clamp((x-4490)/25.635);
   if(x>4510&&Math.abs(z-14815)<15)y+=(4.36-y)*clamp((x-4510)/30);
   if(x>2917&&x<2930&&z<14660)y+=(2-y)*clamp((x-2917)/8);
+  // Never let the blend to an older curb push pavement below a local
+  // high point in the fitted dirt, even after millimetre quantization.
+  y=Math.max(y,h+.025);
   const point=[x,y,z].map(n=>Math.round(n*1000)),key=point.join();
   if(!ids.has(key))ids.set(key,vertices.push(point)-1);
   return ids.get(key);
