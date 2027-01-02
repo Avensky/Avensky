@@ -16,3 +16,42 @@ The offline report lists runs spanning at least 100 m with all three offsets con
 - At 2.55–2.95 km and 6.525–7.075 km the banks rise consistently. Check sight lines before placing taller trees toward the crest.
 - At 14.15–15.15 km verify retaining walls, adjoining streets and SR-75 structures before interpreting a cut as exposed soil.
 - Keep the SR-75 connection, ramps, shoulders, water, structures and unresolved returns free of automatic planting. Check the shoulder-to-bank survey before placing roots. Use instanced approved plants with shared LOD and preserve clear space for barriers.
+
+## Paired cross sections
+
+Use the paired report to prioritize field checks. Each 25 m sample must be
+the other carriageway's nearest sample in both directions. Check that each
+point lies on the expected side of the other trace. The trial matching limits
+are 8–80 m between trace points and at most 13 m along either local tangent
+(half a station plus rounding allowance). These are screening parameters,
+not design widths. Discard endpoints. Require five or more consecutive pairs
+with the same classification and no skipped station on either trace.
+
+Both banks suggest a cut along 2,425 m and a fill along 2,025 m of the west
+trace. The remaining distance is unresolved by this screen. In particular,
+a missing pair does not establish level ground. Verify each potential fill
+against water crossings and structures before fitting a slope or planting.
+
+| Candidate | West trace (m) | East trace (m) |
+| --- | ---: | ---: |
+| fill | 1400–1550 | 1400–1550 |
+| cut | 2550–2950 | 2550–2950 |
+| fill | 3625–3950 | 3625–3950 |
+| fill | 4750–4850 | 4750–4850 |
+| fill | 4925–5025 | 4950–5050 |
+| fill | 5100–5225 | 5125–5250 |
+| fill | 5350–5450 | 5375–5475 |
+| fill | 5500–5700 | 5525–5725 |
+| cut | 6000–6250 | 6025–6275 |
+| cut | 6550–7050 | 6575–7075 |
+| cut | 7175–7325 | 7200–7350 |
+| fill | 9750–9875 | 9775–9900 |
+| fill | 10100–10200 | 10125–10225 |
+| fill | 10375–10525 | 10400–10550 |
+| fill | 11025–11375 | 11025–11375 |
+| fill | 12425–12525 | 12425–12525 |
+| fill | 12925–13025 | 12950–13050 |
+| cut | 14125–14250 | 14150–14275 |
+| cut | 14275–14825 | 14325–14875 |
+| cut | 14900–15150 | 14925–15175 |
+| cut | 15350–15550 | 15375–15575 |

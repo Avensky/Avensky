@@ -1,6 +1,7 @@
 import { currentGarageVehicle, projectedVehicle } from "./garageProjection";
 import { create } from "zustand";
 import { advanceSteering } from "../../controls/steeringRamp.ts";
+import { garageCopyNumber } from "../../net/garageCopyContext.ts";
 import { useSocialStore } from "../../store/social/socialStore";
 import { HEROES } from "../../store/alpha/alphaStore";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
@@ -64,9 +65,10 @@ type Cinematic = {
 let cinematic: Cinematic | undefined;
 export const garageDepartureAudio = () => cinematic?.audio;
 
-// Pin identity before the lazy import, not after it finally arrives. A roster
-// switch while code is in flight cannot deploy the old car for a new career.
-function sameGarageChoice() {
+// Pin the boarded hero's copy before loading the world. A delayed selection
+// can change its ride without changing the hero, career or bay projection.
+function sameGarageChoice(vehicle: string | undefined) {
+  const copy = vehicle ? garageCopyNumber(vehicle) : undefined;
   const profile = useSocialStore.getState().view?.profile;
   const owner = profile?.id, career = profile?.active_character_id;
   const favorite = useHeroLoadouts.getState().defaultHero;
@@ -74,7 +76,8 @@ function sameGarageChoice() {
   return () => {
     const now = useSocialStore.getState().view?.profile;
     return now?.id === owner && now?.active_character_id === career &&
-      useHeroLoadouts.getState().defaultHero === favorite && projectedVehicle() === projection;
+      useHeroLoadouts.getState().defaultHero === favorite && projectedVehicle() === projection &&
+      (!vehicle || garageCopyNumber(vehicle) === copy);
   };
 }
 
@@ -113,7 +116,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     cinematic = run;
     const vehicleId = HEROES.find(hero => hero.id === heroId)?.vehicle;
     if (vehicleId) run.audio = startGarageDepartureAudio(run.abort.signal, vehicleId);
-    const sameChoice = sameGarageChoice();
+    const sameChoice = sameGarageChoice(vehicleId);
     const active = () => cinematic === run && current() && sameChoice();
     clearParkingInput();
     set({ departurePhase: "boarding", departureHeroId: heroId, committingDeparture: false, departureTarget: null, error: "", reloadRequired: false,
@@ -175,7 +178,8 @@ export const useGarageParking = create<Parking>()((set, get) => ({
   },
   start() {
     if (get().driving || cinematic) return;
-    boarded = { heroId: currentGarageVehicle().heroId, current: sameGarageChoice() };
+    const { heroId, model } = currentGarageVehicle();
+    boarded = { heroId, current: sameGarageChoice(model) };
     clearParkingInput();
     set({ driving: true, joining: false, departureTarget: null, error: "", reloadRequired: false, cameraView: "chase",
       vehicleLoadAttempt: get().vehicleLoadAttempt + 1, vehicleLoadFailed: false });

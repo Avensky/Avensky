@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 import { act, createElement as h, useState } from "react";
 import { createServer } from "vite";
 
-test("Named builds copy individual parts or a full off-road setup across cars without buying hardware", async () => {
+test("Named builds copy individual parts or a full off-road setup across cars without buying hardware", async t => {
   const { window } = new JSDOM("<main></main>", { url:"http://localhost/", pretendToBeVisual:true });
   const original = new Map();
   let server, root;
@@ -239,6 +239,50 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     await click(apply);
     assert.equal(garage[4].wheels.front.tread,"mud");
     assert.deepEqual(installedGear("brz"),fitted);
+
+    await t.test("BRZ factory reset explains and preserves each copy’s interior colors", async () => {
+      const { useBrzCabinStudio } = await load("game/heroes/vehicleStudioStore.ts");
+      const { useCabinLayout, setCabinLayout } = await load("game/heroes/cabinLayout.ts");
+      const choose = number => setGarageCopyContext(profile,slot,{brz:number});
+      const colors = () => useBrzCabinStudio.getState().colors;
+      const first = {"seat-fabric":"#be1732","steering-trim":"#958e85"};
+      const second = {"seat-fabric":"#193d74","steering-trim":"#eddabe"};
+      const restore = '[data-look="restore"]';
+      const description = () => document.getElementById(get(apply).getAttribute("aria-describedby")).textContent;
+      await act(async () => {
+        for (const [copy, trim] of [[2,second],[1,first]]) {
+          choose(copy);
+          for (const [part, color] of Object.entries(trim)) useBrzCabinStudio.getState().setColor(part,color);
+          setCabinLayout("brz","empty");
+        }
+      });
+      await layer(null);
+      await click("[data-look-back]");
+      await click(restore);
+      assert.match(description(), /seat layout/);
+      assert.match(description(), /custom interior colors won’t change/i);
+      await click(discard);
+      assert.equal(document.activeElement,get(restore));
+      assert.equal(useCabinLayout.getState().brz,"empty");
+      assert.deepEqual(colors(),first);
+
+      await click(restore);
+      await click(apply);
+      assert.equal(document.activeElement,get(restore));
+      assert.equal(garage[4].trailKit,"factory");
+      assert.equal(useCabinLayout.getState().brz,"seat");
+      assert.deepEqual(colors(),first);
+      await act(async () => choose(2));
+      assert.equal(useCabinLayout.getState().brz,"empty");
+      assert.deepEqual(colors(),second);
+      await act(async () => choose(1));
+      assert.deepEqual(colors(),first);
+
+      await act(async () => root.render(h(Workshop,{key:"camaro-restore",copy:1})));
+      await click(restore);
+      assert.doesNotMatch(description(), /interior colors/i);
+      await click(discard);
+    });
   } finally {
     if (root) await act(async () => root.unmount());
     await server?.close();
