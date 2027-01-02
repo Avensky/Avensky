@@ -37,6 +37,7 @@ export async function readSurface(digest: string, signal: AbortSignal) {
 export async function openRoadViewSurface(
   receipt: Record<string, unknown>, world: number, revision: string, signal: AbortSignal,
   display?: (key: string, layers: Layer[]) => void,
+  lamps?: Parameters<typeof coastalScene>[5],
 ) {
   signal.throwIfAborted();
   const pin: string | undefined = import.meta.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256;
@@ -87,7 +88,7 @@ export function streamRoadSectors(
   const pending = new Map<string, AbortController>();
   const retryAt = new Map<string, number>();
   const dispose = (layers: Layer[]) => layers.forEach(({ geometry }) => geometry.dispose());
-  const scene = usesCoastalFrame(manifest) ? coastalScene(signal, loaded, display, undefined, exit4 ? interchangeInfill : undefined) : undefined;
+  const scene = usesCoastalFrame(manifest) ? coastalScene(signal, loaded, display, undefined, exit4 ? interchangeInfill : undefined, lamps) : undefined;
   const clear = (key: string) => {
     const old = loaded.get(key);
     if (!old) return;
