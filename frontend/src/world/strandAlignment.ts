@@ -10,7 +10,7 @@ export function nearStrand(x:number,z:number,range=0) {
     z>=start[1]-range && z<=end[1]+range;
 }
 
-export function strandSlope(x:number,z:number) {
+export function strandSlope(x:number,z:number,extra=0) {
   if (!nearStrand(x,z)) return null;
   let lo=0,hi=strand.length-1;
   while(hi-lo>1) {
@@ -22,7 +22,7 @@ export function strandSlope(x:number,z:number) {
   const slope=(b[0]-a[0])/(b[1]-a[1]),offset=x-a[0]-slope*(z-a[1]);
   // The source follows one carriageway. Allow its lateral offset while
   // excluding parallel development and the Marina roads.
-  const margin=z>=14350?36:18;
+  const margin=(z>=14350?36:18)+extra;
   return offset*offset<=margin*margin*(1+slope*slope)?slope:null;
 }
 

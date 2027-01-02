@@ -1,5 +1,5 @@
 import { BoxGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, type Material, type Object3D } from "three";
-import { streetBlockKey } from "../worldBuilder/roads/streetBlockStream.ts";
+import { fixtureCell } from "./strandFootprint.ts";
 
 export type LampSite={id:string;cell:string;x:number;y:number;z:number;dx:number;dz:number;coastal:boolean};
 export type LampPart=(layer:number,x:number,y:number,z:number,w:number,h:number,d:number)=>void;
@@ -7,7 +7,7 @@ export type LampPart=(layer:number,x:number,y:number,z:number,w:number,h:number,
 // Anchor ownership at the foot, even when the outreach crosses a cell seam.
 export function lampSite(x:number,y:number,z:number,dx:number,dz:number,coastal:boolean):LampSite {
   const [u,h,v]=[x,y,z].map(value=>Math.round(value*1000));
-  return {id:"bay-lamp/"+u+"/"+h+"/"+v,cell:streetBlockKey(u/1000,v/1000),x,y,z,dx,dz,coastal};
+  return {id:"bay-lamp/"+u+"/"+h+"/"+v,cell:fixtureCell(x,z),x,y,z,dx,dz,coastal};
 }
 
 // Shared by the software view and GPU view. The y coordinate is the base.
