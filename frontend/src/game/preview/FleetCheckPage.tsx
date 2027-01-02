@@ -2,7 +2,8 @@ import {ae86Edition} from "../../vehicles/ae86Installed";
 import {bajaDetail} from "../../vehicles/tacomaBaja";
 import {useEffect,useRef,useState} from "react";
 import {assetAvailable,assetReleaseId,assetUrl} from "../../assets/runtimeAssets";
-import {normalizedRoad,roadMetadata,usesPickupProfile,workshopMetadata,workshopTrucks,stagingTestVehicles} from "../../vehicles/stagingTestVehicles";
+import {normalizedRoad,roadMetadata,workshopMetadata,workshopTrucks,stagingTestVehicles} from "../../vehicles/stagingTestVehicles";
+import {rosterPortraitPath,VEHICLE_PORTRAIT} from "./vehiclePortraitFrame";
 import {loadTrialPreview} from "./loadTrialPreview";
 import {disposeVehicleAsset} from "./disposeVehicleAsset";
 import {checkRoadModel,reserveFleetPortrait} from "./fleetCheck";
@@ -18,33 +19,37 @@ export default function FleetCheckPage(){
   const controller=useRef<AbortController|null>(null);
   const [results,setResults]=useState<{label:string;error?:string;time:number;report?:ReturnType<typeof checkRoadModel>|ReturnType<typeof checkAmbulanceRelease>}[]>([]);
   const [status,setStatus]=useState("Ready");
-  const [atlas,setAtlas]=useState("Unchecked");
+  const [portraits,setPortraits]=useState(0);
   const [running,setRunning]=useState(false);
   useEffect(()=>{document.getElementById("startup-screen")?.remove();return ()=>controller.current?.abort();},[]);
   async function run(){
     if(controller.current)return;
     const task=new AbortController();
     controller.current=task;
-    setRunning(true);setResults([]);
+    setRunning(true);setResults([]);setPortraits(0);
     try{
-      try {
-        const sheets = new Set(ambulance ? [] : vehicles.filter(v=>!usesPickupProfile(v.id)).map(v=>workshopMetadata.has(v.id)));
-        if(!sheets.size && vehicles.length)setAtlas("Not applicable — separate neutral profile");
-        for (const truck of sheets) {
-          const image=new Image();
-          image.src=assetUrl(truck ? "/textures/vehicles/workshop-trucks.webp" : "/textures/vehicles/normalized-portraits.webp");
-          await image.decode();
-          if(image.naturalWidth!==(truck?1280:2304)||image.naturalHeight!==(truck?150:1575))throw Error("Portrait sheet dimensions");
-        }
-        if(sheets.size) setAtlas("Verified");
-      } catch(e){setAtlas(String(e));}
-      const slots=new Set<string>();
+      const paths=new Set<string>();
       for(const vehicle of vehicles){
         if(task.signal.aborted)break;
         setStatus(vehicle.label);
         const start=performance.now();
         let error:string|undefined;
         let report:ReturnType<typeof checkRoadModel>|ReturnType<typeof checkAmbulanceRelease>|undefined;
+        try{
+          const path=rosterPortraitPath(vehicle.id);
+          if(!assetAvailable(path))throw Error("Missing released portrait");
+          const image=new Image();
+          image.src=assetUrl(path);
+          await image.decode();
+          task.signal.throwIfAborted();
+          if(image.naturalWidth!==VEHICLE_PORTRAIT.width || image.naturalHeight!==VEHICLE_PORTRAIT.height)
+            throw Error("Incorrect portrait dimensions");
+          setPortraits(count=>count+1);
+        }catch(e){
+          if(task.signal.aborted)break;
+          error=String(e);
+        }
+        // Continue the model and repair checks even if the card is unavailable.
         try{
           if(ambulance){
             const pin=ambulancePin[vehicle.url as keyof typeof ambulancePin];
@@ -53,12 +58,12 @@ export default function FleetCheckPage(){
             try{report=checkAmbulanceRelease(model,vehicle);}finally{disposeVehicleAsset(model);}
           }else{
             if (!assetAvailable(vehicle.url)) throw Error("Missing released model");
-            const row = reserveFleetPortrait(vehicle.id, slots);
+            const row = reserveFleetPortrait(vehicle.id, paths);
             const selected=bajaDetail(vehicle) ?? row;
             const model=await loadTrialPreview(selected.url,task.signal,selected.sha256);
             try{report=checkRoadModel(model,vehicle);}finally{disposeVehicleAsset(model);}
           }
-        }catch(e){if(task.signal.aborted)break;error=String(e);}
+        }catch(e){if(task.signal.aborted)break;error=[error,String(e)].filter(Boolean).join(" · ");}
         const time=Math.round(performance.now()-start);
         setResults(prev=>[...prev,{label:vehicle.label,error,time,report}]);
       }
@@ -73,7 +78,7 @@ export default function FleetCheckPage(){
     <p>Downloads up to {ambulance?3:Math.ceil(vehicles.reduce((n,v)=>n+(bajaDetail(v)?.size??workshopMetadata.get(v.id)?.size??roadMetadata.get(v.id)?.size??0),0)/1e6)} MB. One model at a time.</p>
     <button type="button" style={{background:"#95efda",color:"#0c141d",padding:"8px 18px",borderRadius:6,cursor:"pointer"}} onClick={()=>running?controller.current?.abort():void run()}>{running?"Stop":"Run fleet check"}</button>
     <p role="status">{status} · {passed} of {vehicles.length} passed · {results.length-passed} failed</p>
-    <p data-atlas={atlas}>Portrait sheet · {atlas}</p>
+    <p data-roster-check={vehicles.length && portraits===vehicles.length ? "Verified" : "Incomplete"}>Factory portraits · {portraits} of {vehicles.length} verified</p>
     <progress value={results.length} max={vehicles.length || 1}/>
     <p><small>Release {assetReleaseId}</small></p>
     <ol>{results.map(r=><li data-fleet-report={JSON.stringify(r.report)} key={r.label} style={{color:r.error?"#ffab94":"#95efda"}}>{r.label}{r.report && "trophy" in r.report && r.report.trophy && " No. 27"} · {r.error??"Passed"} · {r.time} ms{r.report && ("doors" in r.report ? ` · ${r.report.wheels} wheels · ${r.report.doors} doors · ${r.report.plates} plate tags · ${r.report.roadLamps} road lamps · ${r.report.emergencyLamps} emergency lenses` : ` · ${r.report.wheels} wheels · ${r.report.windows} glass group${r.report.windows===1?'':'s'} · ${r.report.paintedParts} paint group${r.report.paintedParts===1?'':'s'} · ${r.report.finishes} finishes${r.report.optics ? " · Headlights and brake lenses verified" : ""}`)}</li>)}</ol>

@@ -84,7 +84,7 @@ test("an unfamiliar shell, window or seal cancels the whole swap",()=>{
   }
 });
 
-test("the Miata family tile validates its owner and both cars retain their own measured models", async () => {
+test("the two Miatas retain independent portraits and measurements even without the legacy family tile", async () => {
   const {reserveFleetPortrait} = await import("../src/game/preview/fleetCheck.ts");
   const {miataFamilyTile} = await import("../src/game/preview/miataPortrait.ts");
   const {roadMetadata} = await import("../src/vehicles/stagingTestVehicles.ts");
@@ -100,14 +100,16 @@ test("the Miata family tile validates its owner and both cars retain their own m
       const row=reserveFleetPortrait(id,slots);
       assert.equal(row.id,id);
       assert.ok(centers[row.sha256].every(Number.isFinite));
-      assert.throws(()=>reserveFleetPortrait(id,slots),/Duplicate portrait slot/);
+      assert.throws(()=>reserveFleetPortrait(id,slots),/Duplicate portrait path/);
     }
+    assert.deepEqual(slots,new Set(order.map(id=>"/textures/vehicles/portraits/"+id+".webp")));
   }
   assert.notEqual(roadMetadata.get(base).sha256,source.sha256);
   try {
     for(const invalid of [-1,0,42,NaN]) {
       source.index=invalid;
-      assert.throws(()=>reserveFleetPortrait(base,new Set()),/Missing portrait slot/);
+      assert.equal(miataFamilyTile(base),undefined);
+      assert.equal(reserveFleetPortrait(base,new Set()).id,base);
     }
   } finally { source.index=slot; }
 });

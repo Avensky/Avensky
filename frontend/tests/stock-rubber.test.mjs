@@ -1,3 +1,4 @@
+import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -213,6 +214,30 @@ test("the time machine atlas rebuilds its metal before the final rubber pass", (
   const rubber = fragmentShader.lastIndexOf("diffuseColor.rgb = mix(");
   assert.ok(atlas > 0 && rubber > atlas && rubber < fragmentShader.indexOf("#include <lights_physical_fragment>"));
   assert.doesNotMatch(fragmentShader, /float side\s*=/);
+  const restore = prepareGaragePointLights(node,"vehicle");
+  const lit = compile(node.material).fragmentShader;
+  assert.match(lit, /#include <lights_fragment_maps>\s*\{\s*#if defined\( USE_ENVMAP \)/);
+  restore();
   release();
   assert.equal(node.material,donor);
+});
+
+test("garage environment bounce and the projected tire compile into distinct shader variables", () => {
+  const node = new Mesh(tire(),stock());
+  const release = applyStockRubber(node,"brz");
+  const restore = prepareGaragePointLights(node,"vehicle");
+  try {
+    const shader = compile(node.material);
+    assert.match(shader.fragmentShader,/RE_IndirectSpecular/);
+    assert.match(shader.fragmentShader,/uniform sampler2D treadColor/);
+    // The garage adds environment lighting inside the same GLSL main as the
+    // donor and wheel materials. A duplicated local fails only in that room.
+    const decls = text => [...text.matchAll(/\b(?:float|vec[234])\s+(\w+)\s*=/g)].map(m => m[1]);
+    const split = shader.fragmentShader.split("#include <lights_fragment_maps>");
+    assert.equal(split.length,2);
+    const names = new Set(decls(split[0]));
+    const garage = decls(split[1].split("#include <lights_fragment_end>")[0]);
+    assert.ok(garage.length > 0);
+    assert.deepEqual(garage.filter(name => names.has(name)), []);
+  } finally { restore(); release(); }
 });

@@ -27,7 +27,8 @@ const subjectLighting = `#include <lights_fragment_maps>
   #endif`;
 // Broad showroom bounce for dark hulls and metal panels. Use the existing
 // material light pass so the garage, glass and floor need no extra lights.
-const vehicleBounce = `
+// Keep lighting locals separate from per-vehicle shaders such as Timecar's atlas.
+const vehicleBounce = `{
   #if defined( USE_ENVMAP ) && defined( RE_IndirectDiffuse )
     vec3 vehicleNormal = inverseTransformDirection( geometryNormal, viewMatrix );
     float skylight = smoothstep( -0.8, 1.0, vehicleNormal.y );
@@ -39,7 +40,8 @@ const vehicleBounce = `
     float shoulder = 1.0 - smoothstep(0.025, 0.10 + 0.21 * material.roughness, abs(reflection.y - 0.58));
     float side = smoothstep(0.35, 0.88, abs(reflection.z));
     radiance += vec3(0.75, 0.86, 1.0) * (0.20 + 0.67 * strip + 1.6 * shoulder * side);
-  #endif`;
+  #endif
+}`;
 const prepared = new WeakSet<MeshStandardMaterial>();
 
 export function prepareGaragePointLights(room: Object3D, mode: "room" | "subject" | "vehicle" = "room", coverage?: { value: number }) {

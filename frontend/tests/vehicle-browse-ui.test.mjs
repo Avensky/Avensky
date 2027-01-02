@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
+import {stagingTestVehicles} from '../src/vehicles/stagingTestVehicles.ts';
 import {createServer} from 'vite';
 import {act, createElement as h, Fragment, useLayoutEffect} from 'react';
 
@@ -27,6 +28,8 @@ test('vehicle browsing keeps cached references until the matching model is visib
     // React checks native input support at import time. Set up the DOM first.
     const {createRoot}=await import('react-dom/client');
     const paths={
+      ...Object.fromEntries(['louisiana','hawaii-rescue','brz',...stagingTestVehicles.map(v=>v.id)]
+        .map(id=>[`/textures/vehicles/portraits/${id}.webp`,true])),
       '/models/vehicles/flying/drones/hornet-quadcopter/model.glb':true,
       '/models/staging-air-water/ah-64.glb':true,
       '/models/staging-air-water/southwest-737.glb':true,
@@ -264,7 +267,8 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.ok(selected(),'paging keeps the vehicle preview on the visible page');
     await click('[aria-label="Previous vehicles"]');
     await click('#hero-workshop-role-tab-sea');
-    for(const[model,src,device]of [['louisiana','/images/heroes/louisiana.webp','keyboard'],['hawaii-rescue','/images/heroes/hawaii-rescue.webp','controller']]){
+    for(const[model,device]of [['louisiana','keyboard'],['hawaii-rescue','controller']]){
+      const src=`/__staging-assets/garage-fleet-fixture/textures/vehicles/portraits/${model}.webp`;
       await previewCard(`[data-hero="${model}"]`);
       assert.equal(reference().dataset.vehicleReference,model);
       assert.equal(reference().querySelector('img').getAttribute('src'),src);

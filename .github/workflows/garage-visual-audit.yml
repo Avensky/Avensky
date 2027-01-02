@@ -34,6 +34,11 @@ on:
       - 'frontend/src/game/preview/garageFixtureModels.ts'
       - 'frontend/scripts/staging-garage-workshop-models.json'
       - 'frontend/src/game/preview/patrolPortrait.ts'
+      - 'frontend/src/game/preview/vehiclePortraitCamera.ts'
+      - 'frontend/src/game/preview/vehiclePortraitFrame.ts'
+      - 'frontend/src/game/preview/RosterPortrait.tsx'
+      - 'frontend/src/game/heroes/FleetProfile.tsx'
+      - 'frontend/scripts/staging-road-portraits.json'
       - 'frontend/src/vehicles/cosmetics/trialFinish.ts'
       - 'frontend/src/vehicles/cosmetics/useTrialPaint.ts'
       - 'frontend/src/game/preview/fleetLighting.ts'
@@ -141,7 +146,7 @@ jobs:
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: |
           # VehicleReview places the starting character in the workshop even in camera audits.
-          git lfs pull --include="frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb,frontend/public/models/world/garage_special.glb,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*,frontend/public/textures/vehicles/normalized-portraits.webp"
+          git lfs pull --include="frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb,frontend/public/models/world/garage_special.glb,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*"
           mkdir qa
           npm install --prefix qa --ignore-scripts playwright-core@1.55.0
           cp frontend/scripts/{garage-visual-audit,garage-audit-metrics,fleet-textures}.mjs qa/
@@ -176,7 +181,13 @@ jobs:
           assert len(batch) in (4,5)
           assert all(re.fullmatch('review-[a-z0-9-]+',r['id']) for r in batch)
           json.dump(batch,open('batch.json','w'))
-          atlas=assets['/textures/vehicles/normalized-portraits.webp']
+          # Pin only the individual factory portraits exercised by this batch.
+          pins={p['url']:p for p in json.load(open('frontend/scripts/staging-road-portraits.json'))}
+          portraits=[]
+          for row in batch:
+              path='/textures/vehicles/portraits/'+row['id']+'.webp'
+              assert all(assets[path][k]==pins[path][k] for k in ('size','sha256'))
+              portraits.append(pins[path])
           # VehicleReview mounts the five standard workshop props in the same canvas.
           workshop=json.load(open('frontend/scripts/staging-garage-workshop-models.json'))
           room=[]
@@ -185,7 +196,7 @@ jobs:
               assert all(assets[url][k]==workshop[url][k] for k in ('size','sha256'))
               room.append(dict(url=url,size=assets[url]['size'],sha256=assets[url]['sha256']))
           json.dump(room,open('room.json','w'))
-          ids=[r['sha256'] for r in batch+room]+[atlas['sha256']]
+          ids=[r['sha256'] for r in batch+room+portraits]
           assert all(re.fullmatch('[a-f0-9]{64}',i) for i in ids)
           prefix='arn:aws:s3:::caring-vegan/staging/objects/'
           policy=dict(Version='2012-10-17',Statement=[dict(Effect='Allow',Action='s3:GetObject',Resource=[prefix+i for i in ids])])

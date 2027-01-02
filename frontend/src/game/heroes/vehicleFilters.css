@@ -25,7 +25,7 @@
   background:var(--catalog-face); font:800 clamp(12px,3.65cqw,15px)/1.15 system-ui; cursor:pointer;
   text-align:center; overflow-wrap:anywhere; touch-action:manipulation;
 }
-.vehicle-browser [role=button] svg:not(.fleet-profile) { width:20px; color:var(--app-accent); }
+.vehicle-browser [role=button] svg { width:20px; color:var(--app-accent); }
 .vehicle-browser [role=button] > * { pointer-events:none; }
 .vehicle-browser [role=button][aria-pressed=true] {
   color:var(--app-accent); border-color:currentColor; background:var(--catalog-line);
@@ -77,7 +77,7 @@
 }
 .vehicle-refine .refine-grid small { font-weight:650; color:var(--app-accent); }
 .vehicle-refine .vehicle-choice-art { height:clamp(46px,min(24cqw,14dvh),109px); }
-.vehicle-refine .vehicle-choice-art :is(.hero-portrait-art,.fleet-profile) {
+.vehicle-refine .vehicle-choice-art :is(.hero-portrait-art,.fleet-portrait) {
   width:100%; height:100%; background:transparent; clip-path:none;
 }
 .vehicle-refine .vehicle-choice-art img { width:100%; height:100%; object-fit:contain; }
