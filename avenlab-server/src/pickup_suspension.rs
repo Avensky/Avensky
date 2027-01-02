@@ -3,6 +3,7 @@
 use super::{kinematics, planar_wheel_basis};
 use crate::{
     aven_tire::steering::SteeringState,
+    loose_surface::Surface,
     suspension_contact::{SuspensionContact, Wheel, WheelGroundHit, compute_suspension_force},
 };
 use rapier3d::prelude::*;
@@ -65,7 +66,7 @@ impl Footprint<'_> {
                 wheel.ground_ray_length(), true, filter,
             )?;
             let c = &self.colliders[h];
-            if c.user_data != crate::loose_surface::Surface::Dirt as u128
+            if c.user_data != Surface::Dirt as u128
                 || c.parent().is_some() || c.shape().as_trimesh().is_none()
                 || hit.normal.y < 0.7 || up.y < 0.85
                 || (hit.time_of_impact - (reach + wheel.radius)).abs() > 0.005
@@ -163,7 +164,7 @@ impl Footprint<'_> {
         ray: Option<(ColliderHandle, SuspensionContact)>,
     ) -> Option<(ColliderHandle, SuspensionContact)> {
         if self.shoulder && ray.as_ref().is_none_or(|(h, _)| {
-            self.colliders[*h].user_data != crate::loose_surface::Surface::Dirt as u128
+            self.colliders[*h].user_data != Surface::Dirt as u128
         }) {
             return ray;
         }
@@ -237,6 +238,7 @@ pub(super) fn baja_reaches(
 pub(crate) struct Landing {
     pub(super) terrain: super::terrain_suspension::Response,
     pub(super) spin: super::wheel_spin::Spin,
+    auto_trail_s: f32,
     free_s: f32,
     gain: f32,
 }
@@ -248,6 +250,18 @@ pub(super) fn flight_gain(free_s: f32) -> f32 {
 }
 
 impl Landing {
+    /// Request Auto 4WD immediately on loose ground. Bridge one firm sample
+    /// at 120 Hz, but release within a 60 Hz tick of continuous pavement.
+    /// This only selects the driven axles. Actual grip uses the current tag.
+    pub(super) fn auto_trail(&mut self, surface: Option<Surface>, dt: f32) -> bool {
+        self.auto_trail_s = match surface {
+            None => 0.,
+            Some(Surface::Firm) => (self.auto_trail_s - dt).max(0.),
+            Some(_) => crate::physics::SIMULATION_DT,
+        };
+        self.auto_trail_s > 0.
+    }
+
     pub(super) fn clear_impact(&mut self) {
         self.free_s = 0.;
         self.gain = 0.;

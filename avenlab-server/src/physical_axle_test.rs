@@ -121,6 +121,195 @@ fn physical_axles_keep_neighboring_rear_contacts_over_a_gap() {
     }
 }
 
+// Hold the chassis pose fixed on the pads and prescribe the mount velocities.
+// Rebound can remove tire load without moving a single ray off the pavement.
+fn rebound_step(w: &mut PhysicsWorld, h: RigidBodyHandle, up: f32, roll: f32) -> f32 {
+    w.bodies[h].set_linvel(vector![0., up, 10.], true);
+    w.bodies[h].set_angvel(Vector::z() * roll, true);
+    w.apply_vehicle_forces(SIMULATION_DT / 2.);
+    w.refresh_vehicle_wheel_snapshots();
+    w.bodies[h].linvel().z
+}
+
+#[test]
+fn physical_axles_preserve_braked_wheel_speed_on_the_rebounding_side() {
+    for (id, count) in [("review-tacoma-baja", 4), ("stage-garbage-truck", 6)] {
+        for roll in [-4., 4.] {
+            let (mut w, h, _) = rig(id, count);
+            w.query_pipeline.update(&w.colliders);
+            w.vehicles.get_mut("driver").unwrap().brake = 1.;
+            rebound_step(&mut w, h, 0., roll);
+            let mut free = 0;
+            for (i, wheel) in w.wheels[&h].iter().enumerate() {
+                let rising = wheel.offset.x * roll > 0.;
+                assert!(wheel.grounded && wheel.compression > 0., "{id} mount {i}");
+                assert_eq!(wheel.normal_force < 50., rising, "{id} mount {i}");
+                assert_eq!(w.vehicles["driver"].landing[i].spin.airborne(), rising);
+                if rising {
+                    free += 1;
+                    // A snapshot hit must not overwrite the slowed tread with chassis speed.
+                    assert!((0.0..9.99).contains(&(wheel.wheel_speed * wheel.radius)));
+                }
+            }
+            assert_eq!(free, count / 2);
+            rebound_step(&mut w, h, 0., 0.);
+            for (i, wheel) in w.wheels[&h].iter().enumerate() {
+                assert!(wheel.normal_force >= 50.);
+                assert!(!w.vehicles["driver"].landing[i].spin.airborne());
+            }
+        }
+    }
+}
+
+#[test]
+fn physical_axles_unloaded_tires_do_not_drive_the_body_or_rearm_sport() {
+    for (id, count) in [("review-tacoma-baja", 4), ("stage-garbage-truck", 6)] {
+        let (mut w, h, _) = rig(id, count);
+        w.query_pipeline.update(&w.colliders);
+        let car = w.vehicles.get_mut("driver").unwrap();
+        car.powertrain.engine_requested = true;
+        car.brake = 0.;
+        car.cockpit.enabled = true;
+        car.cockpit.automatic = false;
+        car.cockpit.gear = 2;
+        for _ in 0..240 {
+            rebound_step(&mut w, h, 0., 0.);
+        }
+        assert!(w.vehicles["driver"].powertrain.running);
+        let coast = rebound_step(&mut w, h, 6., 0.);
+        w.vehicles.get_mut("driver").unwrap().throttle = 0.7;
+        for _ in 0..20 {
+            let powered = rebound_step(&mut w, h, 6., 0.);
+            assert!((powered - coast).abs() < 1e-5);
+            assert!(!w.vehicles["driver"].cockpit.traction_active);
+            assert!(
+                w.wheels[&h]
+                    .iter()
+                    .all(|p| p.grounded && p.normal_force < 50.)
+            );
+        }
+        let car = w.vehicles.get_mut("driver").unwrap();
+        assert!(car.powertrain.drive_throttle > 0.1);
+        assert!(w.wheels[&h].iter().any(|p| p.drive));
+        for wheel in w.wheels[&h].iter().filter(|p| p.drive) {
+            assert!(wheel.wheel_speed * wheel.radius > 10.1, "{id} drive wheel");
+        }
+
+        // Sport, manual second, one-launch TRAC off. Seed the initial slip,
+        // then leave only the actual tire solve to report restored grip.
+        car.throttle = 0.;
+        car.cockpit
+            .receive(Some((1 << 24) | (2 << 7) | (1 << 4)), 10., false);
+        car.cockpit
+            .observe_traction(SIMULATION_DT / 2., true, true, true);
+        assert!(car.cockpit.launch_off());
+        for _ in 0..20 {
+            rebound_step(&mut w, h, 6., 0.);
+        }
+        assert!(w.vehicles["driver"].cockpit.launch_off());
+        for _ in 0..20 {
+            rebound_step(&mut w, h, 0., 0.);
+        }
+        assert!(w.wheels[&h].iter().all(|p| p.normal_force >= 50.));
+        let cockpit = &w.vehicles["driver"].cockpit;
+        assert_eq!(cockpit.assist, 1);
+        assert!(cockpit.tcs_enabled(false) && !cockpit.launch_off());
+    }
+}
+
+#[test]
+fn physical_axles_water_lift_requires_load_during_a_fast_puddle_crossing() {
+    let (mut w, h, pads) = rig("review-tacoma-baja", 4);
+    // Move the rear contact to the pavement depression at the world origin.
+    // Keep the other wheels on untagged pads.
+    let offset = w.wheels[&h][2].offset;
+    let shift = vector![-offset.x, 0., -offset.z];
+    let origin = *w.bodies[h].translation() + shift;
+    w.bodies[h].set_translation(origin, true);
+    w.bodies
+        .propagate_modified_body_positions_to_colliders(&mut w.colliders);
+    for (i, &pad) in pads.iter().enumerate() {
+        let p = *w.colliders[pad].translation() + shift;
+        w.colliders[pad].set_translation(p);
+        if i != 2 {
+            w.colliders[pad].user_data = 0;
+        }
+    }
+    w.simulation_time_s = 140.;
+    let dt = SIMULATION_DT / 2.;
+    let mut previous = 0.;
+    for (drop, up, hit) in [
+        (0., 0., true),
+        (0., 6., true),
+        (3., 0., false),
+        (0., 0., true),
+    ] {
+        let mut p = *w.colliders[pads[2]].translation();
+        p.y = FLOOR - 0.25 - drop;
+        w.colliders[pads[2]].set_translation(p);
+        w.query_pipeline.update(&w.colliders);
+        w.bodies[h].set_linvel(vector![0., up, 40.], true);
+        w.bodies[h].set_angvel(Vector::zeros(), true);
+        w.apply_vehicle_forces(dt);
+        let wheel = &w.wheels[&h][2];
+        assert_eq!(wheel.grounded, hit);
+        let loaded = hit && up == 0.;
+        assert_eq!(wheel.normal_force >= 50., loaded);
+        let film = w.vehicles["driver"].water_lift;
+        if loaded {
+            assert!(film[2] > previous);
+        } else {
+            let expected = crate::weather::pavement::lift(previous, 0., 0., 1., dt);
+            assert!(film[2] > 0. && (film[2] - expected).abs() < 1e-6);
+        }
+        assert_eq!([film[0], film[1], film[3]], [0.; 3]);
+        previous = film[2];
+    }
+}
+
+#[test]
+fn physical_axles_auto_4wd_bridges_a_single_firm_sample_on_a_loaded_mount() {
+    use crate::loose_surface::Surface::{Dirt, Firm};
+    use crate::trail_drive::{Lock, Range, TrailDrive};
+
+    let (mut w, h, pads) = rig("review-tacoma-baja", 4);
+    w.query_pipeline.update(&w.colliders);
+    let driven = |w: &mut PhysicsWorld, surface, up| {
+        w.colliders[pads[3]].user_data = surface as u128;
+        rebound_step(w, h, up, 0.);
+        w.wheels[&h].iter().filter(|wheel| wheel.drive).count()
+    };
+    assert_eq!(driven(&mut w, Firm, 0.), 2);
+    for _ in 0..12 {
+        assert_eq!(driven(&mut w, Dirt, 0.), 4);
+        assert_eq!(driven(&mut w, Firm, 0.), 4);
+    }
+    assert_eq!(driven(&mut w, Firm, 0.), 2);
+    assert_eq!(driven(&mut w, Dirt, 0.), 4);
+    assert_eq!(driven(&mut w, Dirt, 6.), 2);
+    assert_eq!(driven(&mut w, Firm, 0.), 2);
+
+    // Explicit ranges override the previous Auto sample in either direction.
+    assert_eq!(driven(&mut w, Dirt, 0.), 4);
+    for (range, expected) in [(Range::Rear, 2), (Range::High, 4), (Range::Low, 4)] {
+        w.bodies[h].set_linvel(Vector::zeros(), true);
+        w.trail_drive(
+            "driver",
+            Some(TrailDrive {
+                range,
+                lock: Lock::Off,
+            }),
+        )
+        .unwrap();
+        assert_eq!(driven(&mut w, Firm, 0.), expected);
+        assert_eq!(driven(&mut w, Dirt, 0.), expected);
+    }
+    w.bodies[h].set_linvel(Vector::zeros(), true);
+    w.trail_drive("driver", Some(TrailDrive::default()))
+        .unwrap();
+    assert_eq!(driven(&mut w, Firm, 0.), 2);
+}
+
 mod drive {
     use super::super::axle_forces;
     use crate::aven_tire::{

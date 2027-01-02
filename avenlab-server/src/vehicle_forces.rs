@@ -259,6 +259,9 @@ impl PhysicsWorld {
             let limping = road_vehicle && vehicle.powertrain.limping();
             let previous_skid = std::mem::take(&mut vehicle.cockpit.skid_seconds);
             let previous_lift = std::mem::take(&mut vehicle.water_lift);
+            // An unloaded patch cannot generate hydroplaning lift. Keep the
+            // same drainage time as leaving a puddle on a loaded tire.
+            let drain_lift = |i: usize| crate::weather::pavement::lift(previous_lift[i], 0., 0., 1., dt);
             let previous_parking = std::mem::take(&mut vehicle.parking_tires);
             let in_park = !disabled && !vehicle.config.tracked && vehicle.cockpit.enabled && vehicle.cockpit.gear == 8;
             if disabled || wheels.is_empty() || vehicle.config.tracked { vehicle.rotors = Default::default(); }
@@ -429,6 +432,7 @@ impl PhysicsWorld {
                     || pickup_suspension::baja_reaches(wheel, body_ro, hit.hit_point, hit.ground_normal));
                 let Some((support, mut contact)) = measured else {
                     vehicle.landing[index].terrain.airborne(dt);
+                    vehicle.water_lift[index] = drain_lift(index);
                     if vehicle.config.pickup.is_some_and(|p| p.landing_damper) {
                         vehicle.landing[index].airborne(dt);
                     }
@@ -617,6 +621,9 @@ impl PhysicsWorld {
                 let force = crate::weather::side_force(body_ro, wind, area, false);
                 impulses.at_points.push((force * (shelter * dt), center));
             }
+            // Missing rays stay false. A measured strut can also unload on
+            // rebound or after the anti-roll bar redistributes the axle load.
+            let mut tire_loaded = [false; MAX_WHEELS];
             for (contact, &(index, _)) in contacts.iter_mut().zip(&suspension_contacts) {
                 let impulses = if vehicle.config.trailer_mount(index) { &mut trailer_impulses } else { &mut impulses };
                 let share = vehicle.config.support_share(index);
@@ -626,6 +633,16 @@ impl PhysicsWorld {
                 contact.set_resolved_load(
                     loads[index], fz_ref, vehicle.config.load_sensitivity,
                 );
+                // Match the versioned tire solver's inclusive 50 N cutoff.
+                // Keep wheel.grounded and compression for suspension geometry.
+                // The tire patch alone tells both axle solvers and TRAC whether
+                // this mount can transmit force on this substep.
+                tire_loaded[index] = contact.grounded && contact.normal_force >= 50.;
+                if road_vehicle && !tire_loaded[index] {
+                    contact.grounded = false;
+                    vehicle.water_lift[index] = drain_lift(index);
+                    continue;
+                }
                 let surface = surfaces[index];
                 let mut road_rain = 0.;
                 let mut depth = 0.;
@@ -653,9 +670,8 @@ impl PhysicsWorld {
                         previous_lift[i], depth, contact.v_long, contact.normal_force / fz_ref.max(1.), dt);
                     contact.mu_long *= 1.0 - loss - water;
                     contact.mu_lat *= 1.0 - 0.75 * loss - water;
-                }
-                if !exposed && previous_lift[index] > 0. {
-                    vehicle.water_lift[index] = crate::weather::pavement::lift(previous_lift[index],0.,0.,1.,dt);
+                } else {
+                    vehicle.water_lift[index] = drain_lift(index);
                 }
                 if (aired || setup != crate::vehicle_tuning::TireSetup::STOCK) && matches!(surface, Surface::Firm) {
                     let (long, lat) = setup.contact_grip(contact.wheel.is_front(), road_rain, depth,
@@ -723,10 +739,15 @@ impl PhysicsWorld {
             // selection, traction control, wheel telemetry and torque division.
             let mut differential = vehicle.config.differential;
             if matches!(differential, Differential::AllWheel { .. }) {
-                let trail = contacts.iter().zip(&suspension_contacts).any(|(p, &(i, _))| {
-                    !vehicle.config.trailer_mount(i) && p.grounded && p.normal_force >= 100.
-                        && !matches!(surfaces[i], Surface::Firm)
-                });
+                let auto = vehicle.trail.range == crate::trail_drive::Range::Auto;
+                let mut trail = false;
+                // Advance every mount even after a loose tire engages the case.
+                // No trailer, airborne tire or manual range can retain a request.
+                for (i, mount) in vehicle.landing[..wheels.len()].iter_mut().enumerate() {
+                    let supported = auto && tire_loaded[i] && loads[i] >= 100.
+                        && !vehicle.config.trailer_mount(i);
+                    trail |= mount.auto_trail(supported.then_some(surfaces[i]), dt);
+                }
                 // Share climbing torque across both axles on steep pavement.
                 // Keep the case engaged across small grade fluctuations.
                 let engaged = wheels.iter().any(|w| w.drive && w.steer);
@@ -851,21 +872,22 @@ impl PhysicsWorld {
                 // powered rear pair once. A missing mount must not silently
                 // enlist a different axle or a passive trailer wheel.
                 let complete = suspension_contacts.iter().take(4).map(|(i, _)| *i).eq(0..4)
-                    && contacts.iter().take(4).all(|p| p.grounded && p.normal_force >= 50.);
+                    && tire_loaded[..4].iter().all(|loaded| *loaded);
                 let count = if complete && tire_impulses.len() >= 4 { 4 } else { 0 };
                 vehicle.windup.couple(&ctx, &assisted, &contacts[..count],
                     surfaces.first_chunk::<4>().unwrap(), &mut tire_impulses[..count]);
             } else {
                 vehicle.windup = Default::default();
             }
+            // The solver emits one impulse per loaded patch in mount order.
+            let loaded_contacts = || contacts.iter().zip(&suspension_contacts)
+                .filter(|(_, (i, _))| tire_loaded[*i]);
             // A sustained full pull can hold the rear contact patches on a
             // grade. Only transmission P also locks driven front wheels.
             // A drift pulse never parks the car. Anchor checks wheel speed,
             // load and available grip before replacing a rolling impulse.
             if in_park || cable_hold {
-                let loaded = contacts.iter().zip(&suspension_contacts)
-                    .filter(|(p, _)| p.grounded && p.normal_force >= 50.);
-                for ((patch, &(i, _)), impulse) in loaded.zip(&mut tire_impulses) {
+                for ((patch, &(i, _)), impulse) in loaded_contacts().zip(&mut tire_impulses) {
                     if patch.wheel.is_front() && !(in_park && patch.drive) { continue; }
                     let Some(ground) = parking_ground[i] else { continue };
                     let support = &self.colliders[ground];
@@ -884,13 +906,13 @@ impl PhysicsWorld {
                 }
             }
             if rolling_wheels {
-                // Each missing mount keeps its own spin. The ordinary axle
+                // Each unloaded mount keeps its own spin. The ordinary axle
                 // solve already redistributed torque to loaded axles and
                 // locked partners, so those shares cannot be spent twice.
-                if wheels.iter().any(|w| !w.grounded) {
+                if tire_loaded[..wheels.len()].contains(&false) {
                     let powered = wheels.iter().filter(|w| w.drive).count().max(1) as f32;
-                    let lifted = !contacts.iter().any(|p| p.drive && p.grounded && p.normal_force >= 50.);
-                    for (i, wheel) in wheels.iter_mut().enumerate().filter(|(_, w)| !w.grounded) {
+                    let lifted = !loaded_contacts().any(|(p, _)| p.drive);
+                    for (i, wheel) in wheels.iter_mut().enumerate().filter(|(i, _)| !tire_loaded[*i]) {
                         let front = WheelId::from_debug(&wheel.debug_id).is_front();
                         let locked = match vehicle.trail.lock {
                             crate::trail_drive::Lock::Both => true,
@@ -901,7 +923,7 @@ impl PhysicsWorld {
                             0.
                         } else if lifted {
                             ctx.engine_force * control.throttle / powered
-                        } else if locked && loads[i ^ 1] >= 50. {
+                        } else if locked && tire_loaded[i ^ 1] {
                             0.
                         } else {
                             demand[i / 2]
@@ -916,9 +938,7 @@ impl PhysicsWorld {
                         wheel.wheel_speed = speed / wheel.radius.max(0.001);
                     }
                 }
-                let loaded = contacts.iter().zip(&suspension_contacts)
-                    .filter(|(p, _)| p.grounded && p.normal_force >= 50.);
-                for ((patch, &(i, _)), impulse) in loaded.zip(&mut tire_impulses) {
+                for ((patch, &(i, _)), impulse) in loaded_contacts().zip(&mut tire_impulses) {
                     let spin = &mut vehicle.landing[i].spin;
                     if in_park || vehicle.parking_tires[i].is_some() {
                         *spin = Default::default();
@@ -956,9 +976,8 @@ impl PhysicsWorld {
                     if thermal && let Some(wear) = wear.as_deref_mut() {
                         // The solver owns slip, lock and load. Read each physical
                         // patch once, including passive axles and touchdown slip.
-                        let loaded = patch.grounded && patch.normal_force >= 50.;
                         let sample = crate::tire_thermals::Contact {
-                            load: if loaded { patch.normal_force / (reference * share).max(1.) } else { 0. },
+                            load: if tire_loaded[index] { patch.normal_force / (reference * share).max(1.) } else { 0. },
                             long: patch.v_long, lateral: patch.v_lat, spin: slip, locked,
                             brake: control.brake, pavement: matches!(surfaces[index], Surface::Firm),
                             water: moisture[index],
@@ -969,7 +988,7 @@ impl PhysicsWorld {
                         patch.grounded, patch.normal_force, patch.v_long, patch.v_lat, locked,
                         slip);
                     vehicle.cockpit.skid_seconds[index] = age;
-                    if crate::soft_ground::soft(surfaces[index]) {
+                    if tire_loaded[index] && crate::soft_ground::soft(surfaces[index]) {
                         let force = demand[index / 2].abs();
                         let excess = if patch.drive && control.brake < 0.05 && control.handbrake < 0.05 {
                             let demand = force / (patch.mu_long * patch.normal_force).max(1.);
@@ -984,11 +1003,8 @@ impl PhysicsWorld {
                     wheel.skid_intensity = if matches!(surfaces[index], Surface::Firm) { intensity } else { 0. };
                 }
             }
-            // Solvers return one impulse per loaded patch in registration
-            // order. A dropped ray must never move the next impulse to the cab.
-            let mut loaded_mounts = contacts.iter().zip(&suspension_contacts)
-                .filter(|(p, _)| p.grounded && p.normal_force >= 50.)
-                .map(|(_, (i, _))| *i);
+            // A dropped ray or unloaded mount must not shift a trailer impulse to the cab.
+            let mut loaded_mounts = loaded_contacts().map(|(_, (i, _))| *i);
             for impulse in tire_impulses {
                 let impulses = if trailer_body.is_some()
                     && loaded_mounts.next().is_some_and(|i| vehicle.config.trailer_mount(i)) {
