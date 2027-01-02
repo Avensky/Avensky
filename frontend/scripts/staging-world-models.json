@@ -15,8 +15,8 @@
   },
   {
     "url": "/models/staging-evaluation/vehicles/traffic/garbage-truck.glb",
-    "sha256": "ae22c2bcf2d628f5e646d9196633c6bff395b1f83076c9a18c4166b757ed8519",
-    "size": 10653348,
+    "sha256": "485f6e27da7d2547bd9b72d2f5e9c9a4d2944b931ddcb756e1e65a469dedabb2",
+    "size": 8539852,
     "family": "Vehicles",
     "label": "Garbage truck"
   },
@@ -36,8 +36,8 @@
   },
   {
     "url": "/models/staging-evaluation/vehicles/traffic/heavy-truck-03.glb",
-    "sha256": "014899b46750c9a15b89a0635c4cfc17c0b14810d606abc20fdf469a3b4e5c74",
-    "size": 18350312,
+    "sha256": "efe3942988d75b970e9ecebc475819ef6bc08214b9496d7b43e3c1d2f378b817",
+    "size": 15428492,
     "family": "Vehicles",
     "label": "Bucket Truck"
   },
@@ -50,8 +50,8 @@
   },
   {
     "url": "/models/staging-evaluation/vehicles/traffic/van.glb",
-    "sha256": "21972b1f674558e377f16e7992f1e060d95f0ff52fb491a9c9e71c16bbd27169",
-    "size": 6034228,
+    "sha256": "f15cb47f602b459cb3b47b38c39fee4f9c5109bb3e3e9b91397b36f223640a6c",
+    "size": 4754944,
     "family": "Vehicles",
     "label": "Van"
   },

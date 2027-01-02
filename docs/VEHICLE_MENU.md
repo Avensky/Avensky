@@ -18,7 +18,9 @@ flowchart TD
   Studio --> Visual["Visual"]
   Studio --> Performance["Performance"]
   Visual -->|Body kits| Kits["Picture cards"]
-  Kits -->|Variants| Builds["Choose a complete build"]
+  Kits -->|Variants| Builds["Choose a complete build · stay on variants"]
+  Builds -->|BRZ · FR-S · GT86| Coast["Base model or Widebody"]
+  Coast -->|Back| Builds
   Kits -->|Off-road equipment or another part| Options["Preview one set or part"]
   Options -->|Back with preview| Kits
   Kits -->|My cars| Collection["Select or buy a copy, spend Veyrite"]
@@ -134,7 +136,7 @@ On the **F-150 Raptor Crew Cab**, open **Customize → Visual → Police equipme
 
 Paint, tint, rim finish and parts stay on this device for the selected character and numbered truck. The same copy keeps its paint and tint in Baja Sprint and No. 27. Switch back to the road truck to restore its street parts. Full-garage review fits last for the session. The twin turbos change the local engine sound. These visual and audio changes leave handling and power unchanged and do not replicate to other players.
 
-Open **Customize → Body kits**. Tap **Variants** to switch complete builds on supported cars. On a truck or other fleet vehicle the complete builds appear directly under **Body kits**. Choose a picture to preview a part. Back returns to its card and keeps pending changes. The highlighted card shows the preview and a check marks the installed option. Use **Apply** or **Discard** before leaving Body kits. **Add to garage** is an explicit, free claim for the active character on private staging. Display only installed builds listed in `garage-builds.json` for a base the character already owns. Wait for the server to confirm the inventory change. Keep the current preview and main vehicle unchanged. Full-garage reviewers can compare builds without making claims. Each build retains its own driving eligibility.
+Open **Customize → Body kits**. Tap **Variants** to switch complete builds on supported cars. On the BRZ, **Variants → Base model** selects BRZ, FR-S or GT86. **Variants → Widebody** offers stock and the two Rocket Bunny fits. Back returns to Variants with the preview intact. On a truck or other fleet vehicle the complete builds appear directly under **Body kits**. Switching a build keeps the picker open and moves focus to the selected picture. Each Wrangler uses its complete chassis. The factory GR Supra uses the A91 exterior and shares its slot with the earlier A91 trial when both are installed. Solana Apex keeps its own wide body. Choose a picture to preview a part. Back returns to its card and keeps pending changes. The highlighted card shows the preview and a check marks the installed option. Use **Apply** or **Discard** before leaving Body kits. **Add to garage** is an explicit, free claim for the active character on private staging. Display only installed builds listed in `garage-builds.json` for a base the character already owns. Wait for the server to confirm the inventory change. Keep the current preview and main vehicle unchanged. Full-garage reviewers can compare builds without making claims. Each build retains its own driving eligibility.
 
 ## Cars, presets and Veyrite
 

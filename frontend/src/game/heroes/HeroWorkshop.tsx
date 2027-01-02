@@ -312,6 +312,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   useVehicleBrowsePreview.setState({customizing});
   return ()=>useVehicleBrowsePreview.setState({customizing:false});
  },[customizing]);
+ const [variantTarget,setVariantTarget]=useState<string|null>(null);
  const inspect=()=>{
   setFleetStudioTab("paint");
   useVehicleBrowsePreview.setState({inspecting:true,busPassengerStanding:true});
@@ -494,6 +495,18 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   tile?.focus({preventScroll:true});
   setFocusRoster(false);
  },[focusRoster,page,role]);
+ // The vehicle editor remounts per copy. Restore the selected card only on
+ // a deliberate build switch, leaving normal catalog entry and Back alone.
+ useEffect(()=>{
+  if(!variantTarget)return;
+  setVariantTarget(null);
+  if(variantTarget!==selectedEntry?.id)return;
+  const card=root.current?.querySelector<HTMLElement>('[data-family-build][aria-pressed="true"]');
+  const panel=card?.closest("details");
+  if(panel)panel.open=true;
+  card?.focus({preventScroll:true});
+  card?.scrollIntoView?.({block:"nearest"});
+ },[variantTarget,selectedEntry?.id]);
  // The workshop reads previewHero directly. The match picker also updates
  // the gameplay vehicle index, which browsing the garage must leave alone.
  useLayoutEffect(()=>{useAlphaStore.setState({previewHero:hero});},[hero]);
@@ -537,12 +550,17 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   const next=completeBuilds.find(item=>item.id===id);
   if(!next || busy || streetPending || role==="concepts" || next.id===selectedEntry?.id)return;
   // Selecting a build previews it. Only Drive sends its ID to the server.
-  if(editing)setPage("heroes");
-  if(inspecting)exitInspection();
+  if(!next.craft&&!canCustomize)return;
+  setVariantTarget(next.id);
+  setFocusRoster(false);
   // A work variant can share a base with a road model in another tab.
   const category=inSection(next,role)?role:primarySection(next);
   if(category!==role)setRole(category);
-  chooseEntry(next);
+  if(next.craft){
+   previewEntry(next);
+   setPage("heroes");
+   inspect();
+  }else openHero(next.id,true);
   selectVehicleView("Exterior");
   const {results}=workshopResults(entries,category,catalogPosition,id,usePreferencesStore.getState().favoriteVehicles);
   const anchor=results.findIndex(item=>item.id===id);
@@ -999,7 +1017,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     {studioTab==="performance"&&<VehicleMods navigation={upgradeNavigation}
       nitrous={{appearance,draft:lookDraft,tryLook,apply:edit,canSave:canCustomize,previewOnly:!!reviewHero}} key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[lookKey]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
     {styled&&<VehicleAppearance vehicle={definition.vehicle} onStagesChange={updateVehicleModStages} key={lookKey} navigation={lookNavigation} appearance={appearance}
-      draft={lookDraft} tryLook={tryLook} apply={edit} canSave={canCustomize} profile={reviewHero?null:owner} family={familyBuilds} cars={collectionOptions}
+      draft={lookDraft} tryLook={tryLook} apply={edit} canSave={canCustomize} profile={reviewHero?null:owner} family={familyBuilds} initialVariants={!!variantTarget && variantTarget===hero} cars={collectionOptions}
       variantPicture={selectedEntry && <VehiclePortrait item={selectedEntry} appearance={shownAppearance}/>} presets={paintPresets} skins={unlocked} glass={glassStyle} builds={builds}
       portrait={<HeroPortrait hero={definition.id} appearance={appearance} className="vehicle-studio-portrait" windowTone={glassStyle}/>}
       panels={<BodyworkControls available={availableParts} opened={openedParts} ready={detailedVehicleAvailable}

@@ -1,5 +1,7 @@
+import { grSupraInstalled } from "../grSupraInstalled.ts";
 import type { FleetPanelFit } from "./fleetPanelTypes.ts";
 
+const factoryPaint = "Supra:Toyota_GRSupraV2TNR0_2021PaintTNR_Material1";
 const supraPaint = "t:Toyota_GRSupraTNR6_2020PaintTNR_Material1";
 const supraAxes = "vec3(position.x, -position.z, position.y)";
 const a80Axes = "vec3(position.x - .00683, position.y, position.z)";
@@ -29,7 +31,19 @@ export const sportPanelFits: Record<string, FleetPanelFit> = {
     // between the rear window seal and the forward edge of each mount.
     trunk: [-1.758, .57, .219, .29],
   },
-  supra: {
+  // The factory donor separates both painted lids from the carbon lip,
+  // glass, quarter panels and grilles. Use its original local panel axes.
+  supra: grSupraInstalled ? {
+    surfaces: [
+      { mesh: "SupraHood0a_Paint_Geo_lodA_Hood0a_Paint_Geo_lodA_Toyot_799a048",
+        material: factoryPaint, vertices: 6109, indices: 26202, coords: supraAxes, hood: true },
+      { mesh: "SupraWing0a_Paint_Geo_lodA_Wing0a_Paint_Geo_lodA_Toyot_52bfe02",
+        material: factoryPaint, vertices: 1174, indices: 6246, coords: supraAxes, trunk: true },
+    ],
+    hood: [1.312, .67, 1.27, .67],
+    trunk: [-1.915, .495, .165, .88],
+    rearLabel: "Hatch",
+  } : {
     surfaces: [
       {
         mesh: "tHood6b_Paint_Geo_lodA_Hood6b_Paint_Geo_lodA_Toyota_GRSupraTNR6_2020PaintTNR_Material_002",

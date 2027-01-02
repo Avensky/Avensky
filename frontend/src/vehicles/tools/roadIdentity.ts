@@ -1,3 +1,5 @@
+import { a91Id } from "../grSupraInstalled.ts";
+import { cleanRoadHubMarks } from "./roadHubMarks.ts";
 import { repairBadgeSockets } from "./badgeRepairs.ts";
 import { removeMiniMarks } from "./miniCoreMarks.ts";
 import { removeFortunerMarks } from "./fortunerCoreMarks.ts";
@@ -45,6 +47,7 @@ export function roadMark(model: string, mesh: Mesh) {
   const matches = ([name, v, i, node]: Draw) => source.name === name && vertices === v && indices === i &&
     (!node || node.test(mesh.name));
   if (overlays[model]?.some(matches)) return "overlay";
+  if (model === a91Id && fleetBadgeRole(model, mesh) === "badgeOverlay") return "overlay";
   if (model === "supra-1998" && fleetBadgeRole("stage-supra-1998", mesh) === "badgeOverlay") return "overlay";
   if (hubs[model]?.some(matches)) return "hub";
   // The export shares wheel normals with the embossed tire lettering.
@@ -55,6 +58,7 @@ export function roadMark(model: string, mesh: Mesh) {
 }
 
 const fittedTrim = new Map<string, (mesh: Mesh) => (() => void) | undefined>([
+  [a91Id, mesh => repairBadgeSockets(a91Id, mesh)],
   ["supra", mesh => repairBadgeSockets("supra", mesh)],
   ["camaro", removeCamaroEmblem], ["cx30", removeCx30Marks], ["fortuner", removeFortunerMarks],
   ["landcruiser", removeLandCruiserMarks], ["mini", removeMiniMarks], ["sierra", removeSierraMarks], ["skyline34", finishSkyline],
@@ -90,10 +94,12 @@ export function cleanRoadMarks(root: Object3D, model: string, wheels: readonly (
     mesh.material = plain;
     restore.push(() => { if (mesh.material === plain) mesh.material = source; });
   };
+  const caps = cleanRoadHubMarks(model, root);
   root.traverse(visit);
   for (const wheel of wheels) wheel?.traverse(visit);
   return () => {
     for (const undo of restore) undo();
+    caps?.();
     for (const material of replacements.values()) material.dispose();
   };
 }
