@@ -1462,6 +1462,24 @@ test('the rebuilt Gothic Underbust and standalone bras use the push-up cut on bo
           assert.equal(pushUp.getObjectByName('wardrobe-underwear-bra-push-up-top-binding').material.color.getHexString(), 'bbccdd');
           if (corsetSource) assert(root.getObjectByName('CLOTH_CORSET_OVER')?.visible);
           const pushUpMask = captureMask();
+          if (corsetSource) {
+            const { buildEmoteClips, findGaragePreviewEmote } = await vite.ssrLoadModule('/src/game/characters/garageEmotes.ts');
+            const cloth = [];
+            for (const group of [pushUp, root.getObjectByName('CLOTH_CORSET_OVER')]) {
+              group.traverseVisible(mesh => {
+                if (mesh.isSkinnedMesh && mesh.geometry.index && mesh.material.visible
+                  && !mesh.material.transparent && !mesh.material.alphaTest) cloth.push(mesh);
+              });
+            }
+            const poses = auditCorsetSkinMask(root, body, garmentBody.geometry, cloth, buildEmoteClips, findGaragePreviewEmote, {
+              minHeight: 1.215, maxHeight: 1.270, halfWidth: .025,
+              extraViews: [[.6, .15, .77], [-.6, .15, .77]],
+            });
+            for (const { pose, sampled, uncovered } of poses) {
+              assert(sampled > 0, 'the center mask has samples during ' + pose);
+              assert.equal(uncovered, 0, 'the Underbust neckline retains the exposed skin during ' + pose);
+            }
+          }
           if (!corsetSource) {
             assert(pushUpMask.length > classicMask.length, 'the low cup keeps more donor skin visible');
             const cup = wardrobeCoverageSurface(fabric.geometry);
