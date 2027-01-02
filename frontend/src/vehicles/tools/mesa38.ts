@@ -14,14 +14,19 @@ export function mountTrxPatrol(root:Object3D,parts:PickupPatrol,unit:string){
     !(body instanceof Mesh) || body.parent!==shell || !(body.material instanceof MeshStandardMaterial) || body.material.name!=='TRX_Paint' ||
     ![13549,5380].includes(body.geometry.attributes.position?.count))return
   const socket=(label:string,sign:number)=>shell.getObjectByName('Socket_'+label+(sign===1?'Left':'Right'))
-  const roof:Vector3[]=[],bumper:Vector3[]=[]
-  for(const sign of [-1,1]){
-    const r=socket('Roof',sign),b=socket('BrushGuard',sign)
-    if((parts.lightbar&&(!r||r.parent!==shell||r.position.distanceTo(new Vector3(sign*.47,1.99381,.21))>.001))||
-      (parts.guard&&(!b||b.parent!==shell||b.position.distanceTo(new Vector3(sign*.48,.755,2.79961))>.001)))return
-    if(r)roof.push(r.position.clone())
-    if(b)bumper.push(b.position.clone())
+  // The kit is batched under the cab. Hide only the hardware whose
+  // sockets have moved or detached, and restore it when repaired.
+  function support(label:string,x:number,y:number,z:number) {
+    const left=socket(label,1),right=socket(label,-1)
+    if(!left||!right)return
+    const a=new Vector3(x,y,z),b=new Vector3(-x,y,z)
+    const ready=()=>left.parent===shell && right.parent===shell && left.visible && right.visible &&
+      left.position.distanceToSquared(a)<=1e-6 && right.position.distanceToSquared(b)<=1e-6
+    return {ready,points:[right.position.clone(),left.position.clone()]}
   }
+  const roofMount=parts.lightbar ? support('Roof',.47,1.99381,.21) : undefined
+  const bumperMount=parts.guard ? support('BrushGuard',.48,.755,2.79961) : undefined
+  if((parts.lightbar&&!roofMount?.ready()) || (parts.guard&&!bumperMount?.ready()))return
   const frame=new Group()
   frame.name='Border Patrol'
   const releases:(()=>void)[]=[]
@@ -63,7 +68,8 @@ export function mountTrxPatrol(root:Object3D,parts:PickupPatrol,unit:string){
     releases.push(()=>{item.geometry.dispose();material.dispose()})
   }
   const steel=()=>new MeshStandardMaterial({color:0x202932,metalness:.53,roughness:.38})
-  if(parts.guard){
+  if(bumperMount){
+    const bumper=bumperMount.points
     const tubes:BufferGeometry[]=[]
     const {y,z}=bumper[0], x=Math.abs(bumper[0].x),reach=z+.16
     for(const b of bumper){
@@ -79,7 +85,8 @@ export function mountTrxPatrol(root:Object3D,parts:PickupPatrol,unit:string){
     }
     mesh('Mesa brush guard',tubes,steel())
   }
-  if(parts.lightbar){
+  if(roofMount){
+    const roof=roofMount.points
     const {y,z}=roof[0],deck=y+.054
     const box=(x:number,cy:number,w:number,h:number,d:number)=>new BoxGeometry(w,h,d).translate(x,cy,z)
     const housing:BufferGeometry[]=[box(0,deck,1.137,.026,.205),box(0,deck+.068,1.125,.014,.189),box(0,deck+.036,.19,.052,.181)]
@@ -93,11 +100,18 @@ export function mountTrxPatrol(root:Object3D,parts:PickupPatrol,unit:string){
     }
     mesh('Mesa roof housing',housing,steel())
   }
+  const guard=frame.getObjectByName('Mesa brush guard')
+  const bar=frame.children.filter(item=>item!==guard)
   shell.add(frame)
   let active=true
   return {
     update(time:number,on:boolean,reducedMotion=false){
-      if(!active||!lights.length)return false
+      if(!active)return false
+      if(guard && bumperMount)guard.visible=bumperMount.ready()
+      if(!roofMount)return false
+      const mounted=roofMount.ready()
+      for(const item of bar)item.visible=mounted
+      if(!mounted)on=false
       const k=reducedMotion ? .5 : .5+.5*Math.cos(time*Math.PI*3)
       lights[0].emissiveIntensity=on ? .18+2.9*k : 0
       lights[1].emissiveIntensity=on ? .18+2.9*(1-k) : 0
