@@ -1,4 +1,4 @@
-import { Mesh, MeshStandardMaterial, type Object3D } from "three";
+import { Mesh, MeshStandardMaterial, type Box3, type Object3D } from "three";
 import { centennialPatrolId, coloradoPatrolId, crewPatrolId, type PickupPatrol } from "./pickupPatrol.ts";
 
 export type RoofFit = [feet:number, height:number, z:number];
@@ -47,6 +47,20 @@ export const crewFits = new Map<string,CrewFit>([
   }],
 ]);
 
+// The guard and lightbar are attached after the preview measures the stock
+// model. Frame both kits once so changing parts never moves the camera.
+export function includeCrewPatrolBounds(box:Box3, id:string) {
+  if (id!==crewPatrolId) return;
+  box.max.z=Math.max(box.max.z,3.25);
+  box.max.y=Math.max(box.max.y,2.06);
+}
+
+// Cab, police pack and Ridge hardware are authored directly in cab space.
+export function seated(node:Object3D, parent:Object3D) {
+  return node.parent===parent && node.position.lengthSq()<1e-10 &&
+    Math.abs(node.quaternion.w)>1-1e-6 && node.scale.x===1 && node.scale.y===1 && node.scale.z===1;
+}
+
 function socketCheck(shell:Object3D, mount:Socket, visible:boolean) {
   const group=shell.getObjectByName(mount.group);
   const mesh=group?.getObjectByName(mount.mesh);
@@ -68,11 +82,33 @@ export function crewMounts(root:Object3D, fit:CrewFit, parts:PickupPatrol) {
     if (!(m instanceof Mesh) || !(m.material instanceof MeshStandardMaterial) ||
         m.material.name!==fit.paint || !counts.includes(m.geometry.attributes.position?.count)) return;
   }
+  // Both Raptor brackets depend on the stock shell. Paint can change in
+  // place, but a moved, detached or replaced body no longer supports them.
+  let cabReady:(()=>boolean) | undefined, frontReady:(()=>boolean) | undefined;
+  if (fit===crewFits.get(crewPatrolId)) {
+    const body=shell.getObjectByName("F150_Body");
+    if (!(body instanceof Mesh)) return;
+    const geometry=body.geometry;
+    cabReady=()=>shell.parent===root && shell.visible && body.visible &&
+      body.geometry===geometry && seated(body,shell);
+    if (!cabReady()) return;
+    if (parts.guard) {
+      // The Ridge feet and the lower police mounts land on the bumper,
+      // which can move independently of the painted roof and upper mounts.
+      const front=shell.getObjectByName("F150_Graphite");
+      const insert=front instanceof Mesh ? front.geometry : undefined;
+      const far=geometry.attributes.position.count===19644;
+      const matched=insert?.attributes.position?.count===(far ? 39671 : 67873) &&
+        insert?.index?.count===(far ? 79227 : 197391);
+      frontReady=()=>matched && front instanceof Mesh && front.geometry===insert &&
+        front.visible && seated(front,shell);
+    }
+  }
   const rack=fit.rack, bumper=fit.bumper;
   const racked=!!rack && !!shell.getObjectByName(rack.group)?.visible;
   const bare=!!bumper?.bare && !shell.getObjectByName(bumper.group)?.visible;
   const barReady=parts.lightbar && rack && socketCheck(shell,rack,racked);
   const guardReady=parts.guard && bumper && socketCheck(shell,bumper,!bare);
   if ((barReady && !barReady()) || (guardReady && !guardReady())) return;
-  return {shell,barReady,guardReady,roof:racked ? rack.bar : fit.roof,guard:bare ? bumper!.bare! : fit.guard};
+  return {shell,cabReady,frontReady,barReady,guardReady,roof:racked ? rack.bar : fit.roof,guard:bare ? bumper!.bare! : fit.guard};
 }

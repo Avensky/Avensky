@@ -10,6 +10,7 @@ import { inspectionBeams } from "../../vehicles/ems/beams";
 import { reviewBeamMounts } from "../../vehicles/tools/reviewLamps";
 import { mountVehicleBeacons } from "../../vehicles/ems/optics";
 import { emergencyFrame } from "../../vehicles/emergency/emergencySignals";
+import { includeCrewPatrolBounds } from "../../vehicles/cosmetics/crewPatrolFit";
 import { equipmentBounds } from "../../vehicles/tools/cargoEquipment";
 import { useEquipmentPreview } from "./useEquipmentPreview";
 import { fitParkedPandem, pandemId } from "../../vehicles/tools/pandemWheels";
@@ -136,6 +137,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       ? new Box3().setFromCenterAndSize(new Vector3().fromArray(center), new Vector3().fromArray(trophy ? trophyFit.dimensions : row.dimensions))
       : new Box3().setFromObject(model, true);
     const envelope = illustrated ? bounds : equipmentBounds(bounds, vehicle.id);
+    if (!illustrated) includeCrewPatrolBounds(envelope, vehicle.id);
     const size = envelope.getSize(new Vector3());
     if (bounds.isEmpty() || !Number.isFinite(size.lengthSq()) || !size.lengthSq()) throw Error("Invalid model dimensions");
     // A tall mast or a wide wing must clear the pad throughout a turn.

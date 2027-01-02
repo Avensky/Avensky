@@ -8,7 +8,7 @@ import { mountTrxPatrol } from "./mesa38.ts";
 import { crewPatrolId, f450PatrolId, trxPatrolId, patrolSelected, pickupPatrol, type PickupPatrol } from "../cosmetics/pickupPatrol.ts";
 import { needsCrewEquipment } from "../cosmetics/crewEquipment.ts";
 import { mountCrewPoliceHardware } from "./crewPoliceHardware.ts";
-import { crewFits, crewMounts, type CrewFit, type GuardFit, type RoofFit } from "../cosmetics/crewPatrolFit.ts";
+import { crewFits, crewMounts, seated, type CrewFit, type GuardFit, type RoofFit } from "../cosmetics/crewPatrolFit.ts";
 import { fitPatrolLightbar } from "./patrolKit.ts";
 
 // Paired artwork covers 4.2 m by 1.05 m on each flank. Draw the stripes in
@@ -199,9 +199,10 @@ export function mountPickupPatrol(root:Object3D,id:string,parts:PickupPatrol,equ
   frame.name="Border Patrol";
   // Leave a requested police slot empty while its asset loads. Never briefly
   // fit the Ridge bar over the donor, or mask a failed download with a swap.
-  const guard=patrolSelected(parts,"guard") ? brushGuard(frame,tacoma,mounts?.guard) : undefined;
+  const hardware=mounts?.frontReady && !mounts.frontReady() ? {...parts,guard:false} : parts;
+  const guard=patrolSelected(hardware,"guard") ? brushGuard(frame,tacoma,mounts?.guard) : undefined;
   const bar=patrolSelected(parts,"lightbar") ? fitPatrolLightbar(frame,...roof) : undefined;
-  const police=equipment && needsCrewEquipment(id,parts) ? mountCrewPoliceHardware(frame,equipment,parts) : undefined;
+  const police=equipment && needsCrewEquipment(id,hardware) ? mountCrewPoliceHardware(frame,equipment,hardware) : undefined;
   if (!frame.children.length && !markings) return;
   const lights=frame.getObjectByName("Patrol lightbar");
   shell.add(frame);
@@ -209,9 +210,17 @@ export function mountPickupPatrol(root:Object3D,id:string,parts:PickupPatrol,equ
   return {
     update(time:number,on:boolean,reduced:boolean) {
       if (!active) return false;
+      const supported=mounts?.frontReady?.() ?? true;
+      if (mounts?.cabReady) {
+        frame.visible=mounts.cabReady() && seated(frame,shell);
+        if (guard) guard.visible=frame.visible && supported && seated(guard,frame);
+        if (lights) lights.visible=frame.visible && seated(lights,frame);
+      }
       if (guard && mounts?.guardReady) guard.visible=mounts.guardReady();
       if (lights && mounts?.barReady) lights.visible=mounts.barReady();
-      return police?.update(time,on,reduced) ?? bar?.update(time,on && !!lights?.visible,reduced) ?? false;
+      // A donor guard and a Ridge lightbar can be installed together.
+      const flashing=police?.update(time,on,reduced,supported);
+      return bar?.update(time,on && !!lights?.visible,reduced) ?? flashing ?? false;
     },
     dispose() {
       if (!active) return;
