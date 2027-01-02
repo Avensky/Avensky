@@ -108,6 +108,56 @@ test('Career, Settings and Worlds/Social share themed controller chrome without 
    await act(async()=>footer.querySelector('button[aria-label=Back]').click());
    assert.equal(ui.getState().screen,'main');
   });
+  await t.test('one input subscription serves the footer and every shortcut, including after preference changes', async () => {
+   const {activeMenuDevice, reportMenuDevice} = await load('controls/activeMenuDevice.ts');
+   const {MenuInputDeviceContext} = await load('components/controller/useMenuInputDevice.ts');
+   const {MenuShortcuts} = await load('components/controller/MenuShortcuts.tsx');
+   const previous = prefs.getState().inputDevice;
+   const activity = activeMenuDevice.getState();
+   await act(async () => root.render(null));
+   const subscribe = activeMenuDevice.subscribe;
+   let live = 0, back = 0;
+   activeMenuDevice.subscribe = listener => {
+    const stop = subscribe(listener);
+    live++;
+    return () => { live--; stop(); };
+   };
+   try {
+    const props = {chat:true, secondaryTabs:true, backAction:{onClick:()=>back++}};
+    await act(async () => {
+     prefs.getState().update({inputDevice:'browser'});
+     reportMenuDevice('keyboard');
+     root.render(h(SelectionFooter, props));
+    });
+    const footer = document.querySelector('footer');
+    assert.equal(footer.querySelectorAll('kbd').length, 6);
+    assert.equal(live, 1);
+    await act(async () => reportMenuDevice('controller'));
+    assert.equal(footer.dataset.inputDevice, 'controller');
+    assert.equal(footer.querySelectorAll('[data-controller-key]').length, 8);
+    assert.equal(live, 1);
+    await act(async () => prefs.getState().update({inputDevice:'touch'}));
+    assert.equal(live, 0);
+    assert.equal(footer.querySelector('kbd'), null);
+    await act(async () => footer.querySelector('[aria-label=Back]').click());
+    assert.equal(back, 1);
+    await act(async () => prefs.getState().update({inputDevice:'browser'}));
+    assert.equal(live, 1);
+    assert(footer.querySelector('[data-controller-key=B]'));
+    await act(async () => root.render(h(MenuInputDeviceContext.Provider, {value:'keyboard'}, h(SelectionFooter, props))));
+    assert.equal(live, 0);
+    assert(document.querySelector('[data-keyboard-key=Esc]'));
+    await act(async () => root.render(h(MenuShortcuts, props)));
+    assert.equal(live, 1);
+    await act(async () => root.render(null));
+    assert.equal(live, 0);
+   } finally {
+    await act(async () => root.render(null));
+    activeMenuDevice.subscribe = subscribe;
+    reportMenuDevice(activity);
+    prefs.getState().update({inputDevice:previous});
+   }
+  });
   await t.test('calibration tabs keep a square POV preview that follows the saved controls', async () => {
    await act(async () => prefs.getState().update({ menuHeaderStyle: 'angled', fov: 75, controllerDeadzone: 0.3 }));
    await render(SettingsMenu, 'settings');
