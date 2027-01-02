@@ -358,6 +358,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
     let mut world = PhysicsWorld::from_editor_document(file).map_err(|e| e.to_string())?;
     if race && approved == POINT_LOMA_MANIFEST {
         crossing::structures(&mut world, groups);
+        ib_eighth::structures(&mut world, groups)?;
     }
     // Count the actual static geometry (a primitive consumes one inventory
     // slot, a triangle mesh consumes its face count) plus the two stock cars.
@@ -457,6 +458,7 @@ impl MixedRoom {
                 receipt["cays_bay_repair"] = json!(2);
                 receipt["ib_ground"] = json!(1);
                 receipt["ib_eighth"] = json!(1);
+                receipt["ib_furniture"] = json!(1);
                 receipt["palm_crossing"] = json!(1);
                 receipt["palm_avenue"] = json!(2);
                 receipt["palm_north"] = json!(1);
