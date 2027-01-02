@@ -1,0 +1,15 @@
+[
+  {
+    "id": "review-ford-gt-2005",
+    "label": "Ford GT · 2005",
+    "kind": "Car",
+    "dimensions": [
+      2.08046,
+      1.17295,
+      4.644
+    ],
+    "url": "/models/staging-detail/cars/ford-gt-2005.glb",
+    "size": 913332,
+    "sha256": "8c07f86fd7ccd0bf4900412c285c140dfe232b9d8fd726098f33971866b82ba7"
+  }
+]
