@@ -10,7 +10,7 @@ import { BufferAttribute, type BufferGeometry, Color, Group, MathUtils, MeshStan
 import type { MeshBVH } from "three-mesh-bvh";
 import type { CharacterLook } from "./characterCatalog";
 import { clothingColors, clothingPieceFor, skirtUsesUnderwear, underwearColors, type ClothingPiece } from "./clothingPieces";
-import { prepareSkirtCorsetFit } from "./gothicCorsetTuck";
+import { easeVillageBelt, prepareSkirtCorsetFit } from "./gothicCorsetTuck";
 import { prepareGothicSkirtFit } from "./gothicSkirtFit";
 import { seatRuffledSkirtLining } from "./gothicSkirtLayers";
 import { seatHandkerchiefSkirtPanels } from "./gothicSkirtPanels";
@@ -875,8 +875,22 @@ export function prepareWardrobeGarments(
   const ruffledTucked = corset?.group.getObjectByName("CLOTH_CORSET_TUCKED");
   const corsetScope = corset?.group ?? (!replacements.has("corset") ? root : undefined);
   const skirtCloth = ridingWaist ? [ridingWaist] : selectedSkirt.filter(isFabric);
-  const tuck = corsetScope && full
-    ? prepareSkirtCorsetFit(corsetScope, skirtCloth, full, ridingWaist ? "riding" : gothicWaist) : undefined;
+  let layeredBelt: SkinnedMesh | undefined;
+  if (corset?.layeredVillageTuck && full && original.name === "BODY_OUTFIT_CUT" && !skirtCloth.length) {
+    const outer = group.getObjectByName("wardrobe-village-skirt")?.getObjectByName("CLOTH_BOTTOM_SKIRT")
+      ?? (!replacements.has("skirt") && root.getObjectByName("CLOTH_BOTTOM_SKIRT"));
+    const belt = group.getObjectByName("wardrobe-village-belt")?.getObjectByName("ACC_BELT")
+      ?? (!replacements.has("belt") && root.getObjectByName("ACC_BELT"));
+    if (outer instanceof SkinnedMesh && belt instanceof SkinnedMesh
+      && outer.geometry.index && outer.geometry.drawRange.count > 0
+      && belt.geometry.index && belt.geometry.drawRange.count > 0) {
+      // The skirt supplies motion. Both original contours constrain the tucked panels.
+      skirtCloth.push(outer, belt);
+      layeredBelt = belt;
+    }
+  }
+  const waistFit = layeredBelt ? "village" : ridingWaist ? "riding" : gothicWaist;
+  const tuck = corsetScope && full ? prepareSkirtCorsetFit(corsetScope, skirtCloth, full, waistFit) : undefined;
   if (skirtCloth.length && corset?.fitTuckedHardware) {
     // Test the buckle against the unchanged waistband after seating the corset.
     const panels = skirtCloth.flatMap(mesh => bodySurface(mesh.geometry) ?? []);
@@ -884,6 +898,14 @@ export function prepareWardrobeGarments(
     for (const panel of panels) panel.geometry.dispose();
   }
   let villageBelt: { mesh: SkinnedMesh; original: BufferGeometry; tucked: BufferGeometry } | undefined;
+  if (layeredBelt && tuck) {
+    const original = layeredBelt.geometry;
+    const tucked = easeVillageBelt(original);
+    if (tucked) {
+      villageBelt = { mesh: layeredBelt, original, tucked };
+      fittedGarments.push(tucked);
+    }
+  }
   if (ruffledTucked?.userData.ruffledSourceFit === true && (
     group.getObjectByName("wardrobe-village-skirt")
     || (original.name === "BODY_OUTFIT_CUT" && !replacements.has("skirt") && root.getObjectByName("CLOTH_BOTTOM_SKIRT"))
