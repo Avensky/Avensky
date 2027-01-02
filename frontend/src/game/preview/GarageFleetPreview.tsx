@@ -288,7 +288,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const paintId = illustrated ? "" : vehicle.id;
   const plateLight = useRef(false);
   const portraitKey = useTrialPaint(display.model, paintId, isMiata(paintId) ? plateLight : undefined, undefined, true, bodyKit);
-  useStreetPickup(display.model, paintId, portraitKey);
+  useStreetPickup(display.model, paintId, portraitKey, undefined, lampMount);
   const rally = useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useLayoutEffect(() => {
     plateLight.current = Boolean((mask & VehicleFlags.HEADLIGHTS) || (cluster & 8));

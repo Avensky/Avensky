@@ -163,7 +163,8 @@ function hardware(cherry:boolean, parts:StreetParts, paint:MeshStandardMaterial)
   }};
 }
 
-export function fitStreetPickup(root:Object3D,id:string,parts:StreetParts,steering?:Object3D): (()=>void)|undefined {
+export function fitStreetPickup(root:Object3D,id:string,parts:StreetParts,
+    steering?:Object3D,previewLamps?:Object3D): (()=>void)|undefined {
   const cherry=id===tacoma;
   if (!streetDrop(id) || !(parts.lowered || parts.cooler || parts.exhaust || parts.wideRear ||
     parts.turbos || parts.cover || (parts.aero && cherry) || parts.rims!=="factory")) return;
@@ -193,10 +194,14 @@ export function fitStreetPickup(root:Object3D,id:string,parts:StreetParts,steeri
   if (parts.lowered) {
     // Only the turntable retains the wheel sockets under the original root.
     // The parked and driving rigs split the hubs off into a sibling group.
-    const target=steering ? root : shell;
-    const before=target.position.y;
-    target.position.y=before-streetDrop(id);
-    undo.push(()=>{target.position.y=before;});
+    // On the turntable the lamp overlay is a sibling of the model. In
+    // Free Drive the lights already follow the root through the beam fit.
+    const targets=steering ? [root] : previewLamps ? [shell,previewLamps] : [shell];
+    for (const target of targets) {
+      const before=target.position.y;
+      target.position.y=before-streetDrop(id);
+      undo.push(()=>{target.position.y=before;});
+    }
   }
   if (parts.aero && cherry) {
     hide("trunk_37");
