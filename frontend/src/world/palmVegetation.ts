@@ -1,7 +1,8 @@
 import {
-  DynamicDrawUsage, InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Material, type Object3D, type WebGLRenderer,
+  DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Material, type Object3D, type WebGLRenderer,
 } from "three";
 import { hidePlantProxies, plantPlacements, type PlantPlacement } from "./palmPlacements.ts";
+import { approachWeight, coverageMaterial, detailWeight } from "./plantCoverage.ts";
 import { plantAtlas } from "./palmPlantLod.ts";
 import { applyTreeWind } from "../worldBuilder/scene/treeWind.ts";
 import { weatherAt } from "./weather.ts";
@@ -14,7 +15,7 @@ export type PlantModel = {
 };
 type Install = (id: PlantModelId, model: PlantModel) => void;
 type Layer = { geometry: BufferGeometry };
-type Candidate = { plant: PlantPlacement; score: number };
+type Candidate = { plant: PlantPlacement; score: number; metres:number; key:string };
 type Sector = { layers: Layer[]; plants: PlantPlacement[] };
 
 // Species is a property of the root, independent of distance, instance
@@ -51,8 +52,11 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
   const palm=id==="helios" || id==="datePalm";
   const matrix = new Matrix4(), scale = new Vector3();
   function tier(parts:PlantModel["parts"],capacity:number,name:string) {
+    const coverage=new InstancedBufferAttribute(new Float32Array(capacity*3),3).setUsage(DynamicDrawUsage);
+    const wrap=(m:Material)=>coverageMaterial(m,name.endsWith("Far"));
     const meshes=parts.map(({geometry,material})=>{
-      const mesh=new InstancedMesh(geometry,material,capacity);
+      const mesh=new InstancedMesh(geometry,Array.isArray(material)?material.map(wrap):wrap(material),capacity);
+      mesh.instanceColor=coverage;
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.name="palm-avenue-"+name;
       mesh.visible=false;
@@ -64,8 +68,8 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
     const plants:PlantPlacement[]=[];
     const heights:number[]=[];
     return {
-      plants,
-      put(p:PlantPlacement) {
+      plants,coverage,
+      put(p:PlantPlacement,weight:number,visible=1) {
         const i=plants.length;
         if(i>=capacity) return;
         const sink = Math.min(.25,p.height*.08);
@@ -74,10 +78,12 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
         matrix.scale(scale.set(width,height,width));
         matrix.setPosition(p.x,p.y-sink-bottom*height,p.z);
         for(const mesh of meshes) mesh.setMatrixAt(i,matrix);
+        coverage.setXYZ(i,weight,visible,1);
         heights[i]=height;
         plants.push(p);
       },
       commit() {
+        coverage.needsUpdate=true;
         for(const mesh of meshes) {
           mesh.visible=plants.length>0;
           mesh.count=plants.length;
@@ -98,47 +104,100 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
           if(plants.length) buffer.needsUpdate=true;
         }
       },
-      dispose() { for(const mesh of meshes) {root.remove(mesh);mesh.dispose();} },
+      dispose() { for(const mesh of meshes) {root.remove(mesh);mesh.dispose();
+        for(const mat of Array.isArray(mesh.material)?mesh.material:[mesh.material])mat.dispose();} },
     };
   }
   const near=tier(model.parts,limit,id);
   let far:ReturnType<typeof tier>|undefined, atlas:ReturnType<typeof plantAtlas>|undefined;
   let pending=true;
   const candidates:Candidate[]=[];
-  const retained=new Set<PlantPlacement>();
+  let retained=new Map<string,number>();
+  let ranked:Candidate[]=[];
+  let lastStep=-Infinity;
+  const fades:{key:string;nearIndex:number;farIndex:number;target:number}[]=[];
+  const offered=new Set<string>();
   return {
     offer(plant:PlantPlacement,d2:number) {
       if(d2>range*range) return;
-      const score=Math.sqrt(d2)-(retained.has(plant)?6:0);
-      candidates.push({plant,score});
+      const key=plant.x+"/"+plant.y+"/"+plant.z;
+      if(offered.has(key))return;
+      offered.add(key);
+      const metres=Math.sqrt(d2);
+      const score=metres-(retained.has(key)?6:0);
+      candidates.push({plant,score,metres,key});
     },
     bake(gl:WebGLRenderer) {
       if(!pending) return false;
       pending=false;
       try {
         atlas=plantAtlas(gl,model,{bottom,top,radius},range>300 ? 160 : 96);
-        far=tier([atlas],512,id+"Far");
+        far=tier([atlas],512+limit,id+"Far");
       } catch { /* Keep the source meshes available on limited GPUs. */ }
       return true;
     },
     summary() {
       return id+"="+near.plants.length+(far ? " "+id+"Far="+far.plants.length : "");
     },
-    place() {
-      candidates.sort((a,b)=>a.score-b.score);
-      retained.clear();
+    place(now:number,still:boolean,rebuild:boolean) {
+      if(!rebuild) {
+        if(!far || !fades.length || now-lastStep<1000/30)return false;
+        // During a blend only the coverage buffer changes. Repack matrices
+        // once a slot becomes free or a layer is no longer needed.
+        let repack=false;
+        for(let i=fades.length-1;i>=0;i--) {
+          const {key,nearIndex,farIndex,target}=fades[i];
+          const w=approachWeight(retained.get(key)??0,target,now-lastStep);
+          retained.set(key,w);
+          near.coverage.setX(nearIndex,w);
+          far.coverage.setX(farIndex,w);
+          if(w===target) {
+            fades.splice(i,1);
+            if(w===0 || w===1)repack=true;
+          }
+        }
+        near.coverage.needsUpdate=far.coverage.needsUpdate=true;
+        if(!repack) {lastStep=now;return false;}
+        for(const [key,w] of retained)if(!w)retained.delete(key);
+      }
+      if(rebuild) {
+        candidates.sort((a,b)=>a.score-b.score);
+        ranked=candidates.slice(0,far ? 512+limit : limit);
+        candidates.length=0;
+        offered.clear();
+      }
+      const elapsed=rebuild ? now-lastStep : 1;
+      lastStep=now;
+      fades.length=0;
       near.plants.length=0;
       if(far) far.plants.length=0;
-      for(const {plant,score} of candidates) {
-        if(!far || (score<=distance && near.plants.length<limit)) {
-          near.put(plant);
-          if(near.plants.length===limit && !far) break;
-          retained.add(plant);
-        } else far.put(plant);
+      const next=new Map<string,number>();
+      // Finish outgoing roots before giving their slots to incoming ones.
+      // Never exceed the original full-detail budget, even at a cell seam.
+      const selected=new Set<string>();
+      for(const {key,metres} of ranked) {
+        if(metres<distance && selected.size<limit)selected.add(key);
       }
-      candidates.length=0;
+      let reserved=0;
+      if(!still && far)for(const {key} of ranked)
+        if(retained.has(key))reserved++;
+      for(const {plant,key,metres} of ranked) {
+        if(!far) {near.put(plant,1);next.set(key,1);continue;}
+        const active=selected.has(key);
+        const previous=retained.get(key)??0;
+        const target=active ? detailWeight(metres,distance) : 0;
+        let weight=still || !Number.isFinite(elapsed) ? target : approachWeight(previous,target,elapsed);
+        if(!still && previous>0)reserved--;
+        if(!still && active && !previous && near.plants.length+reserved>=limit)weight=0;
+        if(weight!==target && weight>0 && weight<1)
+          fades.push({key,nearIndex:near.plants.length,farIndex:far.plants.length,target});
+        if(weight>0) {near.put(plant,weight);next.set(key,weight);}
+        if(weight<1) far.put(plant,weight,Math.min(1,(range-metres)/(.12*range)));
+      }
+      retained=next;
       near.commit();
       far?.commit();
+      return true;
     },
     animate(seconds:number,wind:ReturnType<typeof weatherAt>) {
       model.updateTime?.(seconds);
@@ -177,7 +236,7 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
       const id=gardenSpecies(p);
       if(id) batches.get(id)?.offer(p,dx*dx+dz*dz);
     }
-    for(const b of batches.values()) b.place();
+
     x0=x; z0=z; dirty=false;
   }
   return {
@@ -209,15 +268,17 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
       if (!batches.size || !Number.isFinite(x+z+now)) return false;
       // At most one foliage atlas per frame across the whole corridor.
       if(gl) for(const b of batches.values()) if(b.bake(gl)) { dirty=true;break; }
-      const rebuild = dirty || Math.hypot(x-x0,z-z0)>5 || still!==!!reduced?.matches;
+      const rebuild = dirty || Math.hypot(x-x0,z-z0)>2 || still!==!!reduced?.matches;
       still = !!reduced?.matches;
       if (rebuild) arrange(x,z);
-      if (!still && (rebuild || now-last>=1000/15)) {
+      let changed=rebuild;
+      for(const b of batches.values()) if(b.place(now,still,rebuild))changed=true;
+      if (!still && (changed || now-last>=1000/15)) {
         last=now;
         const seconds = now/1000, wind = weatherAt(seconds,x,z);
         for (const b of batches.values()) b.animate(seconds,wind);
       }
-      return rebuild;
+      return changed;
     },
   };
 }

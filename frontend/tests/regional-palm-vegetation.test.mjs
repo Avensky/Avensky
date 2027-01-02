@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BoxGeometry, Color, Group, MeshStandardMaterial, ShaderLib, Texture } from "three";
+import { BoxGeometry, Color, Group, Matrix4, MeshStandardMaterial, ShaderLib, Texture } from "three";
 import { gardenBrush } from "../src/world/palmGarden.ts";
 import { createPalmVegetation, gardenSpecies } from "../src/world/palmVegetation.ts";
 import { palmCrossing } from "../src/world/palmCrossing.ts";
@@ -30,13 +30,20 @@ function scene(t) {
         assert.equal(item.material.map,mat.map);
         assert.equal(item.material.alphaTest,mat.alphaTest);
       }
-      assert.equal(new Set(batch.children.map(b=>b.rotation.y)).size,8);
-      const overhead=batch.children.filter(b=>b.rotation.x===Math.PI/2);
-      assert.equal(overhead.length,batch.children.length/9);
-      for(const mesh of overhead) {
-        assert.ok(mesh.position.x>0 && mesh.position.y>0);
-        assert.equal(mesh.scale.z,mesh.position.y/mesh.position.x);
-        assert.equal(mesh.position.z,-1);
+      for(const mesh of batch.children) {
+        assert.ok(mesh.isInstancedMesh);
+        assert.equal(mesh.count,9);
+        const rotations=new Set(),m=new Matrix4();
+        for(let i=0;i<8;i++) {
+          mesh.getMatrixAt(i,m);
+          rotations.add([m.elements[0],m.elements[2]].join());
+        }
+        assert.equal(rotations.size,8);
+        mesh.getMatrixAt(8,m);
+        const e=m.elements;
+        assert.ok(e[12]>0 && e[13]>0);
+        assert.ok(Math.abs(e[9]+e[13]/e[12])<1e-5);
+        assert.equal(e[14],-1);
       }
       views.push({target:this.target,draws:batch.children.length});
     },
@@ -95,6 +102,11 @@ test("One root keeps its private species while streaming, moving out of sight an
   assert.deepEqual([matrix[12],matrix[14]],[2,4]);
   s.tick(162,4,500);
   assert.equal(far.count,1);
+  assert.equal(mesh.count,1);
+  const coverage=mesh.instanceColor.getX(0);
+  assert.ok(coverage>0 && coverage<1);
+  assert.equal(coverage,far.instanceColor.getX(0));
+  for(let i=1;i<=6;i++)s.tick(162,4,500+i*50);
   assert.equal(mesh.count,0);
   assert.equal(visible(layers),0);
   for (const i of [0,2,8,10,12,13,14]) assert.equal(axis(mesh)[i],axis(far)[i]);
@@ -109,13 +121,14 @@ test("One root keeps its private species while streaming, moving out of sight an
   assert.equal(shader.uniforms.crownPlane.value.y,1);
   assert.ok(shader.uniforms.crownPlane.value.x>0);
   assert.match(shader.fragmentShader,/diffuseColor.rgb \/=/);
-  s.tick(305,4,600);
+  s.tick(305,4,900);
   assert.equal(far.count,1);
-  s.tick(690,4,700);
+  s.tick(690,4,1000);
   assert.equal(mesh.visible,false);
   assert.equal(far.visible,false);
   assert.equal(visible(layers),0);
-  s.tick(2,4,800);
+  s.tick(2,4,1100);
+  for(let i=1;i<=6;i++)s.tick(2,4,1100+i*50);
   assert.equal(mesh.count,1);
   const released=[];
   for(const obj of [far,far.geometry,far.material,s.gl.views.at(-1).target])
@@ -129,7 +142,7 @@ test("One root keeps its private species while streaming, moving out of sight an
   s.requests[0].load("laurel");
   assert.equal(s.root.children.length,0);
   s.requests[1].load(id);
-  s.tick(2,4,900);
+  s.tick(2,4,1500);
   s.life.abort();
   assert.equal(s.root.children.length,0);
   assert.equal(visible(layers),before);
@@ -145,7 +158,7 @@ test("The nearest sycamores retain each primitive, and the rest use their own ex
   s.requests[0].load("sycamore",2);
   s.tick(0,0,100);
   assert.deepEqual(s.root.children.map(m=>m.count),[9,9,3]);
-  assert.equal(s.gl.views[0].draws,18);
+  assert.equal(s.gl.views[0].draws,2);
   assert.deepEqual(s.root.children[1].instanceMatrix.array,s.root.children[0].instanceMatrix.array);
   assert.equal(visible(layers),0);
   const start=Array.from({length:9},(_,i)=>axis(s.find("sycamore"),i));
@@ -205,8 +218,38 @@ test("Every visible crossing plant has the same species, root and heading on bot
         s.tick(x,z,1000);
         assert.equal(mesh.instanceMatrix.version,version);
       }
-      assert.deepEqual(seen.sort(),expected,id+" at "+vista);
+      assert.deepEqual([...new Set(seen)].sort(),[...new Set(expected)].sort(),id+" at "+vista);
+      for(const mesh of [s.find(id),s.find(id+"Far")]) {
+        const keys=Array.from({length:mesh.count},(_,i)=>[axis(mesh,i)[12],axis(mesh,i)[14]].join());
+        assert.equal(new Set(keys).size,mesh.count);
+      }
     }
   }
   assert.equal(s.gl.views.length,6);
+});
+
+test("Budget changes release old slots without flashing, duplicating roots or exceeding nine trees",t=>{
+  const s=scene(t), b=gardenBrush(201);
+  for(let i=0;i<18;i++)b.tree([i*3,0,0],6);
+  const layers=b.finish();
+  t.after(()=>layers.forEach(l=>l.geometry.dispose()));
+  s.replace(key,layers);
+  s.replace("palm-adjacent",layers);
+  s.requests[0].load("sycamore");
+  s.tick(0,0,0);
+  const near=s.find("sycamore"),far=s.find("sycamoreFar");
+  for(let i=1;i<=22;i++){
+    s.tick(51,0,40*i);
+    assert.ok(near.count<=9);
+    const weights=new Map();
+    for(const mesh of [near,far])for(let j=0;j<mesh.count;j++) {
+      const x=axis(mesh,j)[12],w=mesh.instanceColor.getX(j);
+      weights.set(x,(weights.get(x)??0)+(mesh===near?w:1-w));
+    }
+    assert.equal(weights.size,18);
+    for(const value of weights.values())assert.equal(value,1);
+  }
+  assert.equal(near.count,9);
+  assert.equal(far.count,9);
+  assert.equal(axis(near)[12],51);
 });
