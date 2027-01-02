@@ -1,5 +1,5 @@
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES, type WindowTone } from "../../game/preview/windowTones.ts";
-import { pickupPatrol, validPickupPatrol, type PickupPatrol } from "./pickupPatrol.ts";
+import { centennialPatrolId, pickupPatrol, validPickupPatrol, type PickupPatrol } from "./pickupPatrol.ts";
 import { validRemovedProps, type PickupProp } from "./pickupEquipment.ts";
 import { finishes, type TrialStyle } from "./trialFinish.ts";
 
@@ -8,6 +8,7 @@ export const streetRims = ["factory", "polished", "bronze"] as const;
 export type StreetParts = Readonly<Record<typeof streetSlots[number], boolean> & {
   rims: typeof streetRims[number];
   patrol?: PickupPatrol;
+  openBed?: true;
   removed?: readonly PickupProp[];
 }>;
 export type StreetLook = { parts: StreetParts; paint: TrialStyle; tone: WindowTone };
@@ -48,8 +49,9 @@ export function parseStreetLook(raw:string | null, id?:string):StreetLook | unde
     // Existing per-copy saves have no patrol block. Only accept a complete block when present.
     const patrol = parts.patrol;
     if (patrol !== undefined && (!validPickupPatrol(patrol,id) || (id && !pickupPatrol(id)))) return;
+    if (parts.openBed !== undefined && (id !== centennialPatrolId || parts.openBed !== true)) return;
     if (parts.removed !== undefined && !validRemovedProps(id,parts.removed)) return;
-    if (Object.keys(parts).length !== streetSlots.length + 1 + Number(!!patrol) + Number(!!parts.removed) ||
+    if (Object.keys(parts).length !== streetSlots.length + 1 + Number(!!patrol) + Number(!!parts.removed) + Number(!!parts.openBed) ||
         !streetSlots.every(slot => typeof parts[slot] === "boolean") || !streetRims.includes(parts.rims) ||
         typeof paint.color !== "string" || !/^(?:#[0-9a-f]{6})?$/i.test(paint.color) ||
         typeof paint.finish !== "string" || !Object.hasOwn(finishes,paint.finish) ||

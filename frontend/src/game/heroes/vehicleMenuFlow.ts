@@ -4,6 +4,7 @@ import type { GroupMode, WorkshopCategory } from "./workshopGroups";
 // Run node scripts/vehicle-menu-flow.mjs --write when an approved route changes.
 export const borderPatrolLabel = "Border Patrol";
 export const policeEquipmentLabel = "Police equipment";
+export const pickupBedLabel = "Pickup bed";
 export const streetKitLabel = "Mexican GTR";
 export const collectionLabel = "My cars";
 // Each available entry opens exactly one portrait grid. Use the same route
