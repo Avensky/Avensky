@@ -37,6 +37,11 @@ for(let i=1;i<palm.beach.length;i++){
   }
 }
 const runs=[];
+function strip(name,ring){
+  if(cross(...ring)<0)ring.reverse();
+  const x=ring.map(p=>p[0]),z=ring.map(p=>p[1]);
+  runs.push({name,ring,w:Math.min(...x),e:Math.max(...x),n:Math.min(...z),s:Math.max(...z)});
+}
 function road(name,points,width){
   const horizontal=Math.abs(points.at(-1)[0]-points[0][0])>Math.abs(points.at(-1)[1]-points[0][1]);
   const edge=([x,z],sign)=>horizontal?[x,z+sign*width(x)]:[x+sign*width(z),z];
@@ -47,9 +52,7 @@ function road(name,points,width){
       // Tilt the entry line to the actual south edge of Palm.
       for(const p of [ring[0],ring[3]])p[1]=sample(palm.beach,0,p[0])[3]-.002;
     }
-    if(cross(...ring)<0)ring.reverse();
-    const x=ring.map(p=>p[0]),z=ring.map(p=>p[1]);
-    runs.push({name,ring,w:Math.min(...x),e:Math.max(...x),n:Math.min(...z),s:Math.max(...z)});
+    strip(name,ring);
   }
 }
 function clamp(t){return Math.max(0,Math.min(1,t));}
@@ -72,6 +75,16 @@ for(const key of ["second","third","fourthNorth","fourthSouth","fifth","connecti
 // Match each east-facing Seacoast arm to its nearest 2nd, 3rd and 4th
 // Street trace vertices. The links between anchors are estimated.
 const crossStreets=["Dahlia","Daisy","Date","Evergreen","Elder","Elkwood","Ebony"];
+const turns=[];
+function corners(line,indices){
+  for(const i of indices){
+    const [x,z]=line[i];
+    for(const sx of [-1,1])for(const sz of [-1,1]){
+      if(!line[i+sx])continue; // no through movement at a T
+      turns.push([x,z,sx,sz]);
+    }
+  }
+}
 for(const name of crossStreets){
   const starts=trace.junctions.filter(j=>j.arms.some(([street,dir])=>street===name+" Ave"&&dir==="E")
     &&j.arms.some(([street])=>street==="Seacoast Dr"));
@@ -88,7 +101,9 @@ for(const name of crossStreets){
     ?links.fourthNorth:links.fourthSouth;
   const ends=fourth.filter(p=>Math.abs(p[1]-third[1])<3);
   if(ends.length!==1)throw Error("Check Fourth Street tie for "+name);
-  road(name,[start,...anchors,ends[0]],local);
+  const line=[start,...anchors,ends[0]];
+  road(name,line,local);
+  corners(line,[0,1,2,3]);
 }
 // Round off the county offset between the two Elm junctions at Seventh.
 // Seventh is already paved for 82 m below Palm. Join its actual end
@@ -104,6 +119,28 @@ road("elmEastArm",[[4374.06,15002.9],...links.elmEast.filter(p=>p[0]>4375)],loca
 road("encinaWest",[[4204,15055.9],[4208,15055.9],...links.encina.filter(p=>p[0]>4208&&p[0]<4333),[4335,15060.4]],local);
 road("encinaEast",[[4342,15060.6],...links.encina.filter(p=>p[0]>4344)],local);
 road("donaxEast",[...links.donaxEast.filter(p=>p[0]<4500),[4540,14815.387]],local);
+
+// Donax and Elm also cross Second and Third at shared county vertices.
+for(const line of [links.donaxBeach,links.elmBeach]){
+  const indices=line.flatMap(([x,z],i)=>[links.second,links.third].some(street=>
+    street.some(([u,v])=>x===u&&z===v))?[i]:[]);
+  if(indices.length!==2)throw Error("Check Donax and Elm intersections");
+  corners(line,indices);
+}
+// Estimated 5.5 m residential corner returns. Overlap the approach edges
+// slightly to absorb local skew. Clip after the main strips so the old
+// road surfaces keep priority and only the uncovered wedges are added.
+for(const [x,z,sx,sz] of turns){
+  const r=5.5,center=local()+r;
+  const at=(u,v)=>[x+sx*u,z+sz*v];
+  const arc=t=>at(center-r*Math.cos(t),center-r*Math.sin(t));
+  for(let i=0;i<6;i++){
+    const a=arc(i*Math.PI/12),b=arc((i+1)*Math.PI/12);
+    const base=z+sz*(local()-.4);
+    strip("corner",[[a[0],base],[b[0],base],b,a]);
+    if(!i)strip("corner",[[x+sx*(local()-.4),base],[a[0],base],a,[x+sx*(local()-.4),a[1]]]);
+  }
+}
 
 // Clip a ground triangle to the union of street strips. Pass only unused
 // pieces to the next strip so junctions never get a second layer of pavement.

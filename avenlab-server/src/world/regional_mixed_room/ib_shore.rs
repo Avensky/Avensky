@@ -253,3 +253,78 @@ fn regional_ib_brz_continuous_residential_crossings() {
         assert_eq!(sequence,expected,"{label} surface order");
     }
 }
+
+#[test]
+fn regional_ib_brz_residential_corner_returns() {
+    use super::{native_pavement, race_pages, tests::palm_fixture};
+    use crate::vehicle_setup::BRZ;
+    use rapier3d::prelude::*;
+    let (mut w,mut room)=palm_fixture();
+    // Independent junction centres. Zero means both arms, +1 east only
+    // at Seacoast, -1 west only at Fourth. Sample the tight inside lane.
+    let mut turns=0;
+    for (x,z,arm) in [
+        (2914.5,14728.52,1),
+        (3117.13,14728.88,0),
+        (3317.59,14730.23,0),
+        (3517.78,14729.03,-1),
+        (2914.11,14887.93,1),
+        (3116.18,14889.17,0),
+        (3317.49,14890.2,0),
+        (3522,14891.44,-1),
+        (2914.1,14968.96,1),
+        (3115.8,14969.66,0),
+        (3316.27,14970.34,0),
+        (3521.62,14971.59,-1),
+        (2913.72,15128.26,1),
+        (3115.13,15129.84,0),
+        (3316.55,15130.86,0),
+        (3534.95,15132.01,-1),
+        (2913.05,15209.29,1),
+        (3114.47,15209.99,0),
+        (3316.83,15211.34,0),
+        (3534.38,15212.16,-1),
+        (2913.05,15288.89,1),
+        (3115.69,15290.8,0),
+        (3315.88,15291.71,0),
+        (3534.29,15291.97,-1),
+        (2913.04,15369.59,1),
+        (3113.8,15371.5,0),
+        (3315.51,15371.86,0),
+        (3533.35,15372.45,-1),
+        (3116.75,14809.03,0),
+        (3317.59,14809.38,0),
+        (3115.8,15048.25,0),
+        (3316.27,15049.83,0),
+    ] {
+        for east in [-1,1] {
+            if arm!=0 && arm!=east {continue;}
+            for south in [-1,1] {
+                turns+=1;
+                let (sx,sz)=(east as f32,south as f32);
+                let mut previous=[None::<f32>;4];
+                for step in 0..=48 {
+                    let (s,c)=(step as f32*std::f32::consts::FRAC_PI_2/48.).sin_cos();
+                    let (u,v)=(x+sx*(9.15-7.35*c),z+sz*(9.15-7.35*s));
+                    let (dx,dz)=(sx*s,-sz*c);
+                    let pages=race_pages(u,v,dx*5.,dz*5.).unwrap();
+                    room.swap(&mut w,&pages).unwrap();
+                    for (wheel,(side,axle)) in BRZ.support_mounts().enumerate() {
+                        let a=u+dx*axle+dz*side;
+                        let b=v+dz*axle-dx*side;
+                        let ray=Ray::new(point![a,25.,b],-Vector::y());
+                        let (handle,hit)=w.query_pipeline.cast_ray_and_get_normal(
+                            &w.bodies,&w.colliders,&ray,26.,true,QueryFilter::only_fixed().exclude_sensors(),
+                        ).unwrap_or_else(||panic!("no corner support at {a},{b}"));
+                        assert!(native_pavement(&w.colliders[handle]),"dirt at {a},{b}");
+                        assert!(hit.normal.y>0.95,"corner normal at {a},{b}");
+                        if let Some(last)=previous[wheel].replace(hit.time_of_impact) {
+                            assert!((last-hit.time_of_impact).abs()<0.07,"corner step at {a},{b}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(turns,100);
+}
