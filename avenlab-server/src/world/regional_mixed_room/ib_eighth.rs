@@ -37,3 +37,72 @@ fn regional_ib_eighth_faces_survive_native_precision() {
         assert!(area > 1e-7);
     }
 }
+
+// The same station index, model bounds and back-of-walk offset drive the
+// client instances. Never use the camera's active LOD for physical contact.
+#[derive(Deserialize)]
+struct Furniture {
+    models: Vec<Model>,
+    pad: [f32; 3],
+    sites: Vec<Site>,
+    offset: f32,
+    lift: f32,
+}
+#[derive(Deserialize)]
+struct Model { size: [f32; 3] }
+#[derive(Deserialize)]
+struct Site { station: usize, side: f32, model: usize }
+#[derive(Deserialize)]
+struct Street {
+    lamps: Vec<[f32; 5]>,
+    guides: Vec<Vec<[f32; 3]>>,
+}
+
+fn placements() -> Result<(Street, Furniture)> {
+    let road: Street = serde_json::from_str(include_str!("../ibEighth.json"))
+        .map_err(|_| "invalid 8th Street guide")?;
+    let plan: Furniture = serde_json::from_str(include_str!("../ibFurniture.json"))
+        .map_err(|_| "invalid street furniture")?;
+    let line = road.guides.get(2).ok_or("missing 8th Street")?;
+    if plan.sites.iter().any(|s| s.station >= line.len() || s.model >= plan.models.len()
+        || s.side.abs() != 1.) {
+        return Err("invalid street furniture site".into());
+    }
+    Ok((road, plan))
+}
+
+pub(super) fn structures(w: &mut super::PhysicsWorld, groups: InteractionGroups) -> Result<()> {
+    use rapier3d::prelude::*;
+    let (road, plan) = placements()?;
+    let mut fixed = |x: f32, y: f32, z: f32, shape: ColliderBuilder| {
+        let body = w.bodies.insert(RigidBodyBuilder::fixed().translation(vector![x,y,z]).build());
+        w.colliders.insert_with_parent(shape.collision_groups(groups).build(), body, &mut w.bodies);
+    };
+    for [x,y,z,_,_] in road.lamps {
+        // Keep the wider pedestal out of the walking space above the foot.
+        fixed(x,y+0.165,z,ColliderBuilder::cylinder(0.255,0.22));
+        fixed(x,y+4.345,z,ColliderBuilder::cylinder(3.925,0.11));
+    }
+    for s in plan.sites {
+        let [cx,h,z] = road.guides[2][s.station];
+        let x = cx + s.side * plan.offset;
+        let y = h + plan.lift;
+        let [a,b,c] = plan.pad;
+        fixed(x,y-b*0.5,z,ColliderBuilder::cuboid(a*0.5,b*0.5,c*0.5));
+        let [dx,dy,dz] = plan.models[s.model].size;
+        fixed(x,y+dy*0.5,z,ColliderBuilder::cuboid(dx*0.5,dy*0.5,dz*0.5));
+    }
+    Ok(())
+}
+
+#[test]
+fn regional_eighth_furniture_clears_the_walking_lane() {
+    let (road, plan) = placements().unwrap();
+    assert_eq!(road.lamps.len(),14);
+    assert_eq!(plan.sites.len(),6);
+    assert!(plan.offset - plan.pad[0]*0.5 > 3.85+0.18+1.5);
+    for site in plan.sites {
+        let [dx,_,dz] = plan.models[site.model].size;
+        assert!(dx < plan.pad[0] && dz < plan.pad[2]);
+    }
+}

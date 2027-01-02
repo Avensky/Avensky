@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bindPalmInstallation, ibEighthInstallations } from "../src/world/regionalSurface.ts";
+import { Group } from "three";
+import { createPalmStreetlights } from "../src/world/palmStreetlights.ts";
+import { ibFurnitureInstallations, bindPalmInstallation, ibEighthInstallations } from "../src/world/regionalSurface.ts";
 import { eighthBlocks } from "../src/world/ibEighth.ts";
 import mesh from "../../avenlab-server/src/world/ibEighth.json" with {type:"json"};
 
@@ -33,4 +35,31 @@ test("stream each Elm and 8th triangle once and preserve the road at distance",(
     }
     assert.equal(count,mesh.faces.filter(([layer])=>full || layer!==4).length);
   }
+});
+
+test("only matching IB rooms show the solid furniture",()=>{
+  const live={...extended,ib_eighth:1,ib_furniture:1};
+  const current=bindPalmInstallation(manifest,{native:live});
+  assert.ok(ibFurnitureInstallations.has(current));
+  for(const changes of [{ib_eighth:0},{ib_furniture:undefined},{ib_furniture:true},{halted:true}]){
+    assert.ok(!ibFurnitureInstallations.has(bindPalmInstallation(current,{native:{...live,...changes}})));
+  }
+});
+
+test("8th lamps stream into one instanced batch and release without ghosts",()=>{
+  const root=new Group(),life=new AbortController(),rig=createPalmStreetlights(root,life.signal);
+  const cells=[...eighthBlocks().values()].map(b=>[b.key,b.build(true,false)]);
+  for(let i=0;i<2;i++){
+    for(const [key,layers] of cells)rig.replace(key,layers);
+    rig.tick(4338,15230,i*100,0);
+    const batches=root.children.filter(o=>o.isInstancedMesh);
+    assert.equal(batches.length,1);
+    assert.equal(batches[0].count,14);
+    for(const [key] of cells)rig.replace(key,[]);
+    rig.tick(4338,15230,i*100+50,0);
+    assert.equal(batches[0].count,0);
+  }
+  life.abort();
+  assert.equal(root.children.length,0);
+  for(const [,layers] of cells)for(const layer of layers)layer.geometry.dispose();
 });

@@ -1,3 +1,4 @@
+import { EighthFurniture } from "./EighthFurniture";
 import { createStationFleet } from "./stationFleet";
 import { stationCars } from "./palmStation";
 import { LoganShuttle } from "./LoganShuttle";
@@ -24,7 +25,7 @@ import { DoubleSide, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Vecto
 import { stagingAssetsEnabled } from "../assets/runtimeAssets";
 import { requestSocial } from "../net/socialClient";
 import type { MapSnapshot } from "../store/world/worldStore";
-import { bindPalmInstallation, palmWestInstallations, palmCrossings, privateSurfaceEnabled, matchesRoom, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest } from "./regionalSurface";
+import { ibFurnitureInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, privateSurfaceEnabled, matchesRoom, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest } from "./regionalSurface";
 import { readSurface, streamRoadSectors } from "./roadViewSurface";
 
 const pin = import.meta.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256;
@@ -141,6 +142,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
   });
   return <>
     <group ref={group} name="reviewed-regional-surface" />
+    {ibFurnitureInstallations.has(manifest) && <EighthFurniture/>}
     {palmWestInstallations.has(manifest) && <LoganShuttle manifest={manifest}/>}
   </>;
 }

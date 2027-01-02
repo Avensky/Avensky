@@ -58,7 +58,7 @@ export function createPalmStreetlights(root:Object3D,signal:AbortSignal) {
 
   return {
     replace(key:string,layers:readonly {geometry:BufferGeometry}[]) {
-      if(signal.aborted || !key.startsWith("palm-")) return;
+      if(signal.aborted || (!key.startsWith("palm-") && !key.startsWith("ib-eighth:"))) return;
       const sites=palmLampSites(layers);
       if(sites.length && key==="palm-crossing") rampSites(sites);
       if(sites.length) { sectors.set(key,sites); dirty=true; }
