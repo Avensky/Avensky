@@ -1,3 +1,4 @@
+import { fitFleetSurfaces } from "./fleetSurfaceFits.ts";
 import { applyStockRubber } from "./stockRubber.ts";
 import { prepareMiataWheels } from "./miataWheels.ts";
 import { fitMiataExhaust } from "./miataExhaust.ts";
@@ -42,7 +43,7 @@ import { fitModel3Glazing } from "./model3Glazing.ts";
 import { editionSurface } from "./avenskyEditions.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
 import { Color, DoubleSide, FrontSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
-import { applyFleetSurface, FLEET_SURFACES, sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
+import { applyFleetCoverage, applyFleetSurface, FLEET_SURFACES, sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
 import { sportProjectorLimit, sportProjectors } from "./reviewLamps.ts";
 import { CLEAR_LAMP_OPACITY, archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { repairArchiveSupra } from "./assetMaterialRepairs.ts";
@@ -245,7 +246,8 @@ const pandemShells = new Map<number, number>([...fixedGlass, [188, 348], [192, 3
 export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const restore = prepareTrialFinishes(id,...roots);
   const releaseRubber = roots.length ? applyStockRubber(roots[0],id,...roots.slice(1)) : undefined;
-  return () => { releaseRubber?.(); restore?.(); };
+  const releaseFits = fitFleetSurfaces(id,roots);
+  return () => { releaseFits?.(); releaseRubber?.(); restore?.(); };
 }
 
 function prepareTrialFinishes(id: string, ...roots: Object3D[]) {
@@ -537,12 +539,14 @@ function prepareTrialFinishes(id: string, ...roots: Object3D[]) {
       else if(alloy && !window){finishBareRim(material);material.opacity=1;material.transparent=false;material.depthWrite=true;}
       else if (lens) clearLamp(material);
       else if (window || body) {
-        material.transparent = window;
-        material.opacity = window ? WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity : 1;
-        material.depthWrite = !window;
-        material.alphaTest = cabin && material.map ? .5 : 0;
-        material.alphaMap = null;
-        if (material instanceof MeshPhysicalMaterial) material.transmission = 0;
+        if (window) {
+          material.transparent = true;
+          material.opacity = WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity;
+          material.depthWrite = false;
+          material.alphaTest = 0;
+          material.alphaMap = null;
+          if (material instanceof MeshPhysicalMaterial) material.transmission = 0;
+        } else applyFleetCoverage(material, cabin ? "cutout" : "solid");
         if (glazing === "roof") material.userData.opaqueRoof = true;
         if (panel || tint !== undefined) material.side = DoubleSide;
         if (tint !== undefined) {
