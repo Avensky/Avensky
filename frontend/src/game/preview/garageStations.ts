@@ -15,6 +15,7 @@ type WheelStation = {
   steeringParts?: readonly string[];
   drivingSet?: GaragePedalLayout;
   lowCoupe?: boolean;
+  longReach?: boolean;
   selector?: "column";
   parkingBrake?: "switch" | "pedal";
 };
@@ -44,7 +45,7 @@ export const GARAGE_STATIONS: Record<VehicleModelId, GarageStation> = {
     rim: [-.397, .745, .365], radius: .158, tilt: .38, steeringParts: ["SteeringWheel"] },
   brz: { kind: "wheel", lowCoupe: true, drivingSet: BRZ_PEDAL_LAYOUT, seat: [.36, .40, -.17], roof: 1.19, pedals: [.36, .20, .49],
     rim: [.36, .686, .252], radius: .139, tilt: .34, steeringParts: ["Mesh128__19_0", "Mesh128__Color_B05_3_0", "Mesh128_black1_0"] },
-  camaro: { kind: "wheel", seat: [.356, .59, -.23], roof: 1.33, pedals: [.41, .47, .67],
+  camaro: { kind: "wheel", longReach: true, seat: [.356, .59, -.23], roof: 1.33, pedals: [.41, .47, .67],
     rim: [.356, .919, .209], radius: .178, tilt: .27,
     steeringParts: ["STEERING_WHEEL_SIDES", "STEERING_WHEEL_CENTER", "STEERING_WHEEL_BOTTOM", "STEERING_WHEEL_INSIDE"] },
   supra: { kind: "wheel", seat: [.375, .46, -.43], roof: 1.20, pedals: [.375, .26, .25],
