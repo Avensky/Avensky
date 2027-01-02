@@ -9,13 +9,17 @@ import { loadWardrobeGeometry } from '../scripts/load-wardrobe-geometry.mjs';
 const server=()=>createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',
   optimizeDeps:{noDiscovery:true,include:[]}});
 const raw=a=>a.isInterleavedBufferAttribute?a.data.array:a.array;
-function geometryDigest(root) {
+function geometryDigest(root, fixtureActor) {
   const hash=createHash('sha256');
   root.traverse(mesh=>{
     if(!mesh.isMesh)return;
+    // #211 refits hidden bows and #841/842 reshape brows independently of the skirt fit.
+    // The accepted reference used the actor's original attributes for those two meshes.
+    const original=fixtureActor && (mesh.name==='ACC_BOW'||mesh.name==='HEAD_FACE4_GEO_2')
+      ? fixtureActor.getObjectByName(mesh.name).geometry : undefined;
     const geometry=mesh.geometry;
     hash.update(JSON.stringify([mesh.name,geometry.drawRange,geometry.groups]));
-    for(const [name,a] of [['index',geometry.index],...Object.entries(geometry.attributes).sort(([a],[b])=>a.localeCompare(b))]) {
+    for(const [name,a] of [['index',geometry.index],...Object.entries((original??geometry).attributes).sort(([a],[b])=>a.localeCompare(b))]) {
       if(!a)continue;const array=raw(a);
       hash.update(JSON.stringify([name,a.constructor.name,array.constructor.name,a.itemSize,a.normalized,
         a.isInterleavedBufferAttribute?[a.data.stride,a.offset]:null]));
@@ -94,7 +98,7 @@ test('selected vertex warps skip all position and normal samples for unselected 
   }finally{await vite.close();}
 });
 
-test('cold and warm fitting geometry remains byte-exact against the accepted pre-cache assets on both tiers',async t=>{
+test('cold and warm outfits match exactly and retain the historical waist fit on both tiers',async t=>{
   const fixture=JSON.parse(await readFile(new URL('./fixtures/wardrobe-fit-signatures.json',import.meta.url),'utf8'));
   const vite=await server(),scenes=new Map();
   const load=async path=>{
@@ -116,12 +120,26 @@ test('cold and warm fitting geometry remains byte-exact against the accepted pre
         options.garmentBody=donor;choice.garments={skirt:sample.skirt};
         const item=api.getWardrobeGarment(sample.skirt),url=api.wardrobeGarmentModelUrl(item,sample.tier);
         options.garments=[{item,scene:await load(url),authoredFit:url===item.revisionUrl}];
-        if(sample.corset){choice.wardrobeTrial={set:sample.corset,shirt:'none',waist:'tucked'};options.corsetSource={set:sample.corset,scene:await load(api.corsetModelUrl(choice.wardrobeTrial,sample.tier))};}
+        if(sample.corset){
+          choice.wardrobeTrial={set:sample.corset,shirt:'none',waist:'tucked'};
+          // Gothic 03's bundled fallback has different index buffers from the accepted standalone.
+          const corset=sample.corset==='gothic-03'
+            ? `models/characters/female/wardrobe/corsets/gothic-03.${sample.tier==='portrait'?'mobile':'garage'}.glb`
+            : api.corsetModelUrl(choice.wardrobeTrial,sample.tier);
+          options.corsetSource={set:sample.corset,scene:await load(corset)};
+        }
       }
       const look=api.characterLook(choice);api.wardrobeFitCache.clear();
+      let cold;
       for(const pass of ['cold','warm']){
         const model=api.prepareVillager(actor,options);
-        try{api.applyVillagerLook(model,look);assert.equal(geometryDigest(model.root),sample.sha256,`${sample.id} ${pass}: accepted geometry stays exact`);}
+        try{
+          api.applyVillagerLook(model,look);
+          const full=geometryDigest(model.root);
+          if(pass==='cold')cold=full;
+          else assert.equal(full,cold,`${sample.id}: all prepared mesh data matches the cold run`);
+          assert.equal(geometryDigest(model.root,actor),sample.sha256,`${sample.id} ${pass}: accepted fit stays exact`);
+        }
         finally{model.dispose();}
       }
       assert(api.wardrobeFitCache.stats.hits>0,`${sample.id}: the second model reuses a bounded fit snapshot`);

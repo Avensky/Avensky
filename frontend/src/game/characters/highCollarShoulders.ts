@@ -2,13 +2,13 @@ import { MathUtils, Matrix4, SkinnedMesh, type Object3D, type Skeleton } from "t
 
 /** Drive the two authored shoulder folds from the arm elevation relative to the chest. */
 export function prepareHighCollarShoulders(group: Object3D, skeleton: Skeleton) {
-  const parts: { mesh: SkinnedMesh; weights: number[]; left: number; right: number }[] = [];
+  const parts: { mesh: SkinnedMesh; left: number; right: number }[] = [];
   group.traverse(mesh => {
     if (!(mesh instanceof SkinnedMesh)) return;
     const left = mesh.morphTargetDictionary?.CorsetShoulderL;
     const right = mesh.morphTargetDictionary?.CorsetShoulderR;
     if (left !== undefined && right !== undefined && mesh.morphTargetInfluences) {
-      parts.push({ mesh, weights: mesh.morphTargetInfluences, left, right });
+      parts.push({ mesh, left, right });
     }
   });
   if (!parts.length) return;
@@ -34,8 +34,11 @@ export function prepareHighCollarShoulders(group: Object3D, skeleton: Skeleton) 
     posed(chestInverse, chest).invert();
     const leftLift = lift(leftArm, 1), rightLift = lift(rightArm, -1);
     for (const part of parts) {
-      part.weights[part.left] = leftLift;
-      part.weights[part.right] = rightLift;
+      // Actor setup may replace the influence array after the garment is bound.
+      const weights = part.mesh.morphTargetInfluences;
+      if (!weights) continue;
+      weights[part.left] = leftLift;
+      weights[part.right] = rightLift;
     }
   };
 }

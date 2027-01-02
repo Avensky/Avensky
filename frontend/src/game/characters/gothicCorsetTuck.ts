@@ -1,8 +1,11 @@
-import { DoubleSide, MathUtils, Ray, SkinnedMesh, type BufferGeometry, type Object3D } from "three";
+import { DoubleSide, MathUtils, Ray, SkinnedMesh, Triangle, Vector3, type BufferGeometry, type Object3D } from "three";
 import { angularStep, centerZ, columns, createGarmentProfiler, type GarmentProfiler, meridian, profile, sample, step, top } from "./skirtWaistProfile";
 import { wardrobeCoverageSurface } from "./wardrobeCoverage";
 import { wardrobeCoverageUnion } from "./wardrobeCoverageUnion";
 import { warpWardrobeGeometry } from "./warpWardrobeGeometry";
+import { triangleWeights } from "./gownBodiceFit";
+import { blendGownSkin } from "./gownDrape";
+import { seatEyeletFabric, seatRigidFasteners, type FastenerAnchor } from "./rigidFasteners";
 import { wardrobeFitCache } from "./wardrobeFitCache";
 
 const corsetTuckFit = {};
@@ -141,14 +144,42 @@ function seatHem(parts: readonly SkinnedMesh[], skirts: readonly SkinnedMesh[], 
   }
 }
 
+/** Transfer the riding waistband motion only to the lower hem, on the actor's own clones. */
+function followWaistband(fitted: readonly (BufferGeometry | undefined)[], waist: BufferGeometry) {
+  if (!waist.hasAttribute("skinWeight") || !waist.hasAttribute("skinIndex")) return;
+  const surface = wardrobeCoverageSurface(waist, [.985, 1.128]);
+  if (!surface) return;
+  const index = surface.geometry.getIndex()!, cloth = waist.getAttribute("position");
+  const point = new Vector3(), bary = new Vector3(), triangle = new Triangle();
+  const hit = { point: new Vector3(), faceIndex: 0, distance: 0 };
+  try {
+    for (const geometry of fitted) {
+      if (!geometry?.hasAttribute("skinWeight") || !geometry.hasAttribute("skinIndex")) continue;
+      const positions = geometry.getAttribute("position");
+      for (let vertex = 0; vertex < positions.count; vertex++) {
+        point.fromBufferAttribute(positions, vertex);
+        const blend = 1 - MathUtils.smoothstep(point.y, 1.090, 1.128);
+        if (!blend || !surface.closestPointToPoint(point, hit, 0, .09)) continue;
+        const i = hit.faceIndex * 3;
+        const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+        triangle.setFromAttributeAndIndices(cloth, a, b, c);
+        if (!triangle.getBarycoord(hit.point, bary)) continue;
+        blendGownSkin(geometry, vertex, triangleWeights(waist, [a, b, c], bary, blend), 1 - blend);
+      }
+    }
+  } finally { surface.geometry.dispose(); }
+}
+
 export function prepareSkirtCorsetFit(
-  root: Object3D, fabric: readonly SkinnedMesh[], body: BufferGeometry, extend: boolean,
+  root: Object3D, fabric: readonly SkinnedMesh[], body: BufferGeometry, extend: boolean | "riding",
 ) {
   if (!fabric.length) return;
   const parts = tuckedParts(root);
   if (!parts.length) return;
   const sources = parts.map(part => part.geometry);
-  const fitted = wardrobeFitCache.fit(corsetTuckFit, String(extend), sources, [...fabric.map(mesh => mesh.geometry), body], () => {
+  const metal = parts.map(part => extend === "riding" && !Array.isArray(part.material) && part.material.userData.color_slot === "hardware");
+  const variant = extend === "riding" ? "riding:" + metal.map(Number).join("") : String(extend);
+  const fitted = wardrobeFitCache.fit(corsetTuckFit, variant, sources, [...fabric.map(mesh => mesh.geometry), body], () => {
     const measure = createGarmentProfiler();
     const skin = profile([body], true).radius;
     let restoreHem: ReturnType<typeof extendHem>, restoreTuck: ReturnType<typeof seatHem>;
@@ -156,10 +187,20 @@ export function prepareSkirtCorsetFit(
       restoreHem = extend ? extendHem(parts, fabric, skin, measure) : undefined;
       // Keep the accepted fit and clone its final result before releasing the
       // temporary extended/tucked geometries. Each model owns its final clone.
-      restoreTuck = seatHem(parts, fabric, skin, measure, extend, body);
-      return parts.map((part, i) => part.geometry === sources[i] ? undefined : part.geometry.clone());
+      restoreTuck = seatHem(parts, fabric, skin, measure, Boolean(extend), body);
+      const anchors: FastenerAnchor[] = [];
+      const result = parts.map((part, i) => {
+        if (part.geometry === sources[i]) return;
+        return metal[i] ? seatRigidFasteners(sources[i], part.geometry, anchors) : part.geometry.clone();
+      });
+      if (anchors.length) result.forEach((geometry, i) => {
+        if (geometry && !metal[i]) seatEyeletFabric(anchors, sources[i], geometry);
+      });
+      return result;
     } finally { restoreTuck?.(); restoreHem?.(); }
   });
+  // Cached fits contain positions and shading only. Apply the live garment weights on hits too.
+  if (extend === "riding") followWaistband(fitted, fabric[0].geometry);
   for (let i = 0; i < parts.length; i++) if (fitted[i]) parts[i].geometry = fitted[i]!;
   return {
     dispose() {

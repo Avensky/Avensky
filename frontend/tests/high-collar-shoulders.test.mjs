@@ -23,11 +23,15 @@ test("both waist fits follow each arm independently in the chest frame", () => {
     cloth.add(part);
   }
   const update = prepareHighCollarShoulders(cloth, skeleton);
+  // prepareVillager gives each actor its own influences after the shoulder driver is created.
+  const original = cloth.children.map(part => part.morphTargetInfluences);
+  for (const part of cloth.children) part.morphTargetInfluences = [...part.morphTargetInfluences];
   // Turning or leaning the entire actor must not pull the clothing off the chest.
   actor.rotation.set(.5, .4, -.3);
   chest.rotation.x = .4;
   const check = (leftWeight, rightWeight) => {
     update();
+    for (const weights of original) assert.deepEqual(weights, [0, .3, 0], "leave the source weights untouched");
     for (const part of cloth.children) {
       assert.deepEqual(part.morphTargetInfluences, [rightWeight, .3, leftWeight]);
     }
@@ -63,7 +67,7 @@ test("the over hem covers the equipped Village belt and tucked restores its visi
     const fit = prepareWardrobeGarments(root, sources, undefined, corset, mode === "removed" ? ["belt"] : []);
     const equipped = mode === "equipped" ? root.getObjectByName("wardrobe-village-belt") : belt;
     for (const waist of ["over", "tucked", "over"]) {
-      fit.apply({ corset: { waist }, overEase: 0, appearance: { color: "original" }, outfit: { id: "village" } });
+      fit.apply({ character: { id: "mara-vega" }, corset: { waist }, overEase: 0, appearance: { color: "original" }, outfit: { id: "village" } });
       const wanted = mode === "other-corset" || (waist === "tucked" && (mode === "stock" || mode === "equipped"));
       assert.equal(equipped.visible, wanted, mode + " " + waist);
       if (mode === "equipped") assert.equal(belt.visible, false);

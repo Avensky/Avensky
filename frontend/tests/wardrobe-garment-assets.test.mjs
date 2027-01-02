@@ -59,9 +59,18 @@ test('each loose female garment and its available model tiers are in the wardrob
   const revisions = new Set(catalog.flatMap(item => item.revisionUrl ? [item.revisionUrl.slice(1)] : []));
   const imports = files.map(file => file.replaceAll('\\', '/')).filter(file => file.endsWith('.glb')
     && file !== 'vesper-body.glb' && !file.startsWith('corsets/') && !revisions.has(garmentDir + file));
+  // Staging may install fitted items, hair and swimsuit exports beside the loose garments.
+  // Exclude only their cataloged paths. Keep rejecting any unregistered files.
+  const separate = new Set();
+  for (const manifest of ['fitted-garments', 'fitted-hair', 'swimwear-exports']) {
+    const entries = JSON.parse(await readFile(new URL(`../../packages/wardrobe-catalog/${manifest}.json`, import.meta.url), 'utf8'));
+    for (const item of entries) for (const url of [item.url, item.mobileUrl]) if (url) separate.add(url.slice(1));
+  }
+  const fittedAssets = JSON.parse(await readFile(new URL('../scripts/staging-fitted-assets.json', import.meta.url), 'utf8'));
+  for (const path of Object.keys(fittedAssets)) separate.add(path.slice(1));
   // The Sleepwear folder also stores copies of the cataloged dress exports.
   const installed = new Set(imports.map(file => garmentDir + file.replace(/^Sleepwear\//, 'dress/'))
-    .filter(file => !supersededGarmentFiles.has(file)));
+    .filter(file => !supersededGarmentFiles.has(file) && !separate.has(file)));
   assert.deepEqual(garmentFiles.filter(file => !hoodFiles.has(file) || installed.has(file)).sort(), [...installed].sort());
   assert.equal(new Set(garmentFiles).size, garmentFiles.length);
 });
@@ -607,7 +616,7 @@ test('turning off wardrobe layers fits underwear and keeps the other pieces', as
       const { root } = withoutSkirt;
       assert.equal(root.getObjectByName('CLOTH_BOTTOM_SKIRT').visible, false);
       assert(root.getObjectByName('wardrobe-underwear-briefs')?.visible);
-      assert.equal(root.userData.skirtHandRoom, undefined);
+      assert.equal(root.userData.skirtHandRoom, 0, 'the fitted actor needs no extra hand clearance without a skirt');
       assert(root.getObjectByName('CLOTH_CORSET_OVER').visible);
       assert(root.getObjectByName('CLOTH_FEET_SHOES').visible);
       assert(root.getObjectByName('fitting-room-body').geometry.drawRange.count > 0);
@@ -2649,6 +2658,13 @@ test('High Collar cup edges cover the inner bust on both waist fits and leave th
             }
             model.root.updateMatrixWorld(true);
             model.detachedCorset.updateShoulders?.();
+            if (pose === 'heart-overhead') {
+              const panel = cup.find(mesh => mesh.material.name === 'Corset05_Main');
+              for (const side of ['L', 'R']) {
+                const index = panel.morphTargetDictionary['CorsetShoulder' + side];
+                assert(panel.morphTargetInfluences[index] > .5, `${tier} ${waist} shoulder ${side} follows the arm on the fitted actor`);
+              }
+            }
             const surfaces = cup.map(posedSurface);
             try {
               for (const { x, y, face, weights } of samples) {
