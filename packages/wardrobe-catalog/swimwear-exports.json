@@ -267,8 +267,9 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 1827668,
-    "sha256": "f035044fd798df3a71cb3a01ec63828f89bc349c8a6fcea4d1d62be2ae4f07e8"
+    "size": 2036724,
+    "sha256": "291792bd2ccc3567d8db502691621dbc29b765ed5ee7fc1ae7fc1048a4ced1a3",
+    "pbrAtlasSha256": "7501f006ffabcdea6319d6dfc824922d669254453121b896af614afd56420e54"
   },
   {
     "id": "vesper-swim-08-bottom",
@@ -282,8 +283,9 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 1371592,
-    "sha256": "76f5a46d054b1e813811703837cef0c08a0686cecb1b83fc720d058d54726fc3"
+    "size": 1968884,
+    "sha256": "6a5487f8f80f2c39695eba07f321f7b32c64292e82c1cd260cec1011bc5c1fca",
+    "pbrAtlasSha256": "7501f006ffabcdea6319d6dfc824922d669254453121b896af614afd56420e54"
   },
   {
     "id": "vesper-swim-09-top",
@@ -297,8 +299,9 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 2322424,
-    "sha256": "63a129c2f8b78972f6c470a60ea61276eeb9bea6e95b68bcc976a43bb36d2eda"
+    "size": 2016384,
+    "sha256": "da4bf920933b3414b2cc15d7f70baca2a8b5646116e9df412072d6a357b5ea8f",
+    "pbrAtlasSha256": "33bb8b0b23c7d695364d40e5a60c8f4be14dfc41f88cfbceb219380e55c28922"
   },
   {
     "id": "vesper-swim-09-bottom",
@@ -312,8 +315,9 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 2130120,
-    "sha256": "fc2b1cde283d22b42216a1e00daed5cce9e821d931180086d565c9a4f27b642c"
+    "size": 1841424,
+    "sha256": "cb1b3eed1ffe0751e38beb6c4da96044fae454cb125a0a6fd541870a246a6c36",
+    "pbrAtlasSha256": "33bb8b0b23c7d695364d40e5a60c8f4be14dfc41f88cfbceb219380e55c28922"
   },
   {
     "id": "vesper-swim-10-top",
@@ -327,8 +331,9 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 429080,
-    "sha256": "1cd1ceccae5c7a35c827c0df0a70dc79dd4117de9bb4d7e3cbb4ea09601acd55"
+    "size": 1721300,
+    "sha256": "a8b77153201e875605977e4179903abb62222bcb06e29618bc0e38ae42d2369b",
+    "pbrAtlasSha256": "d8ed27aec38653326070aeab84b6a2817a29e68da1498371a5ccda75a5cd418d"
   },
   {
     "id": "vesper-swim-10-bottom",
@@ -342,8 +347,9 @@
     "dye": {
       "color": "#592c51"
     },
-    "size": 667348,
-    "sha256": "961465ecb8abb688dabb9c2d4328baa567a5e351aac5c1acf39ebd8611450aa7"
+    "size": 1959568,
+    "sha256": "cf50ddf6dd9e8796b8329cb8a41d8d1d5e3fd049751b754577b93bdad7770b39",
+    "pbrAtlasSha256": "d8ed27aec38653326070aeab84b6a2817a29e68da1498371a5ccda75a5cd418d"
   },
   {
     "id": "vesper-swim-11-top",
