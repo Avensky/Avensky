@@ -6,6 +6,7 @@ import { useSelectionStore } from "../../store/selection/selectionStore";
 import { useSocialStore } from "../../store/social/socialStore";
 import { admitOpenWorld } from "../social/navigation";
 import { garageAdmission } from "../social/garageAdmission";
+import { socialConnectionGeneration } from "../../net/socialClient";
 import { privateRegionalStaging, stagingRoadViewRequested } from "../preview/garageBudget";
 import { installedSnapshot, preloadGarageDestination } from "./preloadGarageDestination";
 import { deploySelectedHero } from "./sessionActions";
@@ -17,9 +18,10 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
   const hero = HEROES.find(item => item.id === heroId);
   if (!hero) throw Error("Choose an available garage vehicle.");
   const player = useSocialStore.getState().view?.profile;
+  const generation = socialConnectionGeneration();
   const current = () => {
     const profile = useSocialStore.getState().view?.profile;
-    return stillJoining() && !!player && player.id === profile?.id &&
+    return stillJoining() && generation === socialConnectionGeneration() && !!player && player.id === profile?.id &&
       player.active_character_id === profile.active_character_id;
   };
   const view = useSocialStore.getState().view;
@@ -31,7 +33,11 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
     throw Error("Choose the BRZ in the regional main world or reopen the regular Garage.");
   // The cold regional collision load precedes both the join reply and map snapshot.
   const admissionMs = regional ? 30_000 : undefined;
-  const lease = cinematic ? garageAdmission(cinematic.signal, admissionMs) : undefined;
+  // Manual shutter crossings must use the same scoped regional admission as
+  // cinematic Drive Out. Never send a spawn while a previous map is installed.
+  const manualAbort = regional && !cinematic && onManualSpawn ? new AbortController() : undefined;
+  const signal = cinematic?.signal ?? manualAbort?.signal;
+  const lease = signal ? garageAdmission(signal, admissionMs) : undefined;
   // The WebGL canvas can disappear while the actor is boarding. A failed
   // garage publishes garage-ready too, so never leave its ticket waiting on
   // an apron callback that was unmounted. Retry uses the verified road view.
@@ -49,11 +55,11 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
   let entered = false;
   try {
     const [world] = await Promise.all([
-      admitOpenWorld(stillJoining, cinematic ? async world => {
-        if (!roadView) return preloadGarageDestination(world, cinematic.signal, admissionMs);
+      admitOpenWorld(current, signal ? async world => {
+        if (!roadView) return preloadGarageDestination(world, signal, admissionMs);
         if (world.map !== "binational_practice" || world.id !== view?.regional_world_id)
           throw Error("The regional world changed. Return to the Garage.");
-        await installedSnapshot(world, cinematic.signal, admissionMs);
+        await installedSnapshot(world, signal, admissionMs);
       } : undefined, lease?.join, admissionMs),
       outside,
     ]);
@@ -61,7 +67,7 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
     if (regional && cinematic && !roadView && stagingRoadViewRequested()) throw Error(lostMessage);
     const inDestination = () => {
       if (!current()) return false;
-      if (cinematic && (useNetworkStore.getState().room_id !== world.id || useWorldStore.getState().map?.map_id !== world.map))
+      if (signal && (useNetworkStore.getState().room_id !== world.id || useWorldStore.getState().map?.map_id !== world.map))
         throw Error("Your Harbor session changed. Try Enter World again.");
       return true;
     };
@@ -78,7 +84,7 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
     if (roadView) target.roadView = true;
     cinematic?.commit(target);
     entered = await deploySelectedHero({
-      worldId: world.id, map: world.map, current: inDestination, ticket: lease?.ticket,
+      worldId: world.id, map: world.map, current: inDestination, ticket: lease?.ticket, timeoutMs: admissionMs,
       // Reduced motion controls the garage handoff, not the player's driving view.
       driverView: true,
       homeStart: regional && world.id === view?.regional_world_id && world.map === "binational_practice",
@@ -101,5 +107,6 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
   } finally {
     removeWatch?.();
     lease?.finish(entered);
+    manualAbort?.abort();
   }
 }

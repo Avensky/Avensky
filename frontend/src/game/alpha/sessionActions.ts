@@ -72,7 +72,7 @@ export async function joinSelectedMode() {
 let spawning = false;
 /** The garage waits for the real spawn acknowledgement before exposing driving.
  * No extra socket, input loop or guessed loading timeout owns gameplay. */
-type GarageDeparture = { worldId: number; map: string; current: () => boolean; ticket?: string; driverView?: boolean; homeStart?: boolean; onSpawnReady?: (origin?: string) => void };
+type GarageDeparture = { worldId: number; map: string; current: () => boolean; ticket?: string; timeoutMs?: number; driverView?: boolean; homeStart?: boolean; onSpawnReady?: (origin?: string) => void };
 
 export async function deploySelectedHero(departure?: GarageDeparture) {
   if (spawning) throw Error("Deployment is already in progress.");
@@ -127,7 +127,7 @@ export async function deploySelectedHero(departure?: GarageDeparture) {
       const timer = setTimeout(() => {
         clear();
         reject(Error("The server did not confirm deployment."));
-      }, 12000);
+      }, departure?.timeoutMs ?? 12000);
       connection.addEventListener("message", received);
       connection.addEventListener("close", closed);
       try {
