@@ -10,14 +10,13 @@ const signals: Pane[] = [
   [6,18723,18789, .85631, .93743, .89160, .90751,-2.46786,-2.35132],
   [7,19110,19176,-.92185,-.83764, .89133, .90760,-2.47389,-2.35681],
 ];
-// The two front indicators and their fender repeaters share a clear cover
-// with the instruments. Both crew tiers retain the same four index ranges.
-// These inserts are in cab coordinates, without the bed's index or Z offset.
-const crewFront: Pane[] = [
-  [6,171,189, .77850, .84746,1.00040,1.08030,2.59597,2.66126],
-  [7,756,774,-.85892,-.79025,1.00154,1.08154,2.59189,2.65751],
-  [6,444,756, 1.00263, 1.02789,.91589,.93525,2.52463,2.55399],
-  [7,1029,1341,-1.03901,-1.01388,.91732,.93670,2.51983,2.54931],
+// Both cabs and the distance mesh share four inserts in the instrument
+// cover. Measure in single-cab coordinates like the rear panes above.
+const front: Pane[] = [
+  [6,171,189, .77850, .84746,1.00036,1.08026,2.20597,2.27126],
+  [7,756,774,-.85892,-.79025,1.00151,1.08150,2.20189,2.26751],
+  [6,444,756, 1.00263, 1.02789,.91585,.93521,2.13463,2.16399],
+  [7,1029,1341,-1.03901,-1.01388,.91728,.93666,2.12983,2.15931],
 ];
 // The Crew Cab already measures its reverse pair in pickupRoadOptics.
 const reverse: Pane[] = [
@@ -56,17 +55,16 @@ function highStop(root: Object3D, local: Matrix4, crew: boolean) {
 export function addFordRearLamps(root: Object3D, local: Matrix4, tail: Mesh, crew: boolean,
     xyz: number[], roles: number[], faces: number[]) {
   const p = new Vector3(), bounds = new Box3();
-  const addPair = (panes: Pane[], mesh = tail) => {
+  const addPair = (panes: Pane[], mesh: Mesh, dz = 0, indexOffset = 0) => {
     const { index, attributes:{position} } = mesh.geometry;
     if (!index || position?.itemSize !== 3) return false;
     const frame = new Matrix4().multiplyMatrices(local,mesh.matrixWorld);
-    const movedBed = crew && mesh === tail;
     const start = roles.length, count = faces.length;
     for (const [role,first,end,x,X,y,Y,z,Z] of panes) {
       const remap = new Map<number,number>();
       bounds.makeEmpty();
       for (let i=first; i<end; i++) {
-        const v=index.getX(i+(movedBed ? 36 : 0));
+        const v=index.getX(i+indexOffset);
         if (!remap.has(v)) {
           p.fromBufferAttribute(position,v).applyMatrix4(frame);
           bounds.expandByPoint(p);
@@ -76,8 +74,7 @@ export function addFordRearLamps(root: Object3D, local: Matrix4, tail: Mesh, cre
         }
         faces.push(remap.get(v)!);
       }
-      const dz = movedBed ? .39 : 0;
-      if (!(bounds.min.distanceTo(p.set(x,y,z-dz)) < .003 && bounds.max.distanceTo(p.set(X,Y,Z-dz)) < .003)) {
+      if (!(bounds.min.distanceTo(p.set(x,y,z+dz)) < .003 && bounds.max.distanceTo(p.set(X,Y,Z+dz)) < .003)) {
         xyz.length = start*3;
         roles.length = start;
         faces.length = count;
@@ -86,18 +83,24 @@ export function addFordRearLamps(root: Object3D, local: Matrix4, tail: Mesh, cre
     }
     return true;
   };
-  const turns = addPair(signals), backup = crew || addPair(reverse);
-  if (crew) {
-    const lens = tail.parent?.getObjectByName("F150_Lens");
-    if (lens instanceof Mesh && !(lens instanceof InstancedMesh || lens instanceof SkinnedMesh) &&
-        lens.parent === tail.parent && lens.visible && !Array.isArray(lens.material) &&
+  // The crew stretches equally fore and aft. Only its tail has extra indices.
+  const extension = crew ? .39 : 0;
+  const turns = addPair(signals,tail,-extension,crew ? 36 : 0);
+  const backup = crew || addPair(reverse,tail);
+  const cab = tail.parent;
+  if (cab?.visible && cab.name === (crew ? "F150_Crew_Cab" : "F150_Single_Cab")) {
+    const lenses = cab.children.filter(child => child.name === "F150_Lens");
+    const lens = lenses[0];
+    if (lenses.length === 1 && lens instanceof Mesh && !(lens instanceof InstancedMesh || lens instanceof SkinnedMesh) &&
+        lens.visible && !Array.isArray(lens.material) &&
         lens.material.visible && lens.material.name === "Lens" &&
         lens.geometry.attributes.position?.count === 528 && lens.geometry.index?.count === 1341 &&
         !lens.geometry.drawRange.start && lens.geometry.drawRange.count >= 1341) {
       // All four or none. Keep the normal edge fallback if a lens has moved.
       const first = roles.length;
-      const trim = lens.parent?.getObjectByName("F150_Graphite");
-      if (addPair(crewFront,lens) && trim instanceof Mesh && trim.parent === lens.parent &&
+      const fitted = addPair(front,lens,extension);
+      const trim = fitted && crew ? cab.getObjectByName("F150_Graphite") : undefined;
+      if (trim instanceof Mesh && trim.parent === cab &&
           trim.geometry.attributes.position?.count === 39671 && trim.geometry.index?.count === 79227) {
         // The road trim cuts farther into the left repeater than the right.
         // Offset only their emission along each corner after checking stock bounds.
