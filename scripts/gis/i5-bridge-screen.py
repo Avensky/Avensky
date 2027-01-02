@@ -32,7 +32,7 @@ def cuts(cache, fetch):
         if kind != "S1100" or not any(-117.16 < x < -117.075 and 32.54 < y < 32.72 for x,y in line):
             continue
         names[name] += 1
-        if not re.fullmatch(r"(?:I[- ]?5|Interstate 5|San Diego Fwy)(?: [NS]B?)?", name, re.I):
+        if not re.fullmatch(r"(?:I[- ]*5|Interstate 5|San Diego Fwy)(?: [NS]B?)?", name, re.I):
             continue
         xy = np.array(project.TransformPoints(line))[:, :2]
         xy = (xy - dem["ORIGIN"]) * [1,-1]
