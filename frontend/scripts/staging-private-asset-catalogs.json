@@ -39,6 +39,7 @@
   "frontend/scripts/staging-fleet-geometry.json",
   "frontend/scripts/staging-fleet-transfer.json",
   "frontend/scripts/staging-baja-detail.json",
+  "frontend/scripts/staging-offroad-previews.json",
   "frontend/scripts/staging-truck-previews.json",
   "frontend/scripts/staging-shelby-previews.json",
   "frontend/scripts/staging-patrol-previews.json",
