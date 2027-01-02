@@ -502,13 +502,19 @@ export async function tuneRadioStation(id: string, trackId?: string) {
   const station = sources.get(id);
   if (!station) return;
   if (staging && !isFullCollection(id) && useRadioStore.getState().previews !== "ready") {
-    const attempt = ++playAttempt;
-    const ready = await ensureRadioPreviews();
-    // A newer tune, local file, departure or power-off wins over a pending import.
-    if (attempt !== playAttempt) return;
-    if (!ready && (id === REVIEW_ID || trackId?.startsWith("review-"))) {
-      reportAudio("PREVIEWS UNAVAILABLE · RETRY");
-      return;
+    if (id === REVIEW_ID || trackId?.startsWith("review-")) {
+      const attempt = ++playAttempt;
+      const ready = await ensureRadioPreviews();
+      // A newer tune, local file, departure or power-off wins over a pending import.
+      if (attempt !== playAttempt) return;
+      if (!ready) {
+        reportAudio("PREVIEWS UNAVAILABLE · RETRY");
+        return;
+      }
+    } else {
+      // Start a cold broadcast immediately with full songs. The next rotation
+      // picks up the excerpts without replacing the current queue or position.
+      void ensureRadioPreviews();
     }
   }
   const requested = trackId === undefined ? undefined : station.tracks.find(t => t.id === trackId);

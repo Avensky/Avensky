@@ -28,7 +28,11 @@ test("full collections share the player and browse without loading Discovery or 
       previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
       Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
     }
+    let previewLoads = 0;
     server = await createServer({
+      plugins: [{ name: "count-review-loads", enforce: "pre", load(id) {
+        if (id.split("?")[0].endsWith("/store/radio/previews.json")) previewLoads++;
+      } }],
       mode: "staging", server: { middlewareMode: true, hmr: false, ws: false },
       appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] },
       define: { "import.meta.env.VITE_RUST_WS_URL": JSON.stringify("ws://localhost:9999") },
@@ -83,11 +87,12 @@ test("full collections share the player and browse without loading Discovery or 
     assert.equal(state().credits, japan.tracks.at(-1));
     assert.equal(state().stationId, japan.id);
     assert.equal(state().previews, "idle");
-    assert.equal(server.moduleGraph.getModulesByFile(server.config.root + "/src/store/radio/previews.json")?.size ?? 0, 0);
+    assert.equal(previewLoads, 0, "full tracks stay independent of the preview module");
     await act(async () => {
       button("Previews").click();
       await api.ensureRadioPreviews();
     });
+    assert.equal(previewLoads, 1, "the first preview view loads the deferred metadata once");
     assert.equal(status(), "1–24 of 896");
     await click(button("Stations"));
     assert.equal(status(), "1–24 of 986");
@@ -95,6 +100,7 @@ test("full collections share the player and browse without loading Discovery or 
     for (const t of api.radioStations.flatMap(s => s.tracks)) assert.equal(catalogTrack(t.id), t);
     await click(button("Full tracks"));
     assert.equal(status(), "1–24 of 90");
+    assert.equal(previewLoads, 1, "station and collection tabs reuse the catalog");
     await act(async () => api.setRadioPower(false));
   } finally {
     if (root) await act(async () => root.unmount());

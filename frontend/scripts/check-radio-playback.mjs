@@ -133,6 +133,7 @@ try {
     if (performance.getEntriesByType("resource").some(r => r.name.includes("/store/radio/previews.json"))) {
       throw Error("Full-track playback fetched preview metadata");
     }
+    if (!await api.ensureRadioPreviews()) throw Error("Cannot load mixed programming");
     // A normal station must still resolve every file to the same player and route.
     for (const file of files) {
       const station = api.radioStations.find(s => s.tracks.some(t => t.file === file));
