@@ -12,6 +12,11 @@ fn launch(id: &str, tag: u128, at: bool) -> (f32, f32) {
 
 fn launch_config(id: &str, tag: u128, c: crate::vehicle_state::VehicleConfig) -> (f32, f32) {
     let mut w = crate::support::tests::blank_world();
+    // Isolate the static pavement multiplier. A/T and road rubber heat
+    // and wear at different rates even on the same piece of asphalt.
+    if tag == crate::weather::pavement::PAVEMENT_TAG {
+        w.set_tire_thermals(false);
+    }
     let h = w.spawn_vehicle_with_config("driver".into(), id, "red", c).unwrap();
     crate::support::tests::place(&mut w, "driver", 0., 0.);
     for (_, collider) in w.colliders.iter_mut() {

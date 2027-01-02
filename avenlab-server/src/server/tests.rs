@@ -2423,21 +2423,34 @@ async fn old_match_results_cannot_interrupt_another_world_or_a_reused_round() {
 
 #[tokio::test]
 async fn only_world_owner_can_switch_and_persist_tire_thermals() {
-    let s=server(2,10);
-    let (owner,_,_)=client(&s,"Tire host").await;
-    let (guest,_,_)=client(&s,"Tire guest").await;
-    let id=world(&s,&owner,"Rubber range","",true).await;
-    s.handle(&owner,json!({"action":"world_join","world_id":id})).await.unwrap();
-    let runtime=s.runtimes.lock().await[&id].clone();
-    assert!(!runtime.lock().await.physics.tire_thermals);
-    let enable=json!({"action":"world_tire_thermals","world_id":id,"enabled":true});
-    assert!(s.handle(&guest,enable.clone()).await.is_err());
-    s.handle(&owner,enable).await.unwrap();
-    assert!(runtime.lock().await.physics.tire_thermals);
-    let saved:SocialData=serde_json::from_slice(&std::fs::read(&s.path).unwrap()).unwrap();
-    assert!(saved.worlds[&id].tire_thermals);
-    s.handle(&owner,json!({"action":"world_tire_thermals","world_id":id,"enabled":false})).await.unwrap();
-    assert!(!runtime.lock().await.physics.tire_thermals);
+    let s = server(2, 10);
+    let (owner, _, view) = client(&s, "Tire host").await;
+    let (guest, _, _) = client(&s, "Tire guest").await;
+    let default = crate::tire_thermals::server_default();
+    let id = world(&s, &owner, "Rubber range", "", true).await;
+    let published: Value = serde_json::from_str(view.borrow().as_ref().unwrap()).unwrap();
+    assert_eq!(published["data"]["default_tire_thermals"], default);
+    s.handle(&owner, json!({"action":"world_join","world_id":id})).await.unwrap();
+    let runtime = s.runtimes.lock().await[&id].clone();
+    assert_eq!(runtime.lock().await.physics.tire_thermals, default);
+    let switch = |enabled| json!({"action":"world_tire_thermals","world_id":id,"enabled":enabled});
+    assert!(s.handle(&guest, switch(!default)).await.is_err());
+    assert_eq!(runtime.lock().await.physics.tire_thermals, default);
+    for enabled in [!default, default] {
+        s.handle(&owner, switch(enabled)).await.unwrap();
+        assert_eq!(runtime.lock().await.physics.tire_thermals, enabled);
+        let saved: SocialData = serde_json::from_slice(&std::fs::read(&s.path).unwrap()).unwrap();
+        assert_eq!(saved.worlds[&id].tire_thermals, enabled);
+    }
+    let create = |choice: Value| json!({"action":"world_create","name":"Manual choice",
+        "map":"road_precision","listed":true,"tire_thermals":choice});
+    assert!(s.handle(&owner, create(json!("false"))).await.is_err());
+    let manual = s.handle(&owner, create(json!(!default))).await.unwrap()["world_id"].as_u64().unwrap() as usize;
+    s.handle(&guest, json!({"action":"world_join","world_id":manual})).await.unwrap();
+    assert_eq!(s.runtime(&guest).await.unwrap().lock().await.physics.tire_thermals, !default);
+    let saved: SocialData = serde_json::from_slice(&std::fs::read(&s.path).unwrap()).unwrap();
+    assert_eq!(saved.worlds[&manual].tire_thermals, !default);
+    assert_eq!(saved.worlds[&id].tire_thermals, default);
     cleanup(s).await;
 }
 

@@ -29,6 +29,20 @@ Factory A/T vehicles already have trail tread. All-terrain retains road grip and
 
 Confirmed settings sync with the signed-in career and vehicle copy. A previously local tune remains usable until that copy has a server record. Edit the setup once to save it to the career. A timeout retries the original save up to twice before sending newer edits at the confirmed revision. Explicit denials are never retried automatically. Save revisions reject conflicting writes from another device.
 
+## Tire heat and mixed surfaces
+
+New rooms enable tire heat and wear by default. Set `AVENLAB_TIRE_THERMALS=off`
+to change that default. A saved room's explicit choice takes precedence. At
+25 °C a stationary tire retains its factory grip after the pressure update.
+Rolling, braking and slip affect tire history immediately.
+
+Run `cargo test --release tire_thermals` from `avenlab-server`. The mixed course
+crosses pavement, grass, dirt, sand and mud before returning to pavement.
+It checks each mount for support and accumulated wear, verifies the fitted setup
+and compares final compression with the starting height. The sideslip checks
+compare road, all-terrain and mud tires at matched speeds and include overheated
+all-terrain tires. These controlled tests do not establish live route behavior.
+
 ## Checks
 
 | Priority | Work | Acceptance criteria |

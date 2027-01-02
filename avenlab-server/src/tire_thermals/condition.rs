@@ -93,7 +93,14 @@ impl Condition {
             Compound::AllTerrain | Compound::Mud => 76.,
         };
         let hot = ((self.temperature() - limit) / 55.).clamp(0., 1.);
-        let temperature = 1. + 0.45 * (self.thermal.grip - 0.90) - 0.16 * hot;
+        // A stationary first step recomputes pressure and changes the library's
+        // rounded initial grip from 0.90 to 0.897 at the same 25 C. Anchor to
+        // that equilibrium and ease the force response over the first 15 C.
+        // Heat, pressure and tread wear still integrate from the first contact.
+        const FRESH_GRIP: f32 = (1. - 0.075 * 35. / 40.) * (1. - 0.008 * 5.);
+        let delta = ((self.temperature() - 25.).abs() / 15.).min(1.);
+        let blend = delta * delta * (3. - 2. * delta);
+        let temperature = 1. + 0.45 * blend * (self.thermal.grip - FRESH_GRIP) - 0.16 * hot;
         let w = self.wear();
         let tread = 1. - w * (0.07 + 0.13 * w + 0.14 * water.clamp(0., 1.));
         (temperature * tread).clamp(0.50, 1.045)
@@ -119,6 +126,22 @@ mod tests {
         for _ in 0..secs * hz {
             tire.advance(1. / hz as f32, 25., rubber, patch);
         }
+    }
+
+    #[test]
+    fn stationary_pressure_update_preserves_factory_grip_then_rolling_warms_the_tire() {
+        let mut tire = Condition::default();
+        let initial = tire.grip(Compound::Road, 0.);
+        tire.cool(1. / 60., 25., 0.);
+        assert_eq!(tire.grip(Compound::Road, 0.), initial);
+        tire.advance(1. / 60., 25., Compound::Road, ROLL);
+        assert!(tire.temperature() > 25. && tire.wear() > 0.);
+        let at = |c| {
+            let mut fresh = Condition::default();
+            fresh.set_for_test(c, 0.);
+            fresh.grip(Compound::Road, 0.)
+        };
+        assert!(at(10.) < initial && initial < at(30.) && at(30.) < at(40.));
     }
 
     #[test]

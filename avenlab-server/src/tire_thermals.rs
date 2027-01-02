@@ -2,12 +2,31 @@
 mod condition;
 #[cfg(test)]
 mod drive;
+#[cfg(test)]
+mod multi_terrain;
 pub(crate) use condition::{Condition, Contact};
 pub use crate::aven_tire::thermal::TireThermal;
 use crate::vehicle_setup::physical_axles::MAX_WHEELS;
 use crate::physics::PhysicsWorld;
+// New rooms and standalone physics share a default. Once a room has been
+// saved, its own switch takes precedence when loading the runtime.
+fn default_from_setting(setting: Option<&str>) -> bool {
+    setting.is_none_or(|s| matches!(s.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on"))
+}
+
 pub fn server_default() -> bool {
-    std::env::var("AVENLAB_TIRE_THERMALS").ok().is_some_and(|s| matches!(s.as_str(), "1" | "true" | "on"))
+    default_from_setting(std::env::var("AVENLAB_TIRE_THERMALS").ok().as_deref())
+}
+
+#[test]
+fn tire_heat_is_standard_with_an_operator_opt_out() {
+    assert!(default_from_setting(None));
+    for value in ["1", "true", " ON "] {
+        assert!(default_from_setting(Some(value)));
+    }
+    for value in ["0", "false", "Off", "", "unknown"] {
+        assert!(!default_from_setting(Some(value)));
+    }
 }
 impl PhysicsWorld {
     pub fn set_tire_thermals(&mut self, enabled:bool) {
@@ -57,6 +76,7 @@ mod integration {
         world.select_map("road_precision").unwrap();
         let car=world.spawn_vehicle_for_player("car".into(),[0.0;3],"brz","red").unwrap();
         let tank=world.spawn_vehicle_for_player("tank".into(),[0.0;3],"tank","blue").unwrap();
+        assert_eq!(world.tire_thermals, super::server_default());
         world.set_tire_thermals(true);
         world.bodies[car].set_linvel(vector![8.0,0.0,15.0],true);
         for _ in 0..120 {world.step(SIMULATION_DT);}

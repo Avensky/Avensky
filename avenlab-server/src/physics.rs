@@ -781,7 +781,7 @@ impl PhysicsWorld {
             combat_poses: HashMap::new(),tank_colliders: HashMap::new(),
             barrier_impacts:HashMap::new(),asset_health: HashMap::new(), combat_sequences: HashMap::new(), combat_cooldowns: HashMap::new(),
             gravity,
-            tire_thermals: false,
+            tire_thermals: crate::tire_thermals::server_default(),
             pipeline: PhysicsPipeline::new(),
             island_manager: IslandManager::new(),
             broad_phase: DefaultBroadPhase::new(),
@@ -3751,6 +3751,9 @@ mod tests {
         use crate::loose_surface::Surface;
         let launch = |id: &str, surface: Surface, fitment: Option<bool>| {
             let mut world = flat_world();
+            // This equality compares the static surface response in isolation.
+            // Road and trail compounds have distinct thermal histories in play.
+            world.set_tire_thermals(false);
             let handle = world.spawn_vehicle_for_player("driver".into(), [0.0; 3], id, "red").unwrap();
             for (_, collider) in world.colliders.iter_mut() {
                 if collider.parent() != Some(handle) { collider.user_data = surface as u128; }
