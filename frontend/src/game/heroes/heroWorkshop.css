@@ -135,6 +135,8 @@
   font-size: calc(12px * var(--menu-text-scale, 1)); text-shadow: 0 1px 4px #000;
 }
 .vehicle-reference-preview figcaption strong { font-size: calc(16px * var(--menu-text-scale, 1)); }
+/* The vehicle zoom rail already provides Hide and Restore. Keep its fallback off the preview actions. */
+.hero-workshop-body:has(.fleet-customizer):has([data-vehicle-picker] .garage-hide-toggle) > .hero-garage-controls { display:none; }
 .hero-garage-controls{position:absolute;bottom:6px;left:50%;z-index:11;display:flex;align-items:center;justify-content:center;gap:4px;max-width:calc(100% - 16px);transform:translateX(-50%);pointer-events:auto;}
 .vehicle-studio .hero-preview-zoom--vertical {
  inset:var(--vehicle-studio-inset) calc(var(--vehicle-studio-column) + var(--vehicle-studio-inset) + var(--vehicle-studio-gap)) auto auto;

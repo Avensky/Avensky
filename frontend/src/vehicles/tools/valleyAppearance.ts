@@ -1,6 +1,9 @@
 import { Mesh, MeshStandardMaterial, type BufferGeometry, type Object3D } from "three";
 import type { PickupPatrol } from "../cosmetics/pickupPatrol.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
+import { serviceBarColors, valleyService } from "../valley/services.ts";
+import { servicePrint } from "../valley/servicePrint.ts";
+import { mountAnimalCarrier } from "../valley/animalCarrier.ts";
 
 const attachments = ["BrushGuard", "Lightbar", "Valley_Print"] as const;
 
@@ -59,14 +62,20 @@ export function mountValleyAppearance(root: Object3D, parts?: PickupPatrol, tact
   };
   set(guard, !!parts?.guard);
   set(bar, !!parts?.lightbar);
-  for (const print of prints) set(print, !!parts?.graphics);
   const source = prints[0].material;
-  if (parts?.graphics && source.map) {
+  const service = !tactical && parts?.graphics ? valleyService(parts.service) : undefined;
+  const map = !parts?.graphics || !source.map ? undefined :
+    service ? servicePrint(service,source.map.channel) : source.map.clone();
+  for (const print of prints) set(print, !!map);
+  if (map) {
+    if (service?.id==="animal") {
+      const remove = mountAnimalCarrier(root);
+      if (remove) undo.push(remove);
+    }
     // Every hinged panel uses the same sheet. Clone it once per vehicle so
     // two owned copies can show different markings at the same time.
     const ink = source.clone();
-    const map = source.map.clone();
-    map.offset.y = parts.policeGraphics ? .5 : 0;
+    if (parts?.policeGraphics) map.offset.y = .5;
     map.needsUpdate = true;
     ink.map = map;
     ink.polygonOffset = true;
@@ -79,25 +88,27 @@ export function mountValleyAppearance(root: Object3D, parts?: PickupPatrol, tact
       undo.push(()=>{ print.material = prior; });
     }
   }
-  const emitters: { lens: MeshStandardMaterial; red: boolean }[] = [];
+  const colors = !tactical && parts?.serviceLightbar ? serviceBarColors[parts.serviceLightbar] : undefined;
+  const emitters: { lens: MeshStandardMaterial; first: boolean }[] = [];
   if (parts?.lightbar) bar.traverse(node=>{
     if (!(node instanceof Mesh) || !(node.material instanceof MeshStandardMaterial)) return;
     const original = node.material;
     const name = original.name;
     if (!["beaconL","beaconR","redCover","blueCover"].includes(name)) return;
     const left = name === "beaconL" || name === "redCover";
-    const red = parts.policeLightbar ? left : !left;
+    const first = colors || parts.policeLightbar ? left : !left;
+    const color = colors?.[left ? 0 : 1];
     const lens = original.clone();
     const cover = name.endsWith("Cover");
-    lens.color.setHex(red ? 0xaf0a1b : 0x0e41a4);
+    lens.color.setHex(color ?? (first ? 0xaf0a1b : 0x0e41a4));
     if (cover) {
       lens.depthWrite = false;
       lens.forceSinglePass = true;
     } else {
-      lens.emissive.setHex(red ? 0xff1428 : 0x146bff);
+      lens.emissive.setHex(color ?? (first ? 0xff1428 : 0x146bff));
       lens.emissiveIntensity = 0;
       if (tactical) fitTransportBar(lens);
-      emitters.push({lens,red});
+      emitters.push({lens,first});
     }
     node.material = lens;
     undo.push(()=>{ node.material = original; lens.dispose(); });
@@ -105,8 +116,8 @@ export function mountValleyAppearance(root: Object3D, parts?: PickupPatrol, tact
   return {
     update(time:number,on:boolean,reduced:boolean) {
       const phase = time % 1.08 < .54;
-      for (const {lens,red} of emitters) {
-        lens.emissiveIntensity = !on ? 0 : reduced ? 2 : phase === red ? 3.8 : .15;
+      for (const {lens,first} of emitters) {
+        lens.emissiveIntensity = !on ? 0 : reduced ? 2 : phase === first ? 3.8 : .15;
       }
       return on && !reduced && emitters.length > 0;
     },

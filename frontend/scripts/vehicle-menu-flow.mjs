@@ -1,7 +1,7 @@
 // Run with Node 24. The application imports this same registry, including order.
 import assert from "node:assert/strict";
 import {readFileSync, writeFileSync} from "node:fs";
-import {kitLayers, borderPatrolLabel, policeEquipmentLabel, streetKitLabel, collectionLabel, vehicleActionOrder, vehicleActions, vehicleFacets, vehicleShortcuts, vehicleTabs, vehicleZones, vehicleWorkshopModes} from "../src/game/heroes/vehicleMenuFlow.ts";
+import {kitLayers, borderPatrolLabel, serviceKitLabel, serviceMarkingsLabel, policeEquipmentLabel, streetKitLabel, collectionLabel, vehicleActionOrder, vehicleActions, vehicleFacets, vehicleShortcuts, vehicleTabs, vehicleZones, vehicleWorkshopModes} from "../src/game/heroes/vehicleMenuFlow.ts";
 
 const file = new URL("../../docs/VEHICLE_MENU.md",import.meta.url);
 const current = readFileSync(file,"utf8");
@@ -16,7 +16,7 @@ const outcomes = {
   garage:"Opens the garage from a review link. The garage checks ownership.",
   drive:"Requests admission to the active world for this vehicle.",
 };
-unique([...Object.values(kitLayers), borderPatrolLabel, policeEquipmentLabel, streetKitLabel]);
+unique([...Object.values(kitLayers), borderPatrolLabel, serviceKitLabel, serviceMarkingsLabel, policeEquipmentLabel, streetKitLabel]);
 unique(vehicleTabs);
 unique(vehicleZones);
 unique([...Object.values(vehicleActions),...Object.values(vehicleShortcuts)]);
@@ -46,10 +46,13 @@ const lines = [
   '  Visual -->|'+collectionLabel+' · fleet| Collection',
   '  Kits -->|'+kitLayers.presets+'| Learned["Learn a build · preview parts or the set · apply"]',
   '  Visual -->|Compatible pickup, Service SUV or Tactical Transport| Patrol["'+borderPatrolLabel+'"]',
+  '  Visual -->|Service SUV| Services["'+serviceKitLabel+'"]',
+  '  Visual -->|Artwork on supported work vehicles| Markings["'+serviceMarkingsLabel+'"]',
+  '  Markings -->|Select or restore local artwork| Visual',
   '  Visual -->|Tacoma or F-150 Single Cab| Street["'+streetKitLabel+'"]',
   '  Visual -->|Chevrolet crew cab or Lightbody| Trail["'+kitLayers.trail+'"]',
   '  Visual -->|Raptor Crew Cab| Police["'+policeEquipmentLabel+'"]',
-  '  Street & Patrol & Trail & Police --> PickupParts["Preview kit or individual parts"]',
+  '  Street & Patrol & Trail & Police & Services --> PickupParts["Preview kit or individual parts"]',
   '  PickupParts -->|Apply or discard| Visual',
   '  Performance --> Setup["Stock specifications and compatible upgrades"]',
   '  Studio -->|Back| Cards',

@@ -1,6 +1,8 @@
 import { assetAvailable } from "../../assets/runtimeAssets.ts";
 import { crewEquipmentUrl } from "../../vehicles/cosmetics/crewEquipment.ts";
-import { crewPatrolId, pickupPatrol } from "../../vehicles/cosmetics/pickupPatrol.ts";
+import { valleyServices } from "../../vehicles/valley/services.ts";
+import { workServices } from "../../vehicles/cosmetics/workServices.ts";
+import { crewPatrolId, pickupPatrol, valleyId } from "../../vehicles/cosmetics/pickupPatrol.ts";
 import { isElectraGlide, touringElectra } from "../../vehicles/electraFleet.ts";
 import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses.ts";
 import { buildLabel, fleetFamilyLabel, groupFleet } from "../../vehicles/fleetFamilies.ts";
@@ -190,8 +192,9 @@ function workshopTerms(item: VehicleEntry) {
   const make = primarySection(item) === "cars" || item.id.startsWith("review-") || item.group === "Patrol"
     ? tags(item, "Make") : [];
   const role = lawClass(item);
+  const services = item.access!=="trial" ? [] : item.id===valleyId ? valleyServices : workServices(item.id);
   const labels = indexTerms(classNameFor(item), fleetFamilyLabel(item.id) ?? "", buildLabel(item.id) ?? "",
-    role ? "law " + role : "", patrolTerms(item), ...make, ...tags(item, "Collection"));
+    role ? "law " + role : "", patrolTerms(item), ...services.map(service=>service.label), ...make, ...tags(item, "Collection"));
   const terms = item.terms + " " + labels;
   searchIndex.set(item, terms);
   return terms;

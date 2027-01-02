@@ -25,10 +25,13 @@ flowchart TD
   Visual -->|My cars · fleet| Collection
   Kits -->|Saved presets| Learned["Learn a build · preview parts or the set · apply"]
   Visual -->|Compatible pickup, Service SUV or Tactical Transport| Patrol["Border Patrol"]
+  Visual -->|Service SUV| Services["Service kits"]
+  Visual -->|Artwork on supported work vehicles| Markings["Service markings"]
+  Markings -->|Select or restore local artwork| Visual
   Visual -->|Tacoma or F-150 Single Cab| Street["Mexican GTR"]
   Visual -->|Chevrolet crew cab or Lightbody| Trail["Off-road equipment"]
   Visual -->|Raptor Crew Cab| Police["Police equipment"]
-  Street & Patrol & Trail & Police --> PickupParts["Preview kit or individual parts"]
+  Street & Patrol & Trail & Police & Services --> PickupParts["Preview kit or individual parts"]
   PickupParts -->|Apply or discard| Visual
   Performance --> Setup["Stock specifications and compatible upgrades"]
   Studio -->|Back| Cards
@@ -120,6 +123,10 @@ Find the same single cabs in **Law → Patrol** or search for **Border Patrol**.
 Find **Tactical Transport** under **Utility → Service** or **Law → Patrol**, or search for **SWAT** or **Sentinel 44**. One truck costs **28,000 AVB**. In **Customize → Visual → Border Patrol · Sentinel 44**, choose **Patrol kit** for satin white with green and gold lettering or **SWAT kit** for matte navy. Mix either set of graphics and lightbar colors with the optional grille guard. **Remove gear** keeps the paint and window tint. **Factory truck** resets the look. **Apply** saves it on the selected copy.
 
 Find **Service SUV** under **Road → SUVs & crossovers** or search **Valley 32** in **Law → Patrol**. Each owned SUV has its own **Customize → Visual → Border Patrol · Valley 32** choices. **Patrol kit** applies the white, green and gold finish. **Police kit** applies navy police markings. You can also choose graphics, a lightbar and the front guard individually. **Remove gear** preserves the paint and tint. **Factory SUV** restores the original finish. Apply or discard the preview before changing copies. Both packages keep the base SUV's title, handling and ordinary garage departure.
+
+On **Service SUV**, open **Customize → Visual → Service kits**. Choose **Animal Control** for two removable rear-seat carrier bays and an amber bar, **Park Police** for the green and gold package with a guard, **Parking Enforcement** for blue markings and amber lights, or **Fire Marshal** for red paint, a guard and a red and white bar. The carrier is part of the Animal Control markings. Its gates are fixed. Tapping a lightbar card again removes the bar. The patrol panel still offers **Remove gear** and **Factory SUV**. Apply or discard the preview for the active copy.
+
+On **Work Van**, **Bucket Truck** or **Garbage Truck**, open **Customize → Visual → Artwork → Service markings**. Fit **Water Service** or **Parcel Delivery** on the van, **Public Works** on the van or bucket truck, or **Sanitation** on the garbage truck. These cards save immediately on this device. Choose **Personal artwork** or **No markings** to restore the previous appearance. Searching by service finds the existing host. Markings unlock no jobs or permissions.
 
 On the **Lightbody Pickup ’85**, choose **Customize → Visual → Off-road equipment**. Tap **Front guard**, **Bed bar + lights** or **Side steps** to remove or refit that part. The five roof lamps stay with the bar. **Apply** keeps the setup on this copy. **Discard** brings back your last setup. Open **Lights** to check low and high beams, brake lights, reverse and indicators.
 
