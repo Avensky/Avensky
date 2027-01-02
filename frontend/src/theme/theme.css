@@ -216,8 +216,8 @@ html[data-ui-theme] .hero-selection .hero-roster>header {padding:6px;border-radi
 
 /* Shared full-screen menu surfaces live in components/menus/menuFrame.css.
    Physical cockpit/editor controls keep their own compact hardware shapes. */
-html[data-ui-theme] :is(.cockpit-panel button,.ve-panel button,.ve-drive-bar button) {border-radius:var(--app-radius-sm);}
-html[data-ui-theme] :is(.ve-panel,.ve-drive-bar,.menu-bind-card) {border-radius:var(--app-radius);}
+html[data-ui-theme] :is(.cockpit-panel button,.ve-panel button) {border-radius:var(--app-radius-sm);}
+html[data-ui-theme] :is(.ve-panel,.menu-bind-card) {border-radius:var(--app-radius);}
 html[data-ui-theme] :is(.menu-field,.menu-input,.controller-guide) {color:var(--app-text);}
 html[data-ui-theme] .menu-input {background:var(--app-panel);border-color:var(--app-line);border-radius:var(--app-radius-sm);}
 html[data-high-contrast="true"] .menu-frame .menu-row:focus-visible {outline-width:3px;}
@@ -226,13 +226,5 @@ html[data-ui-theme] .alpha-queue {background:var(--app-background);}
 html[data-ui-theme] .alpha-queue-card {background:var(--app-panel);color:var(--app-text);border-color:var(--app-line);border-radius:var(--app-radius);}
 html[data-ui-theme] .alpha-queue-card :is(h2,.alpha-queue-note) {color:var(--app-muted);}
 html[data-ui-theme] .alpha-queue-position {color:var(--app-accent);}
-/* Editor controls consume the same Settings-owned app palette. */
-.layout-editor :is(.le-header,.le-footer,.le-library,.le-inspector) {background:var(--le-panel);color:var(--le-text);}
-.layout-editor :is(.le-section-title,.le-stage-help,.le-stage-message p) {color:var(--le-muted);}
-.layout-editor :is(.le-search,input,select) {background:var(--le-bg);color:var(--le-text);border-color:var(--le-line);}
-.layout-editor :is(button,input,select,.le-search) {border-radius:var(--app-radius-sm,10px);}
-.layout-editor .le-categories .menu-tab {border:0;background:transparent;box-shadow:none;}
-.layout-editor .le-categories .menu-tab[aria-selected="true"] {background:var(--le-raised);color:var(--le-text);box-shadow:inset 0 -2px var(--le-green);}
-
 html[data-match-cockpit="true"] :is(.cockpit-panel,.driving-hud) {--cockpit-accent:var(--vehicle-accent,var(--app-accent));}
 html[data-match-cockpit="true"] .cockpit-header {border-bottom-color:var(--vehicle-accent);}
