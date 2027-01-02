@@ -25,6 +25,9 @@ pub(crate) struct TireSetup {
 }
 
 impl TireSetup {
+    const ROAD_PSI: f32 = 35.;
+    const TRAIL_PSI: f32 = 20.;
+
     pub(crate) const STOCK: Self = Self { compound: Compound::Road, front: 0, rear: 0, width: 0, sidewall: 0, pressure: 0 };
 
     pub(crate) const ALL_TERRAIN: Self = Self { compound: Compound::AllTerrain, ..Self::STOCK };
@@ -57,6 +60,17 @@ impl TireSetup {
 
     pub(crate) fn cold_pressure_percent(self) -> i32 {
         100 + 10 * i32::from(self.pressure)
+    }
+
+    // The thermal solver uses a fixed 32 PSI reference for its grip curve.
+    // For the gauge, apply its absolute-pressure law to the active fit at 25 °C.
+    pub(crate) fn gauge_psi(self, temp_c: f32, aired: bool) -> f32 {
+        let cold = if aired {
+            Self::TRAIL_PSI
+        } else {
+            Self::ROAD_PSI * self.cold_pressure_percent() as f32 / 100.
+        };
+        (cold + 14.7) * (temp_c + 273.15) / 298.15 - 14.7
     }
 
     pub(crate) fn valid(self) -> bool {
@@ -108,7 +122,7 @@ impl TireSetup {
     fn offsets(self, aired: bool) -> (f32, f32, f32) {
         // Trail overrides the cold pressure on every surface. Keep the
         // validated garage setting intact for the return to road mode.
-        let pressure = if aired { 20. / 35. - 1. } else { 0.10 * f32::from(self.pressure) };
+        let pressure = if aired { Self::TRAIL_PSI / Self::ROAD_PSI - 1. } else { 0.10 * f32::from(self.pressure) };
         (0.05 * f32::from(self.width), 0.05 * f32::from(self.sidewall), pressure)
     }
 
@@ -161,6 +175,17 @@ impl TireSetup {
 mod tests {
     use super::*;
     use crate::loose_surface::Surface;
+
+    #[test]
+    fn tire_gauge_uses_fitted_or_trail_pressure_at_the_same_temperature() {
+        for (pressure, cold) in [(-2, 28.), (-1, 31.5), (0, 35.), (1, 38.5), (2, 42.)] {
+            let tire = TireSetup { pressure, ..TireSetup::STOCK };
+            assert!((tire.gauge_psi(25., false) - cold).abs() < 0.001);
+            assert!((tire.gauge_psi(25., true) - 20.).abs() < 0.001);
+            assert!((tire.gauge_psi(80., true) - 26.401).abs() < 0.001);
+            assert!(tire.gauge_psi(80., false) > cold && tire.gauge_psi(0., false) < cold);
+        }
+    }
 
     #[test]
     fn trail_replaces_every_cold_pressure_and_releases_without_changing_the_fit() {
