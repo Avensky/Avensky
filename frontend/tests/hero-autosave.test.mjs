@@ -129,3 +129,75 @@ test('a disposed account queue cannot acknowledge, report status or resurrect fa
   assert.deepEqual(saved,[]);
  }
 });
+
+test('a delayed copy selection isolates BRZ drafts, retries and main-car intent', async t => {
+ const {setGarageCopyContext} = await import('../src/net/garageCopyContext.ts');
+ const select = copy => setGarageCopyContext('driver','one',{brz:copy});
+ for(const when of ['before send','during send','after rejection']){
+  await t.test(when,async()=>{
+   select(1);
+   const gate=Promise.withResolvers(), sent=[], saved=[];
+   let visible;
+   const q=new HeroSaveQueue(async j=>{
+    sent.push({...j});
+    if(sent.length===1 && when!=='before send')await gate.promise;
+   },j=>saved.push(j.copy),(status,message,drafts)=>{visible={status,message,drafts}},10000);
+   try{
+    q.enqueue({...job('brz','#be1732',true),copy:1});
+    const first=when!=='before send' && q.flush();
+    select(2);
+    assert.equal(q.pending('brz'),undefined);
+    assert.deepEqual(visible.drafts,{});
+    assert.equal(visible.status,'idle');
+    q.enqueue({...job('brz','#004466'),copy:2});
+    if(when==='after rejection')gate.reject(Error('First car failed'));
+    else gate.resolve();
+    if(first)assert.equal(await first,false,'a stale save cannot advance the original navigation');
+    assert.ok(await q.flush());
+    assert.deepEqual(saved,[2]);
+    assert.equal(sent.at(-1).copy,2);
+    assert.equal(sent.at(-1).makeDefault,false);
+    assert.equal(sent.at(-1).appearance.body,'#004466');
+    assert.equal(visible.status,'saved');
+    select(1);
+    if(when==='during send'){
+     assert.equal(q.pending('brz'),undefined);
+    }else{
+     assert.equal(visible.drafts.brz.body,'#be1732');
+     assert.equal(visible.status,when==='before send'?'pending':'error');
+     if(when==='after rejection')assert.equal(visible.message,'First car failed');
+     assert.ok(await q.flush());
+     assert.deepEqual(saved,[2,1]);
+     assert.equal(sent.at(-1).copy,1);
+     assert.equal(sent.at(-1).makeDefault,true);
+     assert.equal(sent.at(-1).appearance.body,'#be1732');
+    }
+   }finally{q.dispose();setGarageCopyContext(null,null,{});}
+  });
+ }
+});
+
+test('a parked BRZ edit leaves other cars alone and cannot reclaim a newer main',async()=>{
+ const {setGarageCopyContext}=await import('../src/net/garageCopyContext.ts');
+ const select=brz=>setGarageCopyContext('driver','one',{brz});
+ const sent=[],snapshots=[];
+ const q=new HeroSaveQueue(async j=>{sent.push(j)},()=>{},(_,__,looks)=>snapshots.push(looks),10000);
+ try{
+  select(1);
+  q.enqueue({...job('brz','#be1732',true),copy:1});
+  q.enqueue({...job('supra','#445566'),copy:1});
+  select(2);
+  assert.deepEqual(Object.keys(snapshots.at(-1)),['supra']);
+  q.enqueue({...job('supra','#123456',true),copy:1});
+  assert.ok(await q.flush());
+  assert.deepEqual(sent.map(j=>j.vehicle),['supra']);
+  select(1);
+  assert.ok(await q.flush());
+  assert.deepEqual(sent.map(j=>[j.vehicle,j.makeDefault]),[['supra',true],['brz',false]]);
+  q.enqueue({...job('brz','#aa1133'),copy:1});
+  q.dispose();
+  const count=snapshots.length;
+  select(2);
+  assert.equal(snapshots.length,count);
+ }finally{q.dispose();setGarageCopyContext(null,null,{});}
+});
