@@ -1,11 +1,11 @@
 {
-  "pack": "AvenLab fleet art candidates",
+  "pack": "Avensky fleet art candidates",
   "format": "glTF binary 2.0 / GLB",
   "units": "meters",
   "up_axis": "+Y",
   "bow_axis": "+Z (visual estimate; rotate Y=180 degrees for -Z forward convention)",
   "center": "hull-center in X/Z; source apparent waterline retained as Y=0",
-  "integration_status": "art prepared only; no server physics or gameplay registration",
+  "integration_status": "Art preparation measurements. See the vehicle catalog and server for current gameplay support.",
   "ships": {
     "burke": {
       "name": "Arleigh Burke destroyer",

@@ -1,5 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';
-const base=path.resolve(process.argv[2]||'frontend'),output=path.resolve(process.argv[3]||'AvenLab-world-placement-preview.html');
+const base=path.resolve(process.argv[2]||'frontend'),output=path.resolve(process.argv[3]||'Avensky-world-placement-preview.html');
 const {build}=await import(path.join(base,'node_modules/vite/dist/node/index.js')),{default:react}=await import(path.join(base,'node_modules/@vitejs/plugin-react/dist/index.js'));
 const families=['Road_Narrow_Oneway','Road_Wide_Twoway','Road_Intersection'],assetURLs=Object.fromEntries(families.flatMap(name=>[0,1,2].map(lod=>{const url=`/models/roads/${name}/${name}_LOD${lod}.glb`;return[url,'data:model/gltf-binary;base64,'+fs.readFileSync(path.join(base,'public',url)).toString('base64')];})));
 assetURLs['/models/world/garage_special.glb?v=complete-1']='data:model/gltf-binary;base64,'+fs.readFileSync(path.join(base,'public/models/world/garage_special.glb')).toString('base64');

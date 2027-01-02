@@ -4,7 +4,7 @@ CityScene.tsx composes floor/environment/map geometry. CityStreaming.tsx chooses
 
 ## How to edit
 
-Use store/presentation for graphics preferences and store/world for installed map metadata. Change collision source under avenlab-server/src/world, not GLB visibility. City upload jobs share cityWorkQueue.ts; keep warmup separate from steady-state performance captures. See docs/CITY_PERFORMANCE.md.
+Use store/presentation for graphics preferences and store/world for installed map metadata. Change collision source under avenlab-server/src/world, not GLB visibility. City upload jobs share cityWorkQueue.ts; keep warmup separate from steady-state performance captures. See the [performance tools](../performance/README.md).
 
 ## Snapshot damage selection
 

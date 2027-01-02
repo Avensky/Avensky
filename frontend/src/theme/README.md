@@ -19,7 +19,7 @@ tabs, summaries and footers use paired panel/text tokens instead of fixed navy.
 Every base palette's primary/secondary text is tested at >=4.5:1 against
 background, panel and raised surfaces.
 
-Settings/research pages use the shared TabbedMenu: grouped surfaces, separator
+Settings pages use the shared TabbedMenu with grouped surfaces, separator
 lines, rounded category pills, inline value/toggle indicators and a visible
 focus ring. The same radius/surface tokens are available to HUD/cockpit tools;
 physical instrument shapes and Xbox button colors keep their semantics.

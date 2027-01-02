@@ -17,7 +17,7 @@ dismissed bulletin current again. `clear` is the full presentation reset, not a
 quest abandonment or career reset. The Mission Log reads confirmed Harbor
 bindings for job details and completed rewards, even after a bulletin is cleared.
 
-See [all state owners](../README.md) and the [project guide](../../../../docs/PROJECT_GUIDE.md).
+See [all state owners](../README.md).
 
 ## Update frequency by store
 

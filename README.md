@@ -16,8 +16,6 @@ npm run dev
 
 Open **http://localhost:5174**. Choose **Player profile → Continue as guest**. Open **Heroes** for character appearance, poses and the vehicle garage. Choose **Explore → Sandbox** to select a world and drive. The browser connects to the Rust game server on port 9001.
 
-If you received the transfer bundle, follow its **START-HERE.md** before installing dependencies. Preparing models on first launch takes longer than subsequent launches.
-
 ### Review the world or prepare an update
 
 On private staging, open **Garage → World Editor → World updates → Inspect items**
@@ -79,9 +77,11 @@ vehicle-specific installations remain planned; 3v3 keeps its existing kits.
 | Game server | Player sessions, vehicle input, rigid-body gameplay, world state and match rules in `avenlab-server`. |
 | Game client | React Three Fiber scenes, vehicle rendering, gamepad and touch controls, characters, wardrobe and poses in `frontend`. |
 | Shared game data | Character, wardrobe and appearance catalogs in `packages/wardrobe-catalog`. Both the client and server consume these files. |
-| Future packages | A second consumer can extract character behavior, model loading or a simulation interface when it needs the same behavior. Keep private solver implementations and experimental datasets in their own repositories. |
+| Shared interfaces | The server uses the versioned `avenlab-physics` crate. The browser exchanges game input and state over WebSocket. |
 
-The Rust server consumes the versioned `avenlab-physics` crate. The client receives game state over WebSocket. A future experiment can use the same model or simulation package at that boundary. Soft-body solvers and automotive signal research belong in private projects. Review redistribution rights for each model before a public source release or portfolio deployment.
+Avensky and its custom physics engine were developed independently of private research. The [input masks](frontend/src/store/input/protocol/README.md) and [dashboard flags](frontend/src/store/telemetry/README.md) encode game state. Keep experimental adapters, datasets and findings outside the game. If another application needs shared functionality, extract the reusable game interface into a versioned package and let the application depend on it.
+
+Check redistribution rights for each model before publishing it.
 
 Hawaii and Louisiana use the shared six-point displacement model. The [Harbor Loop handling notes](docs/HARBOR_LOOP.md#existing-watercraft-on-this-map) cover helm response, fuel endurance, moving decks and the server replay.
 
@@ -133,7 +133,7 @@ npm --prefix frontend run typecheck
 cd frontend && node --test tests/game-boundary.test.mjs tests/menu-routing.test.mjs tests/pose-pack-import.test.mjs
 ```
 
-Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml` from the root to exercise the Rust game logic. Production hosting needs a WebSocket route at `/ws/` to the Rust server, or a `VITE_RUST_WS_URL` set at build time. This repository does not configure a domain.
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml` from the root to exercise the Rust game logic. Production hosting needs a WebSocket route at `/ws/` to the Rust server, or a `VITE_RUST_WS_URL` set at build time.
 
 ## Vesper’s alpha fitting room
 

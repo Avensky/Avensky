@@ -7,7 +7,7 @@
 | land | sports-cars, compact-cars, suvs, pickups, police, specialty, armored |
 | flying | jets, helicopters, drones |
 | fleet | carriers, destroyers, battleships |
-| boats | speedboats, patrol-boats, utility (reserved; no boat GLBs yet) |
+| boats | speedboats, patrol-boats and utility are reserved for local assets. See the [marina boats](../../../../docs/MARINA_BOATS.md) for the staging fleet. |
 
 Each vehicle lives at `<group>/<subgroup>/<vehicle-id>/`:
 
