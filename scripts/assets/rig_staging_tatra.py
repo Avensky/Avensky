@@ -1,6 +1,11 @@
 """Prepare Randonavt's CC BY 4.0 Tatra 815 for staging. Run in Blender:
 
     blender --background --disable-autoexec --python rig_staging_tatra.py -- source.glb output.glb
+
+The exported front wheels still contain the source tilt. Before staging, run
+frontend/scripts/garage-wheel-alignment.mjs on the reviewed original rig. A new
+export digest needs its own review. Check the aligned file with AVENSKY_TATRA_GLB
+set to its absolute path and node --test frontend/tests/garage-wheel-axes.test.mjs.
 """
 import sys
 from pathlib import Path
