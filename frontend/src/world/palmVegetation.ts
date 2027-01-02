@@ -51,13 +51,20 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
   const [distance,limit,range]=detail[id];
   const palm=id==="helios" || id==="datePalm";
   const matrix = new Matrix4(), scale = new Vector3();
+  // One shared arrival weight for both tiers. An atlas can become ready
+  // several frames after the GLB when multiple species arrive together.
+  const arrival={value:1};
+  let readyAt:number|undefined;
   function tier(parts:PlantModel["parts"],capacity:number,name:string) {
     const coverage=new InstancedBufferAttribute(new Float32Array(capacity*3),3).setUsage(DynamicDrawUsage);
-    const wrap=(m:Material)=>coverageMaterial(m,name.endsWith("Far"));
+    const wrap=(m:Material)=>coverageMaterial(m,name.endsWith("Far"),arrival);
+    // Geometry and bounds vary by primitive. Root poses and wind do not.
+    let poses:InstancedMesh["instanceMatrix"]|undefined;
     const meshes=parts.map(({geometry,material})=>{
       const mesh=new InstancedMesh(geometry,Array.isArray(material)?material.map(wrap):wrap(material),capacity);
       mesh.instanceColor=coverage;
-      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+      if(poses)mesh.instanceMatrix=poses;
+      else poses=mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.name="palm-avenue-"+name;
       mesh.visible=false;
       mesh.count=0;
@@ -77,17 +84,17 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
         matrix.makeRotationY(p.yaw);
         matrix.scale(scale.set(width,height,width));
         matrix.setPosition(p.x,p.y-sink-bottom*height,p.z);
-        for(const mesh of meshes) mesh.setMatrixAt(i,matrix);
+        meshes[0].setMatrixAt(i,matrix);
         coverage.setXYZ(i,weight,visible,1);
         heights[i]=height;
         plants.push(p);
       },
       commit() {
         coverage.needsUpdate=true;
+        if(plants.length)meshes[0].instanceMatrix.needsUpdate=true;
         for(const mesh of meshes) {
           mesh.visible=plants.length>0;
           mesh.count=plants.length;
-          mesh.instanceMatrix.needsUpdate=true;
           if(mesh.visible) {
             mesh.computeBoundingSphere();
             if(mesh.boundingSphere) mesh.boundingSphere.radius+=2;
@@ -95,14 +102,13 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
         }
       },
       animate(seconds:number,wind:ReturnType<typeof weatherAt>) {
-        for(const mesh of meshes) {
-          const buffer=mesh.instanceMatrix;
-          for(let i=0;i<plants.length;i++) {
-            const p=plants[i];
-            applyTreeWind(buffer.array,16*i,heights[i],wind,seconds,p.x,p.z,palm?1.32:.8);
-          }
-          if(plants.length) buffer.needsUpdate=true;
+        if(!plants.length)return;
+        const buffer=meshes[0].instanceMatrix;
+        for(let i=0;i<plants.length;i++) {
+          const p=plants[i];
+          applyTreeWind(buffer.array,16*i,heights[i],wind,seconds,p.x,p.z,palm?1.32:.8);
         }
+        buffer.needsUpdate=true;
       },
       dispose() { for(const mesh of meshes) {root.remove(mesh);mesh.dispose();
         for(const mat of Array.isArray(mesh.material)?mesh.material:[mesh.material])mat.dispose();} },
@@ -118,7 +124,8 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
   const fades:{key:string;nearIndex:number;farIndex:number;target:number}[]=[];
   const offered=new Set<string>();
   return {
-    offer(plant:PlantPlacement,d2:number) {
+    offer(plant:PlantPlacement,d2:number,waitForAtlas:boolean) {
+      if(waitForAtlas && pending)return;
       if(d2>range*range) return;
       const key=plant.x+"/"+plant.y+"/"+plant.z;
       if(offered.has(key))return;
@@ -127,13 +134,20 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
       const score=metres-(retained.has(key)?6:0);
       candidates.push({plant,score,metres,key});
     },
-    bake(gl:WebGLRenderer) {
+    bake(gl:WebGLRenderer,now:number) {
       if(!pending) return false;
       pending=false;
       try {
         atlas=plantAtlas(gl,model,{bottom,top,radius},range>300 ? 160 : 96);
         far=tier([atlas],512+limit,id+"Far");
+        if(!near.plants.length)readyAt=now;
       } catch { /* Keep the source meshes available on limited GPUs. */ }
+      return true;
+    },
+    arrive(now:number,still:boolean) {
+      if(readyAt===undefined)return false;
+      arrival.value=still ? 1 : Math.max(0,Math.min(1,(now-readyAt)/280));
+      if(arrival.value===1)readyAt=undefined;
       return true;
     },
     summary() {
@@ -230,11 +244,11 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
   }
   signal.addEventListener("abort",clear,{once:true});
 
-  function arrange(x: number, z: number) {
+  function arrange(x: number, z: number, waitForAtlas:boolean) {
     for (const {plants} of sectors.values()) for (const p of plants) {
       const dx=p.x-x, dz=p.z-z;
       const id=gardenSpecies(p);
-      if(id) batches.get(id)?.offer(p,dx*dx+dz*dz);
+      if(id) batches.get(id)?.offer(p,dx*dx+dz*dz,waitForAtlas);
     }
 
     x0=x; z0=z; dirty=false;
@@ -267,10 +281,10 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
     tick(x: number, z: number, now: number, gl?:WebGLRenderer) {
       if (!batches.size || !Number.isFinite(x+z+now)) return false;
       // At most one foliage atlas per frame across the whole corridor.
-      if(gl) for(const b of batches.values()) if(b.bake(gl)) { dirty=true;break; }
+      if(gl) for(const b of batches.values()) if(b.bake(gl,now)) { dirty=true;break; }
       const rebuild = dirty || Math.hypot(x-x0,z-z0)>2 || still!==!!reduced?.matches;
       still = !!reduced?.matches;
-      if (rebuild) arrange(x,z);
+      if (rebuild) arrange(x,z,!!gl);
       let changed=rebuild;
       for(const b of batches.values()) if(b.place(now,still,rebuild))changed=true;
       if (!still && (changed || now-last>=1000/15)) {
@@ -278,6 +292,7 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
         const seconds = now/1000, wind = weatherAt(seconds,x,z);
         for (const b of batches.values()) b.animate(seconds,wind);
       }
+      for(const b of batches.values())if(b.arrive(now,still))changed=true;
       return changed;
     },
   };
