@@ -98,10 +98,11 @@ test("locked rim inspection clears the foreground and preserves the full wheel a
       const target = wheel.at.clone().multiplyScalar(scale);
       camera.position.copy(wheel.eye).multiplyScalar(scale);
       camera.lookAt(target);
-      camera.near = rimInspectionNear(.015, camera.position.distanceTo(target));
+      camera.near = rimInspectionNear(.015, camera.position.distanceTo(target), wheel.rise*scale);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
-      const foreground = camera.position.clone().lerp(target, .55);
+      // Clothing closer to the wheel than the middle of the sightline also needs to clear it.
+      const foreground = camera.position.clone().sub(target).normalize().multiplyScalar(.4*tire*scale).add(target);
       assert.ok(foreground.project(camera).z < -1);
       for (const offset of [-.1, 0, .32]) for (let i=0; i<32; i++) {
         const a = i*Math.PI/16;
@@ -111,5 +112,5 @@ test("locked rim inspection clears the foreground and preserves the full wheel a
       }
     }
   }
-  assert.equal(rimInspectionNear(.015, .01), .015);
+  assert.equal(rimInspectionNear(.015, .01, 1), .015);
 });

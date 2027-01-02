@@ -491,6 +491,7 @@ export function VehiclePreview({
       }
     }
     let inspectionCut=false;
+    let rimHeight=0;
     if (inspectionView!=="Exterior" && (fleetVehicle || vehicleId && detailedVehicle===vehicleId)) {
       const subject=findPreviewAnchor(aim.anchors,turntable,"selection-vehicle-glb");
       const station=vehicleId && GARAGE_STATIONS[vehicleId];
@@ -502,6 +503,7 @@ export function VehiclePreview({
             target.copy(shot.at);
             position.copy(shot.eye);
             lensFov=fov;
+            if (inspectionView==="Rims") rimHeight=shot.rise;
             const coverage=inspectionView==="Engine"?.91:.93;
             lensZoom=zoom*detailZoom(shot,fov,height,width*coverage,height*coverage);
             inspectionCut=true;
@@ -519,6 +521,7 @@ export function VehiclePreview({
         if(inspectionCut){
           subject.localToWorld(position);
           subject.localToWorld(target);
+          rimHeight *= subject.matrixWorld.getMaxScaleOnAxis();
           lensNear=.015;
         }
       }
@@ -601,8 +604,8 @@ export function VehiclePreview({
     // The pivot leaves the bay center on the way to a detail shot. Measure
     // depth along the current view so the near plane cannot cut the car.
     let cameraNear = aim.held ? aim.heldNear : lensNear;
-    if (!aim.held && inspectionCut && inspectionView === "Rims") {
-      cameraNear = rimInspectionNear(lensNear, camera.position.distanceTo(pivot));
+    if (!aim.held && rimHeight > 0) {
+      cameraNear = rimInspectionNear(lensNear, camera.position.distanceTo(pivot), rimHeight);
     } else if (!aim.held && bayShot && !inspectionCut) {
       const toEye = aim.eye.subVectors(camera.position, bayCenter);
       toEye.y -= vehicleAimHeight;

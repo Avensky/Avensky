@@ -102,11 +102,11 @@ export function vehicleDetailViews(bounds: Box3, support: Box3, model?:string, h
   };
 }
 
-// In the locked rim view the driver can stand between the lens and the
-// wheel. Leave the last 30% of the sightline for the tire, arch and brakes.
-// Use the actual eye after room bounds and display scaling have been applied.
-export function rimInspectionNear(near: number, distance: number) {
-  return Math.max(near, distance * .7);
+// Keep about a quarter of a tire diameter in front of the sidewall. The
+// fixed wheel camera looks across the driver on long trucks. Its framed
+// height is 1.64 diameters even when the garage scales a truck to fit.
+export function rimInspectionNear(near: number, distance: number, framedHeight: number) {
+  return Math.max(near, distance - framedHeight * .16);
 }
 
 export function detailZoom(shot: Shot, fov: number, canvasHeight: number, width: number, height: number) {
