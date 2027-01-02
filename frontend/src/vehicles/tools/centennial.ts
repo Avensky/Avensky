@@ -76,7 +76,9 @@ export function bindCentennialAxle(root: Object3D, hubs: readonly Hub[]) {
     sample(pivot: Object3D) {
       const slot = slots.get(pivot);
       if (slot === undefined || !Number.isFinite(pivot.position.y)) return;
-      const dy = Math.max(-travelLimit, Math.min(travelLimit, pivot.position.y - rest[slot]));
+      const offset = pivot.position.y - rest[slot];
+      // Body-space conversion can leave a sub-micron residual at rest.
+      const dy = Math.abs(offset) < 1e-7 ? 0 : Math.max(-travelLimit, Math.min(travelLimit, offset));
       if (Math.abs(dy - travel[slot]) < 1e-7) return;
       travel[slot] = dy;
       dirty = true;

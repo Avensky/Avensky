@@ -96,7 +96,7 @@ test("Centennial moves the front corners independently and rolls the tube and di
   rig.update();
   assert.equal(p.version, version);
   assert.equal(stock.getObjectByName(links.name).geometry, geometry);
-  assert.equal(stock.getObjectByName(axle.name).rotation.z, 0);
+  assert.equal(Math.abs(stock.getObjectByName(axle.name).rotation.z), 0);
   for (let i = 0; i <= 100; i++) {
     set(0, 0);
     set(2, i === 100 ? 0 : i%2 ? .125 : -.125);
