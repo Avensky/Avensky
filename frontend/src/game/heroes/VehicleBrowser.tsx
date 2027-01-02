@@ -6,6 +6,7 @@ import {fleetRevision, subscribeFleetFiles} from "./normalizedFleet";
 import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ACCESS_LABELS, type VehicleEntry } from "../alpha/vehicleDirectory";
 import type { BuildOffer } from "./garageBuilds";
+import { coastInstalled } from "../../vehicles/coastInstalled";
 import { buildLabel, fleetFamilyId, fleetFamilyLabel } from "../../vehicles/fleetFamilies";
 import { ae86Installed } from "../../vehicles/ae86Installed";
 import { entries as allEntries, initialCatalogPosition, workshopBuilds, WORKSHOP_TABS } from "./workshopCatalog";
@@ -161,7 +162,7 @@ export function VehicleBrowser({ catalog, offers=[], category, selected, main, l
             <span className="vehicle-choice-name">{cardTitle(item, index)}</span>
             <span className="vehicle-choice-caption" aria-hidden="true">
               <span>{category === "law" && lawClass(item) === "Patrol" && item.group !== "Patrol"
-                ? "Patrol kit" : ae86Installed && item.id === "ae86" ? "Body kits" : available[index] ? "+" + available[index] + " included" : counts[index] > 1 ? counts[index] + " builds" : item.craft && item.name.toLowerCase().includes(item.type.toLowerCase())
+                ? "Patrol kit" : coastInstalled && item.id === "brz" ? "FR-S · GT86" : ae86Installed && item.id === "ae86" ? "Body kits" : available[index] ? "+" + available[index] + " included" : counts[index] > 1 ? counts[index] + " builds" : item.craft && item.name.toLowerCase().includes(item.type.toLowerCase())
                 ? item.group + " · " + Math.round(item.craft.dimensions[2] * 3.28084) + " ft"
                 : item.type}</span>
               <span className="vehicle-access" data-main={main === item.id}>

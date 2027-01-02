@@ -1,3 +1,4 @@
+import { grSupraInstalled } from "../grSupraInstalled.ts";
 import type { Object3D, Vector3 } from 'three';
 import { VehicleFlags } from '../../store/input/protocol/inputMasks';
 import { useVisualAlignmentStore } from '../../store/presentation/visualAlignmentStore';
@@ -7,7 +8,9 @@ export { AE_HINGE, bytes, lensGeometry, lensProfiles, SERVICE_BRAKE_LAMP, type R
 import outlets from './exhaustOutlets.json';
 import { starterDriverModel } from '../../utils/starterDriverCamera';
 
-export const exhaustOutlets:Record<string,number[][]> = outlets;
+export const exhaustOutlets:Record<string,number[][]> = grSupraInstalled
+  ? { ...outlets, supra: [[-.522,.301,-2.086],[.522,.301,-2.086]] }
+  : outlets;
 type Tone='head'|'tail'|'stop'|'plate'|'fog'|'amber';
 export function lampSignal(kind: Tone|'left'|'right', night:boolean, brake:boolean, mask=0, blink=false, high=false): Tone|null {
   if (kind==='left'||kind==='right') {

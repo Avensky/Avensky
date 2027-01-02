@@ -15,6 +15,7 @@ export const kitLayers = {
   hood:"Hood", vents:"Hood vents", donors:"Shared parts", presets:"Saved presets", skins:"Skins", cars:collectionLabel,
 } as const;
 export type KitLayer = keyof typeof kitLayers;
+export const variantLayers: readonly KitLayer[] = ["base", "wide"];
 export const vehicleTabs = ["all", "cars", "trucks", "law", "air", "sea"] as const;
 export const vehicleZones = ["catalog", "zoom", "tools", "world"] as const;
 export type VehicleFacet = GroupMode | "Access";
