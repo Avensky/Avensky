@@ -137,6 +137,47 @@ test("rack and spare are distinct, and Sierra 45 hardware stays inside the frame
   }
 });
 
+// When projected rubber is active, the flat spare and upright duals
+// share the same tire maps, but each needs its own sidewall axis.
+test("F-450 keeps one set of truck tire textures across different wheel axes",()=>{
+  const {root,spare,tire}=fixture(), steering=new Group();
+  steering.add(tire.parent);
+  const floor=spare.material, source=tire.material;
+  const stowed=spare.geometry.attributes.position, rolling=tire.geometry.attributes.position;
+  for(let i=0;i<56;i++){
+    const theta=i*Math.PI/28;
+    stowed.setXYZ(i,.447*Math.sin(theta),.3376,.447*Math.cos(theta)-.00281);
+  }
+  for(let i=0;i<rolling.count;i++){
+    const theta=Math.floor(i/2)*Math.PI/32;
+    rolling.setXYZ(i,i%2 ? -.27:.27,.45*Math.sin(theta),.45*Math.cos(theta));
+  }
+  for(const [mesh,n] of [[spare,56],[tire,128]]){
+    const index=mesh.geometry.index;
+    for(let i=0;i<index.count;i++)index.setX(i,i%n);
+  }
+  const restore=prepareTrialSurfaces(id,root,steering);
+  assert.equal(spare.material.map,source.map);
+  assert.equal(tire.material.map,source.map);
+  if(spare.material!==tire.material){
+    const uniforms=mesh=>{
+      const shader={uniforms:{},vertexShader:"#include <begin_vertex>",fragmentShader:"#include <color_fragment>"};
+      mesh.material.onBeforeCompile(shader,{});
+      return shader.uniforms;
+    };
+    const flat=uniforms(spare), upright=uniforms(tire);
+    assert.equal(flat.rubberAxle.value.y,1);
+    assert.equal(upright.rubberAxle.value.x,1);
+    assert.equal(flat.rubberLayout.value[0],0);
+    assert.equal(upright.rubberLayout.value[0],.51);
+    for(const key of ["treadColor","treadNormal","treadRough","wallColor","wallNormal","wallRough"])
+      assert.equal(flat[key].value,upright[key].value);
+  }
+  restore();
+  assert.equal(spare.material,floor);
+  assert.equal(tire.material,source);
+});
+
 const source=process.env.AVENSKY_F450_GLB;
 test("verified F-450 spare fits before and after separation of the driving hubs",{skip:!source},async()=>{
   const bytes=await readFile(source),row=catalog.find(v=>v.id===id);
@@ -147,7 +188,7 @@ test("verified F-450 spare fits before and after separation of the driving hubs"
     const spare=scene.getObjectByName("Rack_Spare"), frame=scene.getObjectByName("Rack_Frame");
     const original=spare.geometry,floor=spare.material,frameGeometry=frame.geometry;
     const restore=prepareTrialSurfaces(id,scene,steering);
-    assert.equal(spare.material,(driving?steering:scene).getObjectByName("Rubber_Rear_Left").material);
+    assert.equal(spare.material.map,(driving?steering:scene).getObjectByName("Rubber_Rear_Left").material.map);
     assert.ok(Math.abs(spare.geometry.boundingBox.min.y-.08686)<1e-6);
     const show=hidePickupProps(scene,id,["spare"]);
     assert.equal(frame.geometry.index.count,4962);
