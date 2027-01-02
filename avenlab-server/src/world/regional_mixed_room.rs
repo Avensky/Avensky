@@ -1310,7 +1310,7 @@ mod tests {
     }
 
     #[test]
-    fn regional_three_free_drive_vehicles_share_the_road_without_displacing_peers() {
+    fn regional_work_fleet_three_free_drive_vehicles_share_the_road_without_displacing_peers() {
         let (mut w, mut room) = recovery_fixture();
         // The fixture enables Free Drive after opening the trial pack.
         room.reserve += 8;
