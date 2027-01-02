@@ -1,10 +1,10 @@
-"""Build the playable Hawaii ship GLB and its selection portrait.
+"""Build the Hawaii ship GLB for Avensky.
 
 Run from the repository root:
     blender -b -noaudio --python scripts/prepare-hawaii-rescue.py -- <source.fbx>
 
-The source FBX is deliberately external to Git. The two generated artifacts are
-all that the frontend needs; preserve named weapon/radar meshes for later rigs.
+Keep the source FBX outside Git. Preserve the named weapon and radar meshes.
+The garage uses the shared hero portraits.
 """
 
 import math
@@ -12,12 +12,6 @@ import pathlib
 import sys
 
 import bpy
-from mathutils import Vector
-
-
-def look_at(obj, point):
-    direction = Vector(point) - obj.location
-    obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
 
 
 root_dir = pathlib.Path(__file__).resolve().parent.parent
@@ -61,7 +55,6 @@ for material in bpy.data.materials:
 
 # The FBX is modeled along Blender +X. Convert it to glTF +Z-forward while
 # keeping its original per-part object names (radar, mounts, guns, and deck).
-center = Vector((0.0, 0.0, 0.0))
 root = bpy.data.objects.new("HAWAII_RESCUE_ROOT", None)
 bpy.context.scene.collection.objects.link(root)
 for obj in objects:
@@ -77,48 +70,3 @@ bpy.ops.export_scene.gltf(
     export_apply=True, export_cameras=False, export_lights=False,
 )
 print(f"HAWAII exported {model_path} with {len(objects)} mesh parts")
-
-# Make an asset-derived portrait instead of relying on an unrelated photo.
-# Render from the source coordinates, before conversion, for a clear silhouette.
-root.rotation_euler.z = 0.0
-world = bpy.context.scene.world
-world.color = (0.045, 0.065, 0.095)
-world.use_nodes = True
-background = world.node_tree.nodes.get("Background")
-background.inputs["Color"].default_value = (0.075, 0.11, 0.17, 1.0)
-background.inputs["Strength"].default_value = 0.85
-
-for location, power, size in [((1.2, -5.0, 8.0), 570, 5.0), ((-4, 2.5, 4.0), 300, 4.0)]:
-    data = bpy.data.lights.new("Hawaii studio light", "AREA")
-    data.energy = power
-    data.shape = "DISK"
-    data.size = size
-    obj = bpy.data.objects.new(data.name, data)
-    bpy.context.scene.collection.objects.link(obj)
-    obj.location = location
-    look_at(obj, center)
-
-camera_data = bpy.data.cameras.new("Hawaii portrait camera")
-camera = bpy.data.objects.new("Hawaii portrait camera", camera_data)
-bpy.context.scene.collection.objects.link(camera)
-camera.location = (6.6, -8.7, 5.4)
-look_at(camera, center)
-camera_data.type = "ORTHO"
-camera_data.ortho_scale = 8.6
-bpy.context.scene.camera = camera
-
-scene = bpy.context.scene
-scene.render.engine = "BLENDER_EEVEE_NEXT"
-scene.render.resolution_x = 1000
-scene.render.resolution_y = 600
-scene.render.resolution_percentage = 100
-scene.render.film_transparent = True
-scene.view_settings.view_transform = "Standard"
-scene.view_settings.look = "Medium High Contrast"
-scene.render.image_settings.file_format = "PNG"
-scene.render.image_settings.color_mode = "RGBA"
-portrait = root_dir / "frontend/public/portraits/boats/hawaii-rescue.png"
-portrait.parent.mkdir(parents=True, exist_ok=True)
-scene.render.filepath = str(portrait)
-bpy.ops.render.render(write_still=True)
-print(f"HAWAII portrait {portrait}")

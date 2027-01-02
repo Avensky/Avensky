@@ -2,7 +2,9 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from "three";
 
 export type PlantKind = "palm" | "tree" | "bush" | "flower" | "agave";
 // World-space root, height above it, horizontal reach and rotation in radians.
+export type VergeModel = "GrassDetail04" | "GrassBigDetail01" | "ChamomileFlowersDetail02";
 export type PlantPlacement = {
+  vergeModel?: VergeModel;
   kind: PlantKind;
   x: number; y: number; z: number;
   height: number; radius: number; yaw: number;

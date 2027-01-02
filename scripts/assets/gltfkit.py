@@ -55,7 +55,7 @@ class GLB:
         d=copy.deepcopy(self.doc)
         d['nodes']=[];d['scenes']=[{'name':name,'nodes':[]}];d['scene']=0
         d.pop('animations',None);d.pop('skins',None)
-        d['asset']['generator']='Avenlab Pier Kit v1; preserved Landing Stage Pier geometry'
+        d['asset']['generator']='Avensky Pier Kit v1; preserved Landing Stage Pier geometry'
         return d
 
     def clone(self,target,source_name,position=None,yaw=None,prefix='',exclude=()):

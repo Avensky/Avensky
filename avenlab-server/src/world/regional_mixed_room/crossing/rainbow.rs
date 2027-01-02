@@ -46,6 +46,12 @@ struct Medians {
 }
 
 #[derive(Deserialize)]
+struct StreetOpenings {
+    remove: Vec<usize>,
+    walk: Faces,
+}
+
+#[derive(Deserialize)]
 struct Rainbow {
     street: Faces,
     deck: Faces,
@@ -159,6 +165,19 @@ impl Access {
             mut soil,
             ..
         } = self.rainbow;
+        // Only remove the south walk inside the four new side streets.
+        // The shore mesh owns the asphalt between the tapered ends.
+        let cuts: StreetOpenings = serde_json::from_str(include_str!("../../ibPalmOpenings.json"))
+            .map_err(|_| "invalid Palm openings")?;
+        if cuts.remove.windows(2).any(|pair| pair[0] >= pair[1])
+            || cuts.remove.last().is_none_or(|&i| i >= deck.len()) || cuts.walk.is_empty()
+        {
+            return Err("invalid Palm walk replacement".into());
+        }
+        for index in cuts.remove.into_iter().rev() {
+            deck.remove(index);
+        }
+        deck.extend(cuts.walk);
         catalog.add_deck(&street, groups, pavement)?;
         // A turning apron fills only the wedge outside the old pavement.
         // Keep the finished turn out of the road-spawn and service index.

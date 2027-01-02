@@ -1,7 +1,7 @@
 # Debugger and physics overlays
 
-DebugMenu.tsx builds shared menu tabs. DebugColliders/ChassisCollider and individual wheel/force visualizers consume requested diagnostic data. AssetBoundary.tsx isolates asset errors.
+`DebugMenu.tsx` builds the shared menu tabs. `VehicleScene.tsx` mounts the wheel, spring, anti-roll bar and slip angle visualizers. `DebugColliders` and `ChassisCollider` show collision geometry. `AssetBoundary.tsx` isolates asset errors.
 
 ## How to edit
 
-Change debug request bits in store/world/debugMasks.ts and matching Rust vehicle_debug.rs. New panels use TabbedMenu and shared theme. Hidden visualizers should not request their diagnostic stream. This update retains the debugger design and brings cockpit styling into the same system.
+Keep diagnostic request bits in `store/world/debugMasks.ts` aligned with the server's `vehicle_debug.rs`. Request streams only while the corresponding overlays are visible. Use `TabbedMenu` and the shared theme for new panels.

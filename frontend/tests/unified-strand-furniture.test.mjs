@@ -3,6 +3,8 @@ import test from "node:test";
 import { Group, Matrix4, MeshStandardMaterial, PlaneGeometry } from "three";
 import data from "../../avenlab-server/src/world/strandFurniture.json" with {type:"json"};
 import rainbow from "../../avenlab-server/src/world/rainbowFixtures.json" with {type:"json"};
+import openings from "../../avenlab-server/src/world/ibPalmOpenings.json" with {type:"json"};
+import palm from "../../avenlab-server/src/world/palmRainbow.json" with {type:"json"};
 import { coastalSites, installedApproach, strandBatches } from "../src/world/strandFixtures.ts";
 import { bayStreetFurniture } from "../src/world/bayStreetFurniture.ts";
 import { plantPlacements } from "../src/world/palmPlacements.ts";
@@ -12,7 +14,7 @@ import { palmLampSites } from "../src/world/palmAvenue.ts";
 import { roadSigns } from "../src/world/roadSigns.ts";
 import { signalParts } from "../src/world/californiaSignals.ts";
 import { strandSignalPlans } from "../src/world/strandSignals.ts";
-import { bindPalmInstallation, strandFurnitureInstallations } from "../src/world/regionalSurface.ts";
+import { bindPalmInstallation, ibShoreInstallations, strandFurnitureInstallations } from "../src/world/regionalSurface.ts";
 import { fixtureCell, strandFootprint } from "../src/world/strandFootprint.ts";
 import { strandCrossing } from "../src/world/strandAlignment.ts";
 
@@ -82,6 +84,27 @@ test("The native inputs reproduce the signal builder, shared corner posts and ev
   assert.ok(parts.arms.every(p=>p[4]<0));
 });
 
+test("The four IB street mouths cut the same walk with and without Strand hardware",()=>{
+  for(const installed of [false,true]) {
+    let anchors;
+    for(const shore of [false,true]) {
+      const layers=installed ? palmRainbow(signalParts(),installedApproach,shore) : palmRainbow(undefined,undefined,shore);
+      try {
+        const deck=palm.deck.slice(0,palm.asphaltStart);
+        const walk=shore ? deck.filter((_,i)=>!openings.remove.includes(i)).concat(openings.walk) : deck;
+        const vertices=layers.find(l=>l.layer===7).geometry.getAttribute("position").array;
+        assert.deepEqual(vertices.subarray(0,9*walk.length),new Float32Array(walk.flat(2)));
+        const sites=palmLampSites(layers);
+        assert.equal(sites.length,data.lights.length+rainbow.lamps.length);
+        if(shore)assert.deepEqual(sites,anchors);
+        else anchors=sites;
+      } finally {
+        layers.forEach(l=>l.geometry.dispose());
+      }
+    }
+  }
+});
+
 test("Instanced signals keep phase and bridge owners survive reversal, eviction and reload",t=>{
   const root=new Group(),materials=Array.from({length:35},()=>new MeshStandardMaterial());
   const gpu=strandBatches(root,materials);
@@ -137,6 +160,16 @@ test("Only a compatible native installation enables the shared fixture pass",()=
     palm_avenue:2,palm_north:1,palm_streets:1,palm_west:1,palm_rainbow:1,cays_bay_repair:2,strand_furniture:1};
   const active=bindPalmInstallation(manifest,{native});
   assert.ok(strandFurnitureInstallations.has(active));
+  const both={...native,street_ground:1,ib_ground:1,ib_eighth:1,ib_shore_roads:1};
+  const joint=bindPalmInstallation(active,{native:both});
+  assert.ok(ibShoreInstallations.has(joint) && strandFurnitureInstallations.has(joint));
+  assert.equal(bindPalmInstallation(joint,{native:both}),joint);
+  for(const [field,shore,fixtures] of [["ib_shore_roads",false,true],["ib_eighth",false,true],
+    ["strand_furniture",true,false],["palm_rainbow",true,false],["palm_west",false,false]]) {
+    const downgraded=bindPalmInstallation(joint,{native:{...both,[field]:0}});
+    assert.equal(ibShoreInstallations.has(downgraded),shore,field);
+    assert.equal(strandFurnitureInstallations.has(downgraded),fixtures,field);
+  }
   for(const invalid of [{halted:true},{strand_furniture:undefined},{palm_rainbow:0},{cays_bay_repair:1},{collision_sha256:""}])
     assert.ok(!strandFurnitureInstallations.has(bindPalmInstallation(active,{native:{...native,...invalid}})));
 });

@@ -1,0 +1,32 @@
+[
+  {
+    "url": "/models/nature/swamp-forest/GrassDetail04.glb",
+    "sha256": "d4c872ac6fec7a58656eaee4a96de4cef4e78077ba2ab424bf627f23670869ec",
+    "size": 1178076
+  },
+  {
+    "url": "/models/nature/swamp-forest/GrassBigDetail01.glb",
+    "sha256": "f936e13143f52dfaf5b88a0dc8c71575925b90609b680ab3a8c3369dd7c7c881",
+    "size": 432016
+  },
+  {
+    "url": "/models/nature/swamp-forest/WormwoodFlowerDetail01.glb",
+    "sha256": "d4c6605cd3893bafbb4e6d61b92a3fafd0db13b3d2e4c38ecaa24ec7ae2cf15c",
+    "size": 1021396
+  },
+  {
+    "url": "/models/nature/swamp-forest/SwampGrass02.glb",
+    "sha256": "bd8ce17a4ad0ba31eb32da624ff1913b8774f8867c12b1043b03a4f13ae3fda3",
+    "size": 1231788
+  },
+  {
+    "url": "/models/nature/swamp-forest/ChamomileFlowersDetail02.glb",
+    "sha256": "a78f24fcd292d0108aba5eff2a2b0daa575ae43b38fe0f09bfdfdf67ddd1e485",
+    "size": 1102812
+  },
+  {
+    "url": "/models/nature/swamp-forest/DandelionFlowerDetail01.glb",
+    "sha256": "a843c852d8424de631509dcbd8f426645e871001e942e42b50fd4b671744cf10",
+    "size": 1559532
+  }
+]

@@ -32,6 +32,7 @@ export const palmExit4Installations = new WeakSet<SurfaceManifest>();
 export const palmStationInstallations = new WeakSet<SurfaceManifest>();
 export const palmWestInstallations = new WeakSet<SurfaceManifest>();
 export const palmRainbowInstallations = new WeakSet<SurfaceManifest>();
+export const ibShoreInstallations = new WeakSet<SurfaceManifest>();
 export const bajaTrailInstallations = new WeakSet<SurfaceManifest>();
 export const palmCrossings = new WeakSet<SurfaceManifest>();
 export const palmInstallations = new WeakSet<SurfaceManifest>();
@@ -52,6 +53,7 @@ export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<
   const west = crossing && native?.palm_west === 1;
   const exit4 = west && native?.palm_exit4 === 1;
   const rainbow = west && native?.palm_rainbow === 1;
+  const shore = eighth && west && native?.ib_shore_roads === 1;
   const trail = west && native?.baja_trail === 1;
   const furniture = caysExtended && rainbow && native?.strand_furniture === 1;
   if (strandFurnitureInstallations.has(manifest) === furniture &&
@@ -61,6 +63,7 @@ export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<
       ibGroundInstallations.has(manifest) === ibGround &&
       palmInstallations.has(manifest) === active && palmCrossings.has(manifest) === crossing &&
       palmWestInstallations.has(manifest) === west && palmExit4Installations.has(manifest) === exit4 &&
+      ibShoreInstallations.has(manifest) === shore &&
       bajaTrailInstallations.has(manifest) === trail &&
       palmRainbowInstallations.has(manifest) === rainbow && palmStationInstallations.has(manifest) === station) return manifest;
   const selected = { ...manifest };
@@ -76,6 +79,7 @@ export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<
   if (west) palmWestInstallations.add(selected);
   if (exit4) palmExit4Installations.add(selected);
   if (rainbow) palmRainbowInstallations.add(selected);
+  if (shore) ibShoreInstallations.add(selected);
   if (trail) bajaTrailInstallations.add(selected);
   return selected;
 }

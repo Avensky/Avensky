@@ -3,6 +3,7 @@ import { useInputStore } from "../input/inputStore";
 import { PlayerFlags } from "../input/protocol/inputMasks";
 import { useSocialStore } from "../social/socialStore";
 import { songRotation, type Rating } from "./rotation";
+import { radioAssetPath } from "../../assets/assetPaths";
 import { assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { REVIEW_ID, REVIEW_KEY, reviewIndex, isPreview } from "./review";
 
@@ -10,9 +11,13 @@ import { releaseRadioMedia } from "../../audio/radioWaterMix";
 import { crossfade, type Deck } from "./crossfade";
 import { broadcastMix } from "./broadcastMix";
 
-import { stationLineup, automaticTrack } from "./lineup";
+import { stationLineup, automaticTrack, fullCollections, isFullCollection } from "./lineup";
 
-export const radioStations = stationLineup(stagingAssetsEnabled && import.meta.env.MODE === "staging");
+const staging = stagingAssetsEnabled && import.meta.env.MODE === "staging";
+const { lineup, addPreviews } = stationLineup(staging);
+export const radioStations = lineup;
+export { fullCollections };
+const sources = new Map([...radioStations, ...fullCollections].map(s => [s.id, s]));
 type Station = typeof radioStations[number];
 type StationTrack = Station["tracks"][number];
 type QueueTrack = { local: File } | { broadcast: StationTrack };
@@ -20,6 +25,7 @@ type QueueTrack = { local: File } | { broadcast: StationTrack };
 type RadioState = {
   powered: boolean;
   inRange: boolean;
+  previews: "off" | "idle" | "loading" | "ready" | "failed";
   submerged: boolean;
   track: string;
   title: string;
@@ -45,7 +51,7 @@ const STATION_KEY = "avenlab.radio.station.v1";
 function savedStation() {
   try {
     const id = localStorage.getItem(STATION_KEY);
-    return radioStations.find(station => station.id === id) ?? radioStations[0];
+    return (id && sources.get(id)) || radioStations[0];
   } catch {
     return radioStations[0];
   }
@@ -58,15 +64,17 @@ function savedPower() {
     return true;
   }
 }
+const initialStation = savedStation();
 export const useRadioStore = create<RadioState>(() => ({
   powered: savedPower(),
   inRange: true,
+  previews: staging ? "idle" : "off",
   submerged: false,
   track: "NO SOURCE",
   title: "",
   artist: "",
-  station: savedStation().name,
-  stationId: savedStation().id,
+  station: initialStation.name,
+  stationId: initialStation.id,
   credits: null,
   playing: false,
   volume: 0.6,
@@ -80,6 +88,24 @@ export const useRadioStore = create<RadioState>(() => ({
   trackCount: 0,
   trackIndex: 0,
 }));
+// Share one metadata request across the player, browser and listener ratings.
+let catalogRequest: Promise<boolean> | undefined;
+export function ensureRadioPreviews(): Promise<boolean> {
+  if (!staging) return Promise.resolve(false);
+  if (!catalogRequest) {
+    catalogRequest = addPreviews().then(() => {
+      useRadioStore.setState({ previews: "ready" });
+      return true;
+    }, () => {
+      catalogRequest = undefined;
+      useRadioStore.setState({ previews: "failed" });
+      return false;
+    });
+    useRadioStore.setState({ previews: "loading" });
+  }
+  return catalogRequest;
+}
+
 function reportAudio(message: string) {
   useRadioStore.setState(s => ({ message, messageId: s.messageId + 1 }));
 }
@@ -168,11 +194,12 @@ useSocialStore.subscribe(({ view }, old) => {
   const before = old.view?.radio_ratings, after = view?.radio_ratings;
   const changed = view?.profile?.id !== old.view?.profile?.id;
   if (!changed && before === after) return;
-  for (const station of radioStations) {
+  for (const station of sources.values()) {
     if (station.id === REVIEW_ID) {
       if (changed) rotations.delete(REVIEW_ID);
       continue;
     }
+    if (!rotations.has(station.id)) continue;
     if (!changed && !station.tracks.some(t => (before?.[t.id]?.mine ?? 0) !== (after?.[t.id]?.mine ?? 0))) continue;
     rotations.delete(station.id);
     priorRound.delete(station.id);
@@ -199,8 +226,12 @@ function playing(value: boolean) {
   useRadioStore.setState({ playing: value });
   useInputStore.getState().setPlayerFlag(PlayerFlags.RADIO, value);
 }
+// Use the same seekable URL for direct tuning and the incoming crossfade deck.
+function broadcastUrl(track: StationTrack) {
+  return stagingAssetsEnabled ? assetUrl(radioAssetPath(track.file)) : "/audio/radio/" + track.file;
+}
 async function trackUrl(track: StationTrack, signal: AbortSignal) {
-  if (!isPreview(track)) return "/audio/radio/" + track.file;
+  if (!isPreview(track)) return broadcastUrl(track);
   const response = await fetch(assetUrl(track.file), { signal });
   if (!response.ok) throw Error("Unavailable preview");
   const bytes = await response.arrayBuffer();
@@ -415,7 +446,7 @@ async function selectTrack(index: number, incoming?: Deck) {
   if (source?.startsWith("blob:")) URL.revokeObjectURL(source);
   const file = "local" in entry ? entry.local : null;
   const review = credit && isPreview(credit) ? credit : null;
-  source = incoming?.url ?? (review ? null : "local" in entry ? URL.createObjectURL(entry.local) : `/audio/radio/${entry.broadcast.file}`);
+  source = incoming?.url ?? (review ? null : "local" in entry ? URL.createObjectURL(entry.local) : broadcastUrl(entry.broadcast));
   if (source && !incoming) element.src = source;
   const state = useRadioStore.getState();
   playRequested = state.powered;
@@ -462,14 +493,30 @@ async function selectTrack(index: number, incoming?: Deck) {
 }
 
 export async function playRadioStation(id: string) {
-  if (!radioStations.some(s => s.id === id)) return;
+  if (!sources.has(id)) return;
   if (!useRadioStore.getState().powered) rememberPower(true);
   await tuneRadioStation(id);
 }
 
 export async function tuneRadioStation(id: string, trackId?: string) {
-  const station = radioStations.find(entry => entry.id === id);
+  const station = sources.get(id);
   if (!station) return;
+  if (staging && !isFullCollection(id) && useRadioStore.getState().previews !== "ready") {
+    if (id === REVIEW_ID || trackId?.startsWith("review-")) {
+      const attempt = ++playAttempt;
+      const ready = await ensureRadioPreviews();
+      // A newer tune, local file, departure or power-off wins over a pending import.
+      if (attempt !== playAttempt) return;
+      if (!ready) {
+        reportAudio("PREVIEWS UNAVAILABLE · RETRY");
+        return;
+      }
+    } else {
+      // Start a cold broadcast immediately with full songs. The next rotation
+      // picks up the excerpts without replacing the current queue or position.
+      void ensureRadioPreviews();
+    }
+  }
   const requested = trackId === undefined ? undefined : station.tracks.find(t => t.id === trackId);
   if (trackId !== undefined && !requested) return;
   if (requested && !useRadioStore.getState().powered) rememberPower(true);

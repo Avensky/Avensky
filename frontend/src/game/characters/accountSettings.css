@@ -1,0 +1,9 @@
+.alpha-account-response {
+  border-left: 2px solid var(--app-accent);
+  padding: 6px 9px;
+}
+
+.account-submit.menu-control {
+  display: inline-flex; align-items: center; justify-content: center; padding: .4rem .7rem;
+  min-height: 44px; border: 1px solid var(--app-line); color: var(--app-text); background: var(--app-raised);
+}

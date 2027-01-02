@@ -120,6 +120,11 @@
     "size": 14410
   },
   {
+    "url": "/textures/vehicles/portraits/review-charger-patrol.webp",
+    "sha256": "7b63856e59e26ca48af52fbaaaaff1afa63b63aba125779509ebc245c681ba2a",
+    "size": 15552
+  },
+  {
     "url": "/textures/vehicles/portraits/review-civic-ek9-spoon.webp",
     "sha256": "013641913279fb305bcf1c4b5f20db02bd78987103b7ded1f615600b078075fe",
     "size": 17128
@@ -193,6 +198,11 @@
     "url": "/textures/vehicles/portraits/review-granvia-hybrid.webp",
     "sha256": "84e33a19bd8b8c7adf700be44bb97b1d756c10008a31afb105c19df5df49fce2",
     "size": 15812
+  },
+  {
+    "url": "/textures/vehicles/portraits/review-hummer-h1.webp",
+    "sha256": "f51603067c0ccad12d6d0ec7c30463db03703c13188e6d436544e0baadef7320",
+    "size": 15438
   },
   {
     "url": "/textures/vehicles/portraits/review-kawasaki-ninja-cyberpunk.webp",
@@ -293,6 +303,11 @@
     "url": "/textures/vehicles/portraits/review-supra-jza80-versus.webp",
     "sha256": "6cfffb69b2e1a134c22084720fbc1f9c24a3b42ad8c6884da22cc1a4ce616ff6",
     "size": 14864
+  },
+  {
+    "url": "/textures/vehicles/portraits/review-suzuki-gsxr-750.webp",
+    "sha256": "fcdde7270239fdc007cac8d00204508134e912ad426defae2007abcf95bbabcf",
+    "size": 16368
   },
   {
     "url": "/textures/vehicles/portraits/review-tacoma-baja-sprint.webp",

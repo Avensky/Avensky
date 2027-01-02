@@ -1,5 +1,6 @@
+import { ibRoadReady, ibShoreBlocks } from "./ibShoreRoads.ts";
 import { eighthBlocks } from "./ibEighth.ts";
-import { ibEighthInstallations } from "./regionalSurface.ts";
+import { ibEighthInstallations, ibShoreInstallations } from "./regionalSurface.ts";
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
@@ -113,6 +114,8 @@ export function streamRoadSectors(
   let streets:Window,ramp:Window;
   const groundBlocks = installedStreetGroundBlocks(manifest);
   let eighth = ibEighthInstallations.has(manifest) ? streetStream(eighthBlocks()) : undefined;
+  const hasShore = ibShoreInstallations.has(manifest);
+  let shore:Window;
   let ground = groundBlocks ? streetStream(groundBlocks) : undefined;
   let wanted = new Set<string>();
   async function compose(key: string) {
@@ -138,7 +141,7 @@ export function streamRoadSectors(
   signal.addEventListener("abort", () => {
     for (const request of pending.values()) request.abort();
     for (const key of loaded.keys()) clear(key);
-    streets=ramp=ground=eighth=undefined;
+    streets=ramp=ground=eighth=shore=undefined;
     raw.clear();
     pending.clear();
     retryAt.clear();
@@ -177,6 +180,13 @@ export function streamRoadSectors(
       // Dirt follows its own block owners and never marks a road ready.
       ground?.update(x,z);
       eighth?.update(x,z);
+      if (hasShore) {
+        const margin=streetBlockSize+streetBlockReach+32;
+        const near=x>=2908-margin && x<=4550+margin && z>=14642-margin && z<=15470+margin;
+        if(near && !shore)shore=streetStream(ibShoreBlocks());
+        shore?.update(x,z);
+        if(!near && shore && !shore.active.size)shore=undefined;
+      }
       if (caysBay) stream("cays-bay-repair",nearCaysBay(x,z,450,caysExtended),()=>caysBaySurface(caysExtended));
       if (crossing) {
         stream("palm-crossing",x>=6230 && x<=7640 && z>=13860 && z<=15290,()=>palmCrossing(exit4));
@@ -187,7 +197,7 @@ export function streamRoadSectors(
         stream("palm-walks",x>=3780 && x<=7640 && z>=14150 && z<=15170,palmSidewalk);
         stream("palm-medians",x>=3780 && x<=7190 && z>=14150 && z<=15170,palmMedians);
         stream("palm-rainbow",x>=2480 && x<=4710 && z>=13250 && z<=15170,()=>furniture && lamps ?
-          palmRainbow(signalParts(),installedApproach) : palmRainbow());
+          palmRainbow(signalParts(),installedApproach,hasShore) : palmRainbow(undefined,undefined,hasShore));
       }
       if (west) {
         stream("palm-west",x>=3780 && x<=6970 && z>=14150 && z<=15170,palmWest);
@@ -235,6 +245,7 @@ export function streamRoadSectors(
     },
     ready(x: number, z: number) {
       if (signal.aborted || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+      if (ibRoadReady(loaded,shore?.active,x,z) || ibRoadReady(loaded,eighth?.active,x,z)) return true;
       if (caysBay && loaded.has("cays-bay-repair") && onCaysBay(x,z,caysExtended)) return true;
       if (crossing && loaded.has("palm-crossing") && onPalmDeck(x,z)) return true;
       if (station && loaded.has("palm-station") && onPalmStation(x,z)) return true;

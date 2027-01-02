@@ -479,7 +479,7 @@ test("overlay recording, keyboard/controller shortcuts, countdown and labeled do
         assert.equal(
           inputs.getState().input.playerMask,
           playerMask,
-          "diagnostics entry must not toggle CAN dump",
+          "opening diagnostics must preserve the player input mask",
         );
         pad.axes[0] = 0;
         await wait(60);

@@ -1,4 +1,8 @@
-# Local media playback
+# Radio playback
+
+Open **Cockpit → Radio → Full tracks** to play songs from the 11 original collections. Choose a collection and Play collection, or select a song to start there. Next and the track dial stay in the same collection. **Stations** keeps the 14 programmed broadcasts, including their crossovers and presenters. **Previews** browses excerpts in staging. Selecting a tab, filter or page leaves playback unchanged.
+
+All three views share one player, volume level, ratings history and track IDs. The preview catalog loads once on demand for mixed broadcasts, preview browsing or expanded ratings that contain excerpts. Full collections work independently of that download.
 
 Import the public API from `store/radio/index.ts`; internal modules use concrete sibling imports to avoid cycles.
 
@@ -21,7 +25,7 @@ news and dispatch notices can interrupt. The title and artist appear for
 
 Run `node --test --test-concurrency=1 tests/radio-*.test.mjs tests/hub-targeting.test.mjs` in `frontend` to exercise the listener, media events, presenters and rotated door checks.
 
-See [all state owners](../README.md) and the [project guide](../../../../docs/PROJECT_GUIDE.md).
+See [all state owners](../README.md).
 
 ## Update frequency by store
 

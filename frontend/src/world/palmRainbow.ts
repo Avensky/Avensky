@@ -1,5 +1,6 @@
 import fixtures from "../../../avenlab-server/src/world/rainbowFixtures.json" with {type:"json"};
 import { rainbowEnd, strandTaper } from "./strandAlignment.ts";
+import openings from "../../../avenlab-server/src/world/ibPalmOpenings.json" with {type:"json"};
 import plan from "../../../avenlab-server/src/world/palmRainbow.json" with {type:"json"};
 import { rainbowPoint as at } from "../worldBuilder/roads/palmRainbow.ts";
 import { avenueBrush, glyphs, type LampSite } from "./palmAvenue.ts";
@@ -56,11 +57,14 @@ function stop(g:Brush) {
 }
 
 export type StrandApproach = { lights:LampSite[]; plants:PlantPlacement[]; signs:number[][] };
-export function palmRainbow(hardware?:SignalParts,installed?:StrandApproach) {
+export function palmRainbow(hardware?:SignalParts,installed?:StrandApproach,shore=false) {
   const g=avenueBrush(installed && [...installed.lights,
     ...fixtures.lamps.map(([,x,y,z,dx,dz])=>({x,y,z,dx,dz}))]),plants=gardenBrush(7509,true);
   for(const [a,b,c] of street) g.tri(2,a,b,c);
-  deck.forEach(([a,b,c],i)=>g.tri(i<plan.asphaltStart?concrete:2,a,b,c));
+  deck.forEach(([a,b,c],i)=>{
+    if(!shore || !openings.remove.includes(i))g.tri(i<plan.asphaltStart?concrete:2,a,b,c);
+  });
+  if(shore)for(const [a,b,c] of openings.walk)g.tri(concrete,a,b,c);
   soil.forEach(([a,b,c],i)=>g.tri(i>=plan.dirtStart && i<plan.dirtEnd?25:27,a,b,c));
   paintBeach(g,beach);
   paintStrandJunctions(g,beach,edge);
