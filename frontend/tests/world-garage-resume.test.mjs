@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import {confirmedResume,validWorldResume,canTestAtSite} from "../src/game/preview/worldGarageResume.ts";
 
@@ -21,7 +22,8 @@ test("garage location plan belongs to a single connected world",()=>{
 });
 
 test("garage checkpoints follow the confirmed career through switches and reconnects", async t => {
-  const vite = await createServer({ configFile: false, appType: "custom", logLevel: "error",
+  const vite = await createServer({ root: fileURLToPath(new URL("../", import.meta.url)),
+    configFile: false, appType: "custom", logLevel: "error",
     optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false, ws: false } });
   t.after(() => vite.close());

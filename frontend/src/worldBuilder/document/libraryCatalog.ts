@@ -7,52 +7,6 @@ export const glassDamage = {enabled:true, hp:3, smallArms:1, cannon:1, bomb:1, r
 export const isServiceGarage = (id: string) => ["fuel-station","repair-shop","service-center"].includes(id);
 import type { LayoutPart, Piece } from "./layoutDocument.ts";
 
-export const LIBRARY_TABS = [
-  { id: "all", label: "All" },
-  { id: "chunks2", label: "2×2 chunks" },
-  { id: "chunks3", label: "3×3 chunks" },
-  { id: "blocks", label: "Blocks" },
-  { id: "buildings", label: "Buildings" },
-  { id: "garages", label: "Garages / small" },
-  { id: "prefabs", label: "Prefabs" },
-  { id: "roads", label: "Roads" },
-  { id: "road-rails", label: "Road Rails" },
-  { id: "tunnels", label: "Tunnels" },
-  { id: "jumps", label: "Jumps" },
-  { id: "objectives", label: "Objectives" },
-  { id: "vehicles", label: "Vehicles" },
-  { id: "boats", label: "Boats" },
-  { id: "props", label: "City Props" },
-  { id: "greenery", label: "Greenery" },
-] as const;
-export type LibraryTab = (typeof LIBRARY_TABS)[number]["id"];
-export function inLibraryTab(piece: Piece, tab: LibraryTab) {
-  if (tab === "all") return true;
-  const search = `${piece.id} ${piece.label} ${piece.description}`;
-  const greenery = piece.category === "greenery" || /(?:^|[-_\s])(tree|trees|forest|forests|pine|oak|palm|maple|cedar|spruce|fir|sequoia|juniper|bamboo|foliage|plant|plants|grass|shrub|hedge|flower|vegetation|bush)(?:$|[-_\s])/i.test(search);
-  const tunnel = piece.category === "tunnels" || /tunnel/i.test(search);
-  const roadRail = piece.category === "road-rails" || /(?:^|[-_\s])(road|highway|guard)[-_\s]*rails?(?:$|[-_\s])|guardrail/i.test(search);
-  const block = /(?:^|[-_\s])blocks?(?:[_-]?\d+)?(?:$|[-_\s])/i.test(`${piece.id} ${piece.label}`);
-  if (tab === "prefabs") return Boolean(piece.model) || piece.category === "prefabs";
-  if (tab === "greenery") return greenery;
-  if (tab === "tunnels") return tunnel;
-  if (tab === "road-rails") return roadRail;
-  if (tab === "garages")
-    return (
-      Boolean(piece.model && piece.category === "structures") ||
-      piece.id === "garage" ||
-      piece.category === "garages"
-    );
-  if (tab === "buildings")
-    return piece.id === "building" || piece.category === "buildings";
-  if (tab === "jumps") return piece.id === "ramp" || piece.category === "jumps";
-  if (tab === "blocks")
-    return !tunnel && (["wall", "floor"].includes(piece.id) || piece.category === "blocks" || block);
-  if (tab === "props")
-    return !greenery && !tunnel && !roadRail && (piece.category === "props" || piece.category === "city-props");
-  if (tab === "roads") return !tunnel && !roadRail && piece.category === "roads";
-  return piece.category === tab;
-}
 const box = (
   position: [number, number, number],
   size: [number, number, number],

@@ -67,7 +67,7 @@ test("character-facing movement keeps steering, camera look and pace independent
         document.activeElement?.blur();
         transition.resetHubTransitions(); resetHub(); controls.resetHubControls();
         pad.axes.fill(0); pad.buttons = pad.buttons.map(() => ({ pressed: false, value: 0 }));
-        game.setState({ editor: false, screen: "sandbox", camera: "DEFAULT", selectedVehicle: "brz", selectedMap: "harbor_gate" });
+        game.setState({ camera: "DEFAULT", editor: false });
         ui.setState({ screen: "sandbox", overlay: null, isModeLoading: false });
         preferences.getState().update({ inputDevice: "keyboard", controllerDeadzone: .12 });
         network.setState({ connected: true, playerId: "me", room_id: 4, snapshot: { received_at_ms: performance.now(),
