@@ -153,7 +153,10 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
     summary() {
       return id+"="+near.plants.length+(far ? " "+id+"Far="+far.plants.length : "");
     },
-    place(now:number,still:boolean,rebuild:boolean) {
+    place(now:number,still:boolean,rebuild:boolean,waitForAtlas:boolean) {
+      // Keep lastStep unset while queued. The first usable frame already
+      // fades both passes in together and needs no second rank transition.
+      if(waitForAtlas && pending)return false;
       if(!rebuild) {
         if(!far || !fades.length || now-lastStep<1000/30)return false;
         // During a blend only the coverage buffer changes. Repack matrices
@@ -286,7 +289,7 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
       still = !!reduced?.matches;
       if (rebuild) arrange(x,z,!!gl);
       let changed=rebuild;
-      for(const b of batches.values()) if(b.place(now,still,rebuild))changed=true;
+      for(const b of batches.values()) if(b.place(now,still,rebuild,!!gl))changed=true;
       if (!still && (changed || now-last>=1000/15)) {
         last=now;
         const seconds = now/1000, wind = weatherAt(seconds,x,z);
