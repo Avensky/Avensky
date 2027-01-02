@@ -180,7 +180,7 @@ jobs:
       - name: Verify animation catalog, drawings and Wardrobe navigation
         if: steps.scope.outputs.characters != 'false'
         run: |
-          node --test --test-concurrency=1 tests/animation-catalog.test.mjs tests/animation-thumbnails.test.mjs tests/wardrobe-motion-navigation.test.mjs tests/fitting-stage.test.mjs tests/accessory-inspection-orbit.test.mjs tests/paused-preview-fit.test.mjs
+          node --test --test-concurrency=1 tests/animation-catalog.test.mjs tests/animation-thumbnails.test.mjs tests/wardrobe-motion-navigation.test.mjs tests/fitting-stage.test.mjs tests/accessory-inspection-orbit.test.mjs tests/paused-preview-fit.test.mjs tests/held-bag-fit.test.mjs
           node --test --test-name-pattern='Character station|Wardrobe cycles|Wardrobe gives|spatial garage|device character|equipping a device' tests/character-page.test.mjs
           npm run check:animation-thumbnails
         working-directory: frontend
