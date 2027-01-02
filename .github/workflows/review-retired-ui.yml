@@ -1,0 +1,57 @@
+name: Review retired interface references
+on:
+  pull_request:
+    paths:
+      - .github/workflows/review-retired-ui.yml
+permissions:
+  contents: read
+jobs:
+  references:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          lfs: false
+      - name: Check selector names, tests and presentation state callers
+        run: |
+          node <<'JS'
+          const { execFileSync } = require('node:child_process');
+          const { readFileSync } = require('node:fs');
+          const files = execFileSync('git', ['ls-files','-z'], {maxBuffer:16000000,encoding:'utf8'}).split('\0')
+            .filter(p => /\.(?:[cm]?[jt]sx?|css|html|md|rs|mjs|yml|json|py|sh|scss|svg)$/.test(p) && !p.includes('review-retired-ui.yml') && !p.startsWith('frontend/public/models/'));
+          const classes=new Map(), defined=new Map(), used=new Set(), tests=new Map(), docs=new Set(), tokens=new Map(), dyn=new Set(), state=[];
+          const record=(m,k,v)=>{if (!m.has(k))m.set(k,new Set());m.get(k).add(v)};
+          for(const path of files){
+           const s=readFileSync(path,'utf8'), f=path.replace(/^frontend\/src\//,'');
+           if(path.endsWith('.css')){
+             if (!path.startsWith('frontend/src/')&&!path.startsWith('frontend/public/'))continue;
+             const css=s.replace(/\/\*[\s\S]*?\*\//g,'');
+             for(const [,n] of css.matchAll(/\.([a-zA-Z_][\w-]*)/g))record(classes,n,f);
+             for(const [,n] of css.matchAll(/(--[a-zA-Z][\w-]*)\s*:/g)) record(defined,n,f);
+             for(const [,n] of css.matchAll(/var\(\s*(--[\w-]+)/g)) used.add(n);
+             continue;
+           }
+           const doc=f.endsWith('.md');
+           const test=path.includes('/tests/')||path.includes('.test.')||path.startsWith('scripts/')||path.includes('/scripts/')||path.includes('.github/');
+           if(s.length>2200000)continue;
+           for(const [n] of s.matchAll(/[a-zA-Z_-][\w-]*/g)){
+             if(doc)docs.add(n);else if(test){if(n.includes('-'))record(tests,n,f)}else used.add(n)
+           }
+           if(!test&&!doc)for(const [,n] of s.matchAll(/([\w-]+-)(?:\$\{|['"]\s*\+)/g))dyn.add(n);
+           const names='LIBRARY_TABS inLibraryTab LibraryTab buildTerrainTestMap terrainTestMap StrapTrialWorld StrandTrialWorld selection-screen game-screen useGameStore toggleEditor setCamera debugBool pickcolor announceRadioEquipment equipmentNotice equipmentTimer FitBadge selectionEmote serviceKinds uriLineDuration questServerNow uriServerNow POINT_SECTIONS STAGING_SIGN_IN_PATH SPEED_MAX_MPH COSMETIC_SLOTS createWalkingDriverGeometries FLEET_MATERIAL_LIBRARY_VERSION applyDynamicMaterial strandIndices blockTypeLabel southBayRoadSection ghost-input alpha-account-panel'.split(' ');
+           for(const name of names)if(s.includes(name))record(tokens,name,f);
+           if(s.includes('useGameStore'))for(const line of s.split('\n'))if(/useGameStore|(?:game|gameState|gameStore)\.(getState\(\)\.)?(?:screen|selectedVehicle|selectedMap|setSelectedVehicle|setSelectedMap|debugBool|pickcolor|cli|shadows|setState\()/.test(line))state.push([f,line.trim().slice(0,160)]);
+          }
+          const missing = new Map(), staticUnused = [], cssVars = [];
+          for(const [cl,files] of classes)if(!used.has(cl)&&cl.includes('-')){
+            for(const f of files)record(missing,f,cl);
+            if (!tests.has(cl) && !docs.has(cl) && ![...dyn].some(d=>cl.startsWith(d)))staticUnused.push(cl)
+          }
+          for(const [v,files] of defined)if(!used.has(v))cssVars.push([v,[...files]]);
+          const map=m=>[...m].map(([k,v])=>[k,[...v]]);
+          for (const [k,v] of Object.entries({files:files.length,missing:map(missing),staticUnused,dyn:[...dyn],cssVars,tokens:map(tokens),testOnly:map(tests).filter(([k])=>classes.has(k)&&!used.has(k)),state})){
+           const s=JSON.stringify(v);
+           for(let i=0;i<s.length;i+=3800)console.log('RESULT '+k+' '+s.slice(i,i+3800));
+          }
+          JS
