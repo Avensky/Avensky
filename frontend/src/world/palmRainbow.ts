@@ -1,3 +1,4 @@
+import fixtures from "../../../avenlab-server/src/world/rainbowFixtures.json" with {type:"json"};
 import { rainbowEnd, strandTaper } from "./strandAlignment.ts";
 import plan from "../../../avenlab-server/src/world/palmRainbow.json" with {type:"json"};
 import { rainbowPoint as at } from "../worldBuilder/roads/palmRainbow.ts";
@@ -26,11 +27,9 @@ export function onPalmRainbow(x:number,z:number) {
 // Keep the bench and sign inside the boarding strip and face westbound
 // traffic. Both the painted cycle line and the walking bypass pass behind.
 function stop(g:Brush) {
-  const r=edge.find(r=>r[0]===3927)!;
-  const local=(along:number,out:number,up:number)=>{
-    const [x,y,z]=at(r,r[5]+out,r[6]+up);
-    return [x+r[4]*along,y,z-r[3]*along];
-  };
+  const [x,y,z,dx,dz]=fixtures.stop;
+  const local=(along:number,out:number,up:number)=>
+    [x+dx*out+dz*along,y+up,z+dz*out-dx*along];
   const post=(k:number,t:number,h:number)=>{
     const [x,y,z]=local(k,t,-.1);
     g.post(steel,x,y,z,.048,h+.1);
@@ -63,6 +62,9 @@ export function palmRainbow() {
   paintStrandJunctions(g,beach,edge);
   strandSignals(g);
   stop(g);
+  // Each section key owns either a light or a planting.
+  const poles=new Set(fixtures.lamps.map(([station])=>station));
+  for(const [,x,y,z,dx,dz] of fixtures.lamps) g.lamp(x,y,z,dx,dz);
   const lip=(r:Row,k:number,h=0)=>at(r,r[5]+k,h+r[6]);
   for(let i=1;i<edge.length;i++) {
     const a=edge[i-1],b=edge[i],x=a[0];
@@ -107,11 +109,10 @@ export function palmRainbow() {
         if(x>=3982 && !(b[0]>=4189.635 && x<=4204)) stripe(white,l.buffer-a[5],r.buffer-b[5],.06);
       }
     }
-    if(!cross && (x>4197 || x<4170) && (x>3968 || x<3944) && x>3924 && i%4===1) {
+    if(!cross && (x>4197 || x<4170) && (x>3968 || x<3944) && x>3924 && i%4===1 && !poles.has(x)) {
       const [u,h,v]=lip(a,a[7]+2.45,-a[6]-.36);
       if(i%16===1) plants.palm([u,h,v],7+plants.random()*2);
       else plants.bush([u,h,v],.68,i%3===0);
-      if(i%24===5) g.lamp(u,h,v,-a[3],-a[4]);
     }
   }
   // The dirt link carries worn tracks. Mark opposing directions only on
