@@ -259,6 +259,9 @@ impl PhysicsWorld {
             let limping = road_vehicle && vehicle.powertrain.limping();
             let previous_skid = std::mem::take(&mut vehicle.cockpit.skid_seconds);
             let previous_lift = std::mem::take(&mut vehicle.water_lift);
+            // An unloaded patch cannot generate hydroplaning lift. Keep the
+            // same drainage time as leaving a puddle on a loaded tire.
+            let drain_lift = |i: usize| crate::weather::pavement::lift(previous_lift[i], 0., 0., 1., dt);
             let previous_parking = std::mem::take(&mut vehicle.parking_tires);
             let in_park = !disabled && !vehicle.config.tracked && vehicle.cockpit.enabled && vehicle.cockpit.gear == 8;
             if disabled || wheels.is_empty() || vehicle.config.tracked { vehicle.rotors = Default::default(); }
@@ -429,10 +432,7 @@ impl PhysicsWorld {
                     || pickup_suspension::baja_reaches(wheel, body_ro, hit.hit_point, hit.ground_normal));
                 let Some((support, mut contact)) = measured else {
                     vehicle.landing[index].terrain.airborne(dt);
-                    // A gap in the road does not instantly dry a wet tire.
-                    if previous_lift[index] > 0. {
-                        vehicle.water_lift[index] = crate::weather::pavement::lift(previous_lift[index], 0., 0., 1., dt);
-                    }
+                    vehicle.water_lift[index] = drain_lift(index);
                     if vehicle.config.pickup.is_some_and(|p| p.landing_damper) {
                         vehicle.landing[index].airborne(dt);
                     }
@@ -633,6 +633,16 @@ impl PhysicsWorld {
                 contact.set_resolved_load(
                     loads[index], fz_ref, vehicle.config.load_sensitivity,
                 );
+                // Match the versioned tire solver's inclusive 50 N cutoff.
+                // Keep wheel.grounded and compression for suspension geometry.
+                // The tire patch alone tells both axle solvers and TRAC whether
+                // this mount can transmit force on this substep.
+                tire_loaded[index] = contact.grounded && contact.normal_force >= 50.;
+                if road_vehicle && !tire_loaded[index] {
+                    contact.grounded = false;
+                    vehicle.water_lift[index] = drain_lift(index);
+                    continue;
+                }
                 let surface = surfaces[index];
                 let mut road_rain = 0.;
                 let mut depth = 0.;
@@ -660,18 +670,8 @@ impl PhysicsWorld {
                         previous_lift[i], depth, contact.v_long, contact.normal_force / fz_ref.max(1.), dt);
                     contact.mu_long *= 1.0 - loss - water;
                     contact.mu_lat *= 1.0 - 0.75 * loss - water;
-                }
-                if !exposed && previous_lift[index] > 0. {
-                    vehicle.water_lift[index] = crate::weather::pavement::lift(previous_lift[index],0.,0.,1.,dt);
-                }
-                // Match the versioned tire solver's inclusive 50 N cutoff.
-                // Keep wheel.grounded and compression for suspension geometry.
-                // The tire patch alone tells both axle solvers and TRAC whether
-                // this mount can transmit force on this substep.
-                tire_loaded[index] = contact.grounded && contact.normal_force >= 50.;
-                if road_vehicle && !tire_loaded[index] {
-                    contact.grounded = false;
-                    continue;
+                } else {
+                    vehicle.water_lift[index] = drain_lift(index);
                 }
                 if (aired || setup != crate::vehicle_tuning::TireSetup::STOCK) && matches!(surface, Surface::Firm) {
                     let (long, lat) = setup.contact_grip(contact.wheel.is_front(), road_rain, depth,

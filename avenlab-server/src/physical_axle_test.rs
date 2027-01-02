@@ -218,23 +218,50 @@ fn physical_axles_unloaded_tires_do_not_drive_the_body_or_rearm_sport() {
 }
 
 #[test]
-fn physical_axles_water_film_drains_through_rebound_and_a_gap() {
+fn physical_axles_water_lift_requires_load_during_a_fast_puddle_crossing() {
     let (mut w, h, pads) = rig("review-tacoma-baja", 4);
-    // At 10 m/s the wet wheel should drain even if the weather changes.
-    w.vehicles.get_mut("driver").unwrap().water_lift[2] = 0.30;
-    let mut previous = 0.30;
-    for (drop, up, hit) in [(0., 6., true), (3., 0., false), (0., 0., true)] {
+    // Move the rear contact to the pavement depression at the world origin.
+    // Keep the other wheels on untagged pads.
+    let offset = w.wheels[&h][2].offset;
+    let shift = vector![-offset.x, 0., -offset.z];
+    let origin = *w.bodies[h].translation() + shift;
+    w.bodies[h].set_translation(origin, true);
+    w.bodies
+        .propagate_modified_body_positions_to_colliders(&mut w.colliders);
+    for (i, &pad) in pads.iter().enumerate() {
+        let p = *w.colliders[pad].translation() + shift;
+        w.colliders[pad].set_translation(p);
+        if i != 2 {
+            w.colliders[pad].user_data = 0;
+        }
+    }
+    w.simulation_time_s = 140.;
+    let dt = SIMULATION_DT / 2.;
+    let mut previous = 0.;
+    for (drop, up, hit) in [
+        (0., 0., true),
+        (0., 6., true),
+        (3., 0., false),
+        (0., 0., true),
+    ] {
         let mut p = *w.colliders[pads[2]].translation();
         p.y = FLOOR - 0.25 - drop;
         w.colliders[pads[2]].set_translation(p);
         w.query_pipeline.update(&w.colliders);
-        rebound_step(&mut w, h, up, 0.);
+        w.bodies[h].set_linvel(vector![0., up, 40.], true);
+        w.bodies[h].set_angvel(Vector::zeros(), true);
+        w.apply_vehicle_forces(dt);
         let wheel = &w.wheels[&h][2];
         assert_eq!(wheel.grounded, hit);
-        assert_eq!(wheel.normal_force >= 50., hit && up == 0.);
+        let loaded = hit && up == 0.;
+        assert_eq!(wheel.normal_force >= 50., loaded);
         let film = w.vehicles["driver"].water_lift;
-        let expected = crate::weather::pavement::lift(previous, 0., 0., 1., SIMULATION_DT / 2.);
-        assert!((film[2] - expected).abs() < 1e-6);
+        if loaded {
+            assert!(film[2] > previous);
+        } else {
+            let expected = crate::weather::pavement::lift(previous, 0., 0., 1., dt);
+            assert!(film[2] > 0. && (film[2] - expected).abs() < 1e-6);
+        }
         assert_eq!([film[0], film[1], film[3]], [0.; 3]);
         previous = film[2];
     }
