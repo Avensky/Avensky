@@ -266,14 +266,24 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
         const blend = Math.min(1, (.966 - x) / .045, (x - .66) / .08,
           (.297 - d) / .077, (p.y - .450) / .150, (.764 - p.y) / .089);
         if (blend <= 0) continue;
-        p.x += side * .037 * blend;
-        p.y += .044 * blend;
+        // The three upper returns under the fuel door have less headroom
+        // than the outer shoulder. A full lift breaks through the body.
+        const fuelReturn = position.count === 3456 && original.index?.count === 3480 &&
+          p.x < -.78 && p.x > -.90 && p.y > .61 && p.z < -1.4;
+        const travel = fuelReturn ? .12 * blend : blend;
+        p.x += side * .037 * travel;
+        p.y += .044 * travel;
       } else {
         const d = Math.abs(p.z - (p.z > 0 ? 1.313 : -1.299));
         const edge = p.z > 0 ? 1 : (.95 - x) / .04;
         const blend = Math.min(1, edge, (x - .47) / .14, (.350 - d) / .065, (p.y - .18) / .26, (.730 - p.y) / .082);
         if (blend <= 0 || d >= .328) continue;
-        p.y += .034 * blend * Math.min(1, (.328 - d) / .18);
+        const rise = .034 * blend * Math.min(1, (.328 - d) / .18);
+        // Raise the inner quarter along its slope under the right fuel door.
+        // A purely vertical lift pushes the shell through the painted lid.
+        if (mesh.name === 'Mesh75_body_0' && position.count === 14627 && original.index?.count === 14745 &&
+            p.x < -.80 && p.z < -1.40 && p.y > .64) p.x += .68 * rise;
+        p.y += rise;
       }
     } else if(model==='ae86'){
       const cx=p.x+.02925;
