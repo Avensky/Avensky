@@ -1,0 +1,24 @@
+name: I-5 public terrain screening
+on:
+  pull_request:
+    paths:
+      - 'scripts/gis/data/i5-bridge-screen.json'
+      - 'scripts/gis/i5-bridge-report.py'
+      - 'scripts/gis/i5-bridge-screen.py'
+      - '.github/workflows/i5-bridge-screen.yml'
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Sample San Diego public terrain
+        run: |
+          python3 scripts/gis/i5-bridge-report.py
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-gdal python3-scipy
+          /usr/bin/python3 scripts/gis/i5-bridge-screen.py "$RUNNER_TEMP" --fetch
