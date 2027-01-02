@@ -98,3 +98,19 @@ Counts cover 500 m bins. These are independent screening windows. Adjacent
 windows can choose different offsets. A frontage road or ramp can still pass,
 and a narrow bend can fail. Inspect route ownership and authored surfaces
 before using a flag to move a lane or add pavement.
+
+## Connected pavement review
+
+Across each 4 km trace propagate all reachable 3.2 m strips from the first
+cut, testing centres every 25 cm within 6 m of the trace. Keep the same five
+support probes and height limits. Allow at most one 25 cm sideways step per
+2.5 m forward. A cut with no valid strip is unsupported. A break means
+strips exist on consecutive cuts but none continues the reachable path.
+Resume with all valid strips after either interruption. The first supported
+cut after a void starts a new path.
+
+Report only aggregate counts. Flag 250 m intervals by starting station.
+Shared boundary cuts appear in both neighboring intervals, while a broken
+step belongs to the interval it ends in. Use the whole-trace totals for
+counts. A clear interval can still follow a ramp or frontage road. Check
+the installed surface and lane identity before editing geometry.
