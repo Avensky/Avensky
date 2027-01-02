@@ -240,7 +240,8 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     assert.equal(garage[4].wheels.front.tread,"mud");
     assert.deepEqual(installedGear("brz"),fitted);
 
-    await t.test("BRZ factory reset explains and preserves each copy’s interior colors", async () => {
+    await t.test("Restore the selected car, keep other copies intact and let the driver include cabin colors", async () => {
+      const {ridePayload,saveRide} = await load("net/rideSetup.ts");
       const { useBrzCabinStudio } = await load("game/heroes/vehicleStudioStore.ts");
       const { useCabinLayout, setCabinLayout } = await load("game/heroes/cabinLayout.ts");
       const choose = number => setGarageCopyContext(profile,slot,{brz:number});
@@ -253,9 +254,16 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
         for (const [copy, trim] of [[2,second],[1,first]]) {
           choose(copy);
           for (const [part, color] of Object.entries(trim)) useBrzCabinStudio.getState().setColor(part,color);
-          setCabinLayout("brz","empty");
+          setCabinLayout("brz",copy===1?"bottle":"empty");
+          saveBuild("brz",{gearbox:"sport",induction:"twin",stages:{engine:2,turbo:1,nitrous:1,tires:2,suspension:1}});
+          saveTires("brz",{compound:"rain",front:-1,rear:-2});
+          saveRide("brz",ridePresets.Circuit);
         }
       });
+      const original = ridePayload("brz");
+      assert.equal(original.ride.gearbox,"sport");
+      assert.equal(original.ride.stages.engine,2);
+      assert.ok(original.ride.nitrous_bottle);
       await layer(null);
       await click("[data-look-back]");
       await click(restore);
@@ -263,7 +271,8 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
       assert.match(description(), /custom interior colors won’t change/i);
       await click(discard);
       assert.equal(document.activeElement,get(restore));
-      assert.equal(useCabinLayout.getState().brz,"empty");
+      assert.equal(useCabinLayout.getState().brz,"bottle");
+      assert.deepEqual(ridePayload("brz"),original);
       assert.deepEqual(colors(),first);
 
       await click(restore);
@@ -271,12 +280,28 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
       assert.equal(document.activeElement,get(restore));
       assert.equal(garage[4].trailKit,"factory");
       assert.equal(useCabinLayout.getState().brz,"seat");
+      assert.deepEqual(ridePayload("brz"),{});
+      assert.deepEqual(buildFor("brz"),{gearbox:"stock",stages:{}});
       assert.deepEqual(colors(),first);
       await act(async () => choose(2));
       assert.equal(useCabinLayout.getState().brz,"empty");
       assert.deepEqual(colors(),second);
+      const other = ridePayload("brz");
+      assert.equal(other.ride.gearbox,"sport");
+      assert.equal(other.ride.stages.engine,2);
       await act(async () => choose(1));
+      assert.deepEqual(ridePayload("brz"),{});
       assert.deepEqual(colors(),first);
+      await click(restore);
+      await click("[data-reset-cabin]");
+      assert.deepEqual(colors(),first);
+      await click(apply);
+      assert.deepEqual(colors(),{});
+      await act(async () => choose(2));
+      assert.deepEqual(colors(),second);
+      assert.deepEqual(ridePayload("brz"),other);
+      await act(async () => choose(1));
+      assert.deepEqual(colors(),{});
 
       await act(async () => root.render(h(Workshop,{key:"camaro-restore",copy:1})));
       await click(restore);

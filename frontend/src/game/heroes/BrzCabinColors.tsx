@@ -70,11 +70,15 @@ export function BrzCabinColorControls({selected, select, cockpit, toggleView, ca
       </div>
       <div className="cabin-info" data-controller-row>
         <GameButton variant="custom" data-cabin-view onPress={toggleView}>{view} view</GameButton>
+        <GameButton variant="custom" data-cabin-clear aria-label={"Clear preview for "+selected.label}
+          disabled={color===savedColors[selected.id]} onPress={() => finish(() => previewColor(selected.id, savedColors[selected.id]))}>
+          Clear preview
+        </GameButton>
         <small role="status">{sessionOnly ? "Session only" : "This device"} · {color ?? "Factory"}</small>
       </div>
     </>}
     <div className="look-actions look-commit" data-controller-row data-controller-columns="auto">
-      <GameButton variant="custom" data-cabin-discard disabled={!dirty} onPress={() => finish(discardColors)}>Discard</GameButton>
+      <GameButton variant="custom" data-cabin-discard aria-label="Discard all cabin previews" disabled={!dirty} onPress={() => finish(discardColors)}>Discard</GameButton>
       <GameButton variant="custom" data-cabin-apply disabled={!dirty || !canSave} onPress={() => finish(applyColors)}>Apply</GameButton>
     </div>
   </div>;

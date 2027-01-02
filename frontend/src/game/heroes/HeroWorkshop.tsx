@@ -454,6 +454,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   if(progression) {
     useHeroLoadouts.getState().adopt(owner,progression.default_hero,progression.hero_loadouts);
     const current = useHeroLoadouts.getState();
+    job.afterReset?.();
     if (job.makeDefault && current.defaultHero === job.hero && previous.defaultHero !== current.defaultHero)
       notifyVehicleCommitted(previous.defaultHero, current.defaultHero);
     else notifyVehiclePaintCommitted(previous.loadouts[job.vehicle]?.body ?? FACTORY_APPEARANCE.body, current.loadouts[job.vehicle]?.body);
@@ -631,7 +632,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   if(useAlphaStore.getState().previewHero!==hero||useVehicleBrowsePreview.getState().fleetVehicle)return;
   queue.enqueue({hero,vehicle,...(collection?{copy:copyNumber}:{}),appearance:queue.pending(vehicle)??appearance,makeDefault:true});
  };
- const edit=(patch:Partial<HeroAppearance>)=>{
+ const edit=(patch:Partial<HeroAppearance>,afterReset?:()=>void)=>{
   if(!hero||!vehicle||trial)return;
   if(reviewHero){
    setReviewLooks(previous=>({...previous,[vehicle]:{...(previous[vehicle]??FACTORY_APPEARANCE),...patch}}));
@@ -640,7 +641,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   if(!owner||!profileReady)return;
   if(patch.wrap&&patch.wrap!=="factory")setLastWrap({owner,vehicle,id:patch.wrap});
   const next={...(queue.pending(vehicle)??appearance),...patch};
-  queue.enqueue({hero,vehicle,...(collection?{copy:copyNumber}:{}),appearance:next,makeDefault:false});
+  queue.enqueue({hero,vehicle,...(collection?{copy:copyNumber}:{}),appearance:next,makeDefault:false,afterReset});
+  if(afterReset)void queue.flush();
  };
  const leaveCharacter=async(next:()=>void|Promise<void>)=>{
   if(leaving.current)return;
@@ -1004,7 +1006,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     </div>}
     {studioTab==="performance"&&<VehicleMods navigation={upgradeNavigation}
       nitrous={{appearance,draft:lookDraft,tryLook,apply:edit,canSave:canCustomize,previewOnly:!!reviewHero}} key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[lookKey]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
-    {styled&&<VehicleAppearance vehicle={definition.vehicle} onStagesChange={updateVehicleModStages} key={lookKey} navigation={lookNavigation} appearance={appearance}
+    {styled&&<VehicleAppearance vehicle={definition.vehicle} onStagesChange={updateVehicleModStages}
+      confirmReset={reviewHero?undefined:finish=>edit(FACTORY_APPEARANCE,()=>{
+       finish();
+       setVehicleModStages(previous=>({...previous,[lookKey]:{}}));
+      })} key={lookKey} navigation={lookNavigation} appearance={appearance}
       draft={lookDraft} tryLook={tryLook} apply={edit} canSave={canCustomize} profile={reviewHero?null:owner} family={familyBuilds} cars={collectionOptions}
       variantPicture={selectedEntry && <VehiclePortrait item={selectedEntry} appearance={shownAppearance}/>} presets={paintPresets} skins={unlocked} glass={glassStyle} builds={builds}
       portrait={<HeroPortrait hero={definition.id} appearance={appearance} className="vehicle-studio-portrait" windowTone={glassStyle}/>}

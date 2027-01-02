@@ -152,6 +152,15 @@ export function applyRoadSetup(vehicle: string, key: RoadSetup) {
   return installSuspension(vehicle, setting) && persisted;
 }
 
+// A whole-car reset removes fitted performance choices, unlike the chassis
+// preset. Coalesce both edits through the existing per-copy gear writer.
+export function restoreRoadBuild(vehicle: string) {
+  if (!supportsTires(vehicle)) return false;
+  const chassis = applyRoadSetup(vehicle, "factory");
+  const build = saveBuild(vehicle, { stages: {}, gearbox: "stock" });
+  return chassis && build;
+}
+
 function suspensionRequest(vehicle: string) {
   const ride = rideFor(vehicle);
   const fitted = fittedSetting(vehicle);

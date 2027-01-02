@@ -30,6 +30,7 @@
 }
 .brz-cabin .cabin-info { display:flex; align-items:center; justify-content:space-between; gap:4px; padding-inline:4px; }
 .brz-cabin .cabin-info [role=button] { color:var(--app-accent); }
+.brz-cabin .cabin-info [data-cabin-clear] { min-height:44px; padding:2px 4px; font-size:clamp(11px,3.7cqw,14px); }
 .brz-cabin .cabin-info small { font-size:clamp(11px,3.7cqw,14px); text-align:right; }
 .look-menu .brz-cabin .look-commit { padding:2px 0 0; }
 @media (max-height:640px) {
@@ -55,4 +56,8 @@
   .look-menu .brz-cabin .look-commit [role=button] { width:100%; padding:0; font-size:10px; }
   .brz-cabin .cabin-info { padding:0; font-size:11px; }
   .brz-cabin .cabin-info small { font-size:10px; }
+}
+
+@container (max-width:330px) {
+  .brz-cabin .cabin-info small { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 }

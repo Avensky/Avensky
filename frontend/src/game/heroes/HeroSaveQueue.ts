@@ -1,7 +1,7 @@
 import { garageCopyNumber, subscribeGarageCopies } from "../../net/garageCopyContext.ts";
 import { heroAppearanceForSave, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts.ts";
 
-export type HeroSaveJob = {copy?:number;hero:string;vehicle:string;appearance:HeroAppearance;makeDefault:boolean};
+export type HeroSaveJob = {copy?:number;hero:string;vehicle:string;appearance:HeroAppearance;makeDefault:boolean;afterReset?:()=>void};
 export type HeroSaveStatus = "idle"|"pending"|"saving"|"saved"|"error";
 type SaveListener = (status:HeroSaveStatus,message:string|undefined,drafts:Readonly<Record<string,HeroAppearance>>,hero:string) => void;
 
@@ -64,6 +64,8 @@ export class HeroSaveQueue<Result = void> {
   // hero explicitly chosen by the player, even if it came from another tile.
   this.jobs.set(key,{
    ...job,hero:previous?.makeDefault?previous.hero:job.hero,
+   // Coalescing a later paint edit must not lose an already confirmed reset.
+   ...(previous?.afterReset && !job.afterReset ? {afterReset:previous.afterReset} : {}),
    appearance:heroAppearanceForSave(job.appearance,job.vehicle),
    makeDefault:job.makeDefault||Boolean(previous?.makeDefault),
   });

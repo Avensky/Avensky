@@ -32,7 +32,10 @@ import { coastFinishes, coastFinishPatch, matchesCoastFinish } from "../../vehic
 import { PAINT_FINISHES } from "../../vehicles/cosmetics/paintFinishes";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES, type WindowTone } from "../preview/windowTones";
 import type { VehicleDetail } from "../preview/vehicleDetailViews";
-import { useVehicleStudioStore } from "./vehicleStudioStore";
+import { useBrzCabinStudio, useVehicleStudioStore } from "./vehicleStudioStore";
+import { restoreRoadBuild } from "../../net/rideSetup";
+import { garageCopyKey, garageCopyNumber } from "../../net/garageCopyContext";
+import { supportsTires } from "../../net/tireSetup";
 import type { UpgradeNavigation } from "./VehicleMods";
 import { factoryMatch, palettesFor } from "../../vehicles/cosmetics/factoryPaint";
 import { WrapCover, WrapCollections, WrapGrid } from "./WrapGallery";
@@ -107,6 +110,7 @@ type GalleryProps = Look & {
   draft: HeroAppearance | null;
   tryLook: (next: HeroAppearance | null) => void;
   apply: (next: HeroAppearance) => void;
+  confirmReset?: (finish: () => void) => void;
   canSave: boolean;
   profile: string | null;
   family: ReactNode;
@@ -217,10 +221,13 @@ function CoastControls({ current, preview, canSave, layer, applied }: {
   </>;
 }
 
-export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, profile, family, variantPicture, cars, builds, skins, previousWrap, panels, lights, portrait, cabin, onStagesChange}: GalleryProps) {
+export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, confirmReset, canSave, profile, family, variantPicture, cars, builds, skins, previousWrap, panels, lights, portrait, cabin, onStagesChange}: GalleryProps) {
   const [layer, setLayer] = useState<KitLayer | null>(null);
   const [page, setPage] = useState<Section | null>(null);
   const restoreDescription = useId();
+  const [includeCabin, setIncludeCabin] = useState(false);
+  const [resetCopy, setResetCopy] = useState("");
+  const roadBuild = supportsTires(vehicle);
   const menu = useRef<HTMLDivElement>(null);
   const origin = useRef<Section | null>(null);
   const paintPage = isPaintPage(page) ? page : null;
@@ -251,7 +258,11 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const [gear,setGear]=useState<RunningGear|null>(null);
   // A complete set temporarily replaces these parts of the current draft, even across kit layers.
   const [beforeSet,setBeforeSet]=useState<{wheels:HeroAppearance["wheels"];gear:RunningGear|null}|null>(null);
+  // Each editor owns the fields it changes. Clearing its preview restores
+  // installed values and keeps other pending panels on the same car.
+  const pendingFields = useRef(new Map<string, Set<keyof HeroAppearance>>());
   const clearKitPreview = () => {
+    pendingFields.current.clear();
     setPresetTint(null);
     setGear(null);
     setBeforeSet(null);
@@ -347,7 +358,14 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     const same = JSON.stringify(normalizeHeroAppearance(next, vehicle)) === JSON.stringify(normalizeHeroAppearance(appearance, vehicle));
     tryLook(same ? null : next);
   };
+  const editor = activeLayer ?? page ?? "";
+  const pending = pendingFields.current.get(editor);
+  const canClear = changed && page !== "restore" && (activeLayer === "trail" && !!beforeSet ||
+    (pending && [...pending].some(field => JSON.stringify(current[field]) !== JSON.stringify(appearance[field]))));
   const preview = (patch: Partial<HeroAppearance>, source?: "build"|"rims") => {
+    const fields = pendingFields.current.get(editor) ?? new Set<keyof HeroAppearance>();
+    for (const field of Object.keys(patch) as (keyof HeroAppearance)[]) fields.add(field);
+    pendingFields.current.set(editor, fields);
     const next = {...current, ...patch};
     if (source==="build") {
       setBeforeSet(null);
@@ -364,6 +382,12 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       } : wheels});
     }
     showLook(next);
+  };
+  const clearItem = () => {
+    const patch = Object.fromEntries([...(pending ?? [])].map(field => [field, appearance[field]]));
+    if (activeLayer === "trail" && beforeSet) patch.trailKit = appearance.trailKit;
+    preview(patch);
+    menu.current?.querySelector<HTMLElement>("[data-look-back]")?.focus({preventScroll:true});
   };
   const hoodChoices = <KitGrid label="Hood shell">
     {(Object.keys(hoodShells) as (keyof typeof hoodShells)[]).map(hoodShell=>
@@ -403,6 +427,10 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     }
     if (next) origin.current = next;
     clearKitPreview();
+    if (next === "restore") {
+      setIncludeCabin(false);
+      setResetCopy(garageCopyKey(vehicle, "factory."+vehicle));
+    }
     tryLook(next === "restore" ? {...FACTORY_APPEARANCE} : null);
     setPage(next);
     const view = sections.find(item => item.id === next)?.view ?? null;
@@ -715,11 +743,20 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             </GameButton>
           </>)}
         {page==="portrait" && portrait}
-        {page==="restore" && <p id={restoreDescription}>
-          Restore factory paint, {kitSlots.length>0 && "body kits, "}{plateAvailable && "license plate, "}{panelPaint && "panel designs, "}{vehicle==="brz" && "trunk bottle, "}
-          finish, wrap, rims, skin and {vehicle==="brz" ? "seat layout" : "seat selection"}? Window tint returns to light smoke.
-          {vehicle==="brz" && <strong> Your custom interior colors won’t change.</strong>}
-        </p>}
+        {page==="restore" && <>
+          <p id={restoreDescription}>
+            Restore car #{garageCopyNumber(vehicle)} to factory paint, parts, wheels, seat layout and cargo?
+            {roadBuild && " Tires, suspension, gearbox and performance upgrades return to stock."}
+            {" "}Owned items and other cars stay yours.
+            {vehicle==="brz" && <strong>{includeCabin
+              ? " Seat and steering wheel colors return to factory."
+              : " Your custom interior colors won’t change."}</strong>}
+          </p>
+          {vehicle==="brz" && profile && <GameButton variant="custom" data-controller-row data-reset-cabin
+            aria-pressed={includeCabin} onPress={()=>setIncludeCabin(!includeCabin)}>
+            {includeCabin ? "✓ " : ""}Also reset interior colors
+          </GameButton>}
+        </>}
       </div>
       {gear && <p role="status" data-pending-gear>{issue || "Apply to this car · "+gearLabel(gear)}</p>}
       {ae86Pending && <p role="status" data-ae86-pending>{status < 0
@@ -732,15 +769,33 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         (page==="wraps" && (collection || changed)) || (page==="color" && changed) ||
         (paintPage && page!=="stripes")) && <div className="look-actions look-commit" data-controller-row>
         <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else {tryLook(null);clearKitPreview();}}} disabled={!changed}>Discard</GameButton>
+        {canClear && <GameButton variant="custom" data-look-clear onPress={clearItem}
+          aria-label={"Clear preview for "+title}>Clear preview</GameButton>}
         <GameButton variant="custom" aria-describedby={page==="restore" ? restoreDescription : undefined}
           disabled={!changed||!canSave||coastPending||ae86Pending||!!issue} onPress={()=>{
           if(!changed||!canSave||coastPending||ae86Pending||issue)return;
+          if(page==="restore") {
+            const currentCopy = () => resetCopy === garageCopyKey(vehicle, "factory."+vehicle);
+            if (!currentCopy()) { back(); return; }
+            // Preview and cancellation have no persistence side effects. In a
+            // connected workshop wait for the selected copy's appearance receipt.
+            const finish = () => {
+              if (!profile || !currentCopy()) return;
+              setCabinLayout(vehicle, "seat");
+              saveTint(DEFAULT_WINDOW_TONE);
+              if (roadBuild) restoreRoadBuild(vehicle);
+              if (vehicle==="brz" && includeCabin) useBrzCabinStudio.getState().resetColors();
+            };
+            if (confirmReset) confirmReset(finish);
+            else { apply({...FACTORY_APPEARANCE}); finish(); }
+            back();
+            return;
+          }
           if(gear && (!profile || !commitGear(vehicle,gear,unlocked ?? [],onStagesChange)))return;
           if (presetTint!==null) saveTint(presetTint);
           if (draft) apply(page==="plate" ? {...draft, ...normalizePlate(draft)} : draft);
           clearKitPreview();
           tryLook(null);
-          if(page==="restore"){setCabinLayout(vehicle, "seat");saveTint(DEFAULT_WINDOW_TONE);back();}
         }}>{page==="restore"?"Restore factory":profile?"Apply":"Apply preview"}</GameButton>
       </div>}
     </>}

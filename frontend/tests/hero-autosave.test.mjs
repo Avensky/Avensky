@@ -201,3 +201,33 @@ test('a parked BRZ edit leaves other cars alone and cannot reclaim a newer main'
   assert.equal(snapshots.length,count);
  }finally{q.dispose();setGarageCopyContext(null,null,{});}
 });
+
+test('whole-car reset waits for its own successful receipt on the selected copy',async()=>{
+  const {setGarageCopyContext} = await import('../src/net/garageCopyContext.ts');
+  const select = copy=>setGarageCopyContext('driver','one',{brz:copy});
+  const first = Promise.withResolvers(), seen=[];
+  let count=0;
+  const q=new HeroSaveQueue(async j=>{
+    seen.push(j.appearance.body);
+    if(seen.length===1)await first.promise;
+    if(seen.length===2)throw Error('offline');
+  },j=>j.afterReset?.(),()=>{},10000);
+  try {
+    select(1);
+    q.enqueue({...job('brz','#be1732'),copy:1});
+    const pending=q.flush();
+    q.enqueue({...job('brz','factory'),copy:1,afterReset:()=>count++});
+    q.enqueue({...job('brz','factory',true),copy:1});
+    assert.equal(count,0);
+    first.resolve();
+    assert.equal(await pending,false);
+    assert.equal(count,0);
+    select(2);
+    await q.flush();
+    assert.equal(count,0);
+    select(1);
+    assert.equal(await q.flush(),true);
+    assert.equal(count,1);
+    assert.deepEqual(seen,['#be1732','factory','factory']);
+  } finally { q.dispose();setGarageCopyContext(null,null,{}); }
+});

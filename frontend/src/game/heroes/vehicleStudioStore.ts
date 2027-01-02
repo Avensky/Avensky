@@ -34,7 +34,7 @@ type ColorEdit=(part:keyof BrzCabinColors,color?:string)=>void;
 export const useBrzCabinStudio=create<{
  colors:BrzCabinColors; savedColors:BrzCabinColors; sessionOnly:boolean;
  wipersReady:boolean; sweep:number;
- setColor:ColorEdit; previewColor:ColorEdit; applyColors:()=>void; discardColors:()=>void;
+ setColor:ColorEdit; previewColor:ColorEdit; applyColors:()=>void; discardColors:()=>void; resetColors:()=>void;
  requestSweep:()=>void;
 }>((set)=>({
  ...cabinState(),wipersReady:false,sweep:0,
@@ -45,6 +45,7 @@ export const useBrzCabinStudio=create<{
  }),
  applyColors:()=>set(state=>state.colors===state.savedColors?state:saveCabinColors(state.colors)),
  discardColors:()=>set(state=>state.colors===state.savedColors?state:{colors:state.savedColors}),
+ resetColors:()=>set(saveCabinColors({})),
  requestSweep:()=>set(state=>state.wipersReady?{sweep:state.sweep+1}:state),
 }));
 export const useVehicleStudioStore=create<{

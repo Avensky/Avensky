@@ -236,6 +236,12 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     const painted = {...before, body:'#1456d9', hoodColor:'#be1732', hoodArt:'heritage',
       hoodAccent:'#f1f3f4', trunkColor:'#131820', trunkArt:'lone-wolf'};
     assert.deepEqual(draft(), painted);
+    await click('[data-look-clear]');
+    assert.equal(draft().body,before.body);
+    assert.equal(draft().hoodColor,painted.hoodColor);
+    assert.equal(draft().trunkArt,painted.trunkArt);
+    assert.equal(document.activeElement,get('[data-look-back]'));
+    await click('[aria-label="Paint: Cobalt blue"]');
     await settle();
     assert.equal(requests.length, count, 'Paging and previewing must not save');
     await apply();
@@ -525,6 +531,20 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
       assert.deepEqual(colors(),{'seat-fabric':'#be1732'});
       await click(undo);
       assert.deepEqual(colors(),first);
+      await click('[data-cabin-shade=Ivory]');
+      await click('[data-look-back]');
+      await click(fabric);
+      await click('[data-cabin-shade=Onyx]');
+      await click('[data-cabin-clear]');
+      assert.equal(colors()['seat-fabric'],first['seat-fabric']);
+      assert.notEqual(colors()['steering-trim'],first['steering-trim']);
+      assert.ok(document.activeElement.hasAttribute('data-cabin-shade'));
+      assert.equal(get('[data-cabin-clear]').getAttribute('aria-disabled'),'true');
+      assert.deepEqual(JSON.parse(stored()),first);
+      await click(undo);
+      assert.deepEqual(colors(),first);
+      await click('[data-look-back]');
+      await click(trim);
       await click('[data-cabin-shade=Ivory]');
       await select(2);
       assert.deepEqual(colors(),{});
