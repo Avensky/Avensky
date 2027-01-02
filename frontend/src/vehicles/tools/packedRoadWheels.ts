@@ -65,6 +65,32 @@ function partition(mesh: Mesh, layout: Layout) {
 }
 
 /** Work on a scene clone in vehicle space. Leave unknown exports intact. */
+// Static garage models and portrait bakes don't run the steering rig.
+// Split only validated rubber slots, retaining the source transform and all
+// shared vertex buffers. The original rim and brake primitives stay batched.
+export function prepareParkedTires(root: Object3D, id: string) {
+  const layout = layouts.get(id);
+  if (!layout || layout.bike) return;
+  const [name,vertices,indices] = layout.parts[0];
+  const candidates: Mesh[] = [];
+  root.updateMatrixWorld(true);
+  root.traverse(mesh => {
+    if (mesh instanceof Mesh && !mesh.children.length && mesh.material.name === name &&
+      mesh.geometry.attributes.position?.count === vertices && (mesh.geometry.index?.count ?? 0) === indices)
+      candidates.push(mesh);
+  });
+  if (candidates.length !== 1) return;
+  const mesh = candidates[0], parent = mesh.parent;
+  const slices = partition(mesh,layout);
+  if (!slices || !parent) return;
+  for (const slice of slices) {
+    const piece = mesh.clone(false);
+    piece.geometry = slice.geometry;
+    parent.add(piece);
+  }
+  mesh.removeFromParent();
+}
+
 export function splitRoadWheels(root: Object3D, id: string, steering: Group) {
   const layout = layouts.get(id);
   if (!layout) return [];

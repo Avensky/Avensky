@@ -1,4 +1,6 @@
 // Browser half of the private, offline roster builder. No world or account state.
+import { prepareParkedTires } from '../src/vehicles/tools/packedRoadWheels.ts';
+import { hasStockRubber } from "../src/vehicles/tools/stockRubber.ts";
 import { ACESFilmicToneMapping, Box3, DirectionalLight, Group, HemisphereLight, PMREMGenerator,
   Scene, Vector3, WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -27,6 +29,11 @@ import { vehiclePortraitCamera, vehiclePortraitForwardYaw, VEHICLE_PORTRAIT } fr
 import { disposeVehicleAsset } from '../src/game/preview/disposeVehicleAsset.ts';
 
 const renderer = new WebGLRenderer({alpha:true, antialias:true, preserveDrawingBuffer:true});
+// A valid frame and nonzero triangle count can still hide a failed wheel
+// shader. Abort this bake before a partial vehicle reaches the manifest.
+renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
+  throw Error([gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].join('\n'));
+};
 renderer.setSize(VEHICLE_PORTRAIT.width, VEHICLE_PORTRAIT.height);
 renderer.toneMapping = ACESFilmicToneMapping;
 const scene = new Scene();
@@ -53,6 +60,7 @@ export async function portrait({id, model, exposure, trophy}) {
   const prepared = model ? prepareVehicleVisual(source, model) : undefined;
   const root = id === 'stage-harbor-rib' ? prepareHarborRib(source) : prepared?.root ?? source;
   const pivot = new Group();
+  let releaseSurfaces;
   try {
     if (prepared) {
       prepareGarageVehiclePaint(root, model);
@@ -60,10 +68,11 @@ export async function portrait({id, model, exposure, trophy}) {
       applyShowroomHighlights(root, .45, 'gloss', .38, model);
       applyWindowTone(prepared.glassMaterials, DEFAULT_WINDOW_TONE);
     } else if (!craft || craft.motion === 'ground') {
+      prepareParkedTires(root,id);
       if (id === 'stage-supra-1998') prepareWorkshopHubs(root, 'supra-1998');
       if (id === pandemId) fitParkedPandem(root);
       if (trophy) fitBajaCoilovers(root);
-      prepareTrialSurfaces(id,root);
+      releaseSurfaces = prepareTrialSurfaces(id,root);
       if (fitFleetPopups(id,root,()=>{}) && isMiata(id)) {
         fitMiataCabin(id,root);
         fitMiataBody(root);
@@ -86,11 +95,14 @@ export async function portrait({id, model, exposure, trophy}) {
     const camera = vehiclePortraitCamera(box.translate(center.negate()), direction);
     renderer.toneMappingExposure = exposure ?? .82;
     renderer.render(scene,camera);
-    const stats = {yaw:direction, triangles:renderer.info.render.triangles, motion:craft?.motion};
+    let rubberMeshes = 0;
+    root.traverse(mesh => { if (mesh.isMesh && hasStockRubber(mesh)) rubberMeshes++; });
+    const stats = {rubberMeshes, yaw:direction, triangles:renderer.info.render.triangles, motion:craft?.motion};
     if (renderer.getContext().isContextLost() || !stats.triangles) throw Error('No draw for '+id);
     return {...stats, image:renderer.domElement.toDataURL('image/png').split(',')[1]};
   } finally {
     scene.remove(pivot);
+    releaseSurfaces?.();
     prepared?.dispose();
     disposeVehicleAsset(source);
   }

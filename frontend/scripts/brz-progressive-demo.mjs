@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { build } from 'vite';
+import { packBrzWheels } from './brz-wheel-pack.mjs';
 import { restoreBrz, splitBrz } from './brz-progressive.mjs';
 
 const [source, output] = process.argv.slice(2);
@@ -25,8 +26,9 @@ const catalog = JSON.parse(readFileSync(join(here, 'staging-migrated-vehicles.js
 const pin = catalog.find(item => item.url === '/models/vehicles/land/sports-cars/brz/model.glb');
 const glb = readFileSync(source);
 if (glb.length !== pin?.size || sha(glb) !== pin.sha256) throw Error('BRZ does not match the staging catalog');
-const parts = splitBrz(glb);
-if (!glb.equals(restoreBrz(parts))) throw Error('BRZ reassembly failed');
+const packed = packBrzWheels(glb);
+const parts = splitBrz(packed);
+if (!packed.equals(restoreBrz(parts))) throw Error('BRZ reassembly failed');
 const manifest = parts.map(part => ({ size: part.length, sha: sha(part) }));
 
 const built = await build({
@@ -43,6 +45,7 @@ const shell = readFileSync(join(here, 'brz-progressive.html'), 'utf8');
 const decoder = join(here, '../public/draco');
 const data = (id, content) => `<script id="${id}" type="application/octet-stream">${content}</script>`;
 const resources = [
+  data('originalSize', glb.length),
   data('sizes', JSON.stringify(manifest)),
   data('wrapper', readFileSync(join(decoder, 'draco_wasm_wrapper.js'), 'base64')),
   data('wasm', readFileSync(join(decoder, 'draco_decoder.wasm'), 'base64')),
@@ -59,4 +62,4 @@ const write = (name, contents) => writeFileSync(join(target, name), contents, { 
 parts.forEach((part, i) => write(i + '.part', part));
 write('index.html', html(''));
 write('Avensky-BRZ-Progressive.html', html(inline));
-console.log('Verified BRZ bytes', glb.length, manifest);
+console.log('Verified BRZ bytes', { original: glb.length, packed: packed.length }, manifest);

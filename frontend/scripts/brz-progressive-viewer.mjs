@@ -1,10 +1,13 @@
 import * as T from 'three';
+import { VEHICLE_PORTRAIT } from '../src/game/preview/vehiclePortraitFrame.ts';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { brzProgressive } from './brz-progressive.mjs';
 import { applyShowroomPaint } from '../src/game/preview/garageVehiclePaint.ts';
+import { instanceBrzWheels, removeBrzHubEmblem } from './brz-wheel-instances.mjs';
+import { applyStockRubber, hasStockRubber } from '../src/vehicles/tools/stockRubber.ts';
 import { fitBrzFuelDoor } from '../src/vehicles/tools/brzFuelDoor.ts';
 const $ = id => document.getElementById(id);
 const data = id => {
@@ -24,8 +27,16 @@ const status = s => {
 const MB = n => (n / 1e6).toFixed(2) + ' MB';
 const buttons = [...document.querySelectorAll('#steps button')];
 const rail = [...document.querySelectorAll('.rail div')];
+const original = Number($('originalSize').textContent);
+const total = sizes.reduce((n, s) => n + s.size, 0);
+sizes.forEach(({ size }, i) => {
+  buttons[i].querySelector('.id').textContent = '0' + (i + 1) + ' · ' + (i ? '+' : '') + MB(size);
+  rail[i].style.flexGrow = String(size);
+});
+$('savings').textContent = 'Sharing one detailed wheel across four corners and removing the badges saves ' +
+  MB(original - total) + ' from the original ' + MB(original) + ' model. Each corner keeps its original brakes.';
 const palette = [...document.querySelectorAll('[data-s]')];
-$('mode').textContent = offline ? 'All three parts are stored inside this offline file. Choosing a step decodes and mounts only the parts it still needs. The numbers above count model bytes, not downloads.' : 'Each step requests a separate file. The totals below exclude the viewer, Draco decoder and page assets.';
+$('mode').textContent = offline ? 'All three parts are stored inside this offline file. Choosing a step decodes and mounts only the parts it still needs. The totals count model bytes.' : 'Each step requests a separate file. The totals exclude the viewer, Draco decoder and page assets.';
 // Browser smoke tests inspect timings and identity, never source data.
 // Timings end at render submission, not GPU completion.
 const stats = window.__stageStats = {
@@ -96,7 +107,9 @@ function setup() {
   light(-3, 2, -1, 0xabcfff, 1.8);
   light(0, 0, 5, 0xfff2e4, .72);
   const draw = () => renderer.render(scene, cam);
-  const distance = () => Math.max(5.94, 9.35 / cam.aspect);
+  const wheelCenter = new T.Vector3();
+  let inspecting = false;
+  const distance = () => inspecting ? Math.max(1.62, 1.55 / cam.aspect) : Math.max(5.94, 9.35 / cam.aspect);
 
   function resize() {
     const a = distance(),
@@ -112,8 +125,12 @@ function setup() {
   }
 
   function reset() {
+    inspecting = false;
+    toggle('wheel', false);
     controls.target.set(0, .54, 0);
-    cam.position.copy(new T.Vector3(.82, .28, .59).normalize().multiplyScalar(distance()).add(controls.target));
+    cam.position.setFromSphericalCoords(distance(),
+      T.MathUtils.degToRad(90 - VEHICLE_PORTRAIT.elevationDegrees),
+      -T.MathUtils.degToRad(VEHICLE_PORTRAIT.yawDegrees)).add(controls.target);
     controls.update();
     draw();
   }
@@ -122,6 +139,15 @@ function setup() {
   new ResizeObserver(resize).observe(mount);
   controls.addEventListener('change', draw);
   $('reset').onclick = reset;
+  $('wheel').onclick = () => {
+    if (inspecting) return reset();
+    inspecting = true;
+    toggle('wheel', true);
+    controls.target.copy(wheelCenter);
+    cam.position.set(-.79, .08, .61).setLength(distance()).add(wheelCenter);
+    controls.update();
+    draw();
+  };
   const library = {
     'draco_decoder.wasm': data('wasm'),
     'draco_wasm_wrapper.js': data('wrapper')
@@ -140,8 +166,10 @@ function setup() {
     wanted = 0,
     hood = null,
     door = null,
+    passenger = null,
     busy = false,
-    highest = -1;
+    highest = -1,
+    wheels, releaseRubber;
 
   function paintNow(render = true) {
     if (!body) return;
@@ -168,7 +196,7 @@ function setup() {
     $('hood').disabled = visible < 1;
     $('door').disabled = visible < 2;
     $('badge').textContent = names[visible];
-    $('bytes').textContent = MB(sizes.slice(0, highest + 1).reduce((n, s) => n + s.size, 0)) + ' of 18.19 MB loaded';
+    $('bytes').textContent = MB(sizes.slice(0, highest + 1).reduce((n, s) => n + s.size, 0)) + ' of ' + MB(total) + ' loaded';
     $('reused').textContent = count + ' meshes visible · ' + known.size + ' resident';
     $('ledger').innerHTML = logs.map(t => '<div>' + t + '</div>').join('');
     stats.visible = visible;
@@ -190,7 +218,7 @@ function setup() {
   function setStage(level) {
     visible = level;
     if (door && level < 2) {
-      door.rotation.y = 0;
+      door.rotation.y = passenger.rotation.y = 0;
       $('door').textContent = 'Open door';
       toggle('door', false);
     }
@@ -211,8 +239,10 @@ function setup() {
   };
   $('door').onclick = () => {
     if (!door) return;
-    const open = !door.rotation.y;
-    door.rotation.y = open ? -1.05 : 0;
+    const open = !door.rotation.y && !passenger.rotation.y;
+    const right = cam.position.x < 0;
+    door.rotation.y = open && !right ? -1.05 : 0;
+    passenger.rotation.y = open && right ? 1.05 : 0;
     $('door').textContent = open ? 'Close door' : 'Open door';
     toggle('door', open);
     draw();
@@ -224,6 +254,15 @@ function setup() {
     if (!body) {
       body = root;
       fitBrzFuelDoor(root);
+      releaseRubber = applyStockRubber(root, 'brz');
+      root.updateWorldMatrix(true, true);
+      const tire = root.getObjectByName('WHEEL_FR_Detail').children.find(hasStockRubber);
+      if (!tire) throw Error('Missing projected BRZ rubber');
+      new T.Box3().setFromObject(tire, true).getCenter(wheelCenter);
+      removeBrzHubEmblem(root);
+      wheels = instanceBrzWheels(root);
+      stats.wheels = wheels.counts;
+      $('wheel').disabled = false;
       stats.fuel = root.getObjectByName("Mesh167_body_0")?.geometry.index.count;
       scene.add(root);
     }
@@ -240,6 +279,7 @@ function setup() {
         map: obj.material.map
       });
       batches[i].push(obj);
+      if (obj.isInstancedMesh && hasStockRubber(obj)) stats.instancedTires = obj.count;
       const m = obj.material,
         n = m.name;
       if (/wheel.*logo|_logo$/i.test(n) || /door_stickers/i.test(obj.name)) obj.userData.hidePreview = true;
@@ -261,6 +301,7 @@ function setup() {
     });
     // Inspection-only hinges. The axle and panel transforms remain on the model.
     if (i === 1) hood = pivot('Bonnet', [0, .756, .885], /^HOOD($|_VENT|_FRAME)/);
+    if (i === 2) passenger = pivot('Passenger door', [-.825, .64, .693], /^(Mesh(15[0-6]|161|162)_|WINDOW_(FRONT_)?RIGHT(_TINT)?$)/);
     if (i === 2) door = pivot('Driver door', [.825, .64, .693], /^(Mesh(138|139|140|141|142|143|148|149)_|WINDOW_(FRONT_)?LEFT(_TINT)?$)/);
     paintNow(false);
     logs.push(names[i] + ' · ' + MB(bytes) + ' added · ' + batches[i].length + ' new meshes · ' + retained + ' retained');
@@ -332,6 +373,8 @@ function setup() {
   window.addEventListener('pagehide', e => {
     if (!e.persisted) {
       session.cancel();
+      wheels?.dispose();
+      releaseRubber?.();
       decoder.dispose();
       renderer.dispose();
       Object.values(blobs).forEach(u => URL.revokeObjectURL(u));
