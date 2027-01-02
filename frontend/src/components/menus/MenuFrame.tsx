@@ -1,6 +1,6 @@
 import {forwardRef,type ComponentPropsWithoutRef,type ReactNode} from 'react';
 import {MenuShortcuts,type BackShortcutAction} from '../controller';
-import {useMenuInputDevice} from '../controller/useMenuInputDevice';
+import {MenuInputDeviceContext,useMenuInputDevice} from '../controller/useMenuInputDevice';
 import {ProgressBadge} from '../../game/alpha/ProgressBadge';
 import {CharacterHeaderProfile,type CharacterHeaderProfileProps} from '../../game/characters/CharacterHeaderProfile';
 import type {MatchTeam} from '../../theme/matchTeamTheme';
@@ -50,7 +50,9 @@ export function MenuFrameHeader({
 }
 export function MenuFooter({className = '', ...props}: ComponentPropsWithoutRef<'footer'>) {
  const inputDevice = useMenuInputDevice();
- return <footer {...props} className={`menu-footer ${className}`} data-input-device={inputDevice} />;
+ return <MenuInputDeviceContext.Provider value={inputDevice}>
+  <footer {...props} className={`menu-footer ${className}`} data-input-device={inputDevice} />
+ </MenuInputDeviceContext.Provider>;
 }
 
 export function MenuFrameFooter({children,status,tabs=true,secondaryTabs=false,selectLabel='Select',className='',chat=false,variant='panel',hasPrimaryAction=false,backAction}:{children?:ReactNode;status?:ReactNode;tabs?:boolean;secondaryTabs?:boolean|string;selectLabel?:string;className?:string;chat?:boolean;variant?:'panel'|'scene';hasPrimaryAction?:boolean;backAction?:BackShortcutAction}){

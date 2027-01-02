@@ -58,6 +58,14 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
   // several frames after the GLB when multiple species arrive together.
   const arrival={value:1};
   let readyAt:number|undefined;
+  // The atlas reserves over 500 slots even on a sparse bank. Every write
+  // covers the current packed prefix, including changes queued off camera.
+  function uploadActive(attribute:InstancedBufferAttribute,count:number) {
+    attribute.clearUpdateRanges();
+    if(!count)return;
+    attribute.addUpdateRange(0,count*attribute.itemSize);
+    attribute.needsUpdate=true;
+  }
   function tier(parts:PlantModel["parts"],capacity:number,name:string) {
     const coverage=new InstancedBufferAttribute(new Float32Array(capacity*3),3).setUsage(DynamicDrawUsage);
     const wrap=(m:Material)=>coverageMaterial(m,name.endsWith("Far"),arrival);
@@ -93,8 +101,8 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
         plants.push(p);
       },
       commit() {
-        coverage.needsUpdate=true;
-        if(plants.length)meshes[0].instanceMatrix.needsUpdate=true;
+        uploadActive(coverage,plants.length);
+        uploadActive(meshes[0].instanceMatrix,plants.length);
         for(const mesh of meshes) {
           mesh.visible=plants.length>0;
           mesh.count=plants.length;
@@ -111,7 +119,7 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
           const p=plants[i];
           applyTreeWind(buffer.array,16*i,heights[i],wind(p.x,p.z),seconds,p.x,p.z,palm?1.32:.8);
         }
-        buffer.needsUpdate=true;
+        uploadActive(buffer,plants.length);
       },
       dispose() { for(const mesh of meshes) {root.remove(mesh);mesh.dispose();
         for(const mat of Array.isArray(mesh.material)?mesh.material:[mesh.material])mat.dispose();} },
@@ -176,7 +184,8 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
             if(w===0 || w===1)repack=true;
           }
         }
-        near.coverage.needsUpdate=far.coverage.needsUpdate=true;
+        uploadActive(near.coverage,near.plants.length);
+        uploadActive(far.coverage,far.plants.length);
         if(!repack) {lastStep=now;return false;}
         for(const [key,w] of retained)if(!w)retained.delete(key);
       }

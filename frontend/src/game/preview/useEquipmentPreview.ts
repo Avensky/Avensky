@@ -14,7 +14,9 @@ export function useEquipmentPreview(root: Object3D, id: string) {
   const advance = useRef<((dt: number) => void) | undefined>(undefined);
   useLayoutEffect(() => {
     const local = municipalEquipment(id, root);
-    const rig = local ?? (supportsWorkEquipment(id) ? cargoEquipment(id, root) ?? serviceEquipment(id, root) : undefined);
+    // A private pickup can be inspected here without becoming a work vehicle.
+    const canPreview = id === "review-silverado-centennial" || supportsWorkEquipment(id);
+    const rig = local ?? (canPreview ? cargoEquipment(id, root) ?? serviceEquipment(id, root) : undefined);
     if (!rig) return;
     let current = 0, goal = 0;
     const media = local ? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)") : undefined;

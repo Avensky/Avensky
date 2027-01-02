@@ -29,6 +29,9 @@ flowchart TD
   Visual -->|Compatible pickup, Service SUV or Tactical Transport| Patrol["Border Patrol"]
   Visual -->|Tacoma or F-150 Single Cab| Street["Mexican GTR"]
   Visual -->|Chevrolet crew cab or Lightbody| Trail["Off-road equipment"]
+  Visual -->|Silverado Centennial| Bed["Pickup bed"]
+  Bed -->|Camper shell or open bed| PickupParts
+  Bed --> InspectBed["Preview glass and tailgate"]
   Visual -->|Raptor Crew Cab| Police["Police equipment"]
   Street & Patrol & Trail & Police --> PickupParts["Preview kit or individual parts"]
   PickupParts -->|Apply or discard| Visual
@@ -122,6 +125,8 @@ Find the same single cabs in **Law → Patrol** or search for **Border Patrol**.
 Find **Tactical Transport** under **Utility → Service** or **Law → Patrol**, or search for **SWAT** or **Sentinel 44**. One truck costs **28,000 AVB**. In **Customize → Visual → Border Patrol · Sentinel 44**, choose **Patrol kit** for satin white with green and gold lettering or **SWAT kit** for matte navy. Mix either set of graphics and lightbar colors with the optional grille guard. **Remove gear** keeps the paint and window tint. **Factory truck** resets the look. **Apply** saves it on the selected copy.
 
 Find **Service SUV** under **Road → SUVs & crossovers** or search **Valley 32** in **Law → Patrol**. Each owned SUV has its own **Customize → Visual → Border Patrol · Valley 32** choices. **Patrol kit** applies the white, green and gold finish. **Police kit** applies navy police markings. You can also choose graphics, a lightbar and the front guard individually. **Remove gear** preserves the paint and tint. **Factory SUV** restores the original finish. Apply or discard the preview before changing copies. Both packages keep the base SUV's title, handling and ordinary garage departure.
+
+On the **Silverado Centennial**, open **Customize → Visual → Pickup bed**. Choose **Camper shell** or **Open bed** and apply it to the selected copy. Removing the shell stows the rack, spare and rack lamps. Refitting the shell restores your equipment choices. Use **Lift glass** to reach under the camper or **Lower gate** for the full opening. The truck leaves the garage with both panels latched.
 
 On the **Lightbody Pickup ’85**, choose **Customize → Visual → Off-road equipment**. Tap **Front guard**, **Bed bar + lights** or **Side steps** to remove or refit that part. The five roof lamps stay with the bar. **Apply** keeps the setup on this copy. **Discard** brings back your last setup. Open **Lights** to check low and high beams, brake lights, reverse and indicators.
 

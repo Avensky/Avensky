@@ -35,6 +35,30 @@ export function portraitMenuAllowsWork({ screen, overlay, isModeLoading }: Retur
   return screen === "heroes" && preview === "selected";
 }
 
+// Install the input and visibility handlers once while any cards wait for idle.
+type PortraitTask = { activity: (until: number) => void; visibility: () => void };
+const tasks = new Set<PortraitTask>();
+function onActivity(event: Event) {
+  if (event.type === "pointermove" && !(event as PointerEvent).buttons) return;
+  const until = performance.now() + PORTRAIT_QUIET_MS;
+  for (const task of tasks) task.activity(until);
+}
+function onVisibility() {
+  for (const task of tasks) task.visibility();
+}
+function watch(task: PortraitTask) {
+  if (!tasks.size) {
+    for (const type of portraitActivity) window.addEventListener(type, onActivity, { capture: true, passive: true });
+    document.addEventListener("visibilitychange", onVisibility);
+  }
+  tasks.add(task);
+  return () => {
+    if (!tasks.delete(task) || tasks.size) return;
+    for (const type of portraitActivity) window.removeEventListener(type, onActivity, true);
+    document.removeEventListener("visibilitychange", onVisibility);
+  };
+}
+
 export function schedulePortraitWork(work: () => () => void, preview?: WelcomePreview) {
   let timer: number | undefined, idle: number | undefined;
   let cancelWork: (() => void) | undefined;
@@ -51,8 +75,7 @@ export function schedulePortraitWork(work: () => () => void, preview?: WelcomePr
   const stop = () => {
     cancel();
     cancelWork?.();
-    for (const event of portraitActivity) window.removeEventListener(event, activity, true);
-    document.removeEventListener("visibilitychange", visibility);
+    unwatch();
   };
   const start = () => {
     idle = undefined;
@@ -73,9 +96,8 @@ export function schedulePortraitWork(work: () => () => void, preview?: WelcomePr
       } else start();
     }, Math.max(0, quietUntil - performance.now()));
   };
-  function activity(event: Event) {
-    if (event.type === "pointermove" && !(event as PointerEvent).buttons) return;
-    quietUntil = performance.now() + PORTRAIT_QUIET_MS;
+  function activity(until: number) {
+    quietUntil = until;
     if (isCatalogTile(preview) && cancelWork) {
       cancelWork();
       cancelWork = undefined;
@@ -89,8 +111,7 @@ export function schedulePortraitWork(work: () => () => void, preview?: WelcomePr
     quietUntil = performance.now() + PORTRAIT_QUIET_MS;
     schedule();
   }
-  for (const event of portraitActivity) window.addEventListener(event, activity, { capture: true, passive: true });
-  document.addEventListener("visibilitychange", visibility);
+  const unwatch = watch({ activity, visibility });
   schedule();
   return stop;
 }

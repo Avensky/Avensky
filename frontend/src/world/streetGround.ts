@@ -1,7 +1,8 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import plan from "../../../avenlab-server/src/world/streetGround.json" with { type: "json" };
 import ib from "../../../avenlab-server/src/world/ibGround.json" with { type: "json" };
-import { ibGroundInstallations, streetGroundInstallations, type SurfaceManifest } from "./regionalSurface.ts";
+import apron from "../../../avenlab-server/src/world/ibShoreApron.json" with { type: "json" };
+import { ibShoreInstallations, ibGroundInstallations, streetGroundInstallations, type SurfaceManifest } from "./regionalSurface.ts";
 import { streetBlockIndex, streetBlockSize } from "../worldBuilder/roads/streetBlockStream.ts";
 
 type Patch = { x: number; z: number; step: number; rows: number[][]; unitsPerMetre?: number };
@@ -73,6 +74,7 @@ export function streetGroundBlocks(patches: Patch[] = plan.patches) {
 export function installedStreetGroundBlocks(manifest: SurfaceManifest) {
   if (!streetGroundInstallations.has(manifest)) return;
   if (!ibGroundInstallations.has(manifest)) return streetGroundBlocks();
-  const extension = ib.patches.map(p => ({ ...p, unitsPerMetre: ib.unitsPerMetre }));
+  const patches = ibShoreInstallations.has(manifest) ? [...ib.patches,...apron] : ib.patches;
+  const extension = patches.map(p => ({ ...p, unitsPerMetre: ib.unitsPerMetre }));
   return streetGroundBlocks([...plan.patches, ...extension]);
 }
