@@ -112,6 +112,11 @@ function fittedBounds(bounds: Box3, id: string) {
   else if (id === "review-silverado-centennial") box.max.z = Math.max(box.max.z, 3.08);
   else if (id === "stage-medium-truck") box.min.z -= 1.6;
   else if (id === "stage-heavy-truck-01") box.min.z -= 1.3;
-  else if (id === "review-sprinter-2006") box.min.z -= .9;
+  // Reserve the full tool lid and roof rack even between kit changes.
+  else if (id === "stage-van") box.max.y = Math.max(box.max.y, 3.13);
+  else if (id === "review-sprinter-2006") {
+    box.min.z -= .9;
+    box.max.y = Math.max(box.max.y, 2.93);
+  }
   return box;
 }

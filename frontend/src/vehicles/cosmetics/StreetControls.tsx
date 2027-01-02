@@ -11,7 +11,7 @@ import { singleCabFordId } from "../stagingTestVehicles";
 import { centennialPatrolId, crewKit, crewPatrolId, crewPolice, f450PatrolId, fullPatrol, patrolSelected, patrolSlots,
   pickupPatrol, policeStyle, togglePatrolPart, transportId, valleyId } from "./pickupPatrol";
 import { borderPatrolLabel, kitLayers, policeEquipmentLabel, streetKitLabel } from "../../game/heroes/vehicleMenuFlow";
-import { factoryStreet, streetPackage, streetRims, streetSlots, streetSlotsFor, type StreetLook } from "./streetParts";
+import { factoryStreet, pickupBed, streetPackage, streetRims, streetSlots, streetSlotsFor, type StreetLook } from "./streetParts";
 import type { useStreetEditor } from "./useStreetParts";
 
 const labels = {
@@ -62,7 +62,7 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
   const stock=patrol.stock ?? (id===singleCabFordId ? "#979fa8" : cab==="rack" ? "#335469" : "#993d29");
   const samePaint=(other:StreetLook["paint"])=>paint.color===other.color && paint.finish===other.finish;
   const matches=(other:StreetLook)=>samePaint(other.paint) && look.tone===other.tone &&
-    parts.rims===other.parts.rims && streetSlots.every(slot=>parts[slot]===other.parts[slot]) &&
+    parts.landscaping===other.parts.landscaping && parts.rims===other.parts.rims && streetSlots.every(slot=>parts[slot]===other.parts[slot]) &&
     !parts.removed?.length && !patrolSlots.some(slot=>gear[slot]);
   const profile=(color:string,fit:"factory"|"street"|"patrol"="factory")=>
     id===singleCabFordId || id===crewPatrolId
@@ -86,7 +86,18 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
           onPress={()=>editor.preview(factoryStreet)}/>
         {streetSlotsFor(id).map(slot=><KitCard key={slot} label={labels[slot]} data-street-part={slot}
           picture={<TrialPart part={slot} color={kit.look.paint.color} desert={desert}/>}
-          aria-pressed={parts[slot]} onPress={()=>update({[slot]:!parts[slot]})}/>)}
+          aria-pressed={parts[slot]} onPress={()=>slot==="cover"
+            ? editor.preview({...look,parts:pickupBed(parts,"cover")}) : update({[slot]:!parts[slot]})}/>)}
+        {id===singleCabFordId && <KitCard label="Landscaping" data-bed-load="landscaping"
+          picture={<svg viewBox="0 0 154 76" aria-hidden="true">
+            <path d="M67 49L31 8H12M74 49L38 8H25" fill="none" stroke="#aebbc1" strokeWidth="5"/>
+            <path d="M50 53L64 37H116L136 49V61H50Z" fill="#a9dc36" stroke="#37562b" strokeWidth="3"/>
+            <rect x="73" y="23" width="38" height="19" rx="5" fill="#344147" stroke="#97a49e" strokeWidth="2"/>
+            <path d="M78 24H107" stroke="#ff7927" strokeWidth="6"/>
+            {[62,124].map(x=><g key={x}><circle cx={x} cy="59" r="13" fill="#121a22" stroke="#667479"/>
+              <circle cx={x} cy="59" r="6" fill="#c8d4da"/></g>)}
+          </svg>} aria-pressed={!!parts.landscaping}
+          onPress={()=>editor.preview({...look,parts:pickupBed(parts,"landscaping")})}/>}
         <KitCard label={kit.label+" paint"} data-street-paint aria-pressed={samePaint(kit.look.paint)}
           picture={profile(kit.look.paint.color)}
           onPress={()=>editor.preview({...look,paint:kit.look.paint})}/>

@@ -9,6 +9,7 @@ export type StreetParts = Readonly<Record<typeof streetSlots[number], boolean> &
   rims: typeof streetRims[number];
   patrol?: PickupPatrol;
   openBed?: true;
+  landscaping?: true;
   removed?: readonly PickupProp[];
 }>;
 export type StreetLook = { parts: StreetParts; paint: TrialStyle; tone: WindowTone };
@@ -41,6 +42,14 @@ export function streetPackage(id:string) {
   return { label:cherry ? "Black Cherry" : "Canyon Copper", look };
 }
 
+// The bed cover and a grounds crew load occupy the same space. Keep
+// both changes in one draft, and preserve the canonical old save shape.
+export function pickupBed(parts:StreetParts, slot:"cover"|"landscaping"):StreetParts {
+  const {landscaping,...plain}=parts;
+  if (slot==="cover")return {...plain,cover:!parts.cover};
+  return landscaping ? plain : {...plain,cover:false,landscaping:true};
+}
+
 // Reject incomplete and unknown choices, including foreign material and asset names.
 export function parseStreetLook(raw:string | null, id?:string):StreetLook | undefined {
   if (!raw) return;
@@ -53,7 +62,8 @@ export function parseStreetLook(raw:string | null, id?:string):StreetLook | unde
     const patrol = parts.patrol;
     if (patrol !== undefined && (!validPickupPatrol(patrol,id) || (id && !pickupPatrol(id)))) return;
     if (parts.removed !== undefined && !validRemovedProps(id,parts.removed)) return;
-    if (Object.keys(parts).length !== streetSlots.length + 1 + Number(!!patrol) + Number(!!parts.removed) ||
+    if (parts.landscaping !== undefined && (id !== ford || parts.landscaping !== true || parts.cover)) return;
+    if (Object.keys(parts).length !== streetSlots.length + 1 + Number(!!patrol) + Number(!!parts.removed) + Number(!!parts.landscaping) ||
         !streetSlots.every(slot => typeof parts[slot] === "boolean") || !streetRims.includes(parts.rims) ||
         typeof paint.color !== "string" || !/^(?:#[0-9a-f]{6})?$/i.test(paint.color) ||
         typeof paint.finish !== "string" || !Object.hasOwn(finishes,paint.finish) ||

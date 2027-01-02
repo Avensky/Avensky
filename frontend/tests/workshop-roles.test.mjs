@@ -158,6 +158,18 @@ test("utility jobs find the registered chassis",()=>{
     ["work van","review-sprinter-2006"]])assert.ok(ids("trucks",{query}).includes(id),query);
 });
 
+test("trade and equipment searches find existing hosts in Utility and All",()=>{
+  for(const [host,queries] of [
+    ["stage-van",["plumber","Plumbing","Pest Control","exterminator"]],
+    ["review-sprinter-2006",["Electrician","HVAC","air conditioning"]],
+    ["review-cars3-ford-f-150-raptor",["Landscaping","gardener","mower"]],
+  ])for(const query of queries){
+    for(const section of ["trucks","all"])assert.ok(ids(section,{query}).includes(host),section+" "+query);
+    const absent=directory.filter(row=>row.id!==host);
+    assert.equal(ids("trucks",{query},null,absent).includes(host),false);
+  }
+});
+
 test("service searches find installed hosts without granting work vehicles a patrol role",()=>{
   for(const query of ["Animal Control","Park Police","Parking Enforcement","Fire Marshal"]){
     for(const section of ["cars","law","trucks","all"])assert.deepEqual(ids(section,{query}),["review-valley-32"],query+" in "+section);
