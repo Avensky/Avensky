@@ -113,14 +113,15 @@ for (const [id, file, windows, paintedParts, headlights, brakes, far] of [
   });
 }
 
-import { Group } from "three";
+import { Group, SpotLight } from "three";
+import { applyHeadlightBeam } from "../src/vehicles/tools/headlightBeam.ts";
 import { normalizedWheels } from "../src/vehicles/tools/normalizedWheels.ts";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 import { prepareReviewLampDraw } from "../src/vehicles/tools/reviewLampDraw.ts";
 import { SERVICE_BRAKE_LAMP } from "../src/vehicles/tools/roadLensData.ts";
 import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
 import { bindLightbodySuspension } from "../src/vehicles/lightbody/suspension.mjs";
-import { distribution } from "../src/vehicles/lightbody/focus.mjs";
+import { bindFocus, distribution } from "../src/vehicles/lightbody/focus.mjs";
 import { radiansForSpeed } from "../src/vehicles/lightbody/instruments.mjs";
 
 test("Lightbody keeps the approved fit, MPH calibration and two distinct beam patterns", () => {
@@ -131,6 +132,51 @@ test("Lightbody keeps the approved fit, MPH calibration and two distinct beam pa
   assert.ok(distribution(0, -.045, true) > 2 * distribution(0, -.045, false));
   for (const mph of [0, 20, 40, 60, 80]) {
     assert.ok(Math.abs(radiansForSpeed(mph * .44704) * 180 / Math.PI - (150 + 3 * mph)) < .0001);
+  }
+});
+
+test("the preview refreshes steady lights after the per-copy equipment fit changes", async () => {
+  const source = await readFile(new URL("../src/game/preview/GarageFleetPreview.tsx", import.meta.url), "utf8");
+  const fit = source.indexOf("const portraitKey = useTrialPaint(");
+  const update = source.indexOf("lampDraw.current?.update(");
+  assert.ok(fit >= 0 && update > fit);
+  const dependencies = source.slice(update).match(/\},\s*\[([^\]]*)\]\s*\)/)?.[1];
+  assert.match(dependencies, /\bportraitKey\b/);
+});
+
+test("the two road projectors restore their low beams after a flash and a power cycle", () => {
+  const pair = [-1, 1].map(side => {
+    const light = new SpotLight(0xfff3dd, 1400, 78);
+    light.position.set(.52 * side, .856, 2.29);
+    light.target.position.copy(light.position);
+    light.target.position.y -= 1.2;
+    light.target.position.z += 32;
+    return light;
+  });
+  const focus = bindFocus(pair);
+  function set(on, high) {
+    focus.apply(true, high);
+    for (const light of pair) applyHeadlightBeam(light, on, high);
+    assert.equal(pair[0].map, pair[1].map);
+    for (const light of pair) {
+      assert.equal(light.intensity, !on ? 0 : high ? 2520 : 1400);
+      assert.equal(light.distance, high ? 117 : 78);
+      assert.equal(light.shadow.autoUpdate, on);
+      const rise = light.target.position.y - light.position.y;
+      assert.ok(Math.abs(rise - (high ? .05 : -1.2)) < 1e-6);
+    }
+    return pair[0].map;
+  }
+  const low = set(true, false);
+  const high = set(true, true);
+  assert.notEqual(high, low);
+  set(false, false);
+  assert.equal(set(true, false), low);
+  assert.equal(set(true, true), high);
+  focus.dispose();
+  for (const light of pair) {
+    assert.equal(light.map, null);
+    light.dispose();
   }
 });
 
@@ -153,7 +199,15 @@ test("Lightbody steel regions, moving hubs, separate optics and reset survive ga
   const lens = key => root.getObjectByName("LB85_" + key).material;
   draw.update(VehicleFlags.HEADLIGHTS, 0);
   assert.equal(lens("Cab_Tail").emissiveIntensity, .88);
-  draw.update(VehicleFlags.BLINKER_LEFT, 8 | SERVICE_BRAKE_LAMP, .1, true, 12);
+  // Enable high beams with the bar removed. Reinstall it without touching
+  // any controls and replay the identical state, as in the parked viewer.
+  const refit = hidePickupProps(root, id, ["bedBar"]);
+  const high = () => draw.update(VehicleFlags.BLINKER_LEFT, 8 | SERVICE_BRAKE_LAMP, .1, true, 12);
+  high();
+  assert.ok(lens("Cab_Headlamp").emissive.r > 0);
+  assert.equal(lens("Bed_Bar_Spotlights").emissive.r, 0);
+  refit();
+  high();
   assert.ok(lens("Bed_Bar_Spotlights").emissive.r > 0);
   assert.ok(lens("Cab_Tail").emissiveIntensity > 4);
   assert.ok(lens("Cab_Reverse").emissiveIntensity > 0);

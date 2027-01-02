@@ -290,11 +290,13 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const rally = useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useLayoutEffect(() => {
     plateLight.current = Boolean((mask & VehicleFlags.HEADLIGHTS) || (cluster & 8));
+    // The fitted equipment can change while the switches stay put. Replay
+    // the current state after the finish hook hides or restores lamp hosts.
     lampDraw.current?.update(mask, cluster, 0, test?.reverse);
     beamDraw.current?.update(inspecting && Boolean(mask & VehicleFlags.HEADLIGHTS), Boolean(cluster & 8));
     rally.current?.setLights(Boolean(mask & VehicleFlags.HEADLIGHTS));
     invalidate();
-  }, [mask, cluster, test, rally, view, display, vehicle.id, illustrated, road, pickup, inspecting, invalidate]);
+  }, [mask, cluster, test, rally, view, display, portraitKey, vehicle.id, illustrated, road, pickup, inspecting, invalidate]);
   useEffect(()=>{
     // A private add-on can finish after the base truck. Do not cache the
     // intermediate frame as the player's completed equipment selection.
