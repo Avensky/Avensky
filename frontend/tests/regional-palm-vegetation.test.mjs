@@ -159,7 +159,11 @@ test("The nearest sycamores retain each primitive, and the rest use their own ex
   s.tick(0,0,100);
   assert.deepEqual(s.root.children.map(m=>m.count),[9,9,3]);
   assert.equal(s.gl.views[0].draws,2);
-  assert.deepEqual(s.root.children[1].instanceMatrix.array,s.root.children[0].instanceMatrix.array);
+  assert.equal(s.root.children[1].instanceMatrix,s.root.children[0].instanceMatrix);
+  assert.notEqual(s.root.children[2].instanceMatrix,s.root.children[0].instanceMatrix);
+  const shader={...ShaderLib.standard,uniforms:{}};
+  s.root.children[0].material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.plantArrival.value,1);
   assert.equal(visible(layers),0);
   const start=Array.from({length:9},(_,i)=>axis(s.find("sycamore"),i));
   s.tick(155,0,300);
@@ -252,4 +256,40 @@ test("Budget changes release old slots without flashing, duplicating roots or ex
   assert.equal(near.count,9);
   assert.equal(far.count,9);
   assert.equal(axis(near)[12],51);
+});
+
+test("Atlas queue never flashes full trees at distance and both tiers fade together",t=>{
+  const s=scene(t), b=gardenBrush(81);
+  b.tree([0,0,0],7);
+  b.tree([240,0,0],8);
+  const layers=b.finish();
+  t.after(()=>layers.forEach(l=>l.geometry.dispose()));
+  s.replace(key,layers);
+  s.requests[0].load("rose");
+  s.requests[0].load("sycamore",3);
+  s.tick(0,0,0);
+  assert.equal(s.find("sycamore").count,0);
+  s.tick(0,0,16);
+  const near=s.find("sycamore"),far=s.find("sycamoreFar");
+  assert.equal(near.count,1);
+  assert.equal(far.count,1);
+  const primitives=s.root.children.filter(m=>m.name===near.name);
+  assert.equal(primitives.length,3);
+  assert.equal(new Set(primitives.map(m=>m.instanceMatrix)).size,1);
+  const shader=mesh=>{
+    const program={...ShaderLib.standard,uniforms:{}};
+    mesh.material.onBeforeCompile(program);
+    assert.match(program.fragmentShader,/samplePlant >= plantArrival/);
+    return program.uniforms.plantArrival;
+  };
+  const arrival=shader(near);
+  assert.equal(shader(far),arrival);
+  assert.equal(arrival.value,0);
+  const version=near.instanceMatrix.version;
+  s.tick(0,0,156);
+  assert.equal(arrival.value,.5);
+  assert.equal(near.instanceMatrix.version,version+1);
+  s.tick(0,0,296);
+  assert.equal(arrival.value,1);
+  assert.equal(s.gl.views.length,2);
 });
