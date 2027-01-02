@@ -299,6 +299,7 @@ function performInteraction(hood?: HoodAction) {
   const actor = hub.actors[player];
   if (actor?.vaulting || actor?.taxi?.stage === "riding" || (hood && actor?.bench)) return;
   const block = !hood && mode === "foot" ? nearbyBoarding(hub, player) : undefined;
+  if (block && actor?.blocking === block) return;
   const peer = !hood && !block && mode === "foot" && greetingPeer(hub, player);
   if (peer) {
     const pace = useHubPaceStore.getState();
@@ -364,7 +365,11 @@ function performInteraction(hood?: HoodAction) {
         notice: reason === "timeout" ? "Your character or car could not finish loading. Please try again." : null,
         noticeRevision: state.noticeRevision + 1 }));
     });
-  } else send();
+  } else {
+    if (mode === "foot" && !hood && !bench && !block && target?.id === player)
+      useHubTransitionStore.setState({ awaiting: { actorId: player, kind: "enter" } });
+    send();
+  }
 }
 
 export function receiveHubResult(message: Record<string, unknown>) {

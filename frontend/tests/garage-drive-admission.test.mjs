@@ -900,6 +900,41 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(socket.sent.filter(packet=>packet.action==="world_join").length,1);
   });
 
+  await t.test("a saved fleet vehicle uses the same admission and walking reveal as a hero", async t => {
+    const {nextRequest,transitions}=start(t,{favorite:"brz"});
+    const room={...hub,id:14,map:"binational_practice",regional_garage_fleet:true,physical_garage:true,walkable:true};
+    const vehicle="stage-supra-1998";
+    const view={...social.getState().view,worlds:[room],regional_world_id:room.id,main_world_id:room.id};
+    const point={world_id:room.id,world_map:room.map,district_id:"world",kind:"street",revision:4,
+      position:[6,1,10],yaw:.3,garage_id:null,trip:{vehicle,copy:1,parked:[4,1,15,0]}};
+    social.setState({view:{...view,world_resume:point}});
+    const {enterGarageWorld}=await load("game/preview/driveGarageHero");
+    t.after(()=>parking.getState().completeDeparture());
+    enterGarageWorld({continueTrip:true});
+    assert.equal(parking.getState().departurePhase,"arriving");
+    const join=await nextRequest();
+    const reply=(request,data)=>receiveSocialResult({request_id:request.request_id,ok:true,data});
+    assert.equal(join.action,"world_join");
+    reply(join,{world_id:room.id,map:room.map,staging_marina:false,garage_departure:join.garage_departure});
+    network.setState({room_id:room.id});
+    worldState.getState().setMap({map_id:room.map});
+    const request=await nextRequest();
+    assert.deepEqual([request.action,request.garage_start,request.vehicle,request.garage_departure],
+      ["staging_fleet_select","continue",vehicle,join.garage_departure]);
+    reply(request,{world_id:room.id,vehicle,walking:true,garage_origin:"last_location"});
+    const finish=await nextRequest();
+    assert.equal(finish.entered,true);
+    reply(finish,{});
+    assert.deepEqual(transitions,["sandbox"]);
+    assert.equal(parking.getState().departureTarget.walking,true);
+    assert.equal(parking.getState().departureTarget.vehicle,vehicle);
+    assert.equal(loadouts.getState().defaultHero,"brz");
+    social.getState().acknowledgeCharacter({...view.profile,active_character_id:"another",progression:{cosmetics_revision:5}});
+    assert.equal(social.getState().view.world_resume,null);
+    social.getState().acknowledgeCharacter({...view.profile,progression:{cosmetics_revision:4}},point);
+    assert.equal(social.getState().view.world_resume,null,"stale character replies cannot donate their position");
+  });
+
   await t.test("manual regional shutter waits for its confirmed map and releases only its own failed lease", async t => {
     const {socket,nextRequest,transitions}=start(t,{favorite:"brz"});
     const regional={...hub,id:14,map:"binational_practice",regional_garage_fleet:true};

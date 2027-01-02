@@ -55,6 +55,7 @@ export function GarageParkedVehicle({ model, onFootprint, inside }: { model: Veh
   }, [vehicle, model, boarding, invalidate]);
 
   useFrame(() => {
+    if (!onFootprint) return;
     door.current?.set(boardingDoor.opening);
     const state = useGarageParking.getState();
     vehicle?.wheels?.follow(garageParkingPose, state.driving || state.departurePhase === "rolling" || state.departurePhase === "outside");

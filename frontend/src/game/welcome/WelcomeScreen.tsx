@@ -2,7 +2,7 @@ import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { physicalGarage } from "../social/openWorld";
 import { confirmedResume } from "../preview/worldGarageResume";
-import { MAIN_MENU_ITEMS } from "../menus/menuItems";
+import { enterGarageWorld } from "../preview/driveGarageHero";
 import { GarageCredentialFields } from "./GarageCredentialFields";
 import { GarageOrbitSurface } from "../preview/GarageOrbitSurface";
 import { GameButton } from "../../components/GameButton";
@@ -459,12 +459,8 @@ export function WelcomeScreen({ onGarageCharacter }: {
     if (action === "character_select") {
       const view = useSocialStore.getState().view;
       if (view?.profile.active_character_id !== activeSlot.id) return;
-      const ui = useUIStore.getState();
-      ui.setScreen("main");
-      if (physicalGarage(view)) {
-        ui.setActiveMenuIndex(MAIN_MENU_ITEMS.findIndex(item => item.id === "enter_world"));
-        ui.activateActiveMenuSelection({ continueTrip: true });
-      }
+      if (physicalGarage(view)) enterGarageWorld({ continueTrip: true });
+      else useUIStore.getState().setScreen("main");
     } else {
       markNewGarageStory(owner, activeSlot.id);
       if (!savePointBuild(owner, activeSlot.id, activeSlot.level, dialogueBuild))

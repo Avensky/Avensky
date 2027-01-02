@@ -1,4 +1,5 @@
 import { supportsHeroSetup } from "../../net/suspensionKits";
+import type { GarageSelection } from "../../store/menus/types";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useSocialStore, type SocialView } from "../../store/social/socialStore";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
@@ -32,7 +33,12 @@ export function driveGarageHero(id: string, fleet = false) {
   if (!view?.profile || view.profile.id !== useHeroLoadouts.getState().ownerId ||
       (fleet ? !physicalGarage(view) : !canDriveGarageHero(id, view)))
     throw Error("This vehicle cannot drive out in the current world.");
+  enterGarageWorld(fleet ? { garageFleet: id } : { garageHero: id });
+}
+
+export function enterGarageWorld(selection: GarageSelection) {
+  const ui = useUIStore.getState();
   ui.setScreen("main");
   ui.setActiveMenuIndex(MAIN_MENU_ITEMS.findIndex(item => item.id === "enter_world"));
-  ui.activateActiveMenuSelection(fleet ? { garageFleet: id } : { garageHero: id });
+  ui.activateActiveMenuSelection(selection);
 }

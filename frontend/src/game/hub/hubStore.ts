@@ -33,6 +33,7 @@ export type HubActor = { id: string; feet: [number, number, number]; yaw: number
   health?: number; deaths?: number; dead?: boolean;
   summon?: boolean; delivery?: LongbedTrip;
   boarding?: number;
+  blocking?: number;
   transition?: HubVehicleTransition; taxi?: TaxiPickup };
 export type HubTarget = { id: string; label: string; kind: "vehicle" | "object" | "quest"; reachable: boolean; rollover?: boolean };
 type NearbyLine = { id: number; speaker: string; name: string; intent: SocialIntent; language: SpeechLanguage; voice?: CharacterVoiceId; expiresAt: number };
@@ -141,6 +142,7 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
           !entry.grounded || (transition && (transition.kind !== "enter" || transition.id !== entry.boarding))) return;
       boarding[entry.id] = entry.boarding;
     }
+    if (entry.blocking !== undefined && (!Number.isSafeInteger(entry.blocking) || entry.blocking < 1)) return;
     const taxi = decodeTaxiPickup(entry.taxi);
     const delivery = decodeLongbed(entry.delivery);
     const greeting = entry.greeting;
@@ -181,6 +183,7 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       deaths: typeof entry.deaths === "number" ? entry.deaths : 0,
       ...(delivery ? {delivery} : entry.summon === true && !entry.delivery ? {summon:true} : {}),
       ...(entry.boarding ? { boarding: entry.boarding } : {}),
+      ...(entry.blocking ? { blocking: entry.blocking } : {}),
       ...(transition ? { transition } : {}), ...(taxi ? { taxi } : {}) };
     if (transition) transitions[entry.id] = transition;
   }
@@ -189,7 +192,7 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
   useHubStore.setState(previous.world === world ? { tick, actors: rows } : { ...empty, walkingVehicles: previous.walkingVehicles, world, tick, actors: rows });
   for (const id of Object.keys(transitions)) finishHubTransitionPreparation(id);
   const awaiting = useHubTransitionStore.getState().awaiting;
-  if (awaiting && (awaiting.kind === "exit" ? Boolean(rows[awaiting.actorId]) : !rows[awaiting.actorId]))
+  if (awaiting && (awaiting.kind === "exit" ? Boolean(rows[awaiting.actorId]) : !rows[awaiting.actorId] || boarding[awaiting.actorId]))
     finishHubTransitionPreparation(awaiting.actorId);
 }
 

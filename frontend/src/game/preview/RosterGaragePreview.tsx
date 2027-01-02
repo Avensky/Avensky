@@ -185,12 +185,12 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
     setGaragePreview({ shot,
       room: mode === "main" && !arriving ? <GarageRoom mode="parked" /> : homeVisit ? <GarageRoom mode="visit" /> : null,
       loadBayDetail: (mode === "main" && !arriving) || homeVisit, demand: true, shadows: false, contents: <>
-      {choice && !driving && !roomEditorOpen && <RosterActor walker={walker} shot={shot} choice={choice} mode={mode} creatorFrame={creatorFrame} creatorEmotes={creatorEmotes} />}
+      {choice && !arriving && !driving && !roomEditorOpen && <RosterActor walker={walker} shot={shot} choice={choice} mode={mode} creatorFrame={creatorFrame} creatorEmotes={creatorEmotes} />}
       {mode === "main" && !arriving && <>
         {departure && model && <AssetBoundary resetKey={parkingKey} fallback={<UnavailableBoarding />}>
           <Suspense fallback={<LoadingBoarding />}><GarageBoardingPerformance model={model} characterId={choice?.id} fixed={reduced} /></Suspense>
         </AssetBoundary>}
-        <GarageParkingMotion parkingKey={parkingKey}
+        <GarageParkingMotion parkingKey={parkingKey} previewOnly={shared}
           inside={() => departureView === "driver" && (driving || insideDepartureCar())} />
         {!shared && <GarageExitApron />}
         {!driving && !departure && !roomEditorOpen && <GarageMenuMarkers />}

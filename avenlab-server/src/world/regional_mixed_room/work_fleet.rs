@@ -471,6 +471,30 @@ mod tests {
     }
 
     #[test]
+    fn physical_garage_motorcycle_keeps_rider_mass_off_until_entry_completes() {
+        let (mut w, mut room) = recovery_fixture();
+        let model = electra_glide::ids().next().unwrap();
+        let body = room.spawn_fleet_at(&mut w, "rider", model, "red", [4.,1.,250.,0.], false).unwrap();
+        let mut hub = crate::hub::Hub::default();
+        w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
+        w.query_pipeline.update(&w.colliders);
+        hub.physical_garage = true;
+        // Dismount through the ordinary path so both attempts start at the same stance.
+        hub.interact("rider", None, model, 1, &mut w).unwrap();
+        let parked_mass = w.bodies[body].mass();
+        hub.interact("rider", Some("rider"), model, 2, &mut w).unwrap();
+        let frame: serde_json::Value = serde_json::from_str(&hub.frame(3, 2, |_| true).unwrap()).unwrap();
+        let token = frame["actors"][0]["boarding"].as_u64().unwrap();
+        hub.interact("rider", Some(&format!("cancel-entry:{token}")), model, 3, &mut w).unwrap();
+        assert_eq!(parked_mass, w.bodies[body].mass());
+        hub.interact("rider", Some("rider"), model, 4, &mut w).unwrap();
+        let riders = hub.step_with_readiness(&w, 100, |_, _, _, _| true);
+        assert_eq!(riders, ["rider"]);
+        for id in riders { crate::hub::set_rider(&mut w, &id, true); }
+        assert!((w.bodies[body].mass() - parked_mass - 80.).abs() < 0.01);
+    }
+
+    #[test]
     fn physical_garage_supports_a_driver_and_two_walkers_without_replacing_their_cars() {
         let (mut w, mut room) = recovery_fixture();
         let mut hub = crate::hub::Hub::default();

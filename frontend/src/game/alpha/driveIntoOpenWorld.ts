@@ -6,26 +6,20 @@ import { useSelectionStore } from "../../store/selection/selectionStore";
 import { useSocialStore } from "../../store/social/socialStore";
 import { admitOpenWorld } from "../social/navigation";
 import { physicalGarage } from "../social/openWorld";
-import { garageAdmission } from "../social/garageAdmission";
-import { socialConnectionGeneration } from "../../net/socialClient";
+import { garageAdmission, garageSession } from "../social/garageAdmission";
 import { privateRegionalStaging, stagingRoadViewRequested } from "../preview/garageBudget";
 import { installedSnapshot, preloadGarageDestination } from "./preloadGarageDestination";
 import { deploySelectedHero } from "./sessionActions";
 import type { GarageDepartureTarget } from "../preview/garageDepartureTarget";
 
-/** Keep the garage visible until the Harbor confirms the car the player just drove through the door. */
-type GarageCinematic = { resume?: boolean; signal: AbortSignal; outside: Promise<void>; commit: (target: GarageDepartureTarget) => void };
+/** Keep the last frame visible until the server confirms the selected vehicle and occupant. */
+type GarageCinematic = { resume?: boolean; signal: AbortSignal; outside?: Promise<void>; commit: (target: GarageDepartureTarget) => void };
 export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boolean, cinematic?: GarageCinematic, onManualSpawn?: (target: GarageDepartureTarget) => void) {
   const hero = HEROES.find(item => item.id === heroId);
   if (!hero) throw Error("Choose an available garage vehicle.");
-  const player = useSocialStore.getState().view?.profile;
-  const generation = socialConnectionGeneration();
-  const current = () => {
-    const profile = useSocialStore.getState().view?.profile;
-    return stillJoining() && generation === socialConnectionGeneration() && !!player && player.id === profile?.id &&
-      player.active_character_id === profile.active_character_id;
-  };
   const view = useSocialStore.getState().view;
+  const player = view?.profile;
+  const current = garageSession(stillJoining, player);
   const physical = physicalGarage(view);
   const regional = (Boolean(physical) || privateRegionalStaging()) && view?.regional_world_id != null &&
     view.regional_world_id === view.main_world_id;

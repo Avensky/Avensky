@@ -1,7 +1,7 @@
 import { isElectraGlide } from "../../vehicles/electraFleet";
 import { fleetSuspension } from "../../net/rideSetup";
 import { fleetBottleSelection } from "../heroes/cabinLayout";
-import { requestSocial, socialConnectionGeneration } from "../../net/socialClient";
+import { requestSocial } from "../../net/socialClient";
 import { useAlphaStore } from "../../store/alpha/alphaStore";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useGameStore } from "../../store/presentation/gameStore";
@@ -19,7 +19,7 @@ import { regionalGarageWorld } from "./openWorld";
 import { stagingRoadViewRequested } from "../preview/garageBudget";
 import { preloadGarageDestination } from "../alpha/preloadGarageDestination";
 import type { GarageDepartureTarget } from "../preview/garageDepartureTarget";
-import { garageAdmission } from "./garageAdmission";
+import { garageAdmission, garageSession } from "./garageAdmission";
 import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses";
 import { emsTrialAllowed } from "../heroes/garageAccess";
 import { availableGarageFleet } from "./stagingFleet";
@@ -74,12 +74,7 @@ export async function launchGarageFleet(id: string, current: () => boolean, hand
     throw new Error("Reopen the 3D garage with WebGL enabled to drive this vehicle.");
   const timeout = regional ? 30_000 : undefined;
   if (!availableGarageFleet().some(craft => craft.id === id)) throw new Error("This model is unavailable in this release.");
-  const generation = socialConnectionGeneration();
-  const active = () => {
-    const profile = useSocialStore.getState().view?.profile;
-    return current() && generation === socialConnectionGeneration() && profile?.id === view.profile.id &&
-      profile.active_character_id === view.profile.active_character_id;
-  };
+  const active = garageSession(current, view.profile);
   if (!active()) return false;
   const pending = new AbortController();
   const signal = handoff?.signal ?? pending.signal;

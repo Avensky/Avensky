@@ -83,21 +83,34 @@ impl WorldRuntime {
         let live = self.mixed_live.as_mut().ok_or("Free Drive is unavailable.")?;
         let hub = self.hub.as_mut().ok_or("Walking is unavailable.")?;
         let w = &mut self.physics;
+        // Walkers are kinematic capsules outside the vehicle broad phase.
+        // Apply this clearance to checkpoints, home bays and overflow pavement.
+        let free = |[x, y, z, _]: [f32; 4]| {
+            let radius = config.chassis_half_extents[0].hypot(config.chassis_half_extents[2]) + 0.5;
+            !hub.walker_positions().any(|p| (p[0]-x).hypot(p[2]-z) < radius && (p[1]-y).abs() < 2.5)
+        };
         let saved = arrival.resume.as_ref().and_then(|p| {
             let [x,y,z] = p.position;
             let pose = [x,y,z,p.yaw];
             let parked = p.trip.as_ref()?.parked;
             let car = parked.unwrap_or(pose);
-            if hub.walker_positions().any(|other| (other[0]-car[0]).hypot(other[2]-car[2]) <
-                config.chassis_half_extents[0].hypot(config.chassis_half_extents[2]) + 0.5 &&
-                (other[1]-car[1]).abs() < 2.5) { return None; }
+            if !free(car) { return None; }
             let handle = live.restore_vehicle(w, id, model, team, car, config).ok()?;
             Some((handle, parked.map(|_| pose)))
         });
         let (body, label, walking, feet) = match saved {
             Some((body, feet)) => (body, "last_location", feet.is_some(), feet),
             None => {
-                let (body, origin) = live.spawn_fitted_garage_vehicle(w, id, model, team, arrival.home, config)?;
+                let home = arrival.home.filter(|(bay, _)| free(*bay));
+                if home.is_none() && matches!(arrival.home, Some((_, "imperial_beach"))) {
+                    return Err("Wait for the home bay to clear.".into());
+                }
+                let (body, origin) = live.spawn_fitted_garage_vehicle(w, id, model, team, home, config)?;
+                let p = *w.bodies[body].translation();
+                if !free([p.x, p.y, p.z, 0.]) {
+                    w.despawn_vehicle_for_player(id);
+                    return Err("Wait for the departure area to clear.".into());
+                }
                 (body, origin, true, None)
             }
         };

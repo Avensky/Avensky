@@ -21,7 +21,8 @@ type State = {
   transitions: Readonly<Record<string, HubVehicleTransition>>;
   boarding: Readonly<Record<string, number>>;
   preparing: Preparation | null;
-  awaiting: Preparation | null;
+  // Cars without articulated doors still have a cancellable round trip.
+  awaiting: Preparation | { actorId: string; kind: "enter"; vehicle?: never } | null;
 };
 const initial: State = { world: null, tick: -1, receivedAt: 0, transitions: {}, boarding: {}, preparing: null, awaiting: null };
 export const useHubTransitionStore = create<State>(() => initial);

@@ -1,6 +1,17 @@
 import { requestSocial, SocialCommandDenied, socialConnectionGeneration } from "../../net/socialClient";
+import { useSocialStore, type SocialView } from "../../store/social/socialStore";
 
 let sequence = 0;
+
+/** Reject a late spawn on another socket, account or character. */
+export function garageSession(current: () => boolean, owner?: SocialView["profile"]) {
+  const generation = socialConnectionGeneration();
+  return () => {
+    const profile = useSocialStore.getState().view?.profile;
+    return current() && generation === socialConnectionGeneration() && !!owner &&
+      owner.id === profile?.id && owner.active_character_id === profile.active_character_id;
+  };
+}
 
 /** A ticket owns only the seat acquired for this boarding attempt. The server
  * compares it under its room-operation lock before releasing the car and slot. */

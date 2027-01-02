@@ -157,6 +157,8 @@ struct Actor<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     boarding: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    blocking: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     taxi: Option<taxi::PassengerFrame<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     bench: Option<&'static str>,
@@ -1206,6 +1208,7 @@ impl Hub {
             grip_seconds: actor.grip.as_ref().map_or(actor.grip_reserve,|grip|grip.remaining),
             transition: actor.transition.as_ref().filter(|t| ANIMATED_VEHICLES.contains(&t.vehicle.as_str())),
             boarding: actor.transition.as_ref().filter(|t| t.kind == "enter").map(|t| t.id),
+            blocking: self.blocks.get(id).copied(),
             taxi: actor.taxi.as_ref().and_then(taxi::Ride::cab_view),
         }).collect();
         if actors.is_empty() && self.sent_empty_frame { return None; }
@@ -1411,6 +1414,9 @@ mod tests {
             for _ in 0..2 { hub.interact(name, Some(&stop), "brz", 4, &mut world).unwrap(); }
         }
         assert_eq!(hub.blocks.len(), 2);
+        let published: serde_json::Value = serde_json::from_str(&hub.frame(3, 4, |_| true).unwrap()).unwrap();
+        assert_eq!(published["actors"].as_array().unwrap().iter()
+            .filter(|row| row["blocking"].as_u64() == Some(first)).count(), 2);
         assert!(hub.interact("peer", Some(&cancel), "brz", 5, &mut world).is_err());
         hub.suspend("peer");
         assert_eq!(hub.blocks.len(), 1);

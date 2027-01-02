@@ -60,8 +60,8 @@ export type GarageParkingView = "chase" | "driver";
 type Cinematic = {
   abort: AbortController;
   audio?: ReturnType<typeof startGarageDepartureAudio>;
-  exit: () => void;
-  fail: (reason: Error) => void;
+  exit?: () => void;
+  fail?: (reason: Error) => void;
 };
 let cinematic: Cinematic | undefined;
 export const garageDepartureAudio = () => cinematic?.audio;
@@ -109,16 +109,16 @@ export const useGarageParking = create<Parking>()((set, get) => ({
   departurePhase: null, departureHeroId: null, committingDeparture: false, departureTarget: null,
   async startDeparture(heroId, current, resume = false) {
     if (get().driving || cinematic) return;
-    let exit!: () => void, fail!: (reason: Error) => void;
-    const outside = new Promise<void>((resolve, reject) => { exit = resolve; fail = reject; });
-    // A blocked parking path may be reported before the network module arrives.
-    void outside.catch(() => {});
-    const run: Cinematic = { abort: new AbortController(), exit, fail };
-    cinematic = run;
-    const vehicleId = HEROES.find(hero => hero.id === heroId)?.vehicle;
     const room = physicalGarage(useSocialStore.getState().view);
-    if (room) run.exit();
-    else if (vehicleId) run.audio = startGarageDepartureAudio(run.abort.signal, vehicleId);
+    const vehicleId = HEROES.find(hero => hero.id === heroId)?.vehicle;
+    const run: Cinematic = { abort: new AbortController() };
+    cinematic = run;
+    // The shared world has no local path, engine or apron to wait for.
+    const outside = room ? undefined : new Promise<void>((resolve, reject) => {
+      run.exit = resolve;
+      run.fail = reject;
+    });
+    if (!room && vehicleId) run.audio = startGarageDepartureAudio(run.abort.signal, vehicleId);
     const sameChoice = sameGarageChoice(vehicleId ?? (room ? heroId : undefined));
     const active = () => cinematic === run && current() && sameChoice() &&
       (!room || physicalGarage(useSocialStore.getState().view)?.id === room.id);
@@ -138,8 +138,9 @@ export const useGarageParking = create<Parking>()((set, get) => ({
       }
       // Asset/path failures can happen while the entry module itself is still
       // loading. Reject immediately; reaching the apron still waits for code.
-      const failed = outside.then(() => new Promise<never>(() => {}));
-      const runtime = await Promise.race([cancelled, failed, loadWorldEntry(run.abort.signal)]);
+      const entry = loadWorldEntry(run.abort.signal);
+      const runtime = await Promise.race([cancelled, entry,
+        ...(outside ? [outside.then(() => new Promise<never>(() => {}))] : [])]);
       if (!runtime || !active()) return;
       const { driveIntoOpenWorld } = runtime;
       await Promise.race([cancelled, driveIntoOpenWorld(heroId, active, {
@@ -159,9 +160,9 @@ export const useGarageParking = create<Parking>()((set, get) => ({
   reachApron() {
     if (get().departurePhase !== "rolling") return;
     set({ departurePhase: "outside" });
-    cinematic?.exit();
+    cinematic?.exit?.();
   },
-  failDeparture(message) { cinematic?.fail(Error(message)); },
+  failDeparture(message) { cinematic?.fail?.(Error(message)); },
   failVehicleLoad(reason) {
     const cause = reason instanceof Error ? reason : Error(reason);
     const failure = worldEntryFailure(cause);
@@ -169,7 +170,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
       : "Your vehicle could not finish loading. Try again to load the detailed car.";
     clearParkingInput();
     set({ vehicleLoadFailed: true, ...(get().driving ? { error: message, reloadRequired: failure.reloadRequired } : {}) });
-    cinematic?.fail(failure.reloadRequired ? cause : Error(message));
+    cinematic?.fail?.(failure.reloadRequired ? cause : Error(message));
   },
   cancelDeparture() {
     if (!get().committingDeparture) get().completeDeparture();
@@ -180,7 +181,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
       return;
     }
     cinematic.abort.abort();
-    cinematic.exit();
+    cinematic.exit?.();
     cinematic = undefined;
     set({ departurePhase: null, departureHeroId: null, committingDeparture: false, departureTarget: null });
     invalidate?.();

@@ -20,7 +20,7 @@ import { LoadingGarageVehicle } from "./GarageVehicleLoading";
 import { GarageMaterialization } from "./GarageMaterialization";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 
-type Props={vehicle:StagingTestVehicle;onFootprint:(size:CarFootprint)=>void};
+type Props={vehicle:StagingTestVehicle;onFootprint?:(size:CarFootprint)=>void};
 
 // Work on an owned copy. Splitting the axles on the cached driving GLB would
 // leave the first world frame without wheels after leaving the shutter.
@@ -55,7 +55,7 @@ function PickupRig({vehicle,onFootprint,rig}:Props & {rig:Pickup}) {
   useWorkPrint(shell,vehicle.id,true);
   useLayoutEffect(()=>{
     previous.current={...garageParkingPose};
-    onFootprint(footprint);
+    onFootprint?.(footprint);
     invalidate();
   },[onFootprint,footprint,invalidate]);
   useFrame((_,dt)=>{
@@ -63,6 +63,7 @@ function PickupRig({vehicle,onFootprint,rig}:Props & {rig:Pickup}) {
       progress.current=reduced ? 1 : Math.min(1,progress.current+Math.min(.07,dt)*1.3);
       invalidate();
     }
+    if (!onFootprint) return;
     const p=garageParkingPose, last=previous.current;
     const distance=(p.x-last.x)*Math.sin(p.yaw)+(p.z-last.z)*Math.cos(p.yaw);
     const yaw=p.yaw-last.yaw;

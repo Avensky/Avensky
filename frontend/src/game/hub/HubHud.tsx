@@ -116,6 +116,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const seated = bench === "bench:stand";
   const target = useHubStore(s => bench ? null : s.selected ?? s.nearby);
   const block = useHubStore(s => walking ? nearbyBoarding(s, player) : undefined);
+  const blocking = useHubStore(s => !!block && s.actors[player]?.blocking === block);
   const peer = useHubStore(s => walking && !block ? greetingPeer(s, player) : undefined);
   const ownOffer = useHubStore(s => s.actors[player]?.greeting?.kind);
   const incoming = useHubStore(s => peer && s.actors[peer]?.greeting?.peer === player ? s.actors[peer]?.greeting?.kind : undefined);
@@ -133,7 +134,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const touch = device === "touch";
   const contextual = walking && target?.kind === "quest" ? target.id === URI_ANCHOR && uri ? uriAction(uri, handedKeys) : quest ? questAction(quest, target.id, uri?.stage === "meet") : null : null;
   const helping = walking && target?.kind === "vehicle" && target.id !== player && target.rollover;
-  const label = block ? "Block entry" : seated ? "Stand up" : bench ? "Sit on bench" : helping ? "Help flip car" :
+  const label = blocking ? "Blocking entry" : block ? "Block entry" : seated ? "Stand up" : bench ? "Sit on bench" : helping ? "Help flip car" :
     contextual?.label ?? (walking ? `Get in ${target?.kind === "vehicle" && target.id === player ? target.label : "your car"}` : "Get out");
   const reachable = !!block || !!bench || drivingVehicle || (grounded && !swimming && !climbing && !vaulting && !dead && Boolean(helping || (target?.reachable && (contextual ? contextual.action !== null : target.id === player))));
   const waiting = questPending || uriPending;
@@ -229,7 +230,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
       </button>}
       {preparing || boarding ? <button type="button" className="hub-interact-action" onClick={cancelBoarding}>
         <ControlGlyph controller="B" keyboard="Esc" />{preparing ? "Cancel preparation" : "Cancel entry"}
-      </button> : <button type="button" className="hub-interact-action" disabled={(!choice && !reachable) || pending || waiting || locked || dead || vaulting} onClick={interactInHub}>
+      </button> : <button type="button" className="hub-interact-action" disabled={blocking || (!choice && !reachable) || pending || waiting || locked || dead || vaulting} onClick={interactInHub}>
         {!touch && <ControlGlyph controller="Y" keyboard="F" />}
         {dead ? "Recovering" : vaulting ? "Finish vaulting" : climbing ? "Finish climbing" : swimming ? "Reach safe ground" :
           locked ? "Getting ready…" : waiting ? "Waiting…" : choice ? greetingLabel : reachable ? label :

@@ -19,9 +19,33 @@ const ParkedPickup = lazy(()=>import("./ParkedPickup"));
 let retainedKey: string | undefined;
 let appliedProjection: ReturnType<typeof useGarageParkingVehicle>["projection"] = null;
 
-export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string; inside?: () => boolean }) {
+type DisplayProps = { parkingKey: string; vehicle: ReturnType<typeof useGarageParkingVehicle>;
+  inside?: () => boolean; onFootprint?: (size: CarFootprint) => void };
+
+function ParkedDisplay({ parkingKey, vehicle, inside, onFootprint }: DisplayProps) {
+  const attempt = useGarageParking(state => state.vehicleLoadAttempt);
+  const key = parkingKey + "/" + vehicle.key;
+  return <GarageVehicleBoundary resetKey={`${key}/${attempt}`} model={vehicle.craft ? undefined : vehicle.model}>
+    <Suspense fallback={<LoadingGarageVehicle />}>
+      {vehicle.craft ? <ParkedPickup key={key} vehicle={vehicle.craft} onFootprint={onFootprint}/>
+        : <GarageParkedVehicle model={vehicle.model} onFootprint={onFootprint} inside={inside} />}
+    </Suspense>
+  </GarageVehicleBoundary>;
+}
+
+/** A workshop preview never subscribes to the parking controller or steps a second car. */
+export function GarageParkingMotion({ parkingKey, inside, previewOnly }: {
+  parkingKey: string; inside?: () => boolean; previewOnly?: boolean;
+}) {
   const vehicle = useGarageParkingVehicle();
-  const vehicleLoadAttempt = useGarageParking(state => state.vehicleLoadAttempt);
+  if (!previewOnly) return <LocalParking parkingKey={parkingKey} inside={inside} vehicle={vehicle} />;
+  const pose = initialGaragePose();
+  return <group name="garage-parked-display" position={[pose.x, 0, pose.z]} rotation-y={pose.yaw}>
+    <ParkedDisplay parkingKey={parkingKey} vehicle={vehicle} />
+  </group>;
+}
+
+function LocalParking({ parkingKey, inside, vehicle }: DisplayProps) {
   const layout = usePersonalGarage(state => state.layout);
   const obstacles = useMemo(() => garageParkingObstacles(layout), [layout]);
   const key = parkingKey + "/" + vehicle.key;
@@ -155,11 +179,6 @@ export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string
     if (parked.speed || phase === "rolling" || departure.current?.planning) wake();
   }, -1.5);
   return <group name="garage-parked-car-motion" ref={host}>
-    <GarageVehicleBoundary resetKey={`${key}/${vehicleLoadAttempt}`} model={vehicle.craft ? undefined : vehicle.model}>
-      <Suspense fallback={<LoadingGarageVehicle />}>
-        {vehicle.craft ? <ParkedPickup key={key} vehicle={vehicle.craft} onFootprint={onFootprint}/>
-          : <GarageParkedVehicle model={vehicle.model} onFootprint={onFootprint} inside={inside} />}
-      </Suspense>
-    </GarageVehicleBoundary>
+    <ParkedDisplay parkingKey={parkingKey} vehicle={vehicle} onFootprint={onFootprint} inside={inside} />
   </group>;
 }
