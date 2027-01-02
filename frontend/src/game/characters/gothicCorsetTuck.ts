@@ -144,18 +144,49 @@ function seatHem(parts: readonly SkinnedMesh[], skirts: readonly SkinnedMesh[], 
   }
 }
 
-/** Transfer waistband motion only to the lower hem, on the actor's own clones. */
-function followWaistband(fitted: readonly (BufferGeometry | undefined)[], waist: BufferGeometry, village: boolean) {
+/** Keep only panel and vertex IDs. BVH face numbers cannot survive its filtered index buffer. */
+function followWaistband(
+  fitted: readonly (BufferGeometry | undefined)[], waist: BufferGeometry, village: boolean, contacts?: Readonly<Uint32Array>,
+) {
   if (!waist.hasAttribute("skinWeight") || !waist.hasAttribute("skinIndex")) return;
   // The Village belt sits above the riding waistband. Fade higher to keep the back laces tucked in a run.
   const start = village ? 1.108 : 1.090, end = village ? 1.147 : 1.128;
-  const surface = wardrobeCoverageSurface(waist, [.985, 1.128]);
-  if (!surface) return;
-  const index = surface.geometry.getIndex()!, cloth = waist.getAttribute("position");
+  const cloth = waist.getAttribute("position");
   const point = new Vector3(), bary = new Vector3(), triangle = new Triangle();
   const hit = { point: new Vector3(), faceIndex: 0, distance: 0 };
+  function apply(geometry: BufferGeometry, vertex: number, blend: number, a: number, b: number, c: number) {
+    triangle.setFromAttributeAndIndices(cloth, a, b, c);
+    if (contacts) triangle.closestPointToPoint(point, hit.point);
+    if (!triangle.getBarycoord(hit.point, bary)) return;
+    blendGownSkin(geometry, vertex, triangleWeights(waist, [a, b, c], bary, blend), 1 - blend);
+  }
+  if (contacts) {
+    for (let i = 0; i < contacts.length; i += 5) {
+      const geometry = fitted[contacts[i]];
+      if (!geometry?.hasAttribute("skinWeight") || !geometry.hasAttribute("skinIndex")) continue;
+      const vertex = contacts[i + 1];
+      point.fromBufferAttribute(geometry.getAttribute("position"), vertex);
+      const blend = 1 - MathUtils.smoothstep(point.y, start, end);
+      if (blend) apply(geometry, vertex, blend, contacts[i + 2], contacts[i + 3], contacts[i + 4]);
+    }
+    return;
+  }
+  const surface = wardrobeCoverageSurface(waist, [.985, 1.128]);
+  if (!surface) return;
+  const index = surface.geometry.getIndex()!;
   try {
-    for (const geometry of fitted) {
+    // A missing stream on one actor must not cache an incomplete lookup for the next.
+    const record = village && fitted.every(part => !part || (part.hasAttribute("skinWeight") && part.hasAttribute("skinIndex")));
+    let count = 0;
+    if (record) for (const geometry of fitted) {
+      const positions = geometry?.getAttribute("position");
+      if (!positions) continue;
+      for (let i = 0; i < positions.count; i++) if (positions.getY(i) < end) count++;
+    }
+    const table = record ? new Uint32Array(count * 5) : undefined;
+    let next = 0;
+    for (let panel = 0; panel < fitted.length; panel++) {
+      const geometry = fitted[panel];
       if (!geometry?.hasAttribute("skinWeight") || !geometry.hasAttribute("skinIndex")) continue;
       const positions = geometry.getAttribute("position");
       for (let vertex = 0; vertex < positions.count; vertex++) {
@@ -164,11 +195,17 @@ function followWaistband(fitted: readonly (BufferGeometry | undefined)[], waist:
         if (!blend || !surface.closestPointToPoint(point, hit, 0, .09)) continue;
         const i = hit.faceIndex * 3;
         const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
-        triangle.setFromAttributeAndIndices(cloth, a, b, c);
-        if (!triangle.getBarycoord(hit.point, bary)) continue;
-        blendGownSkin(geometry, vertex, triangleWeights(waist, [a, b, c], bary, blend), 1 - blend);
+        if (table) {
+          table[next++] = panel;
+          table[next++] = vertex;
+          table[next++] = a;
+          table[next++] = b;
+          table[next++] = c;
+        }
+        apply(geometry, vertex, blend, a, b, c);
       }
     }
+    return table?.subarray(0, next);
   } finally { surface.geometry.dispose(); }
 }
 
@@ -211,9 +248,7 @@ export function prepareSkirtCorsetFit(
       });
       return result;
     } finally { restoreTuck?.(); restoreHem?.(); }
-  });
-  // Cached fits contain positions and shading only. Apply the live garment weights on hits too.
-  if (fasteners) followWaistband(fitted, fabric[0].geometry, extend === "village");
+  }, fasteners ? (geometry, contacts) => followWaistband(geometry, fabric[0].geometry, extend === "village", contacts) : undefined);
   for (let i = 0; i < parts.length; i++) if (fitted[i]) parts[i].geometry = fitted[i]!;
   return {
     dispose() {

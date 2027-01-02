@@ -20,13 +20,17 @@ function band(skeleton, name, radius, low, high, joint = 0) {
   return mesh;
 }
 
-test("Village layers ease only a worn belt and restore its actor-owned fit after waist swaps", async t => {
+async function modules(t) {
   const vite = await createServer({
     server: { middlewareMode: true, ws: false, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true }, appType: "custom", logLevel: "error",
   });
   t.after(() => vite.close());
-  const load = name => vite.ssrLoadModule("/src/game/characters/" + name + ".ts");
+  return name => vite.ssrLoadModule("/src/game/characters/" + name + ".ts");
+}
+
+test("Village layers ease only a worn belt and restore its actor-owned fit after waist swaps", async t => {
+  const load = await modules(t);
   const { prepareWardrobeGarments } = await load("wardrobeGarmentFit");
   const { getWardrobeGarment } = await load("wardrobeGarments");
   const { wardrobeFitCache } = await load("wardrobeFitCache");
@@ -102,4 +106,89 @@ test("Village layers ease only a worn belt and restore its actor-owned fit after
   donor.material.dispose();
   skeleton.dispose();
   wardrobeFitCache.clear();
+});
+
+test("a missing donor skin can be restored without reusing stale weights", async t => {
+  const load = await modules(t);
+  const { prepareSkirtCorsetFit } = await load("gothicCorsetTuck");
+  const { wardrobeFitCache } = await load("wardrobeFitCache");
+  const skeleton = new Skeleton([new Bone(), new Bone()]);
+  const donor = band(skeleton, "BODY_WARDROBE", .105, .94, 1.32);
+  const skirt = band(skeleton, "CLOTH_BOTTOM_SKIRT", .13, .95, 1.11, 1);
+  const belt = band(skeleton, "ACC_BELT", .14, 1.09, 1.13);
+  const shell = band(skeleton, "CLOTH_CORSET_TUCKED", .15, 1.07, 1.23);
+  const facing = band(skeleton, "CLOTH_CORSET_WAIST_TUCKED", .145, 1.075, 1.12);
+  const group = new Group().add(shell, facing);
+  const weight = skirt.geometry.getAttribute("skinWeight");
+  const index = skirt.geometry.getAttribute("skinIndex");
+  wardrobeFitCache.clear();
+  t.after(() => {
+    wardrobeFitCache.clear();
+    skeleton.dispose();
+    for (const m of [donor, skirt, belt, shell, facing]) {
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+  });
+  const sample = joint => {
+    const fit = prepareSkirtCorsetFit(group, [skirt, belt], donor.geometry, "village");
+    try {
+      for (const m of [shell, facing]) {
+        const skin = m.geometry.getAttribute("skinIndex");
+        assert.equal(skin.getX(skin.count - 1), joint);
+      }
+      return [shell, facing].map(m => ["position", "normal", "skinIndex", "skinWeight"].map(k =>
+        m.geometry.getAttribute(k).array.slice()));
+    } finally { fit.dispose(); }
+  };
+  skirt.geometry.deleteAttribute("skinWeight");
+  sample(0);
+  const shapeOnly = wardrobeFitCache.stats.bytes;
+  skirt.geometry.setAttribute("skinWeight", weight);
+  const first = sample(1);
+  assert(wardrobeFitCache.stats.bytes > shapeOnly, "attach the lookup only when a complete donor is available");
+  for (let i = 0; i < index.count; i++) index.setX(i, 0);
+  sample(0);
+  for (let i = 0; i < index.count; i++) index.setX(i, 1);
+  assert.deepEqual(sample(1), first);
+  assert.equal(wardrobeFitCache.stats.misses, 1);
+  assert.equal(wardrobeFitCache.stats.hits, 3);
+});
+
+test("contact tables fit the byte limit and give way to reusable shapes", async t => {
+  const load = await modules(t);
+  const { WardrobeFitCache } = await load("wardrobeFitCache");
+  const scope = {}, probe = new WardrobeFitCache();
+  const run = (cache, key, attach) => cache.fit(scope, key, [], [], () => [], attach);
+  run(probe, "a");
+  const shape = probe.stats.bytes;
+  const cache = new WardrobeFitCache(shape * 2, 2);
+  const backing = new Uint32Array(1024);
+  backing[100] = 17;
+  run(cache, "a", () => backing.subarray(100, 101));
+  assert.equal(cache.stats.bytes, shape + 4);
+  backing[100] = 0;
+  run(cache, "a", (_, ids) => {
+    assert.equal(ids[0], 17);
+    assert.equal(ids.buffer.byteLength, 4);
+  });
+  run(cache, "b");
+  assert.equal(cache.stats.entries, 2);
+  assert.equal(cache.stats.bytes, 2 * shape);
+  run(cache, "a", (_, ids) => {
+    assert.equal(ids, undefined);
+    return backing;
+  });
+  assert.equal(cache.stats.hits, 2);
+  assert.equal(cache.stats.bytes, cache.maxBytes);
+  cache.clear();
+  assert.equal(cache.stats.bytes, 0);
+
+  // The mandatory entry eviction already creates enough room for the third shape.
+  const two = new WardrobeFitCache(shape * 2 + 4, 2);
+  run(two, "a");
+  run(two, "b", () => Uint32Array.of(8));
+  run(two, "c");
+  run(two, "b", (_, ids) => assert.equal(ids[0], 8));
+  assert.equal(two.stats.bytes, two.maxBytes);
 });
