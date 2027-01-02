@@ -7,6 +7,7 @@ import { isElectraGlide } from "../../vehicles/electraFleet";
 import { bindKickstand } from "../../vehicles/tools/electraKickstand";
 import { mountAmbulanceRoadLamps } from "../../vehicles/emergency/ambulanceRoadLamps";
 import { isEmsVan } from "../../vehicles/emergency/emergencyLenses";
+import municipalModels from "../../../scripts/staging-municipal-previews.json" with { type: "json" };
 import { inspectionBeams } from "../../vehicles/ems/beams";
 import { reviewBeamMounts } from "../../vehicles/tools/reviewLamps";
 import { mountVehicleBeacons } from "../../vehicles/ems/optics";
@@ -123,6 +124,9 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const renderer = useThree(s=>s.gl), world = useThree(s=>s.scene);
   const painted = usePreviewPaint();
 
+  // Reserve the full lift arc only in the equipment inspector. Keep the
+  // stowed truck at normal size in the picker and in its portrait.
+  const liftRoom = useVehicleBrowsePreview(s => s.inspecting && vehicle.id === "review-fire-engine");
   const display = useMemo(() => {
     const model = !illustrated && vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene;
     const archiveSupra = !illustrated && vehicle.id === "stage-supra-1998";
@@ -133,10 +137,15 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     const row = !illustrated && !archiveSupra ? roadMetadata.get(vehicle.id) : undefined;
     const trophy = !!row && isTrophyTruck(vehicle.id, model);
     const center = trophy ? trophyFit.center : row && (centers as Record<string, number[]>)[row.sha256];
-    const bounds = row && center
+    // The truck loader verifies the digest before parsing the model. The
+    // fitted municipal meshes are centered on the ground in game metres.
+    const fixed = !illustrated && municipalModels.find(r => r.id === vehicle.id && r.url === vehicle.url);
+    const bounds = fixed
+      ? new Box3().setFromCenterAndSize(new Vector3(0, fixed.dimensions[1] / 2, 0), new Vector3().fromArray(fixed.dimensions))
+      : row && center
       ? new Box3().setFromCenterAndSize(new Vector3().fromArray(center), new Vector3().fromArray(trophy ? trophyFit.dimensions : row.dimensions))
       : new Box3().setFromObject(model, true);
-    const envelope = illustrated ? bounds : equipmentBounds(bounds, vehicle.id);
+    const envelope = illustrated || (fixed && !liftRoom) ? bounds : equipmentBounds(bounds, vehicle.id);
     const size = envelope.getSize(new Vector3());
     if (bounds.isEmpty() || !Number.isFinite(size.lengthSq()) || !size.lengthSq()) throw Error("Invalid model dimensions");
     // A tall mast or a wide wing must clear the pad throughout a turn.
@@ -150,7 +159,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     const offset = envelope.getCenter(new Vector3()).multiplyScalar(-scale);
     offset.y = -bounds.min.y * scale;
     return { model, scale, framingScale, modelScale, offset, bounds, showroomBounds, archiveSupra, trophy };
-  }, [scene, vehicle.id, illustrated]);
+  }, [scene, vehicle.id, vehicle.url, illustrated, liftRoom]);
   useLayoutEffect(() => {
     if (!painted) return;
     // A failed No. 27 download can still display the older donor. Keep its

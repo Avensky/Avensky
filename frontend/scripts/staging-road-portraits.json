@@ -648,5 +648,15 @@
     "url": "/textures/vehicles/portraits/timecar.webp",
     "sha256": "99e5af06939a68b13d52c4331c41f09c544b7c4981f3600248d3cd37efd0394f",
     "size": 15998
+  },
+  {
+    "url": "/textures/vehicles/portraits/review-fire-engine.webp",
+    "sha256": "907628e50c6eb4b472a782686ecb71bd23a734983585f68bbcad6840b2d62ca5",
+    "size": 29574
+  },
+  {
+    "url": "/textures/vehicles/portraits/review-street-sweeper.webp",
+    "sha256": "7a6a492f748fb5387afc91402c78318478f41ae170118aad8aa39c572c24304c",
+    "size": 15926
   }
 ]

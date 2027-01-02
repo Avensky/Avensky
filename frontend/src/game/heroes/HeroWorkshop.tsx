@@ -16,6 +16,7 @@ import { paintable as hasTrialPaint } from "../../vehicles/cosmetics/useTrialPai
 import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { NitrousKit } from "./NitrousKit";
 import { WorkPrintControls } from "./WorkPrintControls";
+import { municipalPreview } from "../../vehicles/municipalPreview";
 import { WorkEquipmentControls } from "./WorkEquipmentControls";
 import { supportsWorkEquipment } from "./workEquipmentStore";
 import { needsProjection } from "../preview/showroomProjection";
@@ -302,7 +303,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const finishAvailable=!!trial&&(!!owner||!!reviewHero)&&
   (!referenceOnly||((conversion||hasPickupEditor(trial.id)||isEmsVan(trial.id))&&!!reviewHero&&hasFleetTrial(trial.id)))&&hasTrialPaint(trial.id);
  const artAvailable=!!trial&&!!owner&&!referenceOnly&&supportsWorkPrint(trial.id);
- const equipmentAvailable=!!trial&&!referenceOnly&&supportsWorkEquipment(trial.id);
+ const equipmentAvailable=!!trial&&((!referenceOnly&&supportsWorkEquipment(trial.id))||!!municipalPreview(trial.id));
  const fleetOptions=!!trial;
  const fleetStudioOpen=inspecting&&fleetOptions&&!audit;
  const customizing=fleetStudioOpen&&!shopOpen;
@@ -976,10 +977,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
        {finishAvailable&&<TrialPaint id={trial.id} builds={builds} familyBuilds={conversion?undefined:familyBuilds}/>}
        {!familyBuilds&&!collectionOptions&&!equipmentAvailable&&!artAvailable&&!finishAvailable&&<p>Factory appearance · Preview only</p>}
       </>:<>
-       <p className="fleet-stock-stats" aria-label="Stock specifications">{Math.round(trial.maxSpeed*2.236936)} MPH · {Math.round(trial.mass*2.204623).toLocaleString("en-US")} lbs</p>
+       {trial.mass>0 && trial.maxSpeed>0 && <p className="fleet-stock-stats" aria-label="Stock specifications">{Math.round(trial.maxSpeed*2.236936)} MPH · {Math.round(trial.mass*2.204623).toLocaleString("en-US")} lbs</p>}
        {canFitTrial&&<div data-controller-row><button type="button" className="menu-control" data-trial-setup onClick={()=>setTrialShop("setup")}>Tires &amp; suspension</button></div>}
        {nitrousAvailable&&<NitrousKit key={trial.id} id={trial.id} trial/>}
-       {!canFitTrial&&!nitrousAvailable&&<p>{supportsFleetSetup(trial.id)&&!referenceOnly&&owner&&fleetPhase!=="ready"?"Load the 3D model to access setup.":"Stock setup · No compatible upgrades yet"}</p>}
+       {!canFitTrial&&!nitrousAvailable&&<p>{municipalPreview(trial.id)?"Preview only · Test the equipment under Visual.":supportsFleetSetup(trial.id)&&!referenceOnly&&owner&&fleetPhase!=="ready"?"Load the 3D model to access setup.":"Stock setup · No compatible upgrades yet"}</p>}
       </>}
     </aside>}
     {!inspecting&&<VehicleBrowser key={role} catalog={personal??undefined} offers={offers} category={role} looks={reviewHero?reviewLooks:activeSave?.drafts}

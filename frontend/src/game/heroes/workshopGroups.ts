@@ -63,6 +63,8 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
   "review-s730-2016": ["Scania", "Heavy haulers"],
   "review-tactical-44": ["Avensky"],
   "review-valley-32": ["Avensky", "City services", "Emergency response"],
+  "review-fire-engine": ["Avensky", "City services", "Emergency response"],
+  "review-street-sweeper": ["Avensky", "City services"],
   "review-lightbody-85": ["Lightbody", "Classics", "Off-road", "Weekend trips"],
   "review-colorado-z71": ["Chevrolet", "Off-road", "Weekend trips"],
   "review-silverado-centennial": ["Chevrolet", "Off-road", "Weekend trips"],
@@ -167,7 +169,7 @@ function tags(item: VehicleEntry, mode: GroupMode): string[] {
     if (mode === "Collection") return item.id === touringElectra ? ["Weekend trips", "Touring"] : ["Emergency response"];
   }
   if(item.id.startsWith("review-")){
-    if(mode==="Make")return [roadMetadata.get(item.id)?.make ?? item.name.split(" ")[0]];
+    if(mode==="Make")return [roadMetadata.get(item.id)?.make ?? (item.group==="Service" && item.access==="preview" ? details?.[0] : undefined) ?? item.name.split(" ")[0]];
     if(mode==="Collection")return ["Normalized fleet", ...(details?.slice(1) ?? []), ...(patrolTerms(item) ? ["Emergency response"] : [])];
   }
   switch (mode) {

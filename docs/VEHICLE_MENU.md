@@ -17,6 +17,8 @@ flowchart TD
   Preview -->|A · Customize| Studio["Available parts and builds"]
   Studio --> Visual["Visual"]
   Studio --> Performance["Performance"]
+  Visual -->|Aerial Fire Engine| Ladder["Aerial ladder · lights"]
+  Visual -->|Street Sweeper| Brushes["Sweeper brushes · lights"]
   Visual -->|Body kits| Kits["Picture cards"]
   Kits -->|Variants| Builds["Choose a complete build"]
   Kits -->|Off-road equipment or another part| Options["Preview one set or part"]
