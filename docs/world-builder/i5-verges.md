@@ -1,0 +1,7 @@
+# I-5 low planting north of Palm
+
+Run the I-5 bridge screen first with --fetch and then run python3 scripts/gis/i5-verges.py with the same cache. The terrain workflow verifies the inventory on each change. Each row in i5Verge.json contains the outward sign (+1 for the trace starting on the west), independent northward station in metres, bed slot, road XZ, root XZ and estimated ground Y. Station and slot identify a candidate, not a surveyed plant.
+
+Require at least 100 m of consistent cut or fill. Check for nearby mapped crossings and ramp lines, then five D24 returns around each root. On the client also require a resident paved cross section, 5 m of separation from every level and dry, continuous ground consistent with the survey. This limits placement to the supported subset of the inventory. The approved low models use the existing coastal instance buffers and share the same atlas fades. Small flexible shrubs add no hard collision. Keep trunks, rigid props, grass and wildflower placement separate.
+
+Run node --test frontend/tests/unified-i5-verge.test.mjs with Node 24 and frontend dependencies installed. These checks use synthetic road and ground geometry around actual candidates. Confirm the installed room in both directions before accepting coverage. Inspect the first west-side pockets near X 6955 Z 13757 and the larger cut around station 6600. Check shoulder sightlines, plant grounding, daytime and overhead views and revisit cells in reverse.

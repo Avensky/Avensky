@@ -6,6 +6,8 @@ import { coastalPalmSites } from "./palmPlacements.ts";
 import { strandShoulder } from "./regionalPavement.ts";
 import { alongStrand, nearStrand, rainbowEnd, strandCrossing, strandSlope } from "./strandAlignment.ts";
 
+import { i5Verge } from "./i5Verge.ts";
+
 type P = [number, number, number];
 const mid = (b: Band) => (b.lo + b.hi) / 2;
 const width = (b: Band) => b.hi - b.lo;
@@ -209,5 +211,6 @@ export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][
       break;
     }
   }
-  return brush.finish();
+  const layersOut=brush.finish();
+  return distant ? i5Verge(layersOut,x,z,north,earth) : layersOut;
 }
