@@ -1,6 +1,6 @@
 import { KitCard, KitGrid } from "./KitCard";
 import { KitProfile } from "./KitProfile";
-import { interiorLabel, kitLayers, type KitLayer } from "./vehicleMenuFlow";
+import { factoryResetLabel, resetWholeCarLabel, interiorLabel, kitLayers, type KitLayer } from "./vehicleMenuFlow";
 import type { CabinControls, CabinPart } from "./BrzCabinColors";
 import { VehiclePortrait } from "./VehicleLayers";
 import { vehicleEntry } from "./workshopCatalog";
@@ -17,7 +17,7 @@ import { availableSlots, kitLabels } from "../../vehicles/cosmetics/bodyKits";
 import { fitsHood, hoodShells, hoodVents, trailKits, type TrailKit } from "../../vehicles/cosmetics/hoodOptions";
 import { camaroStripes, matchesCamaroStripe } from "../../vehicles/cosmetics/camaroStripes";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
-import { setCabinLayout } from "./cabinLayout";
+import { restoreFactoryEquipment } from "./factoryReset";
 import { supportsLicensePlate } from "../../vehicles/cosmetics/plateFits";
 import { normalizePlate } from "../../vehicles/cosmetics/plateStyle";
 import { hasPartPaint } from "../../vehicles/cosmetics/partPaint";
@@ -30,10 +30,9 @@ import { GameButton } from "../../components/GameButton";
 import { FACTORY_APPEARANCE, normalizeHeroAppearance, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
 import { coastFinishes, coastFinishPatch, matchesCoastFinish } from "../../vehicles/cosmetics/coastFinishes";
 import { PAINT_FINISHES } from "../../vehicles/cosmetics/paintFinishes";
-import { DEFAULT_WINDOW_TONE, WINDOW_TONES, type WindowTone } from "../preview/windowTones";
+import { WINDOW_TONES, type WindowTone } from "../preview/windowTones";
 import type { VehicleDetail } from "../preview/vehicleDetailViews";
-import { useBrzCabinStudio, useVehicleStudioStore } from "./vehicleStudioStore";
-import { restoreRoadBuild } from "../../net/rideSetup";
+import { useVehicleStudioStore } from "./vehicleStudioStore";
 import { garageCopyKey, garageCopyNumber } from "../../net/garageCopyContext";
 import { supportsTires } from "../../net/tireSetup";
 import type { UpgradeNavigation } from "./VehicleMods";
@@ -110,7 +109,7 @@ type GalleryProps = Look & {
   draft: HeroAppearance | null;
   tryLook: (next: HeroAppearance | null) => void;
   apply: (next: HeroAppearance) => void;
-  confirmReset?: (finish: () => void, includeCabin: boolean) => void;
+  confirmReset?: (finish: () => void) => void;
   canSave: boolean;
   profile: string | null;
   family: ReactNode;
@@ -219,13 +218,6 @@ function CoastControls({ current, preview, canSave, layer, applied }: {
     </KitGrid>
     {layer==="wing" && <WingReadout vehicle="brz" current={current}/>}
   </>;
-}
-
-export function restoreFactoryEquipment(vehicle:string, includeCabin:boolean, saveTint:(tone:WindowTone)=>void) {
-  setCabinLayout(vehicle, "seat");
-  saveTint(DEFAULT_WINDOW_TONE);
-  if (supportsTires(vehicle)) restoreRoadBuild(vehicle);
-  if (vehicle==="brz" && includeCabin) useBrzCabinStudio.getState().resetColors();
 }
 
 export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, confirmReset, canSave, profile, family, variantPicture, cars, builds, skins, previousWrap, panels, lights, portrait, cabin, onStagesChange}: GalleryProps) {
@@ -354,7 +346,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   if (layer && !activeLayer) setLayer(null);
   const parent = cabinPart ? interiorLabel : activeLayer ? "Body kits" : collection ? (artwork ? "Artwork" : "Wraps") : artwork ? targetLabels[target] : paintPage ? "Body paint" : "Appearance";
   const title = cabinPart ? cabinPart.label : activeLayer ? kitLayers[activeLayer] : collection ?? (artwork ? targetLabels[target]+" artwork" : paintPage ? paintTiles[paintPage].title :
-    section?.title ?? (page === "portrait" ? "Portrait" : "Factory reset"));
+    section?.title ?? (page === "portrait" ? "Portrait" : factoryResetLabel));
   const paintArea = target === "body" ? "paint" : targetLabels[target].toLowerCase();
   const shot = coastBody && target==="parts" ? "aero" : panelShots[target];
   const coastColor = target==="parts" ? "spoilerColor" : target==="hood" ? "hoodColor" : "trunkColor";
@@ -490,17 +482,15 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   }, [page, collection, artwork, activeLayer, cabinPart]);
 
   const resetDisabled = !changed||!canSave||coastPending||ae86Pending||!!issue;
-  const resetCar = (includeCabin:boolean) => {
+  const resetCar = () => {
     if (page!=="restore" || resetDisabled) return;
     const currentCopy = () => resetCopy === garageCopyKey(vehicle, "factory."+vehicle);
     if (!currentCopy()) { back(); return; }
-    // A receipt applies only to the original car. The secondary reset has
-    // its own explicit action, never a sticky preference on the whole car.
     const finish = () => {
       if (!profile || !currentCopy()) return;
-      restoreFactoryEquipment(vehicle, includeCabin, saveTint);
+      restoreFactoryEquipment(vehicle, saveTint);
     };
-    if (confirmReset) confirmReset(finish, includeCabin);
+    if (confirmReset) confirmReset(finish);
     else { apply({...FACTORY_APPEARANCE}); finish(); }
     back();
   };
@@ -518,7 +508,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Portrait
         </GameButton>
         <GameButton variant="custom" data-look="restore" disabled={!canSave} onPress={()=>open("restore")}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg>Factory reset
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg>{factoryResetLabel}
         </GameButton>
       </div>
     </> : <>
@@ -764,19 +754,12 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             </GameButton>
           </>)}
         {page==="portrait" && portrait}
-        {page==="restore" && <>
-          <p id={restoreDescription}>
-            Restore car #{garageCopyNumber(vehicle)} to factory paint, parts, wheels, seat layout and cargo?
-            {roadBuild && " Tires, suspension, gearbox and performance upgrades return to stock."}
-            {" "}Your inventory and other cars stay unchanged.
-            {vehicle==="brz" && profile && <strong> Reset whole car also restores seat and steering wheel colors.
-              To keep your custom interior colors, choose the separate reset below.</strong>}
-          </p>
-          {vehicle==="brz" && profile && <GameButton variant="custom" data-controller-row data-reset-except-colors
-            aria-describedby={restoreDescription} disabled={resetDisabled} onPress={()=>resetCar(false)}>
-            Reset except interior colors
-          </GameButton>}
-        </>}
+        {page==="restore" && <p id={restoreDescription}>
+          Restore car #{garageCopyNumber(vehicle)} to factory paint, glass, parts, wheels, seat layout and cargo?
+          {vehicle==="brz" && profile && " This includes seat and steering wheel colors."}
+          {roadBuild && " Tires, suspension, gearbox and performance upgrades return to stock."}
+          {" "}You keep your items, saved presets and other cars.
+        </p>}
       </div>
       {gear && <p role="status" data-pending-gear>{issue || "Apply to this car · "+gearLabel(gear)}</p>}
       {ae86Pending && <p role="status" data-ae86-pending>{status < 0
@@ -794,13 +777,13 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         <GameButton variant="custom" aria-describedby={page==="restore" ? restoreDescription : undefined}
           disabled={resetDisabled} onPress={()=>{
           if(!changed||!canSave||coastPending||ae86Pending||issue)return;
-          if(page==="restore") return resetCar(true);
+          if(page==="restore") return resetCar();
           if(gear && (!profile || !commitGear(vehicle,gear,unlocked ?? [],onStagesChange)))return;
           if (presetTint!==null) saveTint(presetTint);
           if (draft) apply(page==="plate" ? {...draft, ...normalizePlate(draft)} : draft);
           clearKitPreview();
           tryLook(null);
-        }}>{page==="restore"&&profile?"Reset whole car":profile?"Apply":"Apply preview"}</GameButton>
+        }}>{page==="restore"&&profile?resetWholeCarLabel:profile?"Apply":"Apply preview"}</GameButton>
       </div>}
     </>}
   </div>;

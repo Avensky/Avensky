@@ -465,6 +465,73 @@ test("the workshop keeps one card per family and selects the exact build", async
         assert.ok(preview.getState().fleetVehicle === craft);
         assert.equal(preview.getState().fleetPhase, "ready");
         assert.equal(useHeroLoadouts.getState().defaultHero, "brz");
+
+        await t.test("A80 resets the selected car even with stock paint, preserving the other copy", async () => {
+          const {saveTires,saveRide,ridePresets,fleetSuspension} = await load("net/rideSetup.ts");
+          const {setCabinLayout,fleetBottleSelection} = await load("game/heroes/cabinLayout.ts");
+          const {DEFAULT_WINDOW_TONE} = await load("game/preview/windowTones.ts");
+          const id = supra.id;
+          const select = copy => act(async()=>useSocialStore.setState(({view})=>({
+            view:{...view,profile:{...view.profile,progression:{...view.profile.progression,
+              garage_collection:{active:{[id]:copy},counts:{[id]:2},finishes:{},veyrite:3}}}},
+          })));
+          const glass = '[aria-label="Window tint"]';
+          const reset = "[data-factory-reset] summary";
+          const tint = value => act(async()=>{
+            get(glass).value=value;
+            get(glass).dispatchEvent(new window.Event("change",{bubbles:true}));
+          });
+          const install = () => act(async()=>{
+            saveTires(id,{compound:"rain",front:0,rear:0,width:1});
+            saveRide(id,ridePresets.Circuit);
+            setCabinLayout(id,"bottle");
+          });
+          const payload = () => ({...fleetSuspension(id),...fleetBottleSelection(id)});
+          await click("#vehicle-studio-tab-paint");
+          await select(2);
+          await install();
+          await tint("bronze");
+          await click('[aria-label="1998 paint schemes"] [aria-pressed="false"]');
+          const other=payload();
+          assert.equal(other.suspension.tire_setup.compound,"rain");
+          assert.ok(other.nitrous_bottle);
+          await select(1);
+          await install();
+          await tint("ice-blue");
+          const inventory=structuredClone(useSocialStore.getState().view.profile.progression);
+          assert.equal(get('[aria-label="Paint finish"]').value,"");
+          await click(reset);
+          assert.match(get("[data-factory-reset]").textContent,/car #1/);
+          await click("[data-reset-cancel]");
+          focused(reset);
+          assert.deepEqual(payload(),other);
+          assert.equal(get(glass).value,"ice-blue");
+          await click(reset);
+          await controller("back");
+          focused(reset);
+          assert.deepEqual(payload(),other);
+          await click(reset);
+          await click("[data-reset-confirm]");
+          focused(reset);
+          assert.deepEqual(payload(),{nitrous_bottle:false});
+          assert.equal(get(glass).value,DEFAULT_WINDOW_TONE);
+          assert.deepEqual(useSocialStore.getState().view.profile.progression,inventory);
+          await select(2);
+          assert.deepEqual(payload(),other);
+          assert.equal(get(glass).value,"bronze");
+          assert.equal(get('[aria-label="Body tint"]').value,"#c41b24");
+          await click(reset);
+          await select(1);
+          assert.equal(get("[data-factory-reset]").open,false);
+          assert.deepEqual(payload(),{nitrous_bottle:false});
+          assert.equal(get(glass).value,DEFAULT_WINDOW_TONE);
+          await click('[aria-label="1998 paint schemes"] [aria-pressed="false"]');
+          assert.equal(get('[aria-label="Body tint"]').value,"#c41b24");
+          await click(reset);
+          await click("[data-reset-confirm]");
+          assert.equal(get('[aria-label="Paint finish"]').value,"");
+          assert.equal(preview.getState().fleetVehicle,craft);
+        });
       } finally {
         await act(async () => root.render(null));
         useSocialStore.setState({registeredProfile:false,view:null});

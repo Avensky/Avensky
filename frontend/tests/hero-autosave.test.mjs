@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {HeroSaveQueue} from '../src/game/heroes/HeroSaveQueue.ts';
+import {HeroSaveQueue, takeConfirmedReset, watchConfirmedReset} from '../src/game/heroes/HeroSaveQueue.ts';
 import {useHeroLoadouts,FACTORY_APPEARANCE} from '../src/vehicles/cosmetics/heroLoadouts.ts';
 import {useSocialStore} from '../src/store/social/socialStore.ts';
 const job=(vehicle,body,makeDefault=false)=>({hero:vehicle,vehicle,appearance:{...FACTORY_APPEARANCE,body},makeDefault});
@@ -234,13 +234,12 @@ test('whole-car reset waits for its own successful receipt on the selected copy'
 
 test('a successful late reset finishes once on return without a second save or a stale profile ack',async()=>{
  const {setGarageCopyContext,garageCopyNumber}=await import('../src/net/garageCopyContext.ts');
- const {takeConfirmedReset}=await import('../src/game/heroes/HeroSaveQueue.ts');
  const select=(copy,slot='one')=>setGarageCopyContext('driver',slot,{brz:copy});
  const gate=Promise.withResolvers(),finished=[],sent=[],acked=[];
  const q=new HeroSaveQueue(async j=>{sent.push(j.copy);await gate.promise;},j=>acked.push(j.copy),()=>{},10000);
  try {
   select(1);
-  q.enqueue({...job('brz','factory'),copy:1,resetCabin:true,afterReset:()=>finished.push(garageCopyNumber('brz'))});
+  q.enqueue({...job('brz','factory'),copy:1,afterReset:()=>finished.push(garageCopyNumber('brz'))});
   const pending=q.flush();
   select(2);
   gate.resolve();
@@ -258,4 +257,58 @@ test('a successful late reset finishes once on return without a second save or a
   assert.deepEqual(finished,[1]);
   assert.deepEqual(sent,[1]);
  } finally { q.dispose();setGarageCopyContext(null,null,{}); }
+});
+
+test('closing the workshop during a reset keeps only a successful receipt for the original car',async t=>{
+ const {setGarageCopyContext}=await import('../src/net/garageCopyContext.ts');
+ const select=(copy=1,owner='driver',slot='one')=>setGarageCopyContext(owner,slot,{brz:copy});
+ for(const timing of ['closed','already reopened','other copy','other career','other account','rejected']){
+  await t.test(timing,async()=>{
+   const gate=Promise.withResolvers(), events=[];
+   const q=new HeroSaveQueue(()=>gate.promise,()=>events.push('stale ack'),s=>events.push(s),10000);
+   const finish=()=>events.push('reset');
+   let unsubscribe;
+   try {
+    select();
+    q.enqueue({...job('brz','factory'),copy:1,afterReset:()=>events.push('stale callback')});
+    const pending=q.flush();
+    q.dispose();
+    if(timing==='other copy')select(2);
+    if(timing==='other career')select(1,'driver','two');
+    if(timing==='other account')select(1,'other');
+    if(timing!=='closed')unsubscribe=watchConfirmedReset('brz',finish);
+    assert.deepEqual(events,['pending','saving']);
+    if(timing==='rejected')gate.reject(Error('denied'));
+    else gate.resolve();
+    assert.equal(await pending,false);
+    assert.deepEqual(events,timing==='already reopened'?['pending','saving','reset']:['pending','saving']);
+    if(timing!=='closed')assert.equal(takeConfirmedReset('brz'),undefined);
+    assert.equal(takeConfirmedReset('supra'),undefined);
+    unsubscribe?.();
+    select();
+    unsubscribe=watchConfirmedReset('brz',finish);
+    assert.deepEqual(events,timing==='rejected'?['pending','saving']:['pending','saving','reset']);
+    assert.equal(takeConfirmedReset('brz'),undefined);
+    assert.equal(q.pending('brz'),undefined);
+   } finally {unsubscribe?.();q.dispose();setGarageCopyContext(null,null,{});}
+  });
+ }
+});
+
+test('retry retains reset intent when a main-car choice follows a failed in-flight write',async()=>{
+ const gate=Promise.withResolvers(), sent=[];
+ let count=0;
+ const q=new HeroSaveQueue(j=>{sent.push(j);return sent.length===1?gate.promise:Promise.resolve();},j=>j.afterReset?.(),()=>{},10000);
+ try {
+  q.enqueue({...job('brz','factory'),copy:1,afterReset:()=>count++});
+  const first=q.flush();
+  q.enqueue({...job('brz','factory',true),copy:1});
+  gate.reject(Error('offline'));
+  assert.equal(await first,false);
+  assert.equal(count,0);
+  assert.ok(await q.flush());
+  assert.equal(count,1);
+  assert.equal(sent.length,2);
+  assert.equal(sent[1].makeDefault,true);
+ } finally {q.dispose();}
 });

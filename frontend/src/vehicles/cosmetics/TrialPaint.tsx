@@ -12,7 +12,10 @@ import { lightbodyId, stagingTestVehicle } from "../stagingTestVehicles";
 import { KitThumb, TrialPart, TrialProfile } from "./TrialKitArt";
 import { usePatrolChoice } from "./usePatrolChoice";
 import { FamilyPaintChoices, type PaintBuild } from "./FamilyPaintChoices";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { factoryResetLabel, resetWholeCarLabel } from "../../game/heroes/vehicleMenuFlow";
+import { restoreFactoryEquipment } from "../../game/heroes/factoryReset";
+import { garageCopyKey, garageCopyNumber } from "../../net/garageCopyContext";
 import { GameButton } from "../../components/GameButton";
 import { useWrxRallyChoice } from "./useWrxRally";
 import { factoryRally, fullRally, rallyParts, WRX_STI } from "./wrxRallyChoice";
@@ -75,7 +78,34 @@ function TrialLights({id, color}:{id:string; color:string}) {
   </details>;
 }
 
-export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly PaintBuild[]; familyBuilds?:ReactNode}) {
+function TrialFactoryReset({id, reset}:{id:string; reset:()=>void}) {
+  const panel=useRef<HTMLDetailsElement>(null);
+  const description=useId();
+  const target=garageCopyKey(id,id);
+  function close() {
+    const el=panel.current;
+    if (!el) return;
+    el.open=false;
+    el.querySelector("summary")?.focus({preventScroll:true});
+  }
+  return <details className="work-print" name="trial-finish" data-factory-reset ref={panel}>
+    <summary data-controller-row style={{minHeight:44}}>{factoryResetLabel}</summary>
+    <div>
+      <p id={description}>Restore car #{garageCopyNumber(id)} to factory paint, glass, tires, suspension and cargo?
+        You keep your items, saved presets and other cars.</p>
+      <div data-controller-row>
+        <button type="button" className="menu-control" data-reset-cancel onClick={close}>Cancel</button>
+        <button type="button" className="menu-control" data-reset-confirm aria-describedby={description}
+          onClick={()=>{
+            if (panel.current?.open && target===garageCopyKey(id,id)) reset();
+            close();
+          }}>{resetWholeCarLabel}</button>
+      </div>
+    </div>
+  </details>;
+}
+
+export function TrialPaint({id,builds,familyBuilds,canReset}:{id:string; builds?:readonly PaintBuild[]; familyBuilds?:ReactNode; canReset?:boolean}) {
   const patrol=usePatrolChoice(id);
   const owner = useSocialStore(s => s.view?.profile.id ?? s.profileOwner);
   const editor=useStreetEditor(id);
@@ -139,9 +169,13 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
       </select></label>
       {!editor && <small>Saved on this device</small>}
       {builds && <FamilyPaintChoices vehicle={id} builds={builds} apply={change}/>}
-      <button type="button" data-controller-row className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
+      <button type="button" data-controller-row className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Reset paint</button>
     </div>
   </details>
+  {a80 && canReset && <TrialFactoryReset key={key} id={id} reset={()=>{
+    savePaint(factory);
+    restoreFactoryEquipment(id,saveTone);
+  }}/>}
   {(hasFleetPopups(id) || isEmsVan(id) || id === transportId || id === valleyId || id === lightbodyId || id === WRX_STI || id === "review-wrx-sti-spec-c" ||
     id === "review-camry-xv70-hybrid" || id === "review-model-3-standard-source" || id === "review-model-3-realistic-graphics") &&
     <TrialLights key={JSON.stringify([id, owner, key])} id={id} color={tint}/>}
