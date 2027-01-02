@@ -57,7 +57,7 @@ test("crew indicators use the four measured panes or restore both headlight edge
     new MeshStandardMaterial({name:"Lens"}));
   lens.name="F150_Lens";
   cab.add(lens);
-  function check(fitted,crewCab=true) {
+  function check(fitted,crewCab=true,offset=0) {
     root.updateMatrixWorld(true);
     const xyz=[.6,1,2.7, .8,1,2.7, .8,1.1,2.7, -.6,1,2.7, -.8,1,2.7, -.8,1.1,2.7];
     const faces=[0,1,2,3,4,5], roles=faces.map(()=>1);
@@ -65,12 +65,27 @@ test("crew indicators use the four measured panes or restore both headlight edge
     assert.equal(faces.length,fitted?666:6);
     assert.equal(xyz.length,roles.length*3);
     for (const role of [6,7]) assert.equal(faces.filter(i=>roles[i]===role).length,fitted?330:0);
+    if (fitted) {
+      const corner=roles.findIndex((role,i)=>role===6 && xyz[i*3]>1);
+      assert.ok(Math.abs(xyz[corner*3]-1.0026-offset)<1e-5);
+      assert.ok(Math.abs(xyz[corner*3+2]-2.5246-offset)<1e-5);
+      assert.ok(Math.abs(xyz[roles.indexOf(7)*3]+.8589)<1e-5);
+      assert.ok(Math.abs(points.getX(6)-1.0026)<1e-5);
+    }
     const g=new BufferGeometry().setIndex(faces);
     g.setAttribute("position",new Float32BufferAttribute(xyz,3));
     g.setAttribute("lensRole",new Float32BufferAttribute(roles,1));
     const edges=fitTurnEdges(g);
     for (const i of [1,4]) assert.equal(edges.getX(i),Number(!fitted));
   }
+  check(true);
+  const trim=new Mesh();
+  trim.name="F150_Graphite";
+  trim.geometry.setAttribute("position",new Float32BufferAttribute(39671*3,3));
+  trim.geometry.setIndex(Array(79227).fill(0));
+  cab.add(trim);
+  check(true,true,.0025);
+  trim.removeFromParent();
   check(true);
   check(false,false);
   points.setZ(10,2.61); // Invalid last pane must roll back the first three.
