@@ -21,6 +21,7 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
       assert.ok([...feet, ...hands].every(Boolean), "the fixture contains the shipped rig joints");
       const rig = measureHubGait(root);
       assert.equal(!!rig.walk, female);
+      if (rig.walk) assert.ok(Math.abs(120 * 1.05 / rig.walk.distance - 112.5) < .01, "review-speed walking cadence");
       if (female) {
         const incomplete = new Group();
         incomplete.userData.animationRigName = "Vesper";
@@ -145,6 +146,11 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
             return { position, contact: Math.abs(position.y - standing[side].y) < .004
               && joint.getWorldQuaternion(new Quaternion()).normalize().angleTo(facing[side]) < .015 };
           });
+          if (frame > 90) {
+            const track = samples[0].position.x - samples[1].position.x;
+            assert.ok(track > .11 && track < (female ? .16 : .19),
+              `speed ${speed}, direction ${direction} keeps the shoes on separate, narrow tracks (${track})`);
+          }
           if (frame > 90 && previous) samples.forEach((sample, side) => {
             if (sample.contact && previous[side].contact) velocities.push(Math.abs(sample.position.z - previous[side].position.z) * 120);
           });
@@ -161,6 +167,31 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
           "reset immediately removes running/airborne blend before a vehicle pose captures planted feet"));
       }
       motion.reset();
+      // Test the rendered stride across pace changes, not just the slow fitted keys.
+      const knees = ["calf_l", "calf_r"].map(name => root.getObjectByName(name));
+      for (const rate of [30, 60, 120]) {
+        let crossing = 0;
+        for (let i = 1; i <= rate / 4; ++i) {
+          motion.update(1 / rate, { speed: 2.45, grounded: true, yaw: 0, feet: [0, 0, i * 2.45 / rate] });
+          if (local(feet[0]).z < local(feet[1]).z) { crossing = i / rate; break; }
+        }
+        assert.ok(crossing > .14 && crossing < .20, `first step at ${rate} Hz passes at ${crossing}s`);
+        motion.reset();
+        let z = 0;
+        for (const speed of [1.05, 1.65, 2.45, 3.4, 5.15, 2.45, 0]) {
+          for (let i = 0; i < rate; ++i) {
+            z += speed / rate;
+            motion.update(1 / rate, { speed, grounded: true, yaw: 0, feet: [0, 0, z] });
+            if (!speed || i < rate / 2) continue;
+            const track = local(feet[0]).x - local(feet[1]).x;
+            const kneeGap = local(knees[0]).x - local(knees[1]).x;
+            assert.ok(track > .11 && track < .19 && kneeGap > .12 && kneeGap < .23,
+              `${speed} m/s at ${rate} Hz, ankle gap ${track}, knee gap ${kneeGap}`);
+          }
+        }
+        feet.forEach((joint, side) => assert.ok(local(joint).distanceTo(restFeet[side]) < .002, "stop returns to standing"));
+        motion.reset();
+      }
       const presentation = { feet: [0, 0, 0], yaw: 0 };
       // A newer moving snapshot may arrive before the rendered frame has
       // advanced. The rig must follow the frame that is actually on screen.

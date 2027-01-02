@@ -6,6 +6,8 @@ export type GaitKind = "walk" | "brisk" | "run" | "backWalk";
 export type GaitFootRig = { hip: Point; ankle: Point; length: number; toe: Point; heel: Point };
 export type GaitRig = {
   scale: number;
+  /** Fitted travelling ankle spacing as a fraction of the bind stance. */
+  stance?: number;
   skirtRoom?: number;
   feet: { l: GaitFootRig; r: GaitFootRig };
   runner?: "Dorian" | "Vesper";
@@ -67,6 +69,8 @@ export function gaitWrists(phase: number): NonNullable<Pose["wrists"]> {
 
 export function sampleHubGait(phase: number, kind: GaitKind, rig: GaitRig = DEFAULT_GAIT_RIG, reverse = false): Pose {
   const gait = HUB_GAITS[kind], cycle = gaitPhase(phase), angle = cycle * Math.PI * 2;
+  const center = (rig.feet.l.ankle[0] + rig.feet.r.ankle[0]) / 2;
+  const knee = rig.stance !== undefined ? .035 : kind === "backWalk" ? .11 : .08;
   const feet: NonNullable<Pose["feet"]> = {}, toes: NonNullable<Pose["toes"]> = {};
   let reachCeiling = Infinity;
   for (const side of ["l", "r"] as const) {
@@ -80,7 +84,7 @@ export function sampleHubGait(phase: number, kind: GaitKind, rig: GaitRig = DEFA
     const forward = foot.forward + limb.hip[2] - limb.ankle[2] + rollZ;
     feet[side] = [0, lift, forward, 0, foot.pitch];
     toes[side] = -Math.max(0, foot.pitch);
-    const across = limb.ankle[0] - limb.hip[0];
+    const across = center + (limb.ankle[0] - center) * (rig.stance ?? 1) - limb.hip[0];
     const ahead = limb.ankle[2] + forward - limb.hip[2];
     const height = Math.sqrt(Math.max(.01, (limb.length * .985) ** 2 - across * across - ahead * ahead));
     reachCeiling = Math.min(reachCeiling, limb.ankle[1] + lift + height - limb.hip[1]);
@@ -130,7 +134,6 @@ export function sampleHubGait(phase: number, kind: GaitKind, rig: GaitRig = DEFA
         : [.18,.31,.34,.38,.41] as const,
     },
     wrists: gaitWrists(cycle),
-    knees: { l: [kind==="backWalk" ? .11 : .08, 0, 1],
-      r: [kind==="backWalk" ? -.11 : -.08, 0, 1] }, feet, toes,
+    stance: rig.stance, knees: { l: [knee, 0, 1], r: [-knee, 0, 1] }, feet, toes,
   };
 }
