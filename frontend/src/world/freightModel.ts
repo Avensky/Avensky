@@ -17,12 +17,14 @@ export function bedManifest(board: DispatchBoard | null, local: string | null) {
 
 // Sierra chassis coordinates. The bed runs from z -2.65 to -.97, and the wheel
 // housings protrude above the deck outside x ±.6. Keep runners between them.
-export function freightModel(kind: LoadKind) {
+export function freightModel(kind: LoadKind, skid: "standard" | "low" = "standard") {
   const { part, join, drum, dispose } = recoveryParts();
   const pumps = kind === "pumps", z = pumps ? -1.48 : -1.88;
   const w = pumps ? 1.14 : 1.30, d = pumps ? .94 : 1.18;
   const wood = "#bf9059", iron = "#283640", steel = "#b7c7c8", strap = "#ff981d";
-  for (const x of [-.49, 0, .49]) part(wood,x,-.015,z,.1,.21,d);
+  // Keep the deck and cargo at full size on a low-clearance pump skid.
+  const runner = pumps && skid === "low" ? .11 : .21;
+  for (const x of [-.49, 0, .49]) part(wood,x,.09-runner/2,z,.1,runner,d);
   for (let i=0; i<6; i++) part("#d4ac75",0,.11,z+(i-2.5)*d/6,w,.04,d/6-.008);
 
   if (pumps) {

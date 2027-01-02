@@ -1,5 +1,5 @@
-//! Driver-operated hardware. The pose is visual only, independent of the
-//! construction yard, cargo jobs, suspension hydraulics and payload mass.
+//! Driver-operated hardware. Hinge poses are visual only. The independent
+//! pickup latch also signals a mass change on completed transfers.
 use crate::physics::SIMULATION_HZ;
 
 pub(crate) const CENTENNIAL: &str = "review-silverado-centennial";
@@ -8,6 +8,58 @@ const RESET: u16 = 1 << 5;
 const DEPLOY: u16 = 1 << 6;
 const RETURN: u16 = 1 << 7;
 const FLOOR: u8 = 158;
+
+const GRIP: u16 = 1 << 12;
+const LOAD_TICKS: u8 = 90;
+
+/// A yard practice pallet belongs to this chassis. A transfer is reversible
+/// until the final latch. Only the latched endpoint changes the sprung mass.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct BedLoad {
+    position: u8,
+    secured: bool,
+    armed: bool,
+}
+
+impl BedLoad {
+    pub(crate) fn secured(&self) -> bool { self.secured }
+
+    pub(crate) fn moving(&self) -> bool {
+        self.position != 0 && self.position != LOAD_TICKS
+    }
+
+    pub(crate) fn reading(&self) -> u8 {
+        (u16::from(self.position) * 255 / u16::from(LOAD_TICKS)) as u8
+    }
+
+    pub(crate) fn cancel(&mut self) {
+        self.position = if self.secured { LOAD_TICKS } else { 0 };
+        self.armed = false;
+    }
+
+    /// Return true exactly once for each completed load or unload.
+    pub(crate) fn advance(&mut self, mask: Option<u16>, ready: bool) -> bool {
+        if mask.is_some_and(|bits| bits & RESET != 0) {
+            self.cancel();
+            return false;
+        }
+        let held = mask.is_some_and(|bits| bits & GRIP != 0);
+        let valid = ready && mask.is_some_and(|bits| bits & (DEPLOY | RETURN) == 0);
+        let transferring = valid && held && self.armed;
+        // Retrace the unfinished transfer before letting the gate move.
+        if transferring || self.moving() {
+            if transferring != self.secured { self.position += 1; } else { self.position -= 1; }
+        }
+        if !transferring {
+            self.armed = !held && mask.is_some() && !self.moving();
+            return false;
+        }
+        if self.moving() { return false; }
+        self.secured = !self.secured;
+        self.armed = false;
+        true
+    }
+}
 
 #[derive(Clone, Debug)]
 pub(crate) struct Equipment {
@@ -111,6 +163,38 @@ mod tests {
     fn run(tool: &mut Equipment, mask: u16, ticks: u16) {
         for _ in 0..ticks {
             tool.advance(Some(mask), true, true, 0.);
+        }
+    }
+
+    #[test]
+    fn bed_requires_a_fresh_hold_through_the_latch_and_a_release_to_reverse() {
+        let mut load = BedLoad::default();
+        for _ in 0..150 { assert!(!load.advance(Some(GRIP), true)); }
+        assert_eq!(load.reading(), 0);
+        for loaded in [false, true] {
+            let start = if loaded { 255 } else { 0 };
+            for interrupt in [None, Some(0), Some(GRIP | DEPLOY), Some(GRIP | RETURN), Some(GRIP | RESET)] {
+                load.advance(Some(0), true);
+                for _ in 0..40 { assert!(!load.advance(Some(GRIP), true)); }
+                assert!(load.moving());
+                assert!(!load.advance(interrupt, true));
+                for _ in 0..100 { assert!(!load.advance(Some(GRIP), true)); }
+                assert_eq!(load.reading(), start);
+                assert_eq!(load.secured(), loaded);
+            }
+            load.advance(Some(0), true);
+            assert!(!load.advance(Some(GRIP), false));
+            assert!(!load.advance(Some(GRIP), true));
+            assert_eq!(load.reading(), start);
+            load.advance(Some(0), true);
+            for _ in 1..LOAD_TICKS { assert!(!load.advance(Some(GRIP), true)); }
+            assert!(load.moving());
+            assert_eq!(load.secured(), loaded);
+            assert!(load.advance(Some(GRIP), true));
+            assert_eq!(load.secured(), !loaded);
+            for _ in 0..180 { assert!(!load.advance(Some(GRIP), true)); }
+            load.cancel();
+            assert_eq!(load.reading(), 255 - start);
         }
     }
 

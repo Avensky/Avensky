@@ -72,6 +72,48 @@ test("Centennial beds share parked controls without changing older truck rows or
   }
 });
 
+test("only a pickup with advertised bed hardware can carry a pallet, including delta restores",()=>{
+  const wire=structuredClone(fixture.keyframe);
+  wire.data[3][0][2]=id;
+  wire.data[3][1][2]=pickup;
+  const meta=wire.data[6];
+  meta.work_poses=[[0,255]];
+  meta.bed_poses=[[1,0]];
+  assert.equal(decodeCompactSnapshot(wire).data.entities[1].bed_load,undefined);
+  meta.bed_loads=[[1,255]];
+  const decoder=new SnapshotDecoder();
+  const first=decoder.decode(wire).data;
+  assert.deepEqual(first.entities.map(e=>e.bed_load),[undefined,255,undefined]);
+  assert.ok(!("bed_loads" in first.server_timing));
+  const sample={...meta,bed_poses:[[1,255]],bed_loads:[[1,127]]};
+  const delta=decoder.decode({...fixture.delta,patch:[1,64,0,[0,sample]]});
+  assert.equal(delta.data.entities[1].bed_load,127);
+  assert.equal(decoder.decode({...fixture.return_delta,patch:null}).data.entities[1].bed_load,255);
+  assert.deepEqual(meta.bed_loads,[[1,255]]);
+  for (const rows of [null,{},[[0,0]],[[1,0],[1,255]],[[1,-1]],[[1,256]],[[1,null]],[[1,1.5]],[[1,"0"]],[[1,127]],[[2,0]]]) {
+    meta.bed_loads=rows;
+    assert.equal(decodeCompactSnapshot(wire),null);
+  }
+  meta.bed_loads=[[1,0]];
+  assert.equal(decodeCompactSnapshot(wire).data.entities[1].bed_load,0);
+  delete meta.bed_poses;
+  assert.equal(decodeCompactSnapshot(wire),null);
+  assert.equal(readWorkPose({vehicle_id:pickup,bed_pose:255,bed_load:1}),true);
+  assert.equal(readWorkPose({vehicle_id:pickup,bed_pose:254,bed_load:1}),false);
+  assert.equal(validWorkPose({vehicle_id:id,work_pose:255,bed_load:0}),false);
+});
+
+test("O uses cargo grip only on an open supported pickup and interlocks the gate",()=>{
+  const me={...box,vehicle_id:pickup,work_pose:255,bed_load:0};
+  for(const patch of [{bed_load:undefined},{work_pose:254},{cockpit_mask:0},{wheels:[]},{speed:1},{vehicle_id:id}])
+    assert.equal(workBinding({...me,...patch},"KeyO"),undefined);
+  for(const bed_load of [0,127,255]) {
+    const snapshot={...me,bed_load};
+    assert.equal(workBinding(snapshot,"KeyO").flag,PlayerFlags.CARGO_GRIP);
+    assert.equal(workBinding(snapshot,"KeyK")?.flag,bed_load===127 ? undefined : 128);
+  }
+});
+
 test("Centennial driver needs an advertised bed, park and support, with the shell independent of I/K",()=>{
   const me={...box,vehicle_id:pickup};
   assert.equal(workControls({...me,work_pose:undefined}),undefined);
@@ -139,6 +181,10 @@ test("work panel waits for confirmation, releases input on exit and blends repli
   for(const [i,value] of [0,158].entries())buffer.setSnapshot(box.id,{...box,work_pose:value},
     {tick:i+1,simulation_time_s:1+i*.1,received_at_ms:1000+i*100});
   assert.equal(buffer.getInterpolated(box.id,50,1100).work_pose,79);
+  for(const [i,bed_load] of [0,150].entries()) buffer.setSnapshot("truck",
+    {...box,id:"truck",vehicle_id:pickup,work_pose:255,bed_load},
+    {tick:i+1,simulation_time_s:1+i*.1,received_at_ms:1000+i*100});
+  assert.equal(buffer.getInterpolated("truck",50,1100).bed_load,75);
   const main=document.querySelector("main");
   const update=(patch,other=[])=>act(async()=>net.setState({playerId:box.id,room_id:9,connected:true,
     snapshot:{entities:[{...box,...patch},...other]}}));
@@ -185,6 +231,20 @@ test("work panel waits for confirmation, releases input on exit and blends repli
   assert.equal(input.getState().input.playerMask & 64,64);
   await update({vehicle_id:pickup,work_pose:255});
   assert.equal(input.getState().input.playerMask & 64,0);
+  assert.doesNotMatch(main.textContent,/Load & secure/);
+  const open={vehicle_id:pickup,work_pose:255,bed_load:0};
+  await update(open);
+  assert.match(main.textContent,/Load & secure.*320 kg/);
+  const grip=main.querySelectorAll("button")[2];
+  await act(async()=>grip.dispatchEvent(new dom.window.KeyboardEvent("keydown",{bubbles:true,code:"Space"})));
+  assert.equal(input.getState().input.playerMask & 4096,4096);
+  await update({...open,bed_load:127});
+  assert.ok(main.querySelectorAll("button")[1].disabled);
+  assert.equal(input.getState().input.playerMask & 4096,4096);
+  await update({...open,bed_load:255});
+  assert.match(main.textContent,/Unload pumps.*320 kg secured/);
+  await update({...open,work_pose:251,bed_load:255});
+  assert.equal(input.getState().input.playerMask & 4096,0);
   await update({vehicle_id:"review-sprinter-2006"});
   assert.match(main.textContent,/Cargo doors/);
   await fire("keydown");

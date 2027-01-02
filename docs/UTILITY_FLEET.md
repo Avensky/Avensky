@@ -32,7 +32,13 @@ On the Centennial, **Open bed** raises the camper glass before lowering the tail
 
 Leaving Park with the brake released stows the equipment. Drive stays locked until the hardware returns and the accelerator is released. The usual headlight key works on the road and while parked with the equipment stowed. The server rejects deployments with fewer than four tires supported, excessive roll or motion, or stale input. Players nearby see the same equipment position. Clients connected to an older server continue to drive without these controls.
 
-These actions move the equipment only. Carrying physical cargo or riders, freight payouts and on-foot loading need separate integration. Check both a local driver and a nearby observer on staging, including handoff, reset and reconnect.
+### Practice loading the Silverado
+
+With the gate fully down, release **I** and hold **O** or **Load & secure** for 1.5 seconds. The 320 kg pump pallet slides onto the liner and two straps secure it over the rear axle. Close with **K** and release the accelerator before driving. To unload, park again, open fully and hold **O** or **Unload pumps**. Let go early in either direction to return to the previous state. The gate stays down until the pallet settles.
+
+The server adds the weight and inertia once the straps engage and removes them on completed unloading. Both camper and open-bed trucks use the same load. This practice pallet stays with the current vehicle and clears on vehicle replacement. It does not start a freight job, award currency or take a pallet from the construction yard. On-foot and forklift transfers are outside this exercise.
+
+On staging, compare the driver and a nearby observer during cancellation, loading, closure, braking, unloading, reset and reconnect. Check that rear suspension settles under load and recovers after unloading. Older servers omit the loading control.
 
 ## Shared alloy finish
 

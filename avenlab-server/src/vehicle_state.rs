@@ -149,6 +149,7 @@ pub struct Vehicle {
     pub(crate) carried_by: Option<RigidBodyHandle>,
     pub(crate) yard_custody: bool,
     pub delivery_pallet: bool,
+    pub(crate) bed_load: crate::world_sessions::work_equipment::BedLoad,
     pub freight: Option<crate::server::freight::Job>,
     pub(crate) rideshare: Option<crate::server::rideshare::Shift>,
     pub body: RigidBodyHandle,  // the chassis body
