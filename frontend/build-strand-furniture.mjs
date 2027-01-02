@@ -16,6 +16,14 @@ import { signalParts } from "./src/world/californiaSignals.ts";
 import { strandSignalPlans } from "./src/world/strandSignals.ts";
 import rainbow from "../avenlab-server/src/world/rainbowFixtures.json" with {type:"json"};
 
+// Rebuild with the cell boundaries shifted by half a cell and the
+// neighbour order reversed. This mode must reproduce the normal output.
+const verifySeams=process.argv.includes("--verify-seams");
+if(verifySeams && process.argv.includes("--write"))throw Error("Verify the existing inventory without --write");
+const shift=verifySeams ? 80 : 0;
+const grid=value=>Math.floor((value-shift)/160);
+const origin=index=>index*160+shift;
+
 // Index offsets first. Read only the active strips back into memory.
 const file=openSync(process.argv[2],"r"),length=fstatSync(file).size;
 const hash=createHash("sha256"),cache=Buffer.alloc(1<<20);
@@ -42,7 +50,7 @@ for(let n=header.readUInt32LE(24);n;n--) {
   const z=-tile.readInt32LE(4)-header.readDoubleLE(16);
   const flags=tile.readUInt32LE(8);
   cursor+=12;
-  const i=Math.floor(x/160),j=Math.floor(z/160),id=key(i,j);
+  const i=grid(x),j=grid(z),id=key(i,j);
   for(const layer of [1,2])if(flags&layer) {
     const counts=page(cursor,8),nv=counts.readUInt32LE(0),nf=counts.readUInt32LE(4);
     cursor+=8;
@@ -87,15 +95,22 @@ const reserved=[...palmLampSites(approach),...planted,
   {x:rainbow.stop[0],z:rainbow.stop[2]}];
 // Emit each station only in the half-open cell containing its foot. The
 // halo determines clearance, including the far half of a divided street.
-for(const {i,j} of [...tiles.values()].sort((a,b)=>a.j-b.j || a.i-b.i)){
-  const x=i*160+80,z=j*160+80;
+// A cut may extend into a cell containing no tile origins of its own.
+// Visit each possible owner once, even when all its ground is supplied
+// by neighbours. An empty or unsupported cell still emits nothing.
+const owners=new Map();
+for(const {i,j} of tiles.values())
+  for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++)owners.set(key(u,v),{i:u,j:v});
+for(const {i,j} of [...owners.values()].sort((a,b)=>a.j-b.j || a.i-b.i)){
+  const x=origin(i)+80,z=origin(j)+80;
   if(z<1550 || z>14800 || (z<4800 && x>2100))continue;
   const neighborhood=[];
   for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
     const page=load(key(u,v));
     if(page)neighborhood.push(page);
   }
-  const own=p=>Math.floor(p.x/160)===i && Math.floor(p.z/160)===j &&
+  if(verifySeams)neighborhood.reverse();
+  const own=p=>grid(p.x)===i && grid(p.z)===j &&
     strandFootprint(p.x,p.z) && !onCaysBay(p.x,p.z,true) && !onPalmRainbow(p.x,p.z) &&
     !reserved.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<3);
   const lights=[];
@@ -106,7 +121,7 @@ for(const {i,j} of [...tiles.values()].sort((a,b)=>a.j-b.j || a.i-b.i)){
 for(let start=-1120;start<2701;start+=320){
   const bridge=[];
   for(const [id,{i,j}] of tiles) {
-    if(i*160<start-160 || i*160>start+320 || j*160>3520)continue;
+    if(origin(i)<start-160 || origin(i)>start+320 || origin(j)>3520)continue;
     const page=load(id);
     if(page.some(p=>p.geometry.boundingSphere.center.z<3650))bridge.push(page);
   }

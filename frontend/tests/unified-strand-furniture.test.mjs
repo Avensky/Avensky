@@ -3,7 +3,7 @@ import test from "node:test";
 import { Group, Matrix4, MeshStandardMaterial, PlaneGeometry } from "three";
 import data from "../../avenlab-server/src/world/strandFurniture.json" with {type:"json"};
 import rainbow from "../../avenlab-server/src/world/rainbowFixtures.json" with {type:"json"};
-import { installedApproach, strandBatches } from "../src/world/strandFixtures.ts";
+import { coastalSites, installedApproach, strandBatches } from "../src/world/strandFixtures.ts";
 import { bayStreetFurniture } from "../src/world/bayStreetFurniture.ts";
 import { plantPlacements } from "../src/world/palmPlacements.ts";
 import { onCaysBay } from "../src/world/caysBaySurface.ts";
@@ -49,6 +49,18 @@ test("Complete and partially streamed Strand and island cuts have identical, sin
     }
   }
   assert.equal(all.filter(([x,,z])=>strandCrossing(x,z)).length,0);
+});
+
+test("A neighbouring cut can support a single palm in a cell with no tile origins",()=>{
+  for(const [x,z] of [[-1115.2475,3680],[-616,3840.7391]]){
+    const seam=Math.floor(z/160)*160;
+    for(const eye of [seam-.05,seam,seam+.05,seam+320,seam-.05]){
+      const palms=[];
+      coastalSites(x,eye,122,()=>{},row=>palms.push(row));
+      const roots=palms.filter(p=>p[0]===x && p[2]===z);
+      assert.equal(roots.length,Math.abs(eye-z)<122?1:0);
+    }
+  }
 });
 
 test("The native inputs reproduce the signal builder, shared corner posts and every approach foot",t=>{
