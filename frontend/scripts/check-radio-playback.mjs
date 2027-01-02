@@ -63,6 +63,13 @@ try {
   const page = await browser.newPage();
   page.on("pageerror", e => console.error(e.message));
   await page.goto("http://127.0.0.1:" + server.address().port + "/");
+  // Check the gateway's partial-response path independently of decoder seeks.
+  const sample = selected[0];
+  const url = "http://127.0.0.1:" + server.address().port + "/__staging-assets/" + release.id + radioAssetPath(sample.file);
+  const partial = await fetch(url, {headers: {Range: "bytes=0-31"}});
+  assert.equal(partial.status, 206);
+  assert.equal(partial.headers.get("content-range"), "bytes 0-31/" + sample.bytes);
+  assert.equal((await partial.arrayBuffer()).byteLength, 32);
   const result = await page.evaluate(async ({id, files}) => {
     let audio;
     // The player owns an unattached Audio element.
@@ -83,8 +90,9 @@ try {
       await api.tuneRadioStation(station.id, track.id);
       const state = api.useRadioStore.getState();
       const path = "/__staging-assets/" + id + "/models/radio/" + file + ".bin";
-      if (!state.playing || state.credits?.id !== track.id || !audio || new URL(audio.currentSrc).pathname !== path) {
-        throw Error("Playback failed for " + file + " " + (audio?.error?.message || state.message));
+      const fetched = performance.getEntriesByName(location.origin + path).some(t => t.initiatorType === "fetch");
+      if (!fetched || !state.playing || state.credits?.id !== track.id || !audio?.currentSrc.startsWith("blob:")) {
+        throw Error("Playback failed for " + file + " " + (audio?.error?.message || state.message || "gateway request missing"));
       }
       const format = file.split(".").pop();
       const start = audio.currentTime;

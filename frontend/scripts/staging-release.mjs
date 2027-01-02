@@ -179,6 +179,11 @@ export function approvedPrivateAssets() {
     }
     return JSON.parse(readFileSync(new URL("../../" + path, import.meta.url), "utf8"));
   });
+  return collectApprovedPrivateAssets(catalogs);
+}
+
+// Keep fleet-only tools independent of the station catalog.
+function stagingRecordings() {
   // Reuse the recording manifest without exposing source URLs in the release.
   const media = JSON.parse(readFileSync(new URL("./radio-media.json", import.meta.url), "utf8"));
   const pins = digest(media.map(row => row.sha256).join(""));
@@ -186,13 +191,12 @@ export function approvedPrivateAssets() {
       media.reduce((sum, row) => sum + row.bytes, 0) !== 433356275) {
     throw new Error("Verify the new private radio catalog before activating it");
   }
-  catalogs.push(media.map(({ file, sha256, bytes }) => {
+  return media.map(({ file, sha256, bytes }) => {
     if (!/^[a-z0-9-]+-[a-f0-9]{12}\.(mp3|m4a)$/.test(file) || !file.includes("-" + sha256.slice(0, 12) + ".")) {
       throw new Error("Invalid radio recording name");
     }
     return { url: radioAssetPath(file), sha256, size: bytes };
-  }));
-  return collectApprovedPrivateAssets(catalogs);
+  });
 }
 
 // The original remains the LFS, offline hydration and garage-fit input. Only
@@ -256,7 +260,7 @@ export function sealStagingFleet(release, tracked, approved, receipt, catalog) {
 export function stagingRelease(prebuiltFile) {
   const tracked = trackedAssets();
   const release = baseStagingRelease(prebuiltFile, tracked);
-  const approved = approvedPrivateAssets();
+  const approved = collectApprovedPrivateAssets([approvedPrivateAssets(), stagingRecordings()]);
   const receipt = JSON.parse(readFileSync(new URL("./staging-mini-receipt.json", import.meta.url), "utf8"));
   const catalog = JSON.parse(readFileSync(new URL("../src/vehicles/generated/assetCatalog.json", import.meta.url), "utf8"));
   return sealStagingFleet(release, tracked, approved, receipt, catalog);
