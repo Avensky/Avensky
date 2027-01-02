@@ -227,3 +227,36 @@ test("IB workshops share native transforms, leave drive lanes open and release o
   }
   cube.dispose();material.dispose();
 });
+
+test("IB infill reserves review sites without installing unverified lots",()=>{
+  const output=execFileSync(process.execPath,["scripts/gis/ib-infill.mjs"],{cwd:fileURLToPath(new URL("../../",import.meta.url))});
+  const plan=JSON.parse(output.toString());
+  assert.equal(plan.status,"review-only");
+  assert.equal(new Set(plan.candidates.map(p=>p.type)).size,3);
+  assert.ok(plan.candidates.every(p=>p.x<3500 && p.relief<=.7));
+  assert.equal(plan.commercial.filter(p=>p.kind==="drive-through").length,2);
+  assert.ok(plan.civic.some(p=>p.kind==="library"));
+});
+
+test("workshop solid envelopes clear long vehicles and the Fitter roof",()=>{
+  for(const site of workshops){
+    const [width,height,length]=site.h>6?[3.2,4.8,16]:site.h>4.5?[3,4.1,12]:[2.7,3.3,9];
+    for(const [u,opening] of site.doors){
+      assert.ok(opening>width+1 && site.d>length+2 && site.h>height+.3);
+      for(const {center:[x,y,z],size:[w,h,d],solid} of site.boxes){
+        if(!solid)continue;
+        const lateral=(x-site.x)*site.dz-(z-site.z)*site.dx;
+        const depth=(x-site.x)*site.dx+(z-site.z)*site.dz;
+        const a=site.dx?d:w,b=site.dx?w:d;
+        if(y+h/2<=site.y || y-h/2>=site.y+height)continue;
+        if(depth-b/2>length+1 || depth+b/2< -1)continue;
+        assert.ok(Math.abs(lateral-u)>(width+a)/2,site.name+" obstructed vehicle path");
+      }
+    }
+    if(site.name==="The Fitter"){
+      const roof=site.boxes.filter(p=>p.solid&&p.size[0]>=20&&p.size[2]>=20).sort((a,b)=>b.center[1]-a.center[1])[0];
+      assert.ok(roof && roof.center[1]>site.y+site.h);
+      assert.ok(site.boxes.filter(p=>p.solid).every(p=>p.center[1]+p.size[1]/2<=roof.center[1]+roof.size[1]/2));
+    }
+  }
+});

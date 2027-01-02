@@ -71,3 +71,45 @@ fn regional_ib_workshop_support_and_openings(){
     }
     assert_eq!(count,5);
 }
+
+#[test]
+fn regional_ib_powered_shop_entries(){
+    use super::{race_pages,tests::palm_fixture,wheel_support,SIMULATION_DT};
+    for s in sites().unwrap(){
+        for &[u,_] in &s.doors {
+            let (mut w,mut room)=palm_fixture();
+            let v=3.-s.run;
+            let x=s.x+s.dz*u+s.dx*v;
+            let z=s.z-s.dx*u+s.dz*v;
+            room.swap(&mut w,&race_pages(x,z,0.,0.).unwrap()).unwrap();
+            let ray=Ray::new(point![x,s.y+2.,z],-Vector::y());
+            let (_,dist)=w.query_pipeline.cast_ray(&w.bodies,&w.colliders,&ray,5.,true,
+                QueryFilter::only_fixed().exclude_sensors()).unwrap();
+            let fit=crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+            let h=room.street_departure(&mut w,"shop","brz","red",
+                [x,s.y+2.-dist,z,s.dx.atan2(s.dz)],fit).expect("blocked apron");
+            let mut inside=false;
+            for tick in 0..900 {
+                if tick>=90 {
+                    let speed=w.bodies[h].linvel().norm();
+                    w.vehicles.get_mut("shop").unwrap().throttle=((5.-speed)*0.4).clamp(0.,0.45);
+                }
+                assert!(room.before_step(&mut w));
+                w.step(SIMULATION_DT);
+                let moved=*w.bodies[h].position();
+                room.after_step(&mut w);
+                if tick<90 {continue;}
+                let body=&w.bodies[h];
+                assert_eq!(*body.position(),moved,"forced recovery at {x},{z}");
+                assert_eq!(wheel_support(&w,fit,moved).fixed,4);
+                let p=body.translation();
+                if (p.x-s.x)*s.dx+(p.z-s.z)*s.dz>=5. {
+                    assert!(((p.x-s.x)*s.dz-(p.z-s.z)*s.dx-u).abs()<1.6);
+                    inside=true;
+                    break;
+                }
+            }
+            assert!(inside,"bay entry failed from {x},{z}");
+        }
+    }
+}
