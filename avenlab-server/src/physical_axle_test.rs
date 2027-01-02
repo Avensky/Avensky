@@ -121,6 +121,102 @@ fn physical_axles_keep_neighboring_rear_contacts_over_a_gap() {
     }
 }
 
+// Hold the chassis pose fixed on the pads and prescribe the mount velocities.
+// Rebound can remove tire load without moving a single ray off the pavement.
+fn rebound_step(w: &mut PhysicsWorld, h: RigidBodyHandle, up: f32, roll: f32) -> f32 {
+    w.bodies[h].set_linvel(vector![0., up, 10.], true);
+    w.bodies[h].set_angvel(Vector::z() * roll, true);
+    w.apply_vehicle_forces(SIMULATION_DT / 2.);
+    w.refresh_vehicle_wheel_snapshots();
+    w.bodies[h].linvel().z
+}
+
+#[test]
+fn physical_axles_preserve_braked_wheel_speed_on_the_rebounding_side() {
+    for (id, count) in [("review-tacoma-baja", 4), ("stage-garbage-truck", 6)] {
+        for roll in [-4., 4.] {
+            let (mut w, h, _) = rig(id, count);
+            w.query_pipeline.update(&w.colliders);
+            w.vehicles.get_mut("driver").unwrap().brake = 1.;
+            rebound_step(&mut w, h, 0., roll);
+            let mut free = 0;
+            for (i, wheel) in w.wheels[&h].iter().enumerate() {
+                let rising = wheel.offset.x * roll > 0.;
+                assert!(wheel.grounded && wheel.compression > 0., "{id} mount {i}");
+                assert_eq!(wheel.normal_force < 50., rising, "{id} mount {i}");
+                assert_eq!(w.vehicles["driver"].landing[i].spin.airborne(), rising);
+                if rising {
+                    free += 1;
+                    // A snapshot hit must not overwrite the slowed tread with chassis speed.
+                    assert!((0.0..9.99).contains(&(wheel.wheel_speed * wheel.radius)));
+                }
+            }
+            assert_eq!(free, count / 2);
+            rebound_step(&mut w, h, 0., 0.);
+            for (i, wheel) in w.wheels[&h].iter().enumerate() {
+                assert!(wheel.normal_force >= 50.);
+                assert!(!w.vehicles["driver"].landing[i].spin.airborne());
+            }
+        }
+    }
+}
+
+#[test]
+fn physical_axles_unloaded_tires_do_not_drive_the_body_or_rearm_sport() {
+    for (id, count) in [("review-tacoma-baja", 4), ("stage-garbage-truck", 6)] {
+        let (mut w, h, _) = rig(id, count);
+        w.query_pipeline.update(&w.colliders);
+        let car = w.vehicles.get_mut("driver").unwrap();
+        car.powertrain.engine_requested = true;
+        car.brake = 0.;
+        car.cockpit.enabled = true;
+        car.cockpit.automatic = false;
+        car.cockpit.gear = 2;
+        for _ in 0..240 {
+            rebound_step(&mut w, h, 0., 0.);
+        }
+        assert!(w.vehicles["driver"].powertrain.running);
+        let coast = rebound_step(&mut w, h, 6., 0.);
+        w.vehicles.get_mut("driver").unwrap().throttle = 0.7;
+        for _ in 0..20 {
+            let powered = rebound_step(&mut w, h, 6., 0.);
+            assert!((powered - coast).abs() < 1e-5);
+            assert!(!w.vehicles["driver"].cockpit.traction_active);
+            assert!(
+                w.wheels[&h]
+                    .iter()
+                    .all(|p| p.grounded && p.normal_force < 50.)
+            );
+        }
+        let car = w.vehicles.get_mut("driver").unwrap();
+        assert!(car.powertrain.drive_throttle > 0.1);
+        assert!(w.wheels[&h].iter().any(|p| p.drive));
+        for wheel in w.wheels[&h].iter().filter(|p| p.drive) {
+            assert!(wheel.wheel_speed * wheel.radius > 10.1, "{id} drive wheel");
+        }
+
+        // Sport, manual second, one-launch TRAC off. Seed the initial slip,
+        // then leave only the actual tire solve to report restored grip.
+        car.throttle = 0.;
+        car.cockpit
+            .receive(Some((1 << 24) | (2 << 7) | (1 << 4)), 10., false);
+        car.cockpit
+            .observe_traction(SIMULATION_DT / 2., true, true, true);
+        assert!(car.cockpit.launch_off());
+        for _ in 0..20 {
+            rebound_step(&mut w, h, 6., 0.);
+        }
+        assert!(w.vehicles["driver"].cockpit.launch_off());
+        for _ in 0..20 {
+            rebound_step(&mut w, h, 0., 0.);
+        }
+        assert!(w.wheels[&h].iter().all(|p| p.normal_force >= 50.));
+        let cockpit = &w.vehicles["driver"].cockpit;
+        assert_eq!(cockpit.assist, 1);
+        assert!(cockpit.tcs_enabled(false) && !cockpit.launch_off());
+    }
+}
+
 mod drive {
     use super::super::axle_forces;
     use crate::aven_tire::{
