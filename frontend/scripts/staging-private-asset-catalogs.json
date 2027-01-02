@@ -40,6 +40,7 @@
   "frontend/scripts/staging-baja-detail.json",
   "frontend/scripts/staging-truck-previews.json",
   "frontend/scripts/staging-shelby-previews.json",
+  "frontend/scripts/staging-patrol-previews.json",
   "frontend/scripts/staging-crew-equipment.json",
   "frontend/scripts/staging-pickup-distance.json",
   "frontend/scripts/staging-ib-coronado-race-room.json",
