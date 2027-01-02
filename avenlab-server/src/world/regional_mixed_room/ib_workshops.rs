@@ -46,7 +46,14 @@ fn regional_ib_workshop_support_and_openings(){
     let (mut w,mut room)=palm_fixture();
     let mut count=0;
     for s in sites().unwrap() {
-        room.swap(&mut w,&race_pages(s.x,s.z,0.,0.).unwrap()).unwrap();
+        let mut keys=super::Keys::new();
+        for &[u,_] in &s.doors {
+            for step in 0..=((s.run+s.d).ceil() as i32) {
+                let v=step as f32-s.run;
+                keys.extend(race_pages(s.x+s.dz*u+s.dx*v,s.z-s.dx*u+s.dz*v,0.,0.).unwrap());
+            }
+        }
+        room.swap(&mut w,&keys).unwrap();
         let hit=|u:f32,v:f32,height:f32,dir:Vector<f32>|{
             let ray=Ray::new(point![s.x+s.dz*u+s.dx*v,s.y+height,s.z-s.dx*u+s.dz*v],dir);
             w.query_pipeline.cast_ray(&w.bodies,&w.colliders,&ray,35.,true,QueryFilter::only_fixed().exclude_sensors())
@@ -58,7 +65,7 @@ fn regional_ib_workshop_support_and_openings(){
                 let mut prev=None::<f32>;
                 for step in 0..=((s.run+s.d-2.)*4.) as i32 {
                     let v=step as f32*0.25-s.run+0.10;
-                    let (handle,dist)=hit(u,v,2.,-Vector::y()).expect("missing bay floor");
+                    let (handle,dist)=hit(u,v,2.,-Vector::y()).unwrap_or_else(||panic!("missing bay floor at {} {u} {v}",s.x));
                     assert!(native_pavement(&w.colliders[handle]),"missing pavement at {} {u} {v}",s.x);
                     if let Some(last)=prev.replace(dist){assert!((last-dist).abs()<0.065,"step at {} {u} {v}",s.x);}
                 }
@@ -78,16 +85,17 @@ fn regional_ib_powered_shop_entries(){
     for s in sites().unwrap(){
         for &[u,_] in &s.doors {
             let (mut w,mut room)=palm_fixture();
-            let v=3.-s.run;
+            // Begin on Evergreen, Second or Seventh before crossing the driveway.
+            let v=if s.dz>0. {-26.0} else if s.dx<0. {-18.2} else {-17.365};
             let x=s.x+s.dz*u+s.dx*v;
             let z=s.z-s.dx*u+s.dz*v;
             room.swap(&mut w,&race_pages(x,z,0.,0.).unwrap()).unwrap();
-            let ray=Ray::new(point![x,s.y+2.,z],-Vector::y());
-            let (_,dist)=w.query_pipeline.cast_ray(&w.bodies,&w.colliders,&ray,5.,true,
+            let ray=Ray::new(point![x,25.,z],-Vector::y());
+            let (_,dist)=w.query_pipeline.cast_ray(&w.bodies,&w.colliders,&ray,26.,true,
                 QueryFilter::only_fixed().exclude_sensors()).unwrap();
             let fit=crate::vehicle_setup::config_for_vehicle("brz").unwrap();
             let h=room.street_departure(&mut w,"shop","brz","red",
-                [x,s.y+2.-dist,z,s.dx.atan2(s.dz)],fit).expect("blocked apron");
+                [x,25.-dist,z,s.dx.atan2(s.dz)],fit).unwrap_or_else(||panic!("blocked approach at {x} {z} dist {dist}"));
             let mut inside=false;
             for tick in 0..900 {
                 if tick>=90 {
@@ -101,7 +109,7 @@ fn regional_ib_powered_shop_entries(){
                 if tick<90 {continue;}
                 let body=&w.bodies[h];
                 assert_eq!(*body.position(),moved,"forced recovery at {x},{z}");
-                assert_eq!(wheel_support(&w,fit,moved).fixed,4);
+                assert_eq!(wheel_support(&w,fit,moved).fixed,4,"lost support from {x},{z} at {tick} {moved:?}");
                 let p=body.translation();
                 if (p.x-s.x)*s.dx+(p.z-s.z)*s.dz>=5. {
                     assert!(((p.x-s.x)*s.dz-(p.z-s.z)*s.dx-u).abs()<1.6);
