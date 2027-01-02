@@ -91,7 +91,7 @@ Each group below links to the field-level guides for its stores. The 43 writable
 | [useHeroLoadouts](../vehicles/cosmetics/heroLoadouts.README.md) | On profile adoption, local edits and save |
 | [usePreferencesStore](preferences/preferencesStore.README.md) | On hydration and preference edits |
 | [useTextKeyboardStore](text/keyboardStore.README.md) | On typing and keyboard-assist actions |
-| [useGameStore](presentation/gameStore.README.md) | On camera, editor or legacy presentation actions |
+| [useGameStore](presentation/gameStore.README.md) | On camera, inspection or sound changes |
 | [useRenderSettingsStore](presentation/renderSettingsStore.README.md) | On settings, profile and lifecycle events |
 | [useDebugViewStore](presentation/debugViewStore.README.md) | On preference changes |
 | [useVisualAlignmentStore](presentation/visualAlignmentStore.README.md) | On model measurement and removal |
@@ -107,7 +107,7 @@ Each group below links to the field-level guides for its stores. The 43 writable
 | [useEditorPreferences](../worldBuilder/state/editorPreferences.README.md) | On editor settings and hydration |
 | [useVehicleEditorStore](../worldBuilder/vehicleEditor/vehicleEditorStore.README.md) | On tuning, save, camera and replay actions |
 
-Packet scope, local sampling, measurements and regression commands are in the [network and store audit](../../../docs/STORE-NETWORK-AUDIT.md).
+See [session state](session/README.md), [network delivery](../net/README.md) and [display sampling](telemetry/README.md) for packet scope and timing.
 
 Other React external subscriptions use local events.
 

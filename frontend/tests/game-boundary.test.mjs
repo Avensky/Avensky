@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,4 +27,17 @@ test("the game runs without the automotive service or its capture routes", () =>
       /signal[_-]recon|useCan(?:Bus|Data)Store|socketcan|candump|\/data\/can\b|127\.0\.0\.1:8001/i,
       relative(root, file));
   }
+});
+
+test("standalone public pictures and sounds have a game or portal reference", () => {
+  // Generated collections such as portraits and wraps live in their own subdirectories.
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 8_000_000 });
+  const media = git("ls-files", "-z", "--", "frontend/public/images", "frontend/public/sounds")
+    .split("\0").filter(file => /^frontend\/public\/(images|sounds)\/[^/]+\.(png|jpe?g|svg|webp|gif|mp4|mp3|webm)$/i.test(file));
+  const references = git("grep", "-I", "-i", "-h", "-o", "-E",
+    "[a-z0-9_.-]+\\.(png|jpe?g|svg|webp|gif|mp4|mp3|webm)\\b", "--",
+    "frontend", "deploy", "scripts", ":!*.md", ":!*.svg", ":!*.test.*", ":!frontend/tests")
+    .split(/\r?\n/);
+  const used = new Set(references);
+  assert.deepEqual(media.filter(file => !used.has(file.split("/").pop())), []);
 });

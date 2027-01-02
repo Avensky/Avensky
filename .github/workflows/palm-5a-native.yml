@@ -46,6 +46,8 @@ on:
       - 'frontend/src/worldBuilder/roads/caysNorth*'
       - 'frontend/src/worldBuilder/roads/coronadoStreetGrid.json'
       - 'frontend/build-cays-drive-audit.mjs'
+      - 'frontend/audit-i5-base.mjs'
+      - 'scripts/gis/data/i5-bridge-screen.json'
       - 'scripts/validation/cays-native-drive.patch'
       - 'scripts/validation/cays-bay-drive.rs'
       - 'avenlab-server/src/world/caysBay*.json'
@@ -177,6 +179,11 @@ jobs:
           except Exception:
               raise SystemExit("Point Loma read or integrity check failed.") from None
           PY
+      - name: Screen both I-5 traces against base pavement before authored overlays
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: node frontend/audit-i5-base.mjs "$RUNNER_TEMP/palm-5a-native/normal/collision.bin"
       - name: Drive Palm Avenue, both exits and the freeway return with the native BRZ
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''

@@ -17,7 +17,7 @@ async function matches(file, { bytes, sha256 }) {
   return data?.length === bytes && createHash("sha256").update(data).digest("hex") === sha256;
 }
 
-export async function prepareRadio() {
+export async function prepareRadio(include = () => true) {
   const media = JSON.parse(await readFile(manifest, "utf8"));
   const stations = JSON.parse(await readFile(catalog, "utf8"));
   const byFile = new Map(media.map(record => [record.file, record]));
@@ -40,7 +40,8 @@ export async function prepareRadio() {
   }
 
   await mkdir(audio, { recursive: true });
-  const pending = media.values();
+  const selected = media.filter(include);
+  const pending = selected.values();
   await Promise.all(Array.from({ length: 8 }, async () => {
     for (const entry of pending) {
       const destination = new URL(entry.file, audio);
@@ -65,7 +66,7 @@ export async function prepareRadio() {
       }
     }
   }));
-  console.log(`Verified ${media.length} radio tracks.`);
+  console.log(`Verified ${selected.length} radio tracks.`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await prepareRadio();

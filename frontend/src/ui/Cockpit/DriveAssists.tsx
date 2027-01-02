@@ -227,8 +227,7 @@ export function DriveAssists({ compact = false, instrument = false }: { compact?
   );
 }
 
-/** HUD appearance and visibility share the same saved state as Research and
- * Settings. This changes the interface, never ABS/TRAC/VSC function state. */
+/** Shares display preferences with Settings. ABS, TRAC and VSC stay under game control. */
 export function AssistPreferences() {
   const visible = usePreferencesStore((s) => s.hudGroups.assists);
   const layout = usePreferencesStore((s) => s.assistHudLayout);

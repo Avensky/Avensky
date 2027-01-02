@@ -1,14 +1,14 @@
 import {
   DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Material, type Object3D, type WebGLRenderer,
 } from "three";
-import { hidePlantProxies, plantPlacements, type PlantPlacement } from "./palmPlacements.ts";
+import { hidePlantProxies, plantPlacements, type PlantPlacement, type VergeModel } from "./palmPlacements.ts";
 import { approachWeight, coverageMaterial, detailWeight } from "./plantCoverage.ts";
 import { plantAtlas } from "./palmPlantLod.ts";
 import { applyTreeWind } from "../worldBuilder/scene/treeWind.ts";
 import { weatherAt } from "./weather.ts";
 
 export type GardenSpecies = "helios" | "datePalm" | "rose" | "oleander" | "laurel";
-export type PlantModelId = GardenSpecies | "sycamore";
+export type PlantModelId = GardenSpecies | "sycamore" | VergeModel;
 export type PlantModel = {
   parts: {geometry: BufferGeometry; material: Material | Material[]}[];
   updateTime?: (seconds:number) => void;
@@ -22,6 +22,7 @@ type Sector = { layers: Layer[]; plants: PlantPlacement[] };
 // Species is a property of the root, independent of distance, instance
 // budgets and which model loaded first.
 export function gardenSpecies(p: PlantPlacement):PlantModelId | undefined {
+  if(p.vergeModel)return p.vergeModel;
   switch(p.kind) {
     case "palm": return p.height>=9.4 ? "helios" : "datePalm";
     case "flower": return p.yaw<2.6 ? "rose" : "oleander";
@@ -35,6 +36,7 @@ export function gardenSpecies(p: PlantPlacement):PlantModelId | undefined {
 // Near radius, full-mesh budget and last visible distance.
 const detail = {
   helios: [81,18,650], datePalm: [81,18,650], sycamore: [65,9,650],
+  GrassDetail04: [26,24,112], GrassBigDetail01: [30,16,125], ChamomileFlowersDetail02: [26,12,112],
   rose: [32,16,225], oleander: [32,18,225], laurel: [32,18,225],
 } as const;
 
@@ -56,6 +58,14 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
   // several frames after the GLB when multiple species arrive together.
   const arrival={value:1};
   let readyAt:number|undefined;
+  // The atlas reserves over 500 slots even on a sparse bank. Every write
+  // covers the current packed prefix, including changes queued off camera.
+  function uploadActive(attribute:InstancedBufferAttribute,count:number) {
+    attribute.clearUpdateRanges();
+    if(!count)return;
+    attribute.addUpdateRange(0,count*attribute.itemSize);
+    attribute.needsUpdate=true;
+  }
   function tier(parts:PlantModel["parts"],capacity:number,name:string) {
     const coverage=new InstancedBufferAttribute(new Float32Array(capacity*3),3).setUsage(DynamicDrawUsage);
     const wrap=(m:Material)=>coverageMaterial(m,name.endsWith("Far"),arrival);
@@ -91,8 +101,8 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
         plants.push(p);
       },
       commit() {
-        coverage.needsUpdate=true;
-        if(plants.length)meshes[0].instanceMatrix.needsUpdate=true;
+        uploadActive(coverage,plants.length);
+        uploadActive(meshes[0].instanceMatrix,plants.length);
         for(const mesh of meshes) {
           mesh.visible=plants.length>0;
           mesh.count=plants.length;
@@ -109,7 +119,7 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
           const p=plants[i];
           applyTreeWind(buffer.array,16*i,heights[i],wind(p.x,p.z),seconds,p.x,p.z,palm?1.32:.8);
         }
-        buffer.needsUpdate=true;
+        uploadActive(buffer,plants.length);
       },
       dispose() { for(const mesh of meshes) {root.remove(mesh);mesh.dispose();
         for(const mat of Array.isArray(mesh.material)?mesh.material:[mesh.material])mat.dispose();} },
@@ -174,7 +184,8 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
             if(w===0 || w===1)repack=true;
           }
         }
-        near.coverage.needsUpdate=far.coverage.needsUpdate=true;
+        uploadActive(near.coverage,near.plants.length);
+        uploadActive(far.coverage,far.plants.length);
         if(!repack) {lastStep=now;return false;}
         for(const [key,w] of retained)if(!w)retained.delete(key);
       }
@@ -226,9 +237,9 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
   };
 }
 
-function load(signal: AbortSignal, install: Install) {
+function load(signal: AbortSignal, install: Install, meadowOnly=false) {
   void import("./palmPlantModels.ts").then(({loadPlantModels}) => {
-    if (!signal.aborted) loadPlantModels(signal,install);
+    if (!signal.aborted) loadPlantModels(signal,install,meadowOnly);
   }).catch(() => { /* A missing detail chunk cannot block the road. */ });
 }
 
@@ -238,6 +249,7 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
   const batches = new Map<PlantModelId, NonNullable<ReturnType<typeof batch>>>();
   let x0 = Infinity, z0 = Infinity, last = -Infinity, dirty = false, still = false;
   let life: AbortController | undefined;
+  let meadowRequested=false;
   function clear() {
     for (const b of batches.values()) b.dispose();
     batches.clear();
@@ -245,6 +257,7 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
     sectors.clear();
     life?.abort();
     life = undefined;
+    meadowRequested=false;
   }
   signal.addEventListener("abort",clear,{once:true});
 
@@ -287,13 +300,18 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
       } else sectors.delete(key);
       dirty = true;
       if (!sectors.size) return clear();
-      if (life) return;
-      const active = life = new AbortController();
-      start(active.signal, (id,model) => {
+      const first=!life;
+      const active = life ??= new AbortController();
+      const install:Install=(id,model) => {
         if (active.signal.aborted || batches.has(id)) return;
         const b = batch(root,id,model);
         if (b) { batches.set(id,b); dirty=true; }
-      });
+      };
+      if(first)start(active.signal,install);
+      if(!meadowRequested && plants.some(p=>p.vergeModel)) {
+        meadowRequested=true;
+        start(active.signal,install,true);
+      }
     },
     tick(x: number, z: number, now: number, gl?:WebGLRenderer, worldSeconds?:number) {
       if (!batches.size || !Number.isFinite(x+z+now)) return false;

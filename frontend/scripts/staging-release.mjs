@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { isAssetPath } from "../src/assets/assetPaths.ts";
+import { isAssetPath, radioAssetPath } from "../src/assets/assetPaths.ts";
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
 export const publicRoot = new URL("../public/", import.meta.url);
@@ -182,6 +182,23 @@ export function approvedPrivateAssets() {
   return collectApprovedPrivateAssets(catalogs);
 }
 
+// Keep fleet-only tools independent of the station catalog.
+function stagingRecordings() {
+  // Reuse the recording manifest without exposing source URLs in the release.
+  const media = JSON.parse(readFileSync(new URL("./radio-media.json", import.meta.url), "utf8"));
+  const pins = digest(media.map(row => row.sha256).join(""));
+  if (media.length !== 90 || pins !== "68883ca4241b2c69c85d9fd1fca6b4dceb92a9fa91c6d9aa7ba325ae82d2cd5c" ||
+      media.reduce((sum, row) => sum + row.bytes, 0) !== 433356275) {
+    throw new Error("Verify the new private radio catalog before activating it");
+  }
+  return media.map(({ file, sha256, bytes }) => {
+    if (!/^[a-z0-9-]+-[a-f0-9]{12}\.(mp3|m4a)$/.test(file) || !file.includes("-" + sha256.slice(0, 12) + ".")) {
+      throw new Error("Invalid radio recording name");
+    }
+    return { url: radioAssetPath(file), sha256, size: bytes };
+  });
+}
+
 // The original remains the LFS, offline hydration and garage-fit input. Only
 // newly sealed staging releases use the reviewed, lossless Mini derivative.
 // This is deliberately one fixed URL, never an arbitrary override registry.
@@ -243,7 +260,7 @@ export function sealStagingFleet(release, tracked, approved, receipt, catalog) {
 export function stagingRelease(prebuiltFile) {
   const tracked = trackedAssets();
   const release = baseStagingRelease(prebuiltFile, tracked);
-  const approved = approvedPrivateAssets();
+  const approved = collectApprovedPrivateAssets([approvedPrivateAssets(), stagingRecordings()]);
   const receipt = JSON.parse(readFileSync(new URL("./staging-mini-receipt.json", import.meta.url), "utf8"));
   const catalog = JSON.parse(readFileSync(new URL("../src/vehicles/generated/assetCatalog.json", import.meta.url), "utf8"));
   return sealStagingFleet(release, tracked, approved, receipt, catalog);

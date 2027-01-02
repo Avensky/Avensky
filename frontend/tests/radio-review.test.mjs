@@ -37,6 +37,18 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
     const state = api.useRadioStore.getState;
     const reply = i => requests[i].resolve(new Response("preview"));
     localStorage.setItem("avensky.radio.review896.v1.guest", "895");
+    assert.equal(state().previews, "idle");
+    assert.equal(api.radioStations.flatMap(s => s.tracks).length, 90);
+    // A power change invalidates even a pending metadata request.
+    const abandoned = api.tuneRadioStation("review-896");
+    assert.equal(state().previews, "loading");
+    assert.equal(api.ensureRadioPreviews(), api.ensureRadioPreviews());
+    await api.setRadioPower(false);
+    await abandoned;
+    assert.equal(requests.length, 0);
+    assert.equal(state().trackCount, 0);
+    assert.equal(state().previews, "ready");
+    api.useRadioStore.setState({ powered: true });
     const first = api.tuneRadioStation("review-896");
     assert.equal(state().trackIndex, 895);
     assert.equal(state().trackCount, 896);
@@ -88,6 +100,8 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
     const song = station.tracks[3];
     await api.tuneRadioStation(station.id, song.id);
     assert.equal(state().credits.id, song.id);
+    assert.match(element.src, /^\/__staging-assets\/[a-f0-9]{64}\/models\/radio\//);
+    assert.ok(element.src.endsWith("/" + song.file + ".bin"));
     assert.equal(requests.length, 4);
     await api.tuneRadioStation(station.id, station.tracks[1].id);
     assert.equal(state().credits.id, station.tracks[1].id);

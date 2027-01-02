@@ -49,6 +49,11 @@ def current(root):
 
 
 class RetainedChunksTest(unittest.TestCase):
+    def test_deferred_pages_join_the_bounded_menu_graph(self):
+        for page in ("SettingsMenu", "CareerMenu", "MissionsMenu"):
+            self.assertTrue(chunks.MENU.fullmatch(f"assets/{page}-AbcD1234.js"))
+            self.assertFalse(chunks.MENU.fullmatch(f"assets/{page}.js"))
+
     def test_menu_imports_survive_a_tight_swap_on_cold_and_warm_plans(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -20,14 +20,14 @@ Radio and Ignition have page-local Show/Hide HUD shortcuts; Brightness and Clima
 | ClimatePanel.tsx / RotaryKnob.tsx | Full-size knobs or compact clock/hazard strip; live preview on Climate |
 | HazardButton.tsx | Shared emergency switch; round in the climate strip, no header duplicate |
 | ConsoleDisplay.tsx / RadioPanel.tsx / MissionApps.tsx | Media and mission information; no general menu tool duplication |
-| DrivingIgnition.tsx | Fade policy while driving; the full ignition page stays available |
+| DrivingIgnition.tsx | Driving key visibility and access to the full ignition page |
 | useCockpitState.ts | Requested versus confirmed protocol projections |
 | useMomentaryFeedback.ts | One contact-feedback owner per surface; release/cancel/focus cleanup |
 | CabinClock.tsx / RadioIcon.tsx / WheelArtwork.tsx | Shared display artwork and bounded clock presentation |
 
-Change device visibility/style in store/preferences; change requests in store/input; confirm actual state in Rust cockpit/powertrain/vehicle_forces. Hiding an on-screen control never turns off its system. Keep wheel/gauge artwork separate from shared menu theme tokens. See [the protocol guide](../../../../docs/COCKPIT_UI.md).
+Change device visibility/style in store/preferences; change requests in store/input; confirm actual state in Rust cockpit/powertrain/vehicle_forces. Hiding an on-screen control never turns off its system. Keep wheel/gauge artwork separate from shared menu theme tokens. See [the input flags](../../store/input/protocol/README.md).
 
-The compact landscape update is documented in [COMPACT_LANDSCAPE_COCKPIT_UPDATE.md](../../../../docs/COMPACT_LANDSCAPE_COCKPIT_UPDATE.md). For size changes, start with `styles/layout.css`; for radio power, start with `store/radio/radioStore.ts`.
+For size changes, start with `styles/layout.css`; for radio power, start with `store/radio/radioStore.ts`.
 
 Parent systems: COLUMN (Lights/Wipers/Cruise), DASHBOARD (brightness/instruments), CONSOLE (Radio/Climate), and TURRET (stationary aim and enable/disable). Legacy child IDs remain valid; parent navigation uses cockpitParent. Mobile AIM lives next to steering, not over the right console.
 

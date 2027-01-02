@@ -2,7 +2,9 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from "three";
 
 export type PlantKind = "palm" | "tree" | "bush" | "flower" | "agave";
 // World-space root, height above it, horizontal reach and rotation in radians.
+export type VergeModel = "GrassDetail04" | "GrassBigDetail01" | "ChamomileFlowersDetail02";
 export type PlantPlacement = {
+  vergeModel?: VergeModel;
   kind: PlantKind;
   x: number; y: number; z: number;
   height: number; radius: number; yaw: number;
@@ -148,4 +150,43 @@ export function attachVerge(layers:{layer:number;geometry:BufferGeometry}[],plan
     .setAttribute("position",new BufferAttribute(new Float32Array(0),3))});
   const anchor=layers[0].geometry;
   direct.set(anchor,[...(direct.get(anchor)??[]),...plants]);
+}
+
+// Keep historical brush geometry available for offline road measurements.
+// Before the first upload to the shared scene, move tree sites to metadata
+// and compact brush-only batches. Never rewrite an indexed street mesh.
+export function archiveTreeMeshes(layers: Iterable<Layer>) {
+  for (const {geometry} of layers) {
+    const spans=tags.get(geometry);
+    if (!spans || geometry.index || spans.some(s=>s.hidden)) continue;
+    const trees=spans.filter(s=>s.plant.kind==="palm" || s.plant.kind==="tree");
+    if (!trees.length) continue;
+    const attrs=Object.values(geometry.attributes);
+    if (attrs.some(a=>!(a instanceof BufferAttribute))) continue;
+    const count=geometry.getAttribute("position").count;
+    let removed=0;
+    const keep:Span[]=[];
+    const sites=new Set(direct.get(geometry));
+    for (const span of spans) {
+      if (span.plant.kind==="palm" || span.plant.kind==="tree") {
+        sites.add(span.plant);
+        removed+=span.end-span.first;
+      } else keep.push({...span,first:span.first-removed,end:span.end-removed});
+    }
+    for (const [name,a] of Object.entries(geometry.attributes) as [string,BufferAttribute][]) {
+      const n=a.itemSize;
+      const data=a.array.slice(0,(count-removed)*n);
+      let start=0,out=0;
+      for (const tree of trees) {
+        data.set(a.array.subarray(start*n,tree.first*n),out*n);
+        out+=tree.first-start;
+        start=tree.end;
+      }
+      data.set(a.array.subarray(start*n),out*n);
+      geometry.setAttribute(name,new BufferAttribute(data,n,a.normalized));
+    }
+    tags.set(geometry,keep);
+    direct.set(geometry,[...sites]);
+    geometry.computeBoundingSphere();
+  }
 }

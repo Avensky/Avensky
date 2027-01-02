@@ -162,7 +162,7 @@ The generated catalog retains each asset's pack, name, and author. The nine
 multi-frame files repeat the same pose, so the converter samples the first
 frame of each file and normalizes exports that repeat hierarchy offsets in
 position channels. It maps torso, head, arms, palms, ankles, knee directions,
-and foot orientation to AvenLab's shared controls. Lowered, outward-facing
+and foot orientation to Avensky's shared controls. Lowered, outward-facing
 free arms use the current garment's skirt clearance, even on imported poses
 with palm orientation. Raised and cross-body gestures keep their authored arm
 targets. Finger articulation,
@@ -287,7 +287,9 @@ Appearance → Handheld props loads the black-and-gold bag from
 `frontend/public/models/characters/female/props/bag-black-gold/`.
 The earlier `characters/props/bag-black-gold/` location remains supported. The mobile GLB is
 preferred, with the garage GLB and the legacy `shop-bag.glb` as fallbacks.
-The supplied `Grip_Handle` locates the bag in the driver's hand. The app uses
+The supplied `Grip_Handle` locates the bag in the driver's hand. Both variants
+use the same mesh with 1K mobile or 2K garage textures. [Export metadata](../../../public/models/characters/female/props/bag-black-gold/bag-prop.json)
+records the source, dimensions and grip estimate. The app uses
 a built-in bag when no textured GLB is installed. The Emotes tab previews
 the full gesture library, retaining reviewed prop pairings and stowing the bag for other takes. Full body, Face, and Hands
 camera presets support zoom from 80% to 125%. Heroes, Garage and the

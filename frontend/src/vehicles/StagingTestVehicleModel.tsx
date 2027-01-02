@@ -38,6 +38,8 @@ import { KayakOccupants } from "./KayakOccupants";
 import { unpoweredBoatPropulsion } from "./boatPropulsion";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { usePatrolBar, steadyPatrolLights } from "./tools/usePatrolBar";
+import { bindCentennialAxle, bindCentennialRoof } from "./tools/centennial.ts";
+import { centennialPatrolId } from "./cosmetics/pickupPatrol.ts";
 import { prepareTrialSurfaces } from "./tools/trialSurfaces";
 import { worldWorkEquipment } from "./tools/worldWorkEquipment";
 import { splitRoadWheels } from "./tools/packedRoadWheels";
@@ -202,6 +204,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useLayoutEffect(() => {
     if (archiveSupra) return fitWheelWells(root, "supra-1998");
   }, [archiveSupra, root]);
+  const roofSpots = useRef<ReturnType<typeof bindCentennialRoof>>(undefined);
   const bodyKit = useRef<ReturnType<typeof fitMiataBody>>(undefined);
   const cabinRig = useRef<ReturnType<typeof fitMiataCabin>>(undefined);
   const popups = useRef<ReturnType<typeof fitFleetPopups>>(undefined);
@@ -212,6 +215,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     // Restore the finish before releasing the geometry it borrowed.
     const rig = vehicle.id === lightbodyId ? bindLightbodySuspension(root, rolling)
       : vehicle.id === "review-shvan-92" ? bindShvanSuspension(root, rolling)
+      : vehicle.id === centennialPatrolId ? bindCentennialAxle(root, rolling)
       : vehicle.id === "review-s730-2016" ? bindS730Suspension(root, rolling) : undefined;
     const restoreSurfaces = prepareTrialSurfaces(vehicle.id, root, steering);
     popups.current = fitFleetPopups(vehicle.id, root, entityId);
@@ -219,6 +223,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       cabinRig.current = fitMiataCabin(vehicle.id, root);
       bodyKit.current = fitMiataBody(root);
     }
+    if (vehicle.id === centennialPatrolId) roofSpots.current = bindCentennialRoof(root);
     suspension.current = rig;
     return () => {
       suspension.current = undefined;
@@ -228,6 +233,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       cabinRig.current = undefined;
       popups.current?.dispose();
       popups.current = undefined;
+      roofSpots.current?.dispose();
+      roofSpots.current = undefined;
       restoreSurfaces();
       rig?.dispose();
     };
@@ -282,6 +289,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useFrame(({ scene: world, clock, camera }, delta) => {
     const pose = cargoView(getInterpolated(entityId));
     if (!body.current) return;
+    roofSpots.current?.update(pose?.cluster_mask ?? 0);
     if(emergency.current){
       const net=useMotionView.getState();
       emergency.current.update(worldEmergencyFrame(net.snapshot,entityId,

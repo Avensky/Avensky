@@ -321,3 +321,35 @@ test("Same storm bends a tree in the same direction from two cameras and tab age
   }
   assert.equal(samples,4);
 });
+
+test("Wind and LOD updates only queue occupied instance slots across camera moves",t=>{
+  const s=scene(t), b=gardenBrush(81);
+  for(const x of [0,240,310])b.tree([x,0,0],7);
+  const layers=b.finish();
+  t.after(()=>layers.forEach(l=>l.geometry.dispose()));
+  s.replace(key,layers);
+  s.requests[0].load("sycamore",3);
+  s.tick(0,0,0);
+  const near=s.find("sycamore"),far=s.find("sycamoreFar");
+  function check(mesh,n){
+    assert.equal(mesh.count,n);
+    for(const attr of [mesh.instanceMatrix,mesh.instanceColor]){
+      assert.deepEqual(attr.updateRanges,n?[{start:0,count:n*attr.itemSize}]:[]);
+    }
+  }
+  check(near,1);
+  check(far,2);
+  s.tick(0,0,100);
+  check(far,2);
+  s.tick(120,0,150);
+  s.tick(120,0,200);
+  check(near,1);
+  check(far,3);
+  for(let now=250;now<=600;now+=50)s.tick(120,0,now);
+  check(near,0);
+  check(far,3);
+  s.tick(925,0,700);
+  check(far,1);
+  s.tick(1000,0,800);
+  check(far,0);
+});

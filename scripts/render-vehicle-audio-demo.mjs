@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Render the actual runtime Web Audio graph offline, with no external samples.
  * Node 24 + frontend dev dependencies + Chromium/Chrome are required.
- * node scripts/render-vehicle-audio-demo.mjs --out C:/Temp/AvenLab-audio
+ * node scripts/render-vehicle-audio-demo.mjs --out C:/Temp/Avensky-audio
  * Optional: --chromium "C:/Program Files/Google/Chrome/Application/chrome.exe"
  */
 import {createServer} from 'node:http';
@@ -34,7 +34,7 @@ for(const kind of ['four','boxer','six','v8','diesel','marine','friction','track
 
 if(args.includes('--pcm-preview')){
   const channels=renderPcmPreview(),report=measurePcmPreview(channels);
-  await writeFile(join(out,'avenlab-vehicle-audio-preview.wav'),stereoPcmWave(channels));
+  await writeFile(join(out,'avensky-vehicle-audio-preview.wav'),stereoPcmWave(channels));
   await writeFile(join(out,'audio-preview-metrics.json'),JSON.stringify(report,null,2)+'\n');
   if(report.overall.clippedFrames!==0||report.overall.rms<.001||report.sections.at(-1).peak!==0)
     throw Error('Portable preview failed its clipping, audible level or cleanup checks.');
@@ -45,7 +45,7 @@ const require=createRequire(join(root,'frontend/package.json')),ts=require('type
 
 // The preview adapter uses OfflineAudioContext, while the exact gameplay engine
 // schedules the same source loops, filters, distance panners and smoothed gains.
-const page=String.raw`<!doctype html><meta charset="utf-8"><title>AvenLab offline audio render</title><script type="module">
+const page=String.raw`<!doctype html><meta charset="utf-8"><title>Avensky offline audio render</title><script type="module">
 import {createVehicleAudioEngine} from '/audio/vehicleAudioEngine.ts';
 import {vehicleAudioProfile} from '/audio/audioProfiles.ts';
 import {DEFAULT_VEHICLE_AUDIO} from '/audio/audioSettings.ts';
@@ -87,7 +87,7 @@ try{
   view.setUint16(20,1,true);view.setUint16(22,2,true);view.setUint32(24,rate,true);view.setUint32(28,rate*4,true);
   view.setUint16(32,4,true);view.setUint16(34,16,true);ascii('data',36);view.setUint32(40,wav.byteLength-44,true);
   for(let i=0;i<rendered.length;i++)for(let c=0;c<2;c++)view.setInt16(44+i*4+c*2,Math.round(Math.max(-1,Math.min(1,channels[c][i]))*32767),true);
-  const report={source:'Original procedural AvenLab waveforms; actual runtime graph rendered with OfflineAudioContext',sampleRate:rate,channels:2,durationSeconds:duration,
+  const report={source:'Avensky procedural audio rendered with OfflineAudioContext',sampleRate:rate,channels:2,durationSeconds:duration,
     overall:stats(0,duration),sections:sections.map(section=>({...section,...stats(section.start,section.end)})),finalVoices:engine.diagnostics().voices};
   engine.dispose();
   await fetch('/result',{method:'POST',headers:{'Content-Type':'audio/wav','X-Audio-Metrics':JSON.stringify(report)},body:wav});
@@ -112,7 +112,7 @@ const server=createServer(async(request,response)=>{
       const body=Buffer.concat(chunks);
       if(request.url==='/error'){response.end('error');rejectResult(Error(body.toString()));return;}
       const metrics=JSON.parse(request.headers['x-audio-metrics']||'{}');
-      await writeFile(join(out,'avenlab-vehicle-audio-preview.wav'),body);
+      await writeFile(join(out,'avensky-vehicle-audio-preview.wav'),body);
       await writeFile(join(out,'audio-preview-metrics.json'),JSON.stringify(metrics,null,2)+'\n');
       response.end('saved');resolveResult(metrics);return;
     }
@@ -120,7 +120,7 @@ const server=createServer(async(request,response)=>{
   }catch(error){response.writeHead(500);response.end(String(error));rejectResult(error);}
 });
 await new Promise(yes=>server.listen(0,'127.0.0.1',yes));
-const browserProfile=await mkdtemp(join(tmpdir(),'avenlab-audio-preview-'));
+const browserProfile=await mkdtemp(join(tmpdir(),'avensky-audio-preview-'));
 let child,timeout;
 try{
   child=spawn(chrome,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check',
@@ -136,6 +136,6 @@ try{
 }finally{
   clearTimeout(timeout);child?.kill();server.close();
   // Only this process's explicit mkdtemp browser profile is disposable.
-  if(basename(browserProfile).startsWith('avenlab-audio-preview-'))
+  if(basename(browserProfile).startsWith('avensky-audio-preview-'))
     await rm(browserProfile,{recursive:true,force:true}).catch(()=>{});
 }
