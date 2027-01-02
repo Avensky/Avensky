@@ -554,6 +554,40 @@ test("social requests, world transitions and assisted text have independent owne
       await act(async () => parking.getState().cancelDeparture());
       assert.equal(ui.getState().mainWorldJoining, false);
     });
+    await t.test("tire heat starts on, honors the server default and keeps the creator's choice on retry", async () => {
+      const { WorldsPage } = await load("game/social/WorldsPage.tsx");
+      const { mapCatalog, useWorldCatalog } = await load("store/selection/worldCatalog.ts");
+      const maps = ["binational_practice"];
+      for (const initial of [undefined, true, false]) {
+        const choices = [];
+        const command = async (action, fields) => {
+          if (action === "world_create") {
+            choices.push(fields.tire_thermals);
+            if (choices.length === 3) return { world_id: 82 };
+          }
+          return null;
+        };
+        await render(h(WorldsPage, {
+          view: { ...view, maps, default_tire_thermals: initial }, command, onStatus() {},
+        }));
+        await act(async () => useWorldCatalog.setState({ maps: mapCatalog }));
+        const form = by("MAP").form;
+        const heat = [...form.querySelectorAll("label")]
+          .find(label => label.textContent.includes("TIRE HEAT")).querySelector("input");
+        const submit = () => act(async () => {
+          form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+        });
+        const enabled = initial ?? true;
+        assert.equal(heat.checked, enabled);
+        await submit();
+        await act(async () => heat.click());
+        await submit();
+        assert.equal(heat.checked, !enabled);
+        await submit();
+        assert.deepEqual(choices, [enabled, !enabled, !enabled]);
+        assert.equal(heat.checked, enabled, "the next new world starts with its own default");
+      }
+    });
     await t.test("new saved worlds use curated templates while existing blue canal lobbies remain joinable", async () => {
       const { WorldsPage } = await load("game/social/WorldsPage.tsx");
       const { mapCatalog, useWorldCatalog } = await load("store/selection/worldCatalog.ts");

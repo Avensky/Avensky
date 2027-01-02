@@ -1070,6 +1070,7 @@ mod tests {
         let (_, input) = watch::channel(None);
         room.join("driver", tx, frames, input, None, 10);
         room.spawn("driver", "brz").unwrap();
+        room.physics.set_tire_thermals(false);
         let before = DriverLane::sample(9, &room.game.build_snapshot(&room.physics).entities[0]);
         assert!(!before.encode().contains("tire_condition"));
         room.physics.set_tire_thermals(true);

@@ -44,7 +44,8 @@ export function WorldsPage({
   const [password, setPassword] = useState(""),
     [listed, setListed] = useState(false),
     [capacity, setCapacity] = useState(10);
-  const [tireThermals,setTireThermals] = useState(false);
+  const [tireChoice, setTireChoice] = useState<boolean>();
+  const tireThermals = tireChoice ?? view.default_tire_thermals ?? true;
   const [code, setCode] = useState(
       () =>
         useSocialStore.getState().entryCode ||
@@ -97,6 +98,7 @@ export function WorldsPage({
       "World saved",
     );
     if (!created) return;
+    setTireChoice(undefined);
     setPassword("");
     const joined = await command(
       "world_join",
@@ -250,7 +252,7 @@ export function WorldsPage({
             </label>
           </div>
           <label className="social-check"><input type="checkbox" checked={tireThermals}
-            onChange={event=>setTireThermals(event.currentTarget.checked)} /> TIRE HEAT, PRESSURE &amp; WEAR AFFECT GRIP</label>
+            onChange={event=>setTireChoice(event.currentTarget.checked)} /> TIRE HEAT, PRESSURE &amp; WEAR AFFECT GRIP</label>
           <AssistedInput
             label="PASSWORD · OPTIONAL"
             value={password}

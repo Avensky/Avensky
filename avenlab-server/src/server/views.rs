@@ -17,6 +17,7 @@ impl Server {
         // Check the installed catalog on a blocking worker, outside the social
         // and physics locks. Only new or changed maps need full validation.
         let staging = self.private_staging;
+        let tire_default = crate::tire_thermals::server_default();
         let work_fleet = staging && crate::world::regional_mixed_room::work_fleet_configured();
         let Ok(maps) = tokio::task::spawn_blocking(move || available_maps(staging)).await else {
             return;
@@ -126,7 +127,7 @@ impl Server {
             } else {
                 &crate::hub::WALKING_VEHICLES[..]
             };
-            let view=json!({"type":"social_state","data":{"radio_ratings":data.radio.view(actor),"relationships":profile.active_character.as_deref().map(|id| data.relationships.view(id,now)),"quest":quest,"uri":uri,"walking_vehicles":walking_vehicles,"permissions":permissions,"full_garage":self.full_garage(player,profile),"regional_world_id":data.regional_entry(),"main_world_id":data.authored.main_world,"world_resume":world_resume,"garage_world_id":data.worlds.values().find(|w| w.is_garage_hub()).map(|w| w.id),"roster":data.authored.drivers.values().collect::<Vec<_>>(),"profile":profile.player_view(self.player_accounts_enabled()),"alpha":Self::alpha_view_for_phases(&alpha,actor,player,&clients,&data,self.max_active_worlds,&phases),"players":players,"teammates":teammates,"requests":requests,"groups":groups,"worlds":worlds,"world_invites":invitations,"current_world_id":client.world_id,"limits":{"active_worlds":runtimes.len(),"max_active_worlds":self.max_active_worlds,"active_players":active_players,"max_players":self.max_players},"maps":maps}}).to_string();
+            let view=json!({"type":"social_state","data":{"default_tire_thermals":tire_default,"radio_ratings":data.radio.view(actor),"relationships":profile.active_character.as_deref().map(|id| data.relationships.view(id,now)),"quest":quest,"uri":uri,"walking_vehicles":walking_vehicles,"permissions":permissions,"full_garage":self.full_garage(player,profile),"regional_world_id":data.regional_entry(),"main_world_id":data.authored.main_world,"world_resume":world_resume,"garage_world_id":data.worlds.values().find(|w| w.is_garage_hub()).map(|w| w.id),"roster":data.authored.drivers.values().collect::<Vec<_>>(),"profile":profile.player_view(self.player_accounts_enabled()),"alpha":Self::alpha_view_for_phases(&alpha,actor,player,&clients,&data,self.max_active_worlds,&phases),"players":players,"teammates":teammates,"requests":requests,"groups":groups,"worlds":worlds,"world_invites":invitations,"current_world_id":client.world_id,"limits":{"active_worlds":runtimes.len(),"max_active_worlds":self.max_active_worlds,"active_players":active_players,"max_players":self.max_players},"maps":maps}}).to_string();
             client.social.send_if_modified(|current| {
                 if current.as_ref() == Some(&view) {
                     false

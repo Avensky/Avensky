@@ -1112,6 +1112,10 @@ impl Server {
                     return Err("Choose an available map.".into());
                 }
                 let name = valid_name(&string("name"), 40)?;
+                let tire_thermals = match value.get("tire_thermals") {
+                    Some(v) => v.as_bool().ok_or("Choose on or off.")?,
+                    None => crate::tire_thermals::server_default(),
+                };
                 let capacity = value
                     .get("max_players")
                     .and_then(Value::as_u64)
@@ -1142,7 +1146,7 @@ impl Server {
                     World {
                         mode: None,
                         id: world_id,
-                        tire_thermals: value.get("tire_thermals").and_then(Value::as_bool).unwrap_or(false),
+                        tire_thermals,
                         name,
                         map,
                         owner_id: Some(actor),

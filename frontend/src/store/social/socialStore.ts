@@ -74,6 +74,7 @@ export type PlayerProfile = {
 };
 
 export type SocialView = {
+  default_tire_thermals?: boolean;
   /** Optional authoritative checkpoint; older servers omit this field. */
   world_resume?: import("../../game/preview/worldGarageResume").WorldResumeCheckpoint | null;
   radio_ratings?: import("../radio/rotation").Ratings;

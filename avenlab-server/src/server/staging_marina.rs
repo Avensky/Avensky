@@ -89,7 +89,7 @@ impl Server {
                 password_hash: None,
                 invite_code: id(),
                 mode: None,
-                tire_thermals: false,
+                tire_thermals: crate::tire_thermals::server_default(),
             },
         );
         data.authored.documents.insert(world_id, document);
