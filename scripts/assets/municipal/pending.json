@@ -1,0 +1,28 @@
+[
+  {
+    "id": "review-fire-engine",
+    "label": "Aerial Fire Engine",
+    "kind": "Truck",
+    "dimensions": [
+      3.209825,
+      3.681972,
+      10.525001
+    ],
+    "url": "/models/staging-detail/trucks/fire-engine.glb",
+    "size": 4236152,
+    "sha256": "57f8bfccfbd3159e5a34ec36dfe43cde4d5419babfe4dd5b3a50e0c1fe1547ce"
+  },
+  {
+    "id": "review-street-sweeper",
+    "label": "Street Sweeper",
+    "kind": "Truck",
+    "dimensions": [
+      2,
+      2.585,
+      4.016
+    ],
+    "url": "/models/staging-detail/trucks/street-sweeper.glb",
+    "size": 3677660,
+    "sha256": "2d09990259840c909756e6f46ad7d61e1f44d2b39a0342ed3cf22f3147b09be1"
+  }
+]
