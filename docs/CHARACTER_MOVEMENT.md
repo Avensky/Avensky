@@ -155,8 +155,7 @@ animating an unrelated panel or claiming that every vehicle is fitted.
 For a normal left-side wheel station (positive vehicle X, without a passenger
 seat override), the exterior opening uses the left hand even when the approach
 ends ahead of the handle. The shared cockpit owns this choice for garage
-boarding and world entry. It retains the existing reach interpolation and
-absolute-phase playback. Mirrored right-hand-drive layouts, passenger
+boarding and world entry. Both use absolute-phase playback. Mirrored right-hand-drive layouts, passenger
 fallbacks, inside pulls and exit/closing choreography retain their existing
 behavior.
 
@@ -175,24 +174,24 @@ unchanged `543382d` baseline has these reach limits:
 | Camaro / Vesper | 0.466435 m | 0.506550 m | 0.040216 m |
 | Camaro / Rook | 0.566325 m | 0.655879 m | 0.089654 m |
 
-These gaps are the solver's bounded reach, not exact contact approvals. The
-entry regression requires the measured reach residual plus a tight numeric
-tolerance and no regression from each baseline. Do not stretch the arm or move
-an authored handle to conceal a fixture limit. The separate garage contact
-fixture checks both rigs, both sides of the starting handle position, full-grip
-contact within 1 mm, a relaxed opposite arm and release before entry.
-These checks do not certify torso clearance, the actual vehicle skin, every
-outfit, or physical-phone presentation; review those on the complete models.
+The Camaro now fits the body turn to the distance between the standing
+driver and the closed handle. The hips move back and down while the torso
+leans toward the latch, then rises with the opening panel. The left arm
+blends from rest to the solved pose and back. The other hand, arm length,
+planted ankle targets and timed support step keep their existing roles.
+The fit applies only to closed-door driver entry at the Camaro station.
 
-The existing elbow-pole interpolation still needs an artistic pass. A 60 Hz
-probe of the unchanged left-hand baseline found a 1.444-radian upper-arm step
-on Vesper at 0.133 seconds and a 0.197 m elbow step on Rook at 0.983 seconds.
-Changing handedness does not resolve those discontinuities. Experimental arm
-and pole blends were rejected after their measured motion regressed; do not
-mark reach/release smoothing or torso clearance approved from the contact
-tests alone. A follow-up should fit the body turn and elbow path together on
-the complete hero and vehicle models while retaining current authority and
-door timing.
+At the server's 1.60 m lateral stance, the world regression samples the
+Camaro every 10 ms from 0 to 1.25 seconds. Both stripped rigs must stay
+within 1 mm of the moving handle at all 32 full-grip samples. The sweep
+also checks both feet, arm length, opposite hand separation and continuity
+of the upper arm, elbow and wrist. Late samples at 0.31, 0.74 and 0.98
+seconds must still agree with sequential playback. The BRZ keeps its
+baseline reach limits and separate garage contact tests.
+
+Review torso and sleeve clearance, the speed of the reach and release,
+and the complete boarding motion on dressed models and physical devices.
+Contact and per-sample motion bounds alone cannot establish visual quality.
 
 ## Resources worth evaluating
 
