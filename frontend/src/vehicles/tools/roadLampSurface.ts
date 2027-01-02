@@ -1,3 +1,4 @@
+import { grSupraInstalled } from "../grSupraInstalled.ts";
 import { timecarEmission, timecarTurnClearance } from "./timecarLamps.ts";
 import { emsLensMaterial } from "../ems/optics.ts";
 import { s730LensMaterial } from "../s730/optics.ts";
@@ -44,7 +45,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
   const charger = profile === lensProfiles.charger70;
   const brz = profile === lensProfiles.brz;
   const fitted = brz || profile === lensProfiles.camaro;
-  const gr = profile === lensProfiles.supra ? 0 :
+  const gr = profile === lensProfiles.supra ? (grSupraInstalled ? .026 : 0) :
     profile instanceof BufferGeometry ? profile.userData.grLensOffset : undefined;
   const backup = profile instanceof BufferGeometry && (profile.userData.pickupReverse || profile.userData.reverseLamps);
   return new ShaderMaterial({

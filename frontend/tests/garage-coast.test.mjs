@@ -94,6 +94,34 @@ function fixture(){
   return {core,panels};
 }
 
+test("Coast track follows the fitted arches immediately and returns to stock without drift",()=>{
+  const {core,panels}=fixture(),rig=assembleCoast(core,panels);
+  const original=coastHubs(core).map(({center})=>center.toArray());
+  for(const {spin,pivot,definition} of rig.wheels) {
+    spin.rotation.x=.37;
+    pivot.rotation.y=definition.steers ? .22 : 0;
+  }
+  const tracks={1:[1.520,1.518],2:[1.520,1.518],4:[1.594,1.676],8:[1.604,1.672]};
+  for (const variant of [1,4,8,2,8,4,1]) {
+    rig.choose(variant,0,{trailKit:"rally"});
+    rig.choose(variant,3<<6,{trailKit:"rally",spoiler:"sport"});
+    for (const {pivot,spin,definition} of rig.wheels) {
+      const half=tracks[variant][definition.steers?0:1]/2;
+      assert.ok(Math.abs(pivot.position.x-(definition.left?-half:half))<1e-6);
+      assert.equal(definition.center[0],pivot.position.x);
+      assert.equal(pivot.rotation.y,definition.steers ? .22 : 0);
+      assert.equal(spin.rotation.x,.37);
+      const tire=spin.getObjectByName("Tire");
+      assert.ok(tire.getWorldPosition(new Vector3()).distanceTo(pivot.position)<1e-6);
+      const caliper=pivot.getObjectByName(definition.name.replace("Wheel","Caliper"));
+      assert.equal(caliper.parent,pivot);
+      assert.ok(Math.abs(caliper.position.x)<1e-6);
+    }
+  }
+  assert.deepEqual(coastHubs(core).map(({center})=>center.toArray()),original);
+  rig.dispose();
+});
+
 test("FR-S trail lights follow the panel and four guards remain on the body through damage and swaps",()=>{
   const {core,panels}=fixture();
   const hood=new Mesh(new BoxGeometry(1.3,.04,1.08),new MeshStandardMaterial({name:"Body"}));

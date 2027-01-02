@@ -70,10 +70,15 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
     const layer = async id => {
       const active=get("[data-kit-back]")?.dataset.kitBack;
       if (active===id) return;
-      if (active) {
+      const nested = id==='base' || id==='wide';
+      const up = async from => {
         await click("[data-look-back]");
-        assert.equal(document.activeElement.dataset.kitLayer,active);
-      }
+        assert.equal(document.activeElement.dataset.kitLayer,from);
+      };
+      if (active && active!=='variants') await up(active);
+      const inVariants=get("[data-kit-back]")?.dataset.kitBack==='variants';
+      if (nested && !inVariants) await click('[data-kit-layer=variants]');
+      if (!nested && inVariants) await up('variants');
       if (id) await click('[data-kit-layer="'+id+'"]');
     };
     const base=id=>click('[data-coast-base="'+id+'"]');
@@ -90,6 +95,9 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
       studio.getState().toggleFollow(true);
     });
     assert.equal(get('[data-coast-base]'),null);
+    assert.equal(get('[data-kit-layer=base]'),null);
+    assert.equal(get('[data-kit-layer=wide]'),null);
+    assert.ok(get('[data-kit-layer=variants] .vehicle-choice-art'));
     await layer('base');
     assert.equal(document.querySelectorAll('[data-coast-base]').length,3);
     await layer('wide');

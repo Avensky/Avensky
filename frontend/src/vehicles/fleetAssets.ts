@@ -1,3 +1,4 @@
+import { grSupraInstalled } from "./grSupraInstalled.ts";
 import { prepareAdventureFleetTrim } from "./tools/adventureSurfaces.ts";
 import { prepareMarussiaFleetTrim } from "./tools/marussiaSurfaces.ts";
 import { prepareAe86FleetTrim, prepareAe86StockPaint } from "./tools/assetMaterialRepairs.ts";
@@ -60,7 +61,8 @@ function loadNext(){
 
 /** Coalesce duplicate requests and drop queued work if the camera has moved on. */
 export function retainFleetArt(model:string,tier:FleetDetail){
-  if(!isModel(model))return ()=>{};
+  // Factory Supra shares the hero loader across every viewing distance.
+  if(!isModel(model) || (model === "supra" && grSupraInstalled))return ()=>{};
   const id=key(model,tier);
   let e=entries.get(id);
   if(!e){e={model,tier,users:0,loading:false,retryAt:0};entries.set(id,e);}

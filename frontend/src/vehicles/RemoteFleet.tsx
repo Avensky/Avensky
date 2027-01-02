@@ -1,9 +1,13 @@
+import { AssetBoundary } from "../components/debugger/AssetBoundary";
+import { useAssetGLTF } from "../assets/useAssetGLTF";
+import { a91Model, grSupraInstalled } from "./grSupraInstalled";
+import { grSupraTraffic } from "./tools/grSupraTraffic";
 import { sierraFleetCab, usesSierraCab } from "./tools/sierraFleetCab.ts";
 import { useUIStore } from "../store/menus/uiStore";
 import { useHeroLoadouts } from "./cosmetics/heroLoadouts";
 import { passengerBus } from "../game/social/busSeat";
 import {writeInstanceMatrix as writeMatrix} from './writeInstanceMatrix';
-import {useEffect,useMemo,useRef,useState,useSyncExternalStore,type ComponentType} from 'react';
+import {Suspense,useEffect,useMemo,useRef,useState,useSyncExternalStore,type ComponentType} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {fleetArt,fleetArtVersion,retainFleetArt,subscribeFleetArt} from './fleetAssets';
 import {Color,Group,InstancedMesh,Matrix4,Mesh,MeshStandardMaterial,Object3D,Quaternion,Vector3} from 'three';
@@ -26,7 +30,20 @@ const unit=new Vector3(1,1,1);
 const hidden=new Matrix4().makeScale(0,0,0);
 const up=new Vector3(0,1,0),axle=new Vector3(1,0,0);
 type BatchProps={model:string;tier:FleetDetail|'seed';cars:RosterEntity[];scene:Group;finish?:PaintFinish;metallic?:number;skin?:VeyriteSkin;singleCab:boolean};
-function FleetBatch({model,tier,cars,scene:source,finish='gloss',metallic=.42,skin,singleCab}:BatchProps){
+// Share the hero GLTF cache. Keep the lightweight fallback visible while
+// the factory exterior is loading or if its private asset cannot be read.
+function FactorySupraBatch(props: BatchProps) {
+  const { scene } = useAssetGLTF(a91Model);
+  return <InstancedBatch {...props} scene={grSupraTraffic(scene)} />;
+}
+function FleetBatch(props: BatchProps) {
+  const fallback = <InstancedBatch {...props} />;
+  if (!grSupraInstalled || props.model !== "supra") return fallback;
+  return <AssetBoundary fallback={fallback}>
+    <Suspense fallback={fallback}><FactorySupraBatch {...props} /></Suspense>
+  </AssetBoundary>;
+}
+function InstancedBatch({model,tier,cars,scene:source,finish='gloss',metallic=.42,skin,singleCab}:BatchProps){
   const scene=singleCab ? sierraFleetCab(source) : source;
   const paintMaterials=useMemo(()=>scene.children.map(source=>{
     if(!(source instanceof Mesh)||source.name!=='paint')return null;

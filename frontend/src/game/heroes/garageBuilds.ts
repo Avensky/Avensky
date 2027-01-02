@@ -1,6 +1,7 @@
 import catalog from "../../../../avenlab-server/src/assets/garage-builds.json" with {type:"json"};
 import { requestSocial, socialConnectionGeneration } from "../../net/socialClient";
 import { useSocialStore } from "../../store/social/socialStore";
+import { a91Id, grSupraInstalled } from "../../vehicles/grSupraInstalled";
 import { installedConversion } from "../../vehicles/tacomaBaja";
 import { validCollection } from "./garageOrders";
 import { fleetFamilyId, tacomaBase } from "../../vehicles/fleetFamilies";
@@ -18,6 +19,7 @@ export function buildOffers(titles?: readonly string[]): BuildOffer[] {
   const owned = new Set(titles);
   const installed = new Set(entries.filter(item => item.access !== "preview").map(item => item.hero?.vehicle ?? item.id));
   return entries.flatMap(item=>{
+    if (grSupraInstalled && item.id === a91Id) return [];
     const base = bases.get(item.id);
     if (!base || !owned.has(base) || !installed.has(base) || owned.has(item.id)
         || item.access !== "trial" || !hasFleetTrial(item.id) || fleetFamilyId(item.id) !== fleetFamilyId(base)) return [];

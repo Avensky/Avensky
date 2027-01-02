@@ -1,3 +1,5 @@
+import { grSupraInstalled } from "../../vehicles/grSupraInstalled.ts";
+
 // Garage sketches are local to the workshop. Never derive traction or install
 // permissions from a donor name, an illustration or a width multiplier.
 export const RIMS = {
@@ -118,7 +120,7 @@ export function offlinePair(id: string, { front, rear }: Setup) {
 // Material IDs from the full-detail spinning assemblies. A missing or
 // simplified corner leaves the entire stock set intact.
 export const tireSlots: Record<string,string> = {
-  supra:'w:_TNRRims_84A18NaTireBlur_Material1',
+  supra: grSupraInstalled ? "rims:_TNRRims_142A18WaTireBlur_Material1" : "w:_TNRRims_84A18NaTireBlur_Material1",
   enforcer:'TireRubber_cop:tore', interceptor:'TireRubber_Iner:_2B_C1_9A1',
   timecar:'Time:BTTF_TimeMachine1_1985_Wheel1A_3D_3DWheel1A_Material1',
   skyline34:'TireRubber_rNissan_SkylineGTRR34F2_1999_Wheel1A_3D_3DWheel1A_Material1.003',
