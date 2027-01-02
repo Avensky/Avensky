@@ -6,7 +6,7 @@ import { SELECTION_POSES, holdCharacterPose, type CharacterPose } from "./select
 
 export { holdCharacterPose, type CharacterPose } from "./selectionPoses";
 
-const AVENLAB_POSES = [
+const AVENSKY_POSES = [
   { id: "pose-neutral", name: "Neutral stand", pose: {} },
   { id: "pose-weight-shift", name: "Relaxed weight shift", pose: {
     sway: .035, rise: -.025, feet: { r: [-.025, 0, .04, -.12] },
@@ -23,7 +23,7 @@ const AVENLAB_POSES = [
 ] as const satisfies readonly CharacterPose[];
 
 export const CHARACTER_POSE_GROUPS: readonly { group: string; poses: readonly CharacterPose[] }[] = [
-  { group: "AvenLab", poses: AVENLAB_POSES },
+  { group: "Avensky", poses: AVENSKY_POSES },
   ...MAKEHUMAN_POSE_GROUPS.map(({ group, poses }) => ({
     group, poses: poses.map(pose => ({ ...pose, pose: { ...pose.pose, skirtClearanceWithPalm: true } })),
   })),

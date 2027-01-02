@@ -34,7 +34,7 @@ for(const kind of ['four','boxer','six','v8','diesel','marine','friction','track
 
 if(args.includes('--pcm-preview')){
   const channels=renderPcmPreview(),report=measurePcmPreview(channels);
-  await writeFile(join(out,'avenlab-vehicle-audio-preview.wav'),stereoPcmWave(channels));
+  await writeFile(join(out,'avensky-vehicle-audio-preview.wav'),stereoPcmWave(channels));
   await writeFile(join(out,'audio-preview-metrics.json'),JSON.stringify(report,null,2)+'\n');
   if(report.overall.clippedFrames!==0||report.overall.rms<.001||report.sections.at(-1).peak!==0)
     throw Error('Portable preview failed its clipping, audible level or cleanup checks.');
@@ -112,7 +112,7 @@ const server=createServer(async(request,response)=>{
       const body=Buffer.concat(chunks);
       if(request.url==='/error'){response.end('error');rejectResult(Error(body.toString()));return;}
       const metrics=JSON.parse(request.headers['x-audio-metrics']||'{}');
-      await writeFile(join(out,'avenlab-vehicle-audio-preview.wav'),body);
+      await writeFile(join(out,'avensky-vehicle-audio-preview.wav'),body);
       await writeFile(join(out,'audio-preview-metrics.json'),JSON.stringify(metrics,null,2)+'\n');
       response.end('saved');resolveResult(metrics);return;
     }
@@ -120,7 +120,7 @@ const server=createServer(async(request,response)=>{
   }catch(error){response.writeHead(500);response.end(String(error));rejectResult(error);}
 });
 await new Promise(yes=>server.listen(0,'127.0.0.1',yes));
-const browserProfile=await mkdtemp(join(tmpdir(),'avenlab-audio-preview-'));
+const browserProfile=await mkdtemp(join(tmpdir(),'avensky-audio-preview-'));
 let child,timeout;
 try{
   child=spawn(chrome,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check',
@@ -136,6 +136,6 @@ try{
 }finally{
   clearTimeout(timeout);child?.kill();server.close();
   // Only this process's explicit mkdtemp browser profile is disposable.
-  if(basename(browserProfile).startsWith('avenlab-audio-preview-'))
+  if(basename(browserProfile).startsWith('avensky-audio-preview-'))
     await rm(browserProfile,{recursive:true,force:true}).catch(()=>{});
 }
