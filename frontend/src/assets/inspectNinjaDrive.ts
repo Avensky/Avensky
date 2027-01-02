@@ -104,9 +104,11 @@ function checkMaterials(rig: Group, resolution: number) {
   rig.traverse(node => {
     if (!(node instanceof Mesh)) return;
     for (const m of Array.isArray(node.material) ? node.material : [node.material]) {
-      const blend = m.name === "1002";
-      requireCheck(m instanceof MeshStandardMaterial && m.transparent === blend &&
-        m.depthWrite !== blend && node.geometry.getAttribute("uv"), "Surface or UV mismatch");
+      // The imported atlas is BLEND. Only the four masked islands may
+      // discard fragments after the shared vehicle finish has run.
+      requireCheck(m instanceof MeshStandardMaterial && !m.transparent && m.depthWrite &&
+        m.opacity === 1 && m.alphaTest === (m.name === "1002" ? .5 : 0) &&
+        node.geometry.getAttribute("uv"), "Surface coverage or UV mismatch");
       names.add(m.name);
       check(m.map, true);
       check(m.normalMap, false);
@@ -265,7 +267,7 @@ export async function inspectNinjaDrive(commit: string, garage: string, update: 
       c.alphaError.toFixed(2) + " · mask " + (100 * c.maskError).toFixed(2) + "%").join("\n");
     requireCheck(checks.every(c => c.pass), "Visual difference above limit.\n" + summary);
     update("Driving selector verified · 2K for driving, 4K for garage inspection\n" +
-      "2 digests · 13 PNGs per model · 4 materials · opaque shell · 1 blended surface · 2 wheels · " +
+      "2 digests · 13 PNGs per model · 4 materials · opaque shell · 1 masked surface · 2 wheels · " +
       candidate.road.finishes + " finishes · " + (source.size - drive.size).toLocaleString("en-US") +
       " fewer bytes\n" + summary);
   } catch (error) {

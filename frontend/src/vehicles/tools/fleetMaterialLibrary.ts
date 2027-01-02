@@ -1,12 +1,13 @@
 import {
   DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping,
-  MeshBasicMaterial, MeshStandardMaterial,
+  MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NormalBlending,
 } from "three";
 
 // Versioned, role-specific presets. Bind to an instance-owned material only;
 // authored atlases, UV transforms, alpha modes and texture ownership stay intact.
 export const FLEET_MATERIAL_LIBRARY_VERSION = 1;
 export const FLEET_SURFACES = Object.freeze({
+  "bed-liner": Object.freeze({ color: "#363a3d", roughness: .82, metalness: .02 }),
   "tire-rubber": Object.freeze({ color: "#1d2023", roughness: .88, metalness: 0 }),
   "rim-alloy": Object.freeze({ color: "#8996a4", roughness: .32, metalness: .78 }),
   "rim-dark-alloy": Object.freeze({ color: "#353a40", roughness: .30, metalness: .58 }),
@@ -69,4 +70,53 @@ export function sharedFleetRoughness(id: FleetRoughnessId): DataTexture {
   tile.needsUpdate = true;
   tiles.set(id, tile);
   return tile;
+}
+
+// Only for confirmed hard parts. A cutout uses the base map's alpha for
+// holes without sorting a whole panel as glass or disabling its depth writes.
+export function applyFleetCoverage(material: MeshBasicMaterial | MeshStandardMaterial, mode: "solid" | "cutout") {
+  material.transparent = false;
+  material.blending = NormalBlending;
+  material.opacity = 1;
+  material.depthWrite = true;
+  material.depthTest = true;
+  material.alphaHash = false;
+  material.alphaTest = mode === "cutout" && material.map ? .5 : 0;
+  material.alphaMap = null;
+  if (material instanceof MeshPhysicalMaterial) material.transmission = 0;
+}
+
+// One repeatable linear tile for coated cargo surfaces. Pack the two
+// grain slopes, pebble tone and longitudinal wear into a single sample.
+let liner: DataTexture | undefined;
+export function sharedLinerGrain() {
+  if (liner) return liner;
+  const size = 256, data = new Uint8Array(size * size * 4);
+  let seed = 13213;
+  function random() {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    return (seed >>> 0) / 4294967296;
+  }
+  const grain = Float32Array.from({length:size*size},random);
+  const at = (x:number,y:number) => grain[(x & 255) + (y & 255)*size];
+  for (let x=0; x<size; x++) {
+    const wear = random() ** 6;
+    for (let y=0; y<size; y++) {
+      const i = 4*(x+y*size);
+      data[i] = 128 + 115*(at(x+1,y)-at(x-1,y));
+      data[i+1] = 128 + 115*(at(x,y+1)-at(x,y-1));
+      data[i+2] = 255*at(x,y);
+      data[i+3] = 255*wear*(.5+.5*at(x,y));
+    }
+  }
+  liner = new DataTexture(data,size,size);
+  liner.name = "avensky-fleet-v1:liner-grain";
+  liner.wrapS = liner.wrapT = RepeatWrapping;
+  liner.magFilter = LinearFilter;
+  liner.minFilter = LinearMipmapLinearFilter;
+  liner.generateMipmaps = true;
+  liner.needsUpdate = true;
+  return liner;
 }
