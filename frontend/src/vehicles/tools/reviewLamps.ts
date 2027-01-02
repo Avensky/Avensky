@@ -8,6 +8,7 @@ import { measureValleyLamps, valleyId } from "../valley/optics.ts";
 import { camryFront, camryRear } from "./camryLamps.ts";
 import { model3LampGroup } from "./model3Lamps.ts";
 import { wrxRearLamps } from "./wrxRearLamps.ts";
+import { measureSierraLamps, sierraHd } from "./sierraSurfaces.ts";
 import { measureSolanaLamps } from "./solanaLamps.ts";
 import { measurePalomarLamps } from "./palomarLamps.ts";
 import { hasPickupOptics, measurePickupOptics } from "./pickupRoadOptics.ts";
@@ -337,6 +338,7 @@ function fordStopCells(mesh: Mesh, matrix: Matrix4) {
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
   if (id === "review-bmw-m3-e46-gtr-2005") return measurePalomarLamps(root);
+  if (id === sierraHd) return measureSierraLamps(root);
   if (isEmsVan(id)) return measureEmsLamps(id,root);
   if (id === "review-s730-2016") return measureS730Lamps(root);
   if (id === tacticalId) return measureTacticalLamps(root);
@@ -541,7 +543,7 @@ export function hasLampPlan(id: string, root: Object3D) {
     });
     return recognized;
   }
-  return isEmsVan(id) || id === "review-s730-2016" || id === tacticalId || id === valleyId || id === "review-bmw-m3-e46-gtr-2005" || hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
+  return id === sierraHd || isEmsVan(id) || id === "review-s730-2016" || id === tacticalId || id === valleyId || id === "review-bmw-m3-e46-gtr-2005" || hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
 }
 
 // Return only aggregate counts to the signed-in staging comparison.

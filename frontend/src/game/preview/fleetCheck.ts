@@ -1,5 +1,6 @@
 import { auditReviewLamps } from "../../vehicles/tools/reviewLamps.ts";
 import { bajaDetail, isTrophyTruck, trophyFit } from "../../vehicles/tacomaBaja.ts";
+import { sierraHd } from "../../vehicles/tools/sierraSurfaces.ts";
 import { checkTruenoCabin } from "./checkTruenoCabin.ts";
 import { Group, Mesh, Box3, MeshStandardMaterial, Vector3 } from "three";
 import { applyTrialPaint, finishes } from "../../vehicles/cosmetics/trialFinish.ts";
@@ -132,6 +133,10 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
         windows++;
       }
     });
+    if(row.id===sierraHd){
+      const lamps=auditReviewLamps(row.id,root);
+      if(!lamps?.ok || lamps.headlights!==352 || lamps.brakes!==362)throw Error("Sierra HD lamp mismatch");
+    }
     if(trophy){
       if(windows!==5 || roof!==1)throw Error("No. 27 glazing mismatch");
       if(flake!==15)throw Error("No. 27 paint maps missing");
