@@ -884,7 +884,9 @@ export function prepareWardrobeGarments(
     group.getObjectByName("wardrobe-village-skirt")
     || (original.name === "BODY_OUTFIT_CUT" && !replacements.has("skirt") && root.getObjectByName("CLOTH_BOTTOM_SKIRT"))
   )) {
-    const belt = !replacements.has("belt") && root.getObjectByName("ACC_BELT");
+    // Equipping the Village belt separately hides the stock mesh. Fit its actor-owned clone instead.
+    const belt = group.getObjectByName("wardrobe-village-belt")?.getObjectByName("ACC_BELT")
+      ?? (!replacements.has("belt") && root.getObjectByName("ACC_BELT"));
     if (belt instanceof SkinnedMesh) {
       const original = belt.geometry;
       const tucked: BufferGeometry = original.clone();
