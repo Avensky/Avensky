@@ -202,6 +202,13 @@ function cook(concrete){
     // Never let the blend to an older curb push pavement below a local
     // high point in the fitted dirt, even after millimetre quantization.
     y=Math.max(y,h+.025);
+    // Blend the outer driveway to a 4 mm lip over the 4.55 m apron.
+    // Preserve the full 32 mm clearance along the walking path.
+    if(concrete)for(const {line,center} of driveways){
+      if(Math.abs(x-center)>3.01)continue;
+      const d=Math.abs(z-sample(line,0,x)[1]);
+      if(d>5.45&&d<10.01)y=h+.032-.028*clamp((d-5.45)/4.55);
+    }
     const point=[x,y,z].map(n=>Math.round(n*1000)),key=point.join();
     if(!ids.has(key))ids.set(key,vertices.push(point)-1);
     return ids.get(key);
@@ -305,7 +312,9 @@ function cook(concrete){
 const {vertices,faces}=cook(false);
 // Add concrete last. Subtract the entire road union including corner
 // returns before emitting flush walks on the same ground triangles.
+const driveways=[];
 function frontage(line,access){
+  for(const center of access)driveways.push({line,center});
   const edge=local()+1.8;
   road("walk",line,()=>edge);
   // Estimated paired lot accesses. Flare to 6 m at the walk and
@@ -402,7 +411,8 @@ apron(2886,14605,2896,15465,true);
 apron(2886,15465,3156,15475);
 apron(2886,15475,4486,15485);
 const data=JSON.stringify({vertices,faces,boundaryMM})+"\n";
-const concreteData=JSON.stringify({...walks,boundaryMM})+"\n";
+const concreteData=JSON.stringify({...walks,boundaryMM,access:driveways.map(({line,center})=>
+  [center,sample(line,0,center)[1]])})+"\n";
 const concretePath="avenlab-server/src/world/ibShoreWalks.json";
 const path="avenlab-server/src/world/ibShoreRoads.json";
 const apronPath="avenlab-server/src/world/ibShoreApron.json",apronData=JSON.stringify(patches)+"\n";

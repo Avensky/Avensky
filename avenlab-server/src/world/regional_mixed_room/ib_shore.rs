@@ -214,7 +214,7 @@ fn regional_ib_powered_brz_crosses_blocks_and_turnoffs() {
             let support=wheel_support(&w,fit,moved);
             assert_eq!(support.fixed,4,"missing surface at {label} tick {tick}");
             let contacts=w.wheels[&h].iter().filter(|wheel|wheel.grounded).count();
-            assert!(contacts>=3,"only {contacts} grounded wheels at {label} tick {tick}");
+            assert!(contacts>=3,"only {contacts} grounded wheels at {label} tick {tick}, position {:?}, velocity {:?}",body.translation(),body.linvel());
             if contacts==4 && support.nearby==4 && matches!(support.pavement,0|4)
                 && sequence.last()!=Some(&support.pavement) {
                 sequence.push(support.pavement);

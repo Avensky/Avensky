@@ -100,7 +100,13 @@ test("every pavement corner and face centre stays above the native ground diagon
         if(!corners.every(n=>n>-32768))continue;
         const [nw,ne,sw,se]=corners,a=u-i,b=v-j;
         const h=a+b<=1?nw*(1-a-b)+ne*a+sw*b:se*(a+b-1)+ne*(1-b)+sw*(1-a);
-        assert.ok(y-h/(p.step===5?ib.unitsPerMetre:100)>.023,"dirt through road at "+[x,z]);
+        const gap=y-h/(p.step===5?ib.unitsPerMetre:100);
+        const apron=surface===walks&&walks.access.find(([cx,cz])=>
+          Math.abs(cx-x)<=3.01&&Math.abs(cz-z)<=10.1&&Math.abs(cz-z)>=5.35);
+        if(apron){
+          const depth=Math.max(0,Math.min(4.55,Math.abs(apron[1]-z)-5.45));
+          assert.ok(Math.abs(gap-(.032-.028*depth/4.55))<.0018,"driveway grade at "+[x,z]);
+        }else assert.ok(gap>.023,"dirt through road at "+[x,z]);
         return;
       }
       assert.fail("no ground below "+[x,z]);
