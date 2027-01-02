@@ -67,3 +67,13 @@ test("Measured road and pickup shots preserve the established lens coverage", ()
   assert.equal(frame.rise, .35 * 3.1);
   assert.equal(frame.span, .35 * 4);
 });
+
+test("A wide front tread fits inside the rim camera near plane", () => {
+  const {root, tire} = fixture("Tire_FR");
+  tire.geometry = new BoxGeometry(.38, .91, .91);
+  const {wheel} = previewWheelDetail(suv, root);
+  const direction = wheel.eye.clone().sub(wheel.at).normalize();
+  // Project the rim and both shoulders of a 380 mm wide cylindrical tire.
+  const closest = Math.abs(direction.x) * .19 + Math.hypot(direction.y, direction.z) * .455;
+  assert.ok(closest < wheel.rise * .16);
+});

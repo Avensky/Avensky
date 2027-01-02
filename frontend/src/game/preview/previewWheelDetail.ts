@@ -6,8 +6,8 @@ const frontTires = new Map([
   ["review-suzuki-gsxr-750", "Tire_F"],
 ]);
 
-export function frameRim(at: Vector3, radius: number) {
-  return { at, eye: at.clone().add(new Vector3(-2, .2, .48)), rise: radius * 3.1, span: radius * 4 };
+export function frameRim(at: Vector3, radius: number, offset = new Vector3(-2, .2, .48)) {
+  return { at, eye: at.clone().add(offset), rise: radius * 3.1, span: radius * 4 };
 }
 
 export function previewWheelDetail(id: string, model: Object3D) {
@@ -33,5 +33,6 @@ export function previewWheelDetail(id: string, model: Object3D) {
   const at = box.getCenter(new Vector3());
   const radius = (box.max.y - box.min.y) / 2;
   if (!(radius > 0 && Number.isFinite(radius + at.lengthSq()))) return;
-  return { wheel: frameRim(at, radius) };
+  // A face-on angle keeps the outside tread of wide tires behind the near plane.
+  return { wheel: frameRim(at, radius, new Vector3(-2, .06, .12)) };
 }
