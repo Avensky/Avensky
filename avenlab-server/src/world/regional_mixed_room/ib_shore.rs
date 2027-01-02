@@ -3,6 +3,8 @@ use super::{Catalog, Deserialize, InteractionGroups, Result};
 
 #[derive(Deserialize)]
 struct Mesh {
+    #[serde(rename="boundaryMM")]
+    boundary_mm: i32,
     vertices: Vec<[i32; 3]>,
     faces: Vec<[usize; 3]>,
 }
@@ -10,7 +12,10 @@ struct Mesh {
 pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Result<()> {
     let mesh: Mesh = serde_json::from_str(include_str!("../ibShoreRoads.json"))
         .map_err(|_| "invalid IB shore pavement")?;
-    let mut triangles = Vec::with_capacity(mesh.faces.len());
+    // Keep the same page boundaries as the generator. Validate both
+    // sections before inserting either into the candidate catalog.
+    if mesh.boundary_mm != 3_415_635 { return Err("invalid IB page split".into()); }
+    let mut sections = [Vec::new(), Vec::new()];
     for face in mesh.faces {
         if face.iter().any(|&index| index >= mesh.vertices.len()) {
             return Err("invalid IB shore road index".into());
@@ -21,10 +26,21 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
         if area <= 1e-7 {
             return Err("collapsed IB shore pavement".into());
         }
-        triangles.push(tri);
+        let xs = face.map(|index| mesh.vertices[index][0]);
+        let east = xs.iter().any(|&x| x > mesh.boundary_mm);
+        if east && xs.iter().any(|&x| x < mesh.boundary_mm) {
+            return Err("IB face crosses section boundary".into());
+        }
+        sections[east as usize].push(tri);
     }
-    catalog.add_ib_shore(&triangles, groups, crate::weather::pavement::PAVEMENT_TAG)
-        .map_err(str::to_owned)
+    if sections.iter().any(|section| section.is_empty() || section.len() > super::super::circuit_mixed::LIMIT) {
+        return Err("invalid IB section size".into());
+    }
+    for section in sections {
+        catalog.add_ib_shore(&section, groups, crate::weather::pavement::PAVEMENT_TAG)
+            .map_err(str::to_owned)?;
+    }
+    Ok(())
 }
 
 #[test]
@@ -49,6 +65,13 @@ fn regional_ib_shore_pavement_and_cross_block_braking() {
         (2913.05,15209.29,3316.83,15211.34,true), // Elder
         (2913.05,15288.89,3315.88,15291.71,true), // Elkwood
         (2913.04,15369.59,3315.51,15371.86,true), // Ebony
+        (3517.78,14729.03,3317.59,14730.23,true), // Dahlia westbound
+        (3522.,14891.44,3317.49,14890.2,true), // Daisy westbound
+        (3521.62,14971.59,3316.27,14970.34,true), // Date westbound
+        (3534.95,15132.01,3316.55,15130.86,true), // Evergreen westbound
+        (3534.38,15212.16,3316.83,15211.34,true), // Elder westbound
+        (3534.29,15291.97,3315.88,15291.71,true), // Elkwood westbound
+        (3533.35,15372.45,3315.51,15371.86,true), // Ebony westbound
         (3090.,14940.,3390.,14940.,false),
         (3730.,15190.,3730.,15462.,false),
     ] {
@@ -179,6 +202,7 @@ fn regional_ib_brz_continuous_residential_crossings() {
     // different 320 m client blocks and many 10 m native page changes.
     for (label,x,z,dx,dz,stations) in [
         ("Donax through Elm",3200.,14775.,0_f32,1_f32,&[34_f32,115.,195.,275.][..]),
+        ("Third to Fourth blocks",3420.,14775.,0.,1.,&[34.,116.,196.,275.][..]),
         ("Second and Third",3080.,14940.,1.,0.,&[36.,236.][..]),
     ] {
         let (mut w,mut room)=palm_fixture();

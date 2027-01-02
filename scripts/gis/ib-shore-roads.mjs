@@ -69,7 +69,7 @@ for(const key of ["second","third","fourthNorth","fourthSouth","fifth","connecti
   if(key==="elmBeach")pts.push([4204,15055.9]);
   road(key,pts,local);
 }
-// Match each east-facing Seacoast arm to its nearest 2nd and 3rd
+// Match each east-facing Seacoast arm to its nearest 2nd, 3rd and 4th
 // Street trace vertices. The links between anchors are estimated.
 const crossStreets=["Dahlia","Daisy","Date","Evergreen","Elder","Elkwood","Ebony"];
 for(const name of crossStreets){
@@ -82,7 +82,13 @@ for(const name of crossStreets){
     if(near.length!==1)throw Error("Ambiguous street anchor "+name);
     return near[0];
   });
-  road(name,[start,...anchors],local);
+  // Fourth has two distinct legs at Elm. Keep each cross street on
+  // its own side of the offset. No extrapolation beyond the last anchor.
+  const third=anchors[1],fourth=third[1]<links.fourthNorth.at(-1)[1]
+    ?links.fourthNorth:links.fourthSouth;
+  const ends=fourth.filter(p=>Math.abs(p[1]-third[1])<3);
+  if(ends.length!==1)throw Error("Check Fourth Street tie for "+name);
+  road(name,[start,...anchors,ends[0]],local);
 }
 // Round off the county offset between the two Elm junctions at Seventh.
 // Seventh is already paved for 82 m below Palm. Join its actual end
@@ -194,8 +200,16 @@ for(const p of [...ib.patches,legacy.patches[1]]){
     }
   }
 }
-// Keep the shared file inside the existing per-deck work limit.
-if(!faces.length||faces.length>20480)throw Error("Check native deck budget");
+// A dry 10 m page boundary between Third and Fourth. The west and
+// east sections are cooked independently, retaining the per-deck limit.
+const boundaryMM=Math.round((ib.patches[0].x+520)*1000);
+const parts=[0,0];
+for(const face of faces){
+  const xs=face.map(i=>vertices[i][0]);
+  if(Math.min(...xs)<boundaryMM&&Math.max(...xs)>boundaryMM)throw Error("Road straddles page split");
+  parts[Number(Math.max(...xs)>boundaryMM)]++;
+}
+if(parts.some(n=>!n||n>20480))throw Error("Check native deck budget");
 // The 12 m/s braking horizon extends beyond the west and south curbs.
 // Add only dry 10 m pages, using estimated continuation of the last fitted
 // edge. Lock all contacts including half-step samples on legacy boundaries.
@@ -240,7 +254,7 @@ function apron(w,n,e,s,west=false){
 apron(2886,14605,2896,15465,true);
 apron(2886,15465,3156,15475);
 apron(2886,15475,4486,15485);
-const data=JSON.stringify({vertices,faces})+"\n";
+const data=JSON.stringify({vertices,faces,boundaryMM})+"\n";
 const path="avenlab-server/src/world/ibShoreRoads.json";
 const apronPath="avenlab-server/src/world/ibShoreApron.json",apronData=JSON.stringify(patches)+"\n";
 const walkPath="avenlab-server/src/world/ibPalmOpenings.json",walkData=JSON.stringify(openings)+"\n";
