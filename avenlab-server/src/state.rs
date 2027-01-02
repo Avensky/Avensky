@@ -104,6 +104,9 @@ pub struct PhysicsEntitySnapshot<'a> {
     /// Stowed is zero. Absence means this model has no controllable equipment.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub work_pose: Option<u8>,
+    /// Older clients reject the whole frame for an unknown work vehicle.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bed_pose: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) emergency: Option<crate::emergency_vehicle::Signal>,
     pub room_id: usize,
@@ -747,6 +750,11 @@ impl SharedGameState {
             let brakes_hot = vehicle.brake_heat.warning()
                 || trailer.is_some_and(|rig| rig.brake_heat.warning());
 
+            let pose = ent.work.as_ref().map(|tool| tool.pose());
+            let (work_pose, bed_pose) = match ent.vehicle_id.as_deref() {
+                Some(crate::world_sessions::work_equipment::CENTENNIAL) => (None, pose),
+                _ => (pose, None),
+            };
             entities_out.push(PhysicsEntitySnapshot {
                 owner_fields_separate:false,
                 tire_condition: if physics.tire_thermals && vehicle.config.wheeled_ground() {
@@ -830,7 +838,8 @@ impl SharedGameState {
                     Some((guest.as_str(), phase, effort, steer))
                 }),
                 bus_riders: self.bus_manifest(&ent.id),
-                work_pose: ent.work.as_ref().map(|tool| tool.pose()),
+                work_pose,
+                bed_pose,
                 emergency: ent.emergency.map(|mut signal| {
                     if physics.is_defeated(player_id) || vehicle.yard_custody || vehicle.carried_by.is_some()
                         || !self.clients.contains_key(player_id) { signal.set(crate::emergency_vehicle::Mode::Off, self.tick); }
@@ -972,6 +981,28 @@ mod tests {
             snap.entities.clear();
             assert!(compact(&snap)["data"][6].get("work_poses").is_none());
         }
+        room.game.set_vehicle_id("a", crate::world_sessions::work_equipment::CENTENNIAL);
+        {
+            let snap = room.game.build_snapshot(&room.physics);
+            let legacy = serde_json::to_value(&snap).unwrap();
+            assert!(legacy["entities"][0].get("work_pose").is_none());
+            assert_eq!(legacy["entities"][0]["bed_pose"], 0);
+            assert!(legacy["entities"][1].get("bed_pose").is_none());
+            let encoded = compact(&snap);
+            assert_eq!(encoded["data"][6]["bed_poses"], json!([[0,0]]));
+            assert_eq!(encoded["data"][6]["work_poses"], json!([[1,158]]));
+        }
+        let bed = room.game.entities.get_mut("a").unwrap().work.as_mut().unwrap();
+        for _ in 0..132 { bed.advance(Some(1 << 6), true, true, 0.); }
+        {
+            let mut snap = room.game.build_snapshot(&room.physics);
+            assert_eq!(compact(&snap)["data"][6]["bed_poses"], json!([[0,255]]));
+            snap.entities.remove(0);
+            assert!(compact(&snap)["data"][6].get("bed_poses").is_none());
+            assert_eq!(compact(&snap)["data"][6]["work_poses"], json!([[0,158]]));
+        }
+        room.game.set_vehicle_id("a", "brz");
+        assert!(room.game.build_snapshot(&room.physics).entities[0].bed_pose.is_none());
         room.game.set_vehicle_id("b", "review-sprinter-2006");
         assert_eq!(room.game.build_snapshot(&room.physics).entities[1].work_pose, Some(0));
         room.game.set_vehicle_id("b", "brz");

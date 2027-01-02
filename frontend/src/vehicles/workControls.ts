@@ -1,11 +1,11 @@
 import { cockpitStatus } from "../store/input/protocol/cockpitMasks.ts";
 import type { PhysicsEntitySnapshot } from "../store/session/networkStore";
-import { supportsWorkEquipment } from "./tools/workVehicles.ts";
+import { supportsParkedEquipment } from "./tools/workVehicles.ts";
 import { equipmentBindings } from "./construction.ts";
 
 // The server repeats these checks against the live physics body.
 export function workControls(me?: PhysicsEntitySnapshot | null) {
-  if (!me || me.parked_semi || me.work_pose === undefined || !supportsWorkEquipment(me.vehicle_id) || me.health?.defeated) return;
+  if (!me || me.parked_semi || me.work_pose === undefined || !supportsParkedEquipment(me.vehicle_id) || me.health?.defeated) return;
   const pose = me.work_pose;
   const parked = cockpitStatus(me.cockpit_mask ?? null).parkingActive;
   const stopped = Math.abs(me.speed) < .5;

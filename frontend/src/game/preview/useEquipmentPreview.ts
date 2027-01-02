@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { Object3D } from "three";
-import { useWorkEquipment, supportsWorkEquipment } from "../heroes/workEquipmentStore";
+import { useWorkEquipment } from "../heroes/workEquipmentStore";
+import { supportsParkedEquipment } from "../../vehicles/tools/workVehicles";
 import { cargoEquipment } from "../../vehicles/tools/cargoEquipment";
 import { serviceEquipment } from "../../vehicles/tools/serviceEquipment";
 
@@ -12,7 +13,7 @@ export function useEquipmentPreview(root: Object3D, id: string) {
   const advance = useRef<((dt: number) => void) | undefined>(undefined);
   useLayoutEffect(() => {
     // A private pickup can be inspected here without becoming a work vehicle.
-    if (id !== "review-silverado-centennial" && !supportsWorkEquipment(id)) return;
+    if (!supportsParkedEquipment(id)) return;
     const rig = cargoEquipment(id, root) ?? serviceEquipment(id, root);
     if (!rig) return;
     let current = 0, goal = 0;

@@ -1,3 +1,5 @@
+import { centennialPatrolId } from "../cosmetics/pickupPatrol.ts";
+
 // Sharing a model with the garage never grants controls. Only a server
 // snapshot with a work_pose enables these tools in the world.
 const equipment = {
@@ -11,7 +13,17 @@ export type WorkVehicle = keyof typeof equipment;
 export const supportsWorkEquipment = (id: unknown): id is WorkVehicle =>
   typeof id === "string" && Object.hasOwn(equipment, id);
 
-export function workTool(id: WorkVehicle, pose: number) {
+// The pickup gets parked controls without being listed as a work truck
+// in the garage or qualifying for hauling jobs.
+type ParkedVehicle = WorkVehicle | typeof centennialPatrolId;
+export const supportsParkedEquipment = (id: unknown): id is ParkedVehicle =>
+  id === centennialPatrolId || supportsWorkEquipment(id);
+
+export function workTool(id: ParkedVehicle, pose: number) {
+  if (id === centennialPatrolId) {
+    return { title: "Pickup bed", deploy: "Open bed", stow: "Close bed",
+      position: pose === 0 ? "Closed" : pose === 255 ? "Open" : undefined };
+  }
   const tool = equipment[id];
   if (id === "stage-medium-truck") {
     return { title: tool.title,

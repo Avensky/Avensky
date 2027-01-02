@@ -28,8 +28,13 @@ fn launch(room: &mut WorldRuntime, id: &str) -> rapier3d::prelude::RigidBodyHand
 
 #[test]
 fn marina_work_equipment_checks_driver_park_support_and_input_age() {
+    check_parked_equipment("stage-medium-truck");
+    check_parked_equipment(crate::world_sessions::work_equipment::CENTENNIAL);
+}
+
+fn check_parked_equipment(id: &str) {
     let (mut room, sender) = marina();
-    let body = launch(&mut room, "stage-medium-truck");
+    let body = launch(&mut room, id);
     let pose = |room: &WorldRuntime| room.game.entities["pilot"].work.as_ref().unwrap().pose();
     let mut packet: InputPacket = serde_json::from_value(json!({
         "type":"input", "seq":1, "dt":0.0167, "throttle":0, "steer":0,

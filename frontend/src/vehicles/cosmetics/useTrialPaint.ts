@@ -5,7 +5,7 @@ import { clearGarageValue, readGarageValue } from "../../net/garageCopyContext.t
 import { useFinishVehicle, useGarageCopyKey } from "./useGarageCopyKey";
 import { mountLicensePlate } from "./licensePlate";
 import { usePlayerPlate } from "./usePlayerPlate";
-import { hidePickupProps } from "./pickupEquipment";
+import { hidePickupProps, removeCentennialCamper } from "./pickupEquipment";
 import { crewEquipment } from "./crewEquipment";
 import { createCrewLoader, useCrewEquipment } from "./crewEquipmentLoader";
 import { loadTrialPreview } from "../../game/preview/loadTrialPreview";
@@ -131,12 +131,8 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
   useLayoutEffect(()=>{
     if (!paintable(id)) return;
     const restore=choice.color ? applyTrialPaint(root,id,choice) : undefined;
-    const camper=id===centennialPatrolId && root.getObjectByName("CEN_Camper");
-    // Stow the rack as a unit before fitting patrol lights to the bare cab.
-    // The saved rack and spare choices survive refitting the shell.
-    if (camper) camper.visible=!openBed;
-    const restoreProps=camper && openBed ? hidePickupProps(root,id,[...(removed ?? []),"rack"]) :
-      removed && hidePickupProps(root,id,removed);
+    const restoreProps=removed && hidePickupProps(root,id,removed);
+    const restoreCamper=openBed ? removeCentennialCamper(root) : undefined;
     // Fit each service vehicle’s decals over the selected finish, including the stock shell.
     const active=id===valleyId || id===transportId ? mountValleyAppearance(root,patrol,id===transportId) :
       fitted ? mountPatrolKit(root,id,!!choice.color) :
@@ -146,8 +142,8 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
     return ()=>{
       kit.current=undefined;
       active?.dispose();
+      restoreCamper?.();
       restoreProps?.();
-      if (camper) camper.visible=true;
       restore?.();
     };
   },[root,id,choice,invalidate,fitted,patrol,removed,equipment,openBed]);

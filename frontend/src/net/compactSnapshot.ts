@@ -205,7 +205,7 @@ export function decodeCompactSnapshot(message: unknown) {
       data.server_timing = unpackSmallCraft(data.server_timing, entities);
     if (isWireObject(data.server_timing) && "bus_riders" in data.server_timing)
       data.server_timing = unpackBus(data.server_timing, entities);
-    if (isWireObject(data.server_timing) && "work_poses" in data.server_timing)
+    if (isWireObject(data.server_timing) && ("work_poses" in data.server_timing || "bed_poses" in data.server_timing))
       data.server_timing = unpackWorkPoses(data.server_timing, entities);
     if (isWireObject(data.server_timing) && "emergency_signals" in data.server_timing)
       data.server_timing = unpackEmergencySignals(data.server_timing, entities, data.tick);

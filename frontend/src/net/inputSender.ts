@@ -8,6 +8,9 @@ import { combatIntent,tankFireInputs,DEFAULT_MOUNT,useCombatStore } from "../com
 import { useNetworkStore } from "../store/session/networkStore";
 import { useUIStore } from "../store/menus/uiStore";
 import { inputRef, useInputStore } from "../store/input/inputStore";
+import { PlayerFlags } from "../store/input/protocol/inputMasks";
+import { centennialPatrolId } from "../vehicles/cosmetics/pickupPatrol";
+import { readStreetParts } from "../vehicles/cosmetics/useStreetParts";
 import { handbrakeAtSend, resetSteering, steeringAtSend } from "../store/input/deviceAnalog";
 import { useWorldStore } from "../store/world/worldStore";
 import {
@@ -106,6 +109,10 @@ function transmitInput(allowQueuedNeutral = false) {
     dt, // Transport timing only; Rust retains its fixed simulation timestep.
     debug_mask: mask && useDebugViewStore.getState().playerScope==='all' ? mask|128 : mask, // Single owner of debug requests.
   };
+  // Only relay the installed copy once the server advertises bed controls.
+  // Never write the cosmetic bit into the player's held inputs.
+  if (turretVehicle.vehicle_id === centennialPatrolId && turretVehicle.work_pose !== undefined &&
+      readStreetParts(centennialPatrolId).openBed) packet.playerMask |= PlayerFlags.OPEN_BED;
   const packed = supportsPackedInput(connection) ? encodePackedInput(packet) : null;
   if (packed && !allowQueuedNeutral && !sendGate.shouldSend(packed, now)) {
     inputSenderDiagnostics.skipped++;

@@ -306,7 +306,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
     trailer?.update(pose.trailer, bodyOrigin, pose.parked_semi, body.current);
-    work?.update(pose, camera.position.distanceToSquared(body.current.position), delta);
+    work?.update(pose, camera.position.distanceToSquared(body.current.position), delta, local);
     roadParts?.update(root, world, pose.health?.road_parts ?? 0, delta, pose.wheels, pose.health?.hood, pose.speed);
     if (equipment.tatra) {
       const site = useMotionView.getState().snapshot?.construction?.earthworks;

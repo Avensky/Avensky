@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import fixture from "./fixtures/compact-snapshot.json" with {type:"json"};
 import { decodeCompactSnapshot } from "../src/net/compactSnapshot.ts";
 import { SnapshotDecoder } from "../src/net/snapshotDecoder.ts";
-import { validWorkPose } from "../src/net/workSnapshot.ts";
+import { centennialPatrolId as pickup } from "../src/vehicles/cosmetics/pickupPatrol.ts";
+import { PlayerFlags, EQUIPMENT_MASK } from "../src/store/input/protocol/inputMasks.ts";
+import { encodePackedInput } from "../src/net/packedInput.ts";
+import { readWorkPose, validWorkPose } from "../src/net/workSnapshot.ts";
 import { workBinding, workControls } from "../src/vehicles/workControls.ts";
 import { workTool } from "../src/vehicles/tools/workVehicles.ts";
 
@@ -33,6 +36,57 @@ test("only authorized rows carry equipment, including zero and visibility change
   assert.equal(pose({...fixture.delta,patch:[1,64,0,[0,{...key.data[6],work_poses:[[1,255]]}]]}),255);
   assert.equal(pose({...fixture.return_delta,patch:null}),0);
   assert.deepEqual(key.data[6].work_poses,[[1,0]]);
+});
+
+test("Centennial beds share parked controls without changing older truck rows or delta bases",()=>{
+  const wire=structuredClone(fixture.keyframe);
+  wire.data[3][0][2]=id;
+  wire.data[3][1][2]=pickup;
+  const meta=wire.data[6];
+  meta.work_poses=[[0,158]];
+  meta.bed_poses=[[1,0]];
+  const decoder=new SnapshotDecoder();
+  const first=decoder.decode(wire).data;
+  assert.deepEqual(first.entities.map(e=>e.work_pose),[158,0,undefined]);
+  assert.ok(!("bed_poses" in first.server_timing));
+  const next=decoder.decode({...fixture.delta,patch:[1,64,0,[0,{...meta,bed_poses:[[1,255]]}]]});
+  assert.equal(next.data.entities[1].work_pose,255);
+  assert.equal(decoder.decode({...fixture.return_delta,patch:null}).data.entities[1].work_pose,0);
+  assert.deepEqual(meta.bed_poses,[[1,0]]);
+  for (const rows of [null,{},[[0,0]],[[1,1],[1,2]],[[1,-1]],[[1,256]],[[1,null]],[[1,1.5]],[[1,"0"]],[[2,1]]]) {
+    meta.bed_poses=rows;
+    assert.equal(decodeCompactSnapshot(wire),null);
+  }
+  delete meta.bed_poses;
+  meta.work_poses=[[1,1]];
+  assert.equal(decodeCompactSnapshot(wire),null);
+  delete meta.work_poses;
+  assert.equal(decodeCompactSnapshot(wire).data.entities[1].work_pose,undefined);
+  meta.bed_poses=[[1,42]];
+  assert.equal(decodeCompactSnapshot(wire).data.entities[1].work_pose,42);
+  const legacy={vehicle_id:pickup,bed_pose:0};
+  assert.equal(readWorkPose(legacy),true);
+  assert.deepEqual(legacy,{vehicle_id:pickup,work_pose:0});
+  for (const patch of [{vehicle_id:id},{vehicle_id:"brz"},{work_pose:0},{bed_pose:null},{bed_pose:256}]) {
+    assert.equal(readWorkPose({vehicle_id:pickup,bed_pose:23,...patch}),false);
+  }
+});
+
+test("Centennial driver needs an advertised bed, park and support, with the shell independent of I/K",()=>{
+  const me={...box,vehicle_id:pickup};
+  assert.equal(workControls({...me,work_pose:undefined}),undefined);
+  assert.equal(workBinding({...me,cockpit_mask:0},"KeyI"),undefined);
+  assert.equal(workBinding({...me,wheels:me.wheels.slice(1)},"KeyI"),undefined);
+  assert.equal(workBinding(me,"KeyK"),undefined);
+  assert.equal(workBinding(me,"KeyI").flag,64);
+  assert.equal(workBinding({...me,work_pose:1},"KeyK").flag,128);
+  assert.equal(workTool(pickup,0).position,"Closed");
+  assert.equal(workTool(pickup,255).position,"Open");
+  assert.equal(EQUIPMENT_MASK & PlayerFlags.OPEN_BED,0);
+  for(const flag of [0,64,128]) {
+    const playerMask=flag|PlayerFlags.OPEN_BED;
+    assert.equal(new DataView(encodePackedInput({playerMask})).getUint16(30,true),playerMask);
+  }
 });
 
 test("normal driving keeps headlights and clients wait for parking confirmation",()=>{
@@ -123,6 +177,14 @@ test("work panel waits for confirmation, releases input on exit and blends repli
   assert.equal(input.getState().input.playerMask & 64,0);
   await update({},[{id:"bus",vehicle_id:"stage-city-bus",bus_riders:[[box.id,0,false]]}]);
   assert.equal(main.textContent,"");
+  await update({vehicle_id:pickup,work_pose:undefined});
+  assert.equal(main.textContent,"");
+  await update({vehicle_id:pickup});
+  assert.match(main.textContent,/Pickup bed.*Open bed.*Close bed/);
+  await fire("keydown");
+  assert.equal(input.getState().input.playerMask & 64,64);
+  await update({vehicle_id:pickup,work_pose:255});
+  assert.equal(input.getState().input.playerMask & 64,0);
   await update({vehicle_id:"review-sprinter-2006"});
   assert.match(main.textContent,/Cargo doors/);
   await fire("keydown");
