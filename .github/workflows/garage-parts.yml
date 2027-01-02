@@ -238,7 +238,8 @@ jobs:
           node --test --test-name-pattern="world transitions" tests/hub-vehicle-transition.test.mjs
   verify-parts:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Allow for LFS, Chromium and runner cleanup around the measured budgets.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
