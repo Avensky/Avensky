@@ -18,6 +18,15 @@ function browse(category, overrides={}, active=null, entries=directory, favorite
 }
 const ids = (...args) => browse(...args).results.map(v=>v.id);
 
+test("find coastal equipment without inventing another boat or a police pickup",()=>{
+  const boat="stage-harbor-rib";
+  for (const tab of ["sea","law","all"]) assert.deepEqual(ids(tab,{query:"Harbor Patrol"}),[boat]);
+  for (const tab of ["trucks","all"]) assert.deepEqual(ids(tab,{query:"Lifeguard"}),[rescue]);
+  const unavailable=vehicleDirectory([],fleet.filter(row=>row.id===boat));
+  assert.deepEqual(ids("law",{},null,unavailable),[]);
+  assert.deepEqual(ids("sea",{query:"Harbor RIB"},null,unavailable),[boat]);
+});
+
 test("Lightbody is one civilian chassis across Road and Utility, with no Law entry",()=>{
   const id="review-lightbody-85";
   for(const tab of ["all","cars","trucks"]){
@@ -70,7 +79,7 @@ test("Law shows eligible patrol builds and military vehicles and keeps civilian 
   const patrol = ids("law",{group:"Patrol"});
   const donors=["review-tacoma-single-cab","review-cars3-ford-f-150-raptor","review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew","review-valley-32","review-tactical-44"];
   const families=donors.filter(id=>id!=="review-f150-raptor-crew");
-  assert.deepEqual(new Set(patrol),new Set(["enforcer","interceptor","stage-nissan-gt-r-black-edition",camry,suv,...families]));
+  assert.deepEqual(new Set(patrol),new Set(["enforcer","interceptor","stage-nissan-gt-r-black-edition",camry,suv,"stage-harbor-rib",...families]));
   for (const section of ["law","cars","trucks"]) {
     const eligible = section==="cars" ? families.filter(id=>id!=="review-tactical-44") : families;
     assert.deepEqual(new Set(ids(section,{query:"Border Patrol"})),new Set(eligible));

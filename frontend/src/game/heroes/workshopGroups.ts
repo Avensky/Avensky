@@ -1,3 +1,4 @@
+import { harborId, harborPatrol } from "../../vehicles/coastalEquipment.ts";
 import { assetAvailable } from "../../assets/runtimeAssets.ts";
 import { crewEquipmentUrl } from "../../vehicles/cosmetics/crewEquipment.ts";
 import { crewPatrolId, pickupPatrol } from "../../vehicles/cosmetics/pickupPatrol.ts";
@@ -150,6 +151,7 @@ function patrolTerms(item: VehicleEntry) {
     const police = item.id === crewPatrolId && assetAvailable(crewEquipmentUrl);
     return borderPatrolLabel + " " + pickup.label + (police ? " " + policeEquipmentLabel + " push bar lightbar police livery graphics unit 62" : "");
   }
+  if (item.id === harborId) return harborPatrol.label + " marine police rescue";
   if (item.id === "review-camry-xv70-hybrid") return "Police city patrol sedan";
   if (item.id === "review-fortuner-sigma4") return "Police patrol SUV";
   return "";

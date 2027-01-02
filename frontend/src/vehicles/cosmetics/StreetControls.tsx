@@ -1,3 +1,4 @@
+import { strandId } from "../coastalEquipment";
 import { ValleyControls } from "./ValleyControls";
 import { KitCard, KitGrid } from "../../game/heroes/KitCard";
 import { RimIcon } from "../../game/heroes/WheelStudioPanel";
@@ -34,10 +35,11 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
     editor.preview({...look,parts:next});
   };
   const equipment=pickupEquipment(id);
-  const trail=equipment.length>0 && <details name="trial-finish" className="work-print street-kit">
-    <summary data-controller-row style={{minHeight:44}}><KitThumb><PickupPropArt slot={equipment[0].slot}/></KitThumb>{kitLayers.trail}</summary>
+  const equipmentLabel=id===strandId ? kitLayers.lifeguard : kitLayers.trail;
+  const trail=equipment.length>0 && <details name="trial-finish" className={"work-print street-kit"+(id===strandId ? " service-kit" : "")}>
+    <summary data-controller-row style={{minHeight:44}}><KitThumb><PickupPropArt slot={equipment[0].slot}/></KitThumb>{equipmentLabel}</summary>
     <div>
-      <KitGrid label={kitLayers.trail}>
+      <KitGrid label={equipmentLabel}>
         {equipment.map(({slot,title})=>{
           const needsRack=slot==="spare" && parts.removed?.includes("rack");
           return <KitCard key={slot} data-pickup-prop={slot} label={title} badge={needsRack ? "+ Rack" : undefined}

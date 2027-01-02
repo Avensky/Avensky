@@ -1,3 +1,4 @@
+import { harborId, strandId } from "../../vehicles/coastalEquipment";
 import { frameRim, previewWheelDetail } from "./previewWheelDetail";
 import { prepareParkedTires } from "../../vehicles/tools/packedRoadWheels.ts";
 import { fitMiataBody } from "../../vehicles/tools/miataBody";
@@ -124,7 +125,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const painted = usePreviewPaint();
 
   const display = useMemo(() => {
-    const model = !illustrated && vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene;
+    const model = !illustrated && vehicle.id === harborId ? prepareHarborRib(scene) : scene;
     const archiveSupra = !illustrated && vehicle.id === "stage-supra-1998";
     if (!illustrated) prepareParkedTires(model,vehicle.id);
     if (archiveSupra) prepareWorkshopHubs(model, "supra-1998");
@@ -287,7 +288,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const passengerStanding = useVehicleBrowsePreview(s=>s.busPassengerStanding);
   const paintId = illustrated ? "" : vehicle.id;
   const plateLight = useRef(false);
-  const portraitKey = useTrialPaint(display.model, paintId, isMiata(paintId) ? plateLight : undefined, undefined, true, bodyKit);
+  const portraitKey = useTrialPaint(display.model, paintId, isMiata(paintId) || paintId===strandId ? plateLight : undefined, undefined, true, bodyKit);
   useStreetPickup(display.model, paintId, portraitKey);
   const rally = useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useLayoutEffect(() => {
@@ -301,7 +302,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     // A private add-on can finish after the base truck. Do not cache the
     // intermediate frame as the player's completed equipment selection.
     if(!portraitKey || !fleetPortraitReady({id:vehicle.id,inspecting,painted,illustrated,view,
-      existing:!!road || display.archiveSupra || isElectraGlide(vehicle.id) || vehicle.id===patrolId ||
+      existing:!!road || vehicle.id===harborId || vehicle.id===strandId || display.archiveSupra || isElectraGlide(vehicle.id) || vehicle.id===patrolId ||
         truckPreviews.some(truck => truck.id===vehicle.id && truck.url===vehicle.url)})) return;
     const capture=new AbortController();
     // The first read can coincide with a busy render target. Retry once

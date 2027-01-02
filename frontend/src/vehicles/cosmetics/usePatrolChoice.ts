@@ -1,3 +1,4 @@
+import { harborId, harborPatrol } from "../coastalEquipment";
 import { clearGarageValue, readGarageValue } from "../../net/garageCopyContext.ts";
 import { useGarageCopyKey } from "./useGarageCopyKey";
 import { useMemo } from "react";
@@ -10,7 +11,7 @@ const useKits = create<Record<string,boolean>>(()=>({}));
 
 export function usePatrolChoice(id:string) {
   const owner=useSocialStore(s=>s.view?.profile.id ?? s.profileOwner);
-  const kit=patrolKits.get(id);
+  const kit=id===harborId ? harborPatrol : patrolKits.get(id);
   const key=useGarageCopyKey(id,owner && kit ? "avensky.patrol.1."+JSON.stringify([owner,id]) : "");
   const initial=useMemo(()=>{
     if(!kit) return false;

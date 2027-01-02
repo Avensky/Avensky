@@ -1,4 +1,5 @@
 // Run with Node 24. The application imports this same registry, including order.
+import { harborPatrol } from '../src/vehicles/coastalEquipment.ts';
 import assert from "node:assert/strict";
 import {readFileSync, writeFileSync} from "node:fs";
 import {kitLayers, borderPatrolLabel, policeEquipmentLabel, streetKitLabel, collectionLabel, vehicleActionOrder, vehicleActions, vehicleFacets, vehicleShortcuts, vehicleTabs, vehicleZones, vehicleWorkshopModes} from "../src/game/heroes/vehicleMenuFlow.ts";
@@ -40,6 +41,9 @@ const lines = [
   '  Studio --> Performance["'+vehicleWorkshopModes[1].label+'"]',
   '  Visual -->|Body kits| Kits["Picture cards"]',
   '  Kits -->|'+kitLayers.variants+'| Builds["Choose a complete build"]',
+  '  Kits -->|Harbor RIB| Marine["Factory RIB or '+harborPatrol.label+'"]',
+  '  Visual -->|Strand Rescue 08| Lifeguard["'+kitLayers.lifeguard+'"]',
+  '  Lifeguard --> PickupParts',
   '  Kits -->|'+kitLayers.trail+' or another part| Options["Preview one set or part"]',
   '  Options -->|Back with preview| Kits',
   '  Kits -->|'+collectionLabel+'| Collection["Select or buy a copy, spend Veyrite"]',

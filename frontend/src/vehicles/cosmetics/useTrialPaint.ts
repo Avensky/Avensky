@@ -1,3 +1,6 @@
+import { harborId, strandId } from "../coastalEquipment";
+import { mountLifeguardKit } from "../tools/lifeguardKit";
+import { mountHarborPatrolKit } from "../tools/harborPatrolKit";
 import { isMiata } from "../miataBase";
 import type { fitMiataBody, MiataBody } from "../tools/miataBody";
 import { useMiataStyle } from "./useMiataStyle";
@@ -124,11 +127,14 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
     invalidate();
   },[root,id,tone,invalidate]);
   useLayoutEffect(()=>{
-    if (!paintable(id)) return;
+    if (!paintable(id) && id!==harborId && model!==strandId) return;
     const restore=choice.color ? applyTrialPaint(root,id,choice) : undefined;
     const restoreProps=removed && hidePickupProps(root,id,removed);
     // Fit each service vehicle’s decals over the selected finish, including the stock shell.
-    const active=id===valleyId || id===transportId ? mountValleyAppearance(root,patrol,id===transportId) :
+    const active=model===strandId ? mountLifeguardKit(root,{
+      board:!removed?.includes("board"), cans:!removed?.includes("cans"),
+    }) : id===harborId ? (fitted ? mountHarborPatrolKit(root) : undefined) :
+      id===valleyId || id===transportId ? mountValleyAppearance(root,patrol,id===transportId) :
       fitted ? mountPatrolKit(root,id,!!choice.color) :
       patrol ? mountPickupPatrol(root,id,patrol,equipment) : undefined;
     kit.current=active;
@@ -139,7 +145,7 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
       restoreProps?.();
       restore?.();
     };
-  },[root,id,choice,invalidate,fitted,patrol,removed,equipment]);
+  },[root,id,model,choice,invalidate,fitted,patrol,removed,equipment]);
   // A hologram or steering-rig remount can replace the fitted shell even
   // when the saved parts have not changed. set() skips an unchanged fit.
   useLayoutEffect(()=>{
@@ -149,7 +155,7 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
     plate.current?.setNight(lights?.current ?? true);
     // Parked pickups stay idle. A driven truck also checks for detached guard mounts.
     if (patrol && ((!patrol.lightbar && !patrol.guard) || (!preview && !lights))) return;
-    if (kit.current?.update(clock.elapsedTime,lights?.current ?? true,steadyPatrolLights()) && !lights)
+    if (kit.current?.update(clock.elapsedTime,lights?.current ?? true,steadyPatrolLights()) && (preview || !lights))
       invalidate();
   });
   return readyKey;
