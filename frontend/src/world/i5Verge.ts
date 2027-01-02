@@ -34,6 +34,11 @@ function supportsRoad(rows:Rows,x:number,z:number) {
 
 export function i5Verge(layers:Layer[],cx:number,cz:number,rows:Rows,earth:BufferGeometry[]) {
   const plants:PlantPlacement[]=[];
+  function clearRoad(x:number,z:number) {
+    for(let r=Math.floor(z-5);r<=Math.ceil(z+5);r++)
+      if(rows.get(r)?.some(b=>b.hi>=x-5 && b.lo<=x+5))return false;
+    return true;
+  }
   // Cover the full 225 m low-plant range plus camera snap and fade margin.
   for(let i=cell(cx-272);i<=cell(cx+272);i++)for(let j=cell(cz-272);j<=cell(cz+272);j++){
     const sites=cells.get(i+"/"+j);
@@ -42,10 +47,7 @@ export function i5Verge(layers:Layer[],cx:number,cz:number,rows:Rows,earth:Buffe
       if(Math.abs(x-cx)>272 || Math.abs(z-cz)>272 || !supportsRoad(rows,roadX,roadZ))continue;
       // Every level must clear the bed. An asphalt ramp or overpass above
       // the sampled terrain is still a reason to leave a break.
-      let blocked=false;
-      for(let r=Math.floor(z-5);r<=Math.ceil(z+5);r++)
-        if(rows.get(r)?.some(b=>b.hi>=x-5 && b.lo<=x+5)){blocked=true;break;}
-      if(blocked)continue;
+      if(!clearRoad(x,z))continue;
       const y=groundAt(earth,x,z);
       if(!(y>.5 && Math.abs(y-level)<1.5))continue;
       if(![[.7,0],[-.7,0],[0,.7],[0,-.7]].every(([u,v])=>
@@ -54,6 +56,26 @@ export function i5Verge(layers:Layer[],cx:number,cz:number,rows:Rows,earth:Buffe
       const height=.55+.38*((seed%97)/96);
       plants.push({x,y,z,height,radius:.82*height,yaw:seed*(2*Math.PI/4294967296),
         kind:slot%3===0 ? "bush" : "flower"});
+
+      // Stay inside the surveyed one-metre neighbourhood. Each clump samples
+      // the resident surface again, including the edges of its own footprint.
+      const outward=Math.sign(x-roadX);
+      for(const [i,dx,dz] of [[0,outward*.94,0],[1,0,(seed&1) ? .94 : -.94]]) {
+        const u=x+dx,v=z+dz;
+        if(!clearRoad(u,v))continue;
+        const foot=groundAt(earth,u,v);
+        if(!(foot>.5 && Math.abs(foot-y)<.38 && Math.abs(foot-level)<1.5))continue;
+        const radius=.21;
+        if(![[radius,0],[-radius,0],[0,radius],[0,-radius]].every(([a,b])=>{
+          const edge=groundAt(earth,u+a,v+b);
+          return edge>.5 && Math.abs(edge-foot)<.14;
+        }))continue;
+        const flower=i===1 && seed%4===0;
+        const tall=!flower && ((seed>>>5)+i)%3===0;
+        plants.push({x:u,y:foot,z:v,radius,height:(flower ? .38 : tall ? .46 : .29)*(.88+.2*(seed%41)/40),
+          yaw:(seed/4294967296+i*.381966)*2*Math.PI,kind:flower?"flower":"bush",
+          vergeModel:flower?"ChamomileFlowersDetail02":tall?"GrassBigDetail01":"GrassDetail04"});
+      }
     }
   }
   if(plants.length)attachVerge(layers,plants);
