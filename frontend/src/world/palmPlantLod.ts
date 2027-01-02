@@ -1,5 +1,5 @@
 import {
-  Color, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  Color, LinearMipmapLinearFilter, InstancedMesh, Object3D, MeshBasicMaterial, MeshStandardMaterial,
   OrthographicCamera, PlaneGeometry, Scene, Vector2, WebGLRenderTarget, type Material, type WebGLRenderer,
 } from "three";
 import type { PlantModel } from "./palmVegetation.ts";
@@ -19,6 +19,7 @@ export function plantAtlas(gl:WebGLRenderer, model:PlantModel, bounds:PlantBound
   const depth=Math.max(width,height);
   const camera = new OrthographicCamera(-1.5*width,1.5*width,1.5*height,-1.5*height,.01,2*depth+1);
   camera.position.z=depth+.5;
+  const draws:InstancedMesh[]=[];
   const paints:MeshBasicMaterial[]=[];
   function paint(source:Material) {
     const m = source as MeshStandardMaterial;
@@ -34,19 +35,22 @@ export function plantAtlas(gl:WebGLRenderer, model:PlantModel, bounds:PlantBound
   try {
     for(const {geometry,material} of model.parts) {
       const albedo=Array.isArray(material) ? material.map(paint) : paint(material);
+      // One submission per primitive/material group for all nine angles.
+      const views=new InstancedMesh(geometry,albedo,9);
+      draws.push(views);
+      const pose=new Object3D();
       for(let i=0;i<8;i++) {
-        const mesh=new Mesh(geometry,albedo);
-        mesh.rotation.y=-i*Math.PI/4;
-        mesh.position.set((i%3-1)*width,(Math.floor(i/3)-1)*height-center,0);
-        scene.add(mesh);
+        pose.rotation.y=-i*Math.PI/4;
+        pose.position.set((i%3-1)*width,(Math.floor(i/3)-1)*height-center,0);
+        pose.updateMatrix();
+        views.setMatrixAt(i,pose.matrix);
       }
-      // Fit a square footprint into the last cell, preserving the original
-      // yaw. The shader undoes the aspect correction on a horizontal plane.
-      const crown=new Mesh(geometry,albedo);
-      crown.rotation.x=Math.PI/2;
-      crown.scale.z=height/width;
-      crown.position.set(width,height,-center);
-      scene.add(crown);
+      pose.rotation.set(Math.PI/2,0,0);
+      pose.scale.z=height/width;
+      pose.position.set(width,height,-center);
+      pose.updateMatrix();
+      views.setMatrixAt(8,pose.matrix);
+      scene.add(views);
     }
     gl.setRenderTarget(tile);
     gl.autoClear=false;
@@ -60,6 +64,7 @@ export function plantAtlas(gl:WebGLRenderer, model:PlantModel, bounds:PlantBound
     gl.setRenderTarget(target,face,mip);
     gl.setClearColor(clear,alpha);
     gl.autoClear=auto;
+    draws.forEach(mesh=>mesh.dispose());
     paints.forEach(m=>m.dispose());
   }
 

@@ -72,8 +72,8 @@ const position = `
 
 const asphalt = `
   float chip=texture2D(palmGrain,vPalm.xz*.68).r-.5;
-  float tone=1.0+1.62*chip+.38*mineral+.29*weathering;
-  palmRoughness=-.095+.14*chip+.06*weathering;
+  float tone=1.0+1.62*chip*palmFine+.38*mineral+.29*weathering;
+  palmRoughness=-.095+.14*chip*palmFine+.06*weathering;
   palmHeight=.0024*chip+.0011*mineral;
 `;
 
@@ -87,8 +87,8 @@ const concrete = `
   vec3 p=vPalm*.91;
   float pore=dot(w,vec3(texture2D(palmGrain,p.zy).g,
     texture2D(palmGrain,p.xz).g,texture2D(palmGrain,p.xy).g))-.5;
-  float tone=1.0+1.06*pore+.20*mineral+.16*weathering;
-  palmRoughness=.04+.11*pore+.06*mineral;
+  float tone=1.0+1.06*pore*palmFine+.20*mineral+.16*weathering;
+  palmRoughness=.04+.11*pore*palmFine+.06*mineral;
   palmHeight=.002*pore+.0006*mineral;
 `;
 
@@ -135,12 +135,12 @@ const relief = `
     float determinantPalm=dot(pu,ru);
     vec3 gradPalm=dFdx(palmHeight)*ru+dFdy(palmHeight)*rv;
     float divisor=max(max(abs(determinantPalm),1e-12),length(gradPalm)*4.0);
-    normal=normalize(normal-sign(determinantPalm)*palmWeight*gradPalm/divisor);
+    normal=normalize(normal-sign(determinantPalm)*palmWeight*palmRelief*gradPalm/divisor);
   }
 `;
 
 function detail(material: MeshStandardMaterial, tile: DataTexture, surface: "asphalt" | "concrete" | "soil" | "trail") {
-  material.customProgramCacheKey=()=>"palm-"+surface+"-v1";
+  material.customProgramCacheKey=()=>"palm-"+surface+"-v2";
   material.onBeforeCompile=shader=>{
     shader.uniforms.palmGrain={value:tile};
     shader.vertexShader="varying vec3 vPalm;\n"+shader.vertexShader.replace(
@@ -152,6 +152,9 @@ function detail(material: MeshStandardMaterial, tile: DataTexture, surface: "asp
           ? "all(lessThan(abs(cameraPosition.xz-vec2(7315.0,15080.0)),vec2(900.0,1060.0)))"
           : "all(lessThan(abs(cameraPosition.xz-vec2(6050.0,14480.0)),vec2(2050.0,1590.0)))"};
         float palmHeight=0.0, palmRoughness=0.0, palmWeight=0.0;
+        float palmRange=length(vViewPosition);
+        float palmFine=${surface==="concrete" || surface==="asphalt" ? "clamp((96.0-palmRange)/68.0,0.0,1.0)" : "1.0"};
+        float palmRelief=${surface==="concrete" || surface==="asphalt" ? "clamp((54.0-palmRange)/42.0,0.0,1.0)" : "1.0"};
         if (nearPalm) {
           vec2 ave=abs(vPalm.xz-vec2(-1190.0,265.0))-vec2(1536.0,620.0);
           vec2 freeway=abs(vPalm.xz-vec2(157.0,-450.0))-vec2(186.0,951.0);
