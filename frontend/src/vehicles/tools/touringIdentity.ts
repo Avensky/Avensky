@@ -1,3 +1,4 @@
+import { removeMarkIslands, type MarkFit } from "./markIslands.ts";
 import { indexFingerprint } from "../damage/roadPartSlices.ts";
 import { repairBadgeSockets } from "./badgeRepairs.ts";
 import { BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
@@ -465,7 +466,46 @@ const profiles = new Map<string, (mesh: Mesh) => Undo | undefined>([
   ["review-sierra-2500-hd-double-cab", sierra],
 ]);
 
+// Both texture resolutions use the same separate hood badge, split rear
+// disks and centre caps. One detached trim triangle sits aft of the doors.
+// Bounds use each mesh's authored local units. Keep the factory index slots
+// for lamp measurements, handle geometry and both plate supports.
+const sprinterMarks: [name: string, parent: string, fingerprint: number, fit: MarkFit][] = [
+  ["Autre","AL_VEHICLE_FRAME",1826713162,["Autre",5737,18144,[
+    [1167,1295,871,966,-29.707,-23.578,225.364,230.491,25.636,30.903],
+    [3456,3457,3133,3250,-26.751,-26.641,-682.377,-681.366,-8.48,-8.408],
+  ]]],
+  ["Mesh004_1","Porte_1",1352073102,["Autre",400,1374,[
+    [0,138,0,131,100.492,110.79,-17.127,-14.387,-28.782,-8.5],
+  ]]],
+  ["Mesh004","Porte_1",2624919431,["Carrosserie",715,2220,[
+    [0,15,0,20,110.789,110.79,-17.127,-14.387,-28.782,-8.5],
+  ]]],
+  ["Mesh003_1","Porte_2",3260190322,["Autre",214,693,[
+    [94,231,86,214,-104.902,-94.604,-15.573,-12.834,-28.782,-8.5],
+  ]]],
+  ["Mesh003","Porte_2",354208951,["Carrosserie",694,2175,[
+    [710,725,0,19,-104.902,-104.901,-15.573,-12.834,-28.782,-8.5],
+  ]]],
+];
+
+function cleanSprinter(root: Object3D) {
+  const changes: Undo[] = [];
+  const restore = () => { for (const undo of changes.splice(0)) undo(); };
+  for (const [name,parent,signature,fit] of sprinterMarks) {
+    const mesh = root.getObjectByName(name);
+    const undo = mesh instanceof Mesh && mesh.parent?.name === parent &&
+      matches(mesh,fit[0],fit[1],fit[2]) && indexFingerprint(mesh.geometry) === signature &&
+      removeMarkIslands(mesh,fit,"preserve");
+    // Changing only one half would leave a protruding half-badge.
+    if (!undo) { restore(); return; }
+    changes.push(undo);
+  }
+  return restore;
+}
+
 export function cleanTouringIdentity(id: string, root: Object3D) {
+  if (id === "review-sprinter-2006") return cleanSprinter(root);
   const prepare = profiles.get(id);
   if (!prepare && id !== "review-gr-supra-a91-cf") return;
   const changes: Undo[] = [];

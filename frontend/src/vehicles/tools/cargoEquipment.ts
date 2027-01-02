@@ -1,3 +1,4 @@
+import { rememberCargoPlate } from "../cosmetics/trialPlateFit.ts";
 import { carrierEquipment } from "./carrierEquipment.ts";
 import { vanDoors } from "./vanDoors.ts";
 import { Quaternion, Vector3, type Box3, type Object3D } from "three";
@@ -87,6 +88,7 @@ export function cargoEquipment(id: string, root: Object3D) {
       stops: [{ name: "Stowed", at: 0 }, { name: "Cargo floor", at: .62 }, { name: "Ground", at: 1 }],
     };
   }
+  if (id === "review-sprinter-2006") rememberCargoPlate(root);
   const rear = id === "stage-heavy-truck-01"
     ? doors(root, "BigTruck0102DoorL", "BigTruck0102DoorR", Y)
     : id === "review-sprinter-2006" ? doors(root, "Porte_2", "Porte_1", Y) : undefined;

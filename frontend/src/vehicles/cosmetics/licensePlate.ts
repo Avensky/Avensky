@@ -1,5 +1,5 @@
 import { AMBULANCE_ID } from "../emergency/emergencyLenses.ts";
-import { plateFrame, trialPlateMounts } from "./trialPlateFit.ts";
+import { plateFrame, trialPlateMounts, type PlateMount } from "./trialPlateFit.ts";
 import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from "three";
 import { plateHolders, supportsLicensePlate } from "./plateFits.ts";
 import { normalizePlate, STOCK_PLATE, type PlateStyle } from "./plateStyle.ts";
@@ -118,7 +118,7 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
   if (!style || (ambulance ? !tagged : !holders.length && !trialRoad)) return;
   const plate = customStyle(model, style);
   if (!plate) return;
-  const mounts: { host: Mesh; face: Face }[] = [];
+  const mounts: PlateMount[] = [];
   for (const { mesh, vertices, indices, faces } of holders) {
     const host = root.getObjectByName(mesh);
     if (!(host instanceof Mesh) || host.geometry.attributes.position?.count !== vertices ||
@@ -147,12 +147,12 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
     mesh.material=material;
     return {mesh,original};
   })??[];
-  const meshes = mounts.map(({ host, face }) => {
+  const meshes = mounts.map(({ host, face, neutral }) => {
     const geometry = faceGeometry(model, face);
     if (!supportsLicensePlate(model)) {
       // Trial meshes have non-identity pivots. Exclude the garage turntable
       // and physics parents when unprojecting a neutral-frame fit.
-      geometry.applyMatrix4(plateFrame(host, root).invert());
+      geometry.applyMatrix4((neutral?.clone() ?? plateFrame(host, root)).invert());
     }
     const mesh = new Mesh(geometry, material);
     mesh.name = face.z < 0 ? "custom-rear-plate" : "custom-front-plate";

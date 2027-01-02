@@ -1,3 +1,4 @@
+import { moveCargoPlate } from "../cosmetics/trialPlateFit.ts";
 import { mountWorkShell } from "./workShell.ts";
 import { BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4,
   Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type Object3D } from "three";
@@ -137,6 +138,7 @@ function build(root: Object3D, body: Mesh, glass: Mesh, frame: Matrix4) {
     return { panel, side, parts };
   });
   seal(group,"Cargo jamb",jamb);
+  const restorePlate = moveCargoPlate(body,panels[1].parts[0]);
   // Two pairs of short links span the jamb pins and the inner edges of the
   // doors. Keep the arms and all eight pins in a single hardware draw.
   const hinges = new InstancedMesh(new CylinderGeometry(1,1,1,8),shared,12);
@@ -180,6 +182,7 @@ function build(root: Object3D, body: Mesh, glass: Mesh, frame: Matrix4) {
       hinges.instanceMatrix.needsUpdate = true;
     },
     reset() {
+      restorePlate();
       group.removeFromParent();
       hinges.dispose();
       parents.forEach((base,i) => { if (base.geometry === fixed[i]) base.geometry = source[i]; });
