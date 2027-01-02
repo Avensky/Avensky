@@ -99,12 +99,14 @@ export function addFordRearLamps(root: Object3D, local: Matrix4, tail: Mesh, cre
       const trim = lens.parent?.getObjectByName("F150_Graphite");
       if (addPair(crewFront,lens) && trim instanceof Mesh && trim.parent === lens.parent &&
           trim.geometry.attributes.position?.count === 39671 && trim.geometry.index?.count === 79227) {
-        // On the road mesh the simplified trim crosses the left repeater.
-        // Move only its emission along the corner, after checking stock bounds.
+        // The road trim cuts farther into the left repeater than the right.
+        // Offset only their emission along each corner after checking stock bounds.
         for (let i=first; i<roles.length; i++) {
-          if (roles[i] !== 6 || xyz[i*3] <= 1) continue;
-          xyz[i*3] += .0025;
-          xyz[i*3+2] += .0025;
+          const x = xyz[i*3];
+          if (Math.abs(x) <= 1) continue;
+          const lift = x > 0 ? .0025 : .001;
+          xyz[i*3] += Math.sign(x)*lift;
+          xyz[i*3+2] += lift;
         }
       }
     }

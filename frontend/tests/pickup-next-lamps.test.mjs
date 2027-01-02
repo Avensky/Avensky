@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import test from "node:test";
 import sharp from "sharp";
-import {BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial} from "three";
+import {BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3} from "three";
 import {parseGlb} from "../scripts/garage-parts.mjs";
 import {loadVehicleGeometry} from "../scripts/load-vehicle-geometry.mjs";
 import {VehicleFlags} from "../src/store/input/protocol/inputMasks.ts";
@@ -57,7 +57,7 @@ test("crew indicators use the four measured panes or restore both headlight edge
     new MeshStandardMaterial({name:"Lens"}));
   lens.name="F150_Lens";
   cab.add(lens);
-  function check(fitted,crewCab=true,offset=0) {
+  function check(fitted,crewCab=true,offset=0,rightOffset=0) {
     root.updateMatrixWorld(true);
     const xyz=[.6,1,2.7, .8,1,2.7, .8,1.1,2.7, -.6,1,2.7, -.8,1,2.7, -.8,1.1,2.7];
     const faces=[0,1,2,3,4,5], roles=faces.map(()=>1);
@@ -69,6 +69,9 @@ test("crew indicators use the four measured panes or restore both headlight edge
       const corner=roles.findIndex((role,i)=>role===6 && xyz[i*3]>1);
       assert.ok(Math.abs(xyz[corner*3]-1.0026-offset)<1e-5);
       assert.ok(Math.abs(xyz[corner*3+2]-2.5246-offset)<1e-5);
+      const right=roles.findIndex((role,i)=>role===7 && xyz[i*3]<-1);
+      assert.ok(Math.abs(xyz[right*3]+1.039+rightOffset)<1e-5);
+      assert.ok(Math.abs(xyz[right*3+2]-2.5198-rightOffset)<1e-5);
       assert.ok(Math.abs(xyz[roles.indexOf(7)*3]+.8589)<1e-5);
       assert.ok(Math.abs(points.getX(6)-1.0026)<1e-5);
     }
@@ -84,7 +87,7 @@ test("crew indicators use the four measured panes or restore both headlight edge
   trim.geometry.setAttribute("position",new Float32BufferAttribute(39671*3,3));
   trim.geometry.setIndex(Array(79227).fill(0));
   cab.add(trim);
-  check(true,true,.0025);
+  check(true,true,.0025,.001);
   trim.removeFromParent();
   check(true);
   check(false,false);
@@ -132,6 +135,18 @@ function checkLights(root,id,[headlights,tail,stop,reverse]) {
     assert.deepEqual(sides[6],[0,444]);
     assert.deepEqual(sides[7],[444,0]);
     for (const side of [6,7]) assert.deepEqual(turns[side],[114,18,312]);
+    // Check the view through each fender corner against its actual trim.
+    const trim=root.getObjectByName("F150_Graphite"), ids=geometry.index.array;
+    for(let j=0;j<ids.length;j+=3) {
+      const i=ids[j];
+      if(![6,7].includes(lensRole.getX(i)) || Math.abs(position.getX(i))<=1) continue;
+      const center=new Vector3();
+      for(let k=0;k<3;k++) center.add(new Vector3().fromBufferAttribute(position,ids[j+k]));
+      center.divideScalar(3);
+      const outward=new Vector3(Math.sign(center.x),0,1).normalize();
+      const ray=new Raycaster(center.addScaledVector(outward,.04),outward.negate(),0,.03995);
+      assert.equal(ray.intersectObject(trim,false).length,0,"trim hides a crew repeater");
+    }
   }
   if(id===centennial)assert.deepEqual(sides[5],[66,66]);
   const unbind=bindLampFit("pickup",id,geometry);
