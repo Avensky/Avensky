@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Box3, Group, Triangle } from "three";
+import { Box3, Group, Matrix4, Triangle, Vector3 } from "three";
 import { centennialPatrolId as pickup } from "../src/vehicles/cosmetics/pickupPatrol.ts";
 import { mountCentennialBed } from "../src/vehicles/tools/centennialBed.ts";
 import { worldWorkEquipment } from "../src/vehicles/tools/worldWorkEquipment.ts";
@@ -74,20 +74,35 @@ test("real pump pallet clears both bed configurations throughout loading and clo
   const {scene}=await loadVehicleGeometry(readFileSync(file));
   const root=scene.clone(), release=mountCentennialBed(root), work=view(root);
   const triangle=new Triangle();
-  function contacts(box) {
+  function contacts(box, world=box, toLocal) {
     const hits=[];
     root.updateMatrixWorld(true);
     root.traverseVisible(node=>{
       if(!node.isMesh || node===work.pumps() || node===work.straps() ||
-          !box.intersectsBox(new Box3().setFromObject(node,true))) return;
+          !world.intersectsBox(new Box3().setFromObject(node,true))) return;
       const {attributes:{position},index}=node.geometry;
-      const p=(v,i)=>v.fromBufferAttribute(position,index?index.getX(i):i).applyMatrix4(node.matrixWorld);
+      const matrix=toLocal ? toLocal.clone().multiply(node.matrixWorld) : node.matrixWorld;
+      const p=(v,i)=>v.fromBufferAttribute(position,index?index.getX(i):i).applyMatrix4(matrix);
       for(let i=0;i<(index?.count??position.count);i+=3) {
         p(triangle.a,i); p(triangle.b,i+1); p(triangle.c,i+2);
         if(box.intersectsTriangle(triangle)) { hits.push(node.name); break; }
       }
     });
     return hits;
+  }
+  // The empty space above the sloping straps overlaps the side windows
+  // in a single axis-aligned box. Check each baked box in its own axes.
+  function hardware(mesh) {
+    const vertices=mesh.geometry.attributes.position, boxes=[];
+    assert.equal(vertices.count,10*24);
+    for (let k=0;k<vertices.count;k+=24) {
+      const pts=Array.from({length:24},(_,i)=>new Vector3().fromBufferAttribute(vertices,k+i).applyMatrix4(mesh.matrixWorld));
+      const u=pts[1].clone().sub(pts[0]).normalize(), v=pts[2].clone().sub(pts[0]).normalize();
+      const m=new Matrix4().makeBasis(u,v,new Vector3().crossVectors(u,v)).invert();
+      const world=new Box3().setFromPoints(pts);
+      boxes.push([new Box3().setFromPoints(pts.map(p=>p.applyMatrix4(m))),world,m]);
+    }
+    return boxes;
   }
   for (const bare of [false,true]) {
     const sweep=new Box3();
@@ -99,12 +114,18 @@ test("real pump pallet clears both bed configurations throughout loading and clo
     assert.equal(root.getObjectByName("CEN_Camper").visible,!bare);
     assert.ok(sweep.min.z < -3.4 && sweep.max.z > -1.34);
     assert.deepEqual(contacts(sweep),[]);
+    const stock=sweep.clone();
+    stock.max.y+=.10;
+    assert.equal(contacts(stock).includes("CEN_HatchGlass"),!bare);
+    const pieces=hardware(work.straps());
+    assert.equal(pieces.filter(args=>contacts(...args).includes("CEN_BedLiner")).length,8);
     const seat=new Box3().setFromObject(work.pumps(),true);
     assert.ok(Math.abs((seat.min.z+seat.max.z)/2+1.81)<.001);
     assert.ok(Math.abs(seat.min.y-1.085)<.0001);
     for(let pose=255;pose>=0;pose--) {
       work.update(255,pose,bare);
       assert.deepEqual(contacts(seat),[], "gate byte "+pose);
+      for (const piece of pieces) assert.deepEqual(contacts(...piece).filter(n=>n!=="CEN_BedLiner"),[]);
       assert.ok(work.straps().visible);
     }
     work.update(0,255,bare);
