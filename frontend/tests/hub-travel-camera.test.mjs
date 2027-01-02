@@ -59,11 +59,12 @@ test("walk, travel and Palm bench transitions keep the camera clear of the local
       Object.defineProperties(event, {pointerId: {value: 5}, pointerType: {value: "mouse"}});
       canvas.dispatchEvent(event);
     };
+    const followDistance = 3.05, eyeHeight = 2.26;
     const checkBehind = (yaw, label) => {
       const offset = camera.position.clone().sub(avatar.position);
       const direction = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
       assert.ok(Math.abs(THREE.MathUtils.euclideanModulo(avatar.rotation.y - yaw + Math.PI,2*Math.PI) - Math.PI) < 1e-6, label + " · visible body");
-      assert.ok(offset.distanceTo(direction.clone().multiplyScalar(-4.8).setY(3.04)) < 1e-6, label + " · eye");
+      assert.ok(offset.distanceTo(direction.clone().multiplyScalar(-followDistance).setY(eyeHeight)) < 1e-6, label + " · eye");
       assert.ok(camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize().distanceTo(direction) < 1e-6, label + " · camera forward");
     };
     drag("pointermove", 300, 0);
@@ -97,11 +98,12 @@ test("walk, travel and Palm bench transitions keep the camera clear of the local
     await frame();
     assert.deepEqual(avatar.position.toArray(), feet);
     assert.equal(avatar.rotation.y, yaw);
-    assert.ok(camera.position.distanceTo(new THREE.Vector3(7795.2, 45.04, -1350)) < 1e-6);
+    checkBehind(yaw, "relocation restores the walking view");
+    const relocatedX = camera.position.x;
     pose(3, [7800.5, 42, -1350], yaw);
     await frame();
     assert.ok(avatar.position.x > 7800 && avatar.position.x < 7800.5, "ordinary steps still interpolate");
-    assert.ok(camera.position.x > 7795.2 && camera.position.x < 7795.7, "ordinary camera follow still interpolates");
+    assert.ok(camera.position.x > relocatedX && camera.position.x < relocatedX + .5, "ordinary camera follow still interpolates");
 
     // Use the installed backrests as real occluders. The old low aim put
     // the eye only 12 cm from the target, inside both heroes' clothing.
