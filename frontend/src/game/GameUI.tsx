@@ -48,9 +48,7 @@ import { installRadioRange } from "../audio/radioRange";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSocialStore } from "../store/social/socialStore";
 import { inviteCodeFromUrl } from "./social/invitationLinks";
-import { SettingsMenu } from "./menus/SettingsMenu";
-import { CareerMenu } from "./menus/CareerMenu";
-import { MissionsMenu } from "./menus/MissionsMenu";
+import { DeferredMenu } from "./menus/DeferredMenu";
 import { SessionMenu } from "./menus/SessionMenu";
 import { VehicleMenu } from "./menus/VehicleMenu";
 import { PerformanceOverlay } from "../performance/PerformanceOverlay";
@@ -245,15 +243,7 @@ export function GameUI() {
       {overlay === "debug_menu" && (
         <Suspense fallback={null}><DebugMenu /></Suspense>
       )}
-      {(overlay === "settings" || (screen === "settings" && !overlay)) && (
-        <SettingsMenu />
-      )}
-      {(overlay === "career" || (screen === "career" && !overlay)) && (
-        <CareerMenu />
-      )}
-      {(overlay === "missions" || (screen === "missions" && !overlay)) && (
-        <MissionsMenu />
-      )}
+      <DeferredMenu route={overlay || screen} />
       {overlay === "vehicle_select" && <VehicleMenu />}
       {overlay === "leave_game" && <SessionMenu />}
       {(screen === "social" || overlay === "social") && (
