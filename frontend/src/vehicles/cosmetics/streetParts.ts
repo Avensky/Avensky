@@ -8,6 +8,7 @@ export const streetRims = ["factory", "polished", "bronze"] as const;
 export type StreetParts = Readonly<Record<typeof streetSlots[number], boolean> & {
   rims: typeof streetRims[number];
   patrol?: PickupPatrol;
+  openBed?: true;
   landscaping?: true;
   removed?: readonly PickupProp[];
 }>;
@@ -53,7 +54,10 @@ export function pickupBed(parts:StreetParts, slot:"cover"|"landscaping"):StreetP
 export function parseStreetLook(raw:string | null, id?:string):StreetLook | undefined {
   if (!raw) return;
   try {
-    const {parts,paint,tone} = JSON.parse(raw);
+    const {parts:saved,paint,tone} = JSON.parse(raw);
+    // Validate the optional body configuration separately from the universal slots.
+    const {openBed,...parts} = saved;
+    if (openBed !== undefined && (id !== "review-silverado-centennial" || openBed !== true)) return;
     // Existing per-copy saves have no patrol block. Only accept a complete block when present.
     const patrol = parts.patrol;
     if (patrol !== undefined && (!validPickupPatrol(patrol,id) || (id && !pickupPatrol(id)))) return;
@@ -66,6 +70,6 @@ export function parseStreetLook(raw:string | null, id?:string):StreetLook | unde
         typeof tone !== "string" || !Object.hasOwn(WINDOW_TONES,tone)) return;
     // A copied single-cab look must never switch on its performance or rim settings.
     if (id && !streetPickup(id) && (parts.rims!=="factory" || streetSlots.some(key=>parts[key]))) return;
-    return {parts,paint:{color:paint.color,finish:paint.finish},tone:tone as WindowTone};
+    return {parts:saved,paint:{color:paint.color,finish:paint.finish},tone:tone as WindowTone};
   } catch { return; }
 }

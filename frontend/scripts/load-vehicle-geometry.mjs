@@ -11,16 +11,24 @@ let decoder;
  * texture references/material policies, replacing image uploads with textures
  * that have no image. This is not a visual/GPU or texture quality test. */
 export async function loadVehicleGeometry(bytes) {
-  decoder ??= draco.createDecoderModule();
-  await MeshoptDecoder.ready;
-  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
-    'draco3d.decoder': await decoder, 'meshopt.decoder': MeshoptDecoder,
-  });
-  const document = await io.readBinary(bytes);
-  for (const extension of document.getRoot().listExtensionsUsed()) {
-    if (['KHR_draco_mesh_compression', 'EXT_meshopt_compression'].includes(extension.extensionName)) extension.dispose();
+  const io = new NodeIO();
+  const input = await io.binaryToJSON(bytes);
+  const codecs = ['KHR_draco_mesh_compression', 'EXT_meshopt_compression'];
+  // Re-exporting a plain GLB interleaves separate attributes, which makes
+  // movable parts such as the Centennial suspension fail their layout check.
+  let decoded = bytes;
+  if (input.json.extensionsUsed?.some(name => codecs.includes(name))) {
+    decoder ??= draco.createDecoderModule();
+    await MeshoptDecoder.ready;
+    io.registerExtensions(ALL_EXTENSIONS).registerDependencies({
+      'draco3d.decoder': await decoder, 'meshopt.decoder': MeshoptDecoder,
+    });
+    const document = await io.readJSON(input);
+    for (const extension of document.getRoot().listExtensionsUsed()) {
+      if (codecs.includes(extension.extensionName)) extension.dispose();
+    }
+    decoded = await io.writeBinary(document);
   }
-  const decoded = await io.writeBinary(document);
   const loader = new GLTFLoader();
   loader.register(parser => {
     parser.loadTextureImage = async () => new Texture();

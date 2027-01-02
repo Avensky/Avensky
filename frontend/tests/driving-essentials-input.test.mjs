@@ -72,7 +72,7 @@ test("live driving essentials use the actual keyboard and controller routes", as
         resetHub(); hubControls.resetHubControls();
         combat.setState({ enabled: false, scope: false }); recorder.getState().minimize();
         rendering.getState().update({ overlay: false });
-        game.setState({ camera: "DEFAULT", editor: false, selectedVehicle: "brz", selectedMap: "harbor_gate", screen: "sandbox" });
+        game.setState({ camera: "DEFAULT", editor: false });
         preferences.getState().update({ inputDevice: "browser", bindings: { ...DEFAULT_BINDINGS }, controllerDeadzone: .12, steeringSensitivity: 1, invertSteering: false });
         network.setState({ connected: true, playerId: "me", room_id: 4,
           snapshot: { received_at_ms: performance.now(), entities: [{ id: "me", kind: "vehicle", room_id: 4,
@@ -309,13 +309,48 @@ test("live driving essentials use the actual keyboard and controller routes", as
       assert.equal(sent.at(-1).type, "hub_interact", "controller Y uses the same entry request");
       assert.equal(count(), before + 2, "F and Y each send exactly one prepared request");
     });
-    await check("vehicle/map/inspection control transfers release held pad input and require neutral", async () => {
-      for (const patch of [{ selectedVehicle: "sierra" }, { selectedMap: "other" }, { editor: true }, { screen: "game-screen" }]) {
-        await button(7, true); assert.equal(input.getState().input.throttle, 1);
-        await act(async () => game.setState(patch)); assert.equal(input.getState().input.throttle, 0);
-        if (patch.editor) await act(async () => game.setState({ editor: false }));
-        await poll(); assert.equal(input.getState().input.throttle, 0);
+    await check("vehicle, map, inspection and screen transfers release held pad input until neutral", async () => {
+      const { useSelectionStore: selection } = await load("store/selection/selectionStore.ts");
+      const { useWorldCatalog: catalog } = await load("store/selection/worldCatalog.ts");
+      const originalCatalog = catalog.getState(), originalSelection = selection.getState();
+      const maps = [{ id: "harbor_gate", name: "Harbor", desc: "" }, { id: "other", name: "Other", desc: "" }];
+      try {
+        await act(async () => {
+          catalog.setState({ maps });
+          selection.setState({ mapIndex: 0, mapChosen: true });
+        });
+        await poll();
+        await button(7, true);
+        await act(async () => catalog.setState({ maps: [...maps].reverse() }));
+        assert.equal(selection.getState().getSelectedMap().id, "harbor_gate");
+        assert.equal(input.getState().input.throttle, 1, "catalog reordering keeps the selected world");
         await button(7, false);
+        for (const transfer of [
+          () => selection.getState().nextVehicle(),
+          () => selection.getState().nextMap(),
+          () => game.getState().setEditor(true),
+          () => ui.setState({ screen: "sandbox_setup" }),
+        ]) {
+          await button(7, true);
+          assert.equal(input.getState().input.throttle, 1);
+          await act(async () => transfer());
+          assert.equal(input.getState().input.throttle, 0);
+          await act(async () => {
+            if (game.getState().editor) game.getState().setEditor(false);
+            if (ui.getState().screen !== "sandbox") ui.setState({ screen: "sandbox" });
+          });
+          await poll();
+          assert.equal(input.getState().input.throttle, 0);
+          await button(7, false);
+        }
+        await button(7, true);
+        assert.equal(input.getState().input.throttle, 1, "fresh press resumes driving");
+        await button(7, false);
+      } finally {
+        await act(async () => {
+          catalog.setState(originalCatalog);
+          selection.setState(originalSelection);
+        });
       }
     });
     await check("Free Drive parking uses the server bay for reservation, deck-aware GPS, return and release", async () => {

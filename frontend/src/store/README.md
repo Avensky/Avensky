@@ -91,7 +91,7 @@ Each group below links to the field-level guides for its stores. The 43 writable
 | [useHeroLoadouts](../vehicles/cosmetics/heroLoadouts.README.md) | On profile adoption, local edits and save |
 | [usePreferencesStore](preferences/preferencesStore.README.md) | On hydration and preference edits |
 | [useTextKeyboardStore](text/keyboardStore.README.md) | On typing and keyboard-assist actions |
-| [useGameStore](presentation/gameStore.README.md) | On camera, editor or legacy presentation actions |
+| [useGameStore](presentation/gameStore.README.md) | On camera, inspection or sound changes |
 | [useRenderSettingsStore](presentation/renderSettingsStore.README.md) | On settings, profile and lifecycle events |
 | [useDebugViewStore](presentation/debugViewStore.README.md) | On preference changes |
 | [useVisualAlignmentStore](presentation/visualAlignmentStore.README.md) | On model measurement and removal |
