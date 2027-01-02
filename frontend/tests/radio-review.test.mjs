@@ -33,14 +33,7 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
     const api = await server.ssrLoadModule("/src/store/radio/radioStore.ts");
     const { useSocialStore } = await server.ssrLoadModule("/src/store/social/socialStore.ts");
     saved.set("fetch", Object.getOwnPropertyDescriptor(globalThis, "fetch"));
-    const songs = [];
-    globalThis.fetch = (url, { signal }) => {
-      if (url.includes("/models/radio/")) {
-        songs.push(url);
-        return Promise.resolve(new Response("full recording"));
-      }
-      return new Promise(resolve => requests.push({ url, signal, resolve }));
-    };
+    globalThis.fetch = (url, { signal }) => new Promise(resolve => requests.push({ url, signal, resolve }));
     const state = api.useRadioStore.getState;
     const reply = i => requests[i].resolve(new Response("preview"));
     localStorage.setItem("avensky.radio.review896.v1.guest", "895");
@@ -95,9 +88,8 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
     const song = station.tracks[3];
     await api.tuneRadioStation(station.id, song.id);
     assert.equal(state().credits.id, song.id);
-    assert.match(songs.at(-1), /^\/__staging-assets\/[a-f0-9]{64}\/models\/radio\//);
-    assert.ok(songs.at(-1).endsWith("/" + song.file + ".bin"));
-    assert.match(element.src, /^blob:/);
+    assert.match(element.src, /^\/__staging-assets\/[a-f0-9]{64}\/models\/radio\//);
+    assert.ok(element.src.endsWith("/" + song.file + ".bin"));
     assert.equal(requests.length, 4);
     await api.tuneRadioStation(station.id, station.tracks[1].id);
     assert.equal(state().credits.id, station.tracks[1].id);

@@ -200,21 +200,17 @@ function playing(value: boolean) {
   useRadioStore.setState({ playing: value });
   useInputStore.getState().setPlayerFlag(PlayerFlags.RADIO, value);
 }
-function localBroadcast(track: StationTrack) {
-  return "/audio/radio/" + track.file;
+// Use the same seekable URL for direct tuning and the incoming crossfade deck.
+function broadcastUrl(track: StationTrack) {
+  return stagingAssetsEnabled ? assetUrl(radioAssetPath(track.file)) : "/audio/radio/" + track.file;
 }
-
 async function trackUrl(track: StationTrack, signal: AbortSignal) {
-  if (!stagingAssetsEnabled) return localBroadcast(track);
-  const path = isPreview(track) ? track.file : radioAssetPath(track.file);
-  const response = await fetch(assetUrl(path), { signal });
-  if (!response.ok) throw Error("Unavailable recording");
-  // Private binary objects use nosniff. Type the bytes for the native decoder
-  // without copying the recording into another JavaScript buffer.
-  const blob = await response.blob();
+  if (!isPreview(track)) return broadcastUrl(track);
+  const response = await fetch(assetUrl(track.file), { signal });
+  if (!response.ok) throw Error("Unavailable preview");
+  const bytes = await response.arrayBuffer();
   signal.throwIfAborted();
-  const mime = track.file.endsWith(".m4a") ? "audio/mp4" : "audio/mpeg";
-  return URL.createObjectURL(blob.slice(0, blob.size, mime));
+  return URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
 }
 
 // A presenter can reserve the next natural ending. Manual skips, power
@@ -307,8 +303,8 @@ function pauseTransport() {
   clearTimeout(songTimer);
   useRadioStore.setState({atBreak:false,songNotice:""});
   if (audio) blend.clear(audio);
-  loadingRecording?.abort();
-  loadingRecording = undefined;
+  loadingPreview?.abort();
+  loadingPreview = undefined;
   held = false;
   mix.reset();
   ++playAttempt;
@@ -337,7 +333,7 @@ export async function setRadioInRange(inRange: boolean) {
   }
   if (!canPlay()) return;
   if (source) await startRadio();
-  else await selectTrack(state.trackIndex); // Refetch the interrupted recording.
+  else await selectTrack(state.trackIndex); // Refetch the interrupted preview.
 }
 
 async function startRadio() {
@@ -410,7 +406,7 @@ export async function toggleRadio() {
   if (!held && !useRadioStore.getState().atBreak && player().paused) await startRadio();
   else stopRadio();
 }
-let loadingRecording: AbortController | undefined;
+let loadingPreview: AbortController | undefined;
 const reviewProfile = () => useSocialStore.getState().view?.profile?.id ?? "guest";
 
 async function selectTrack(index: number, incoming?: Deck) {
@@ -423,8 +419,8 @@ async function selectTrack(index: number, incoming?: Deck) {
   else ++playAttempt;
   if (source?.startsWith("blob:")) URL.revokeObjectURL(source);
   const file = "local" in entry ? entry.local : null;
-  const remote = stagingAssetsEnabled ? credit : null;
-  source = incoming?.url ?? (remote ? null : "local" in entry ? URL.createObjectURL(entry.local) : localBroadcast(entry.broadcast));
+  const review = credit && isPreview(credit) ? credit : null;
+  source = incoming?.url ?? (review ? null : "local" in entry ? URL.createObjectURL(entry.local) : broadcastUrl(entry.broadcast));
   if (source && !incoming) element.src = source;
   const state = useRadioStore.getState();
   playRequested = state.powered;
@@ -444,22 +440,22 @@ async function selectTrack(index: number, incoming?: Deck) {
     trackCount: queue.length,
     trackIndex: i,
   });
-  if (remote && !incoming) {
+  if (review && !incoming) {
     if (!canPlay()) return;
     const request = new AbortController();
-    loadingRecording = request;
+    loadingPreview = request;
     try {
-      const url = await trackUrl(remote, request.signal);
+      const url = await trackUrl(review, request.signal);
       if (request.signal.aborted) { URL.revokeObjectURL(url); return; }
       element.src = source = url;
     } catch {
       if (!request.signal.aborted) {
         playRequested = false;
-        reportAudio(isPreview(remote) ? "PREVIEW UNAVAILABLE · SKIP OR RETRY" : "SONG UNAVAILABLE · SKIP OR RETRY");
+        reportAudio("PREVIEW UNAVAILABLE · SKIP OR RETRY");
       }
       return;
     } finally {
-      if (loadingRecording === request) loadingRecording = undefined;
+      if (loadingPreview === request) loadingPreview = undefined;
     }
   }
   if (activeStation?.id === REVIEW_ID) {
