@@ -47,6 +47,27 @@ test("trial prints stay on the clear band between wheels, windows and door glass
   clear();clear();
   assert.deepEqual(root.children.map(m=>m.material),original);
 });
+test("an inward-facing cargo skin inside the depth gate stays unprinted",()=>{
+  const {root,body}=fixture();
+  root.children.forEach(mesh=>mesh.position.x=5);
+  const [right,left]=workPanels(root,"stage-van");
+  // Both panels sit at positive X on an off-center donor. The measured side
+  // selects the exterior, even if the interior also faces the camera.
+  assert.ok(left.center.x>0 && right.center.x>0);
+  const original=body.material, texture=new Texture();
+  for(const panels of [[left],[right],[left,right],[right,left]]){
+    const clear=applyWorkPrint(panels,texture,"rodeo-rose","centerpiece");
+    const {fragmentShader,uniforms}=compile(body.material);
+    assert.deepEqual(uniforms.workSides.value,[panels[0].side,panels[1]?.side ?? 0]);
+    assert.ok(fragmentShader.includes("cross(dFdx(workPoint),dFdy(workPoint)).x"));
+    for(const i of panels.keys()){
+      assert.ok(fragmentShader.includes(`if (workFacing*workSides[${i}] <= 0.0) mask = 0.0;`));
+    }
+    clear();
+    assert.equal(body.material,original);
+  }
+  texture.dispose();
+});
 test("unfitted, transparent and motorcycle shells never acquire trial graphics",()=>{
   const {root,body}=fixture();
   assert.deepEqual(workPanels(root,"stage-motorcycle"),[]);
