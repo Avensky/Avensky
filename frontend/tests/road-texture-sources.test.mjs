@@ -3,8 +3,8 @@ import test from 'node:test';
 import { NoColorSpace, SRGBColorSpace, Texture } from 'three';
 import { WebGLTextures } from 'three/src/renderers/webgl/WebGLTextures.js';
 import { WebGLProperties } from 'three/src/renderers/webgl/WebGLProperties.js';
-import { prepareRoadTextureSources } from '../src/assets/roadTextureSources.ts';
-import { embeddedTextureImages } from '../src/assets/embeddedTextureImages.ts';
+import { prepareRoadTextureSources, prepareUnderbustTextureSources } from '../src/assets/roadTextureSources.ts';
+import { baselineTextureImages, embeddedTextureImages } from '../src/assets/embeddedTextureImages.ts';
 
 async function shareRoadTextureSources(parser) {
   const pool = prepareRoadTextureSources(parser);
@@ -161,4 +161,100 @@ test('the loader returns its original decode promise and synchronously finishes 
   assert.equal(plugin.afterRoot(),null);
   finish();
   assert.equal(await decode,sample);assert.equal(sample.source,source);
+});
+
+test('vest sharing requires the rebuilt corset route and an exact pinned PNG', async t => {
+  const original = globalThis.HTMLImageElement; globalThis.HTMLImageElement = RoadImage;
+  t.after(() => { if (original) globalThis.HTMLImageElement = original; else delete globalThis.HTMLImageElement; });
+  const input = parser(texture('candidate'), 19, {name:'normal',path:'/models/characters/female/wardrobe/corsets/'});
+  assert.equal(prepareUnderbustTextureSources(input),undefined);
+  input.json.nodes = [{name:'UNDERBUST_SOURCE_REFIT'}];
+  input.json.textures = [{source:0}];
+  input.json.images[0].mimeType = 'image/png';
+  const a = texture('changed1'), b = texture('changed2');
+  for (const current of [a,b]) {
+    input.associations = new Map([[current,{textures:0}]]);
+    const pool = prepareUnderbustTextureSources(input);
+    await pool.start(0,Promise.resolve(current));
+    pool.apply();
+  }
+  assert.notEqual(a.source,b.source,'a new export with matching names cannot enter the pool');
+  input.options.path = '/models/characters/wardrobe/';
+  assert.equal(prepareUnderbustTextureSources(input),undefined);
+});
+
+test('rebuilt vest cuts share only the two large image sources and retain separate owners', async t => {
+  const {readFile} = await import('node:fs/promises');
+  const path = '/models/characters/female/wardrobe/corsets/';
+  const urls = ['gothic-underbust-vest.garage.glb','gothic-underbust-vest-tucked.mobile.glb'];
+  let files;
+  try {
+    files = await Promise.all(urls.map(name => readFile(new URL('../public'+path+name,import.meta.url))));
+  } catch (error) {
+    if (error.code === 'ENOENT' && process.env.AVENLAB_WARDROBE_REQUIRE_ASSETS !== '1') return t.skip('Missing vest GLBs');
+    throw error;
+  }
+  if (files.some(b => b.toString('ascii',0,4) !== 'glTF') && process.env.AVENLAB_WARDROBE_REQUIRE_ASSETS !== '1') {
+    return t.skip('Vest assets are LFS pointers');
+  }
+  const original = globalThis.HTMLImageElement; globalThis.HTMLImageElement = RoadImage;
+  t.after(() => { if (original) globalThis.HTMLImageElement = original; else delete globalThis.HTMLImageElement; });
+  const device = recordingDevice();
+  for (const [name,size] of [['normal',2048],['Facing-Cloth',3072]]) {
+    const pair = [];
+    for (const b of files) {
+      const end = 20 + b.readUInt32LE(12), json = JSON.parse(b.toString('utf8',20,end));
+      const index = json.images.findIndex(image => image.name === name);
+      const current = texture(name+pair.length,name === 'normal' ? NoColorSpace : SRGBColorSpace);
+      current.image.width = current.image.height = current.image.naturalWidth = current.image.naturalHeight = size;
+      current.offset.x = pair.length / 2;
+      const textures = json.textures.findIndex(def => def.source === index);
+      const pool = prepareUnderbustTextureSources({
+        json, options:{path:'/__staging-assets/release'+path}, associations:new Map([[current,{textures}]]),
+        async getDependency(type,view) {
+          assert.equal(type,'bufferView');
+          const {byteOffset=0,byteLength} = json.bufferViews[view];
+          const start = b.byteOffset + end + 8 + byteOffset;
+          return b.buffer.slice(start,start + byteLength);
+        },
+      });
+      await pool.start(index,Promise.resolve(current));
+      pool.apply();
+      pair.push(current);
+    }
+    const [a,b] = pair;
+    assert.notEqual(a,b);
+    assert.equal(a.source,b.source);
+    assert.equal(a.offset.x,0);
+    assert.equal(b.offset.x,.5);
+    assert.equal(device.bind(a),device.bind(b));
+    a.dispose();
+    assert.equal(device.deleted.length,device.created.length-1);
+    b.dispose();
+    assert.deepEqual(device.deleted,device.created);
+  }
+  assert.equal(device.created.length,2);
+  assert.equal(device.uploaded.length,2);
+});
+
+test('the image comparison baseline does not initiate vest hashing', async t => {
+  const original = globalThis.HTMLImageElement; globalThis.HTMLImageElement = RoadImage;
+  t.after(() => { if (original) globalThis.HTMLImageElement = original; else delete globalThis.HTMLImageElement; });
+  for (const [plugin,expectedReads] of [[baselineTextureImages,0],[embeddedTextureImages,1]]) {
+    const current = texture('vest');
+    const input = parser(current, 17, {name:'Facing-Cloth',path:'/models/characters/female/wardrobe/corsets/'});
+    input.json.nodes = [{name:'UNDERBUST_SOURCE_REFIT'}];
+    input.json.textures = [{source:0}];
+    input.json.images[0].mimeType = 'image/png';
+    input.textureLoader = {};
+    const decoding = Promise.resolve(current), read = input.getDependency;
+    let reads = 0;
+    input.loadImageSource = () => decoding;
+    input.getDependency = async () => { reads++; return read(); };
+    const loader = plugin(input);
+    loader.beforeRoot();
+    assert.equal(input.loadImageSource(0,input.textureLoader),decoding);
+    assert.equal(reads,expectedReads);
+    assert.equal(loader.afterRoot(),null);
+  }
 });
