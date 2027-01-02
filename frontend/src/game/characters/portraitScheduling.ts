@@ -1,5 +1,5 @@
+import { pageVisible, watchPageVisibility } from "../preview/pageVisibility";
 import { useUIStore } from "../../store/menus/uiStore";
-
 
 const PORTRAIT_QUIET_MS = 900;
 const ROSTER_IDLE_TIMEOUT_MS = 1200;
@@ -35,62 +35,107 @@ export function portraitMenuAllowsWork({ screen, overlay, isModeLoading }: Retur
   return screen === "heroes" && preview === "selected";
 }
 
-export function schedulePortraitWork(work: () => () => void, preview?: WelcomePreview) {
-  let timer: number | undefined, idle: number | undefined;
-  let cancelWork: (() => void) | undefined;
-  let quietUntil = performance.now() + PORTRAIT_QUIET_MS;
-  const canRun = () => {
-    const state = useUIStore.getState();
-    return document.visibilityState !== "hidden" && portraitMenuAllowsWork(state, preview);
-  };
-  const cancel = () => {
-    if (timer !== undefined) window.clearTimeout(timer);
-    if (idle !== undefined) window.cancelIdleCallback(idle);
-    timer = idle = undefined;
-  };
-  const stop = () => {
-    cancel();
-    cancelWork?.();
-    for (const event of portraitActivity) window.removeEventListener(event, activity, true);
-    document.removeEventListener("visibilitychange", visibility);
-  };
-  const start = () => {
-    idle = undefined;
-    if (!canRun()) return;
-    if (performance.now() < quietUntil) { schedule(); return; }
-    cancelWork = work();
-  };
-  const schedule = () => {
-    if (!canRun()) return;
-    timer = window.setTimeout(() => {
-      timer = undefined;
-      if (!canRun()) return;
-      if (performance.now() < quietUntil) { schedule(); return; }
-      if (window.requestIdleCallback) {
-        // A live garage can consume every idle slot. Visible tiles may enqueue
-        // their offscreen worker after the deadline if the player is still idle.
-        idle = window.requestIdleCallback(start, isCatalogTile(preview) ? { timeout: ROSTER_IDLE_TIMEOUT_MS } : undefined);
-      } else start();
-    }, Math.max(0, quietUntil - performance.now()));
-  };
-  function activity(event: Event) {
-    if (event.type === "pointermove" && !(event as PointerEvent).buttons) return;
-    quietUntil = performance.now() + PORTRAIT_QUIET_MS;
-    if (isCatalogTile(preview) && cancelWork) {
-      cancelWork();
-      cancelWork = undefined;
-      schedule();
-    } else if (idle !== undefined) { cancel(); schedule(); }
+// All pending cards use the same quiet clock. The bake cache still owns
+// serialization and sharing when multiple cards request the same image.
+type Task = {
+  work: () => () => void;
+  preview?: WelcomePreview;
+  cancel?: () => void;
+  due: number;
+};
+const tasks = new Set<Task>();
+let timer: number | undefined, idle: number | undefined;
+let detach: (() => void) | undefined;
+
+function clearWake() {
+  if (timer !== undefined) window.clearTimeout(timer);
+  if (idle !== undefined) window.cancelIdleCallback(idle);
+  timer = idle = undefined;
+}
+
+function startReady(deadline?: IdleDeadline) {
+  idle = undefined;
+  const now = performance.now();
+  for (const task of tasks) {
+    if (task.cancel || task.due > now) continue;
+    if (deadline?.didTimeout && !isCatalogTile(task.preview)) continue;
+    if (pageVisible() && portraitMenuAllowsWork(useUIStore.getState(), task.preview))
+      task.cancel = task.work();
+    else task.due = Infinity;
   }
-  function visibility() {
-    cancel();
-    cancelWork?.();
-    cancelWork = undefined;
-    quietUntil = performance.now() + PORTRAIT_QUIET_MS;
+  schedule();
+}
+
+function schedule() {
+  if (timer !== undefined || idle !== undefined || !pageVisible()) return;
+  let next = Infinity, catalogDue = Infinity;
+  const now = performance.now();
+  for (const task of tasks) {
+    if (task.cancel || !Number.isFinite(task.due)) continue;
+    next = Math.min(next, task.due);
+    if (isCatalogTile(task.preview)) catalogDue = Math.min(catalogDue, task.due);
+  }
+  if (!Number.isFinite(next)) return;
+  if (next > now) {
+    timer = window.setTimeout(() => { timer = undefined; schedule(); }, Math.ceil(next - now));
+  } else if (window.requestIdleCallback) {
+    const timeout = ROSTER_IDLE_TIMEOUT_MS + Math.max(0, Math.ceil(catalogDue - now));
+    idle = window.requestIdleCallback(startReady, Number.isFinite(timeout) ? { timeout } : undefined);
+  } else startReady();
+}
+
+function refresh(activity = false) {
+  // A pending timer rechecks the deadline, even during a continuous drag.
+  if (!activity || idle !== undefined) clearWake();
+  const due = performance.now() + PORTRAIT_QUIET_MS;
+  const state = useUIStore.getState();
+  for (const task of tasks) {
+    const allowed = pageVisible() && portraitMenuAllowsWork(state, task.preview);
+    if (!allowed || (activity && isCatalogTile(task.preview))) {
+      task.cancel?.();
+      task.cancel = undefined;
+    }
+    if (!allowed) task.due = Infinity;
+    else if (activity || !Number.isFinite(task.due)) task.due = due;
+  }
+  schedule();
+}
+
+function onActivity(event: Event) {
+  if (event.type === "pointermove" && !(event as PointerEvent).buttons) return;
+  refresh(true);
+}
+
+function watch() {
+  for (const type of portraitActivity) window.addEventListener(type, onActivity, { capture: true, passive: true });
+  const visibility = watchPageVisibility(() => refresh());
+  const menu = useUIStore.subscribe((state, prev) => {
+    if (state.screen !== prev.screen || state.overlay !== prev.overlay || state.isModeLoading !== prev.isModeLoading)
+      refresh();
+  });
+  return () => {
+    for (const type of portraitActivity) window.removeEventListener(type, onActivity, true);
+    visibility();
+    menu();
+  };
+}
+
+export function schedulePortraitWork(work: () => () => void, preview?: WelcomePreview) {
+  const task: Task = { work, preview, due: Infinity };
+  detach ??= watch();
+  tasks.add(task);
+  if (pageVisible() && portraitMenuAllowsWork(useUIStore.getState(), preview)) {
+    task.due = performance.now() + PORTRAIT_QUIET_MS;
+    if (idle !== undefined && isCatalogTile(preview)) clearWake();
     schedule();
   }
-  for (const event of portraitActivity) window.addEventListener(event, activity, { capture: true, passive: true });
-  document.addEventListener("visibilitychange", visibility);
-  schedule();
-  return stop;
+  return () => {
+    if (!tasks.delete(task)) return;
+    task.cancel?.();
+    if (!tasks.size) {
+      clearWake();
+      detach?.();
+      detach = undefined;
+    } else if (!task.cancel && idle !== undefined) refresh();
+  };
 }

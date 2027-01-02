@@ -1,13 +1,14 @@
-import previews from "./previews.json";
 import type stations from "./stations.json";
 
 export const REVIEW_ID = "review-896";
 export const REVIEW_KEY = "avensky.radio.review896.v1.";
 
 // Fixed, interleaved order. No reshuffle when a rating arrives or a tab reloads.
-export function reviewTracks(): typeof stations[number]["tracks"] {
-  return previews.map(row => {
+export async function reviewTracks(): Promise<typeof stations[number]["tracks"]> {
+  const { default: previews } = await import("./previews.json");
+  return previews.map((row, i) => {
     const [id, title, artist, source, license, lane, production] = row.map(String);
+    numbers.set(id, i + 1);
     const code = license === "CC0 1.0" ? "publicdomain/zero/1.0" : "licenses/by/" + license.split(" ").at(-1);
     return {
       id, title, artist, source, license, licenseUrl: "https://creativecommons.org/" + code + "/",
@@ -24,7 +25,7 @@ export function reviewIndex(profile: string, count: number) {
 }
 
 export const isPreview = (track: { id: string }) => track.id.startsWith("review-");
-const numbers = new Map(previews.map((row, i) => [row[0], i + 1]));
+const numbers = new Map<string, number>();
 export const previewNumber = (id: string) => numbers.get(id);
 
 // Editorial placements use the stable Discovery numbers. These are programming
@@ -42,9 +43,9 @@ const lanes: Record<string, string> = {
   Dance: "switchyard", Pop: "mainline-pop", Rap: "block-party",
   "After hours": "after-hours", "Global dance": "global-dance", "Familiar tracks": "open-line",
 };
-export function previewStation(track: { id: string; content: string }) {
+export function previewStation(track: { id: string; title: string; content: string }) {
   const number = previewNumber(track.id);
   if (!number) return;
-  return placements.get(number) ?? (/jazz|bossa/i.test(String(previews[number - 1][1]))
+  return placements.get(number) ?? (/jazz|bossa/i.test(track.title)
     ? "velvet" : lanes[track.content.split(" · ")[0]]);
 }

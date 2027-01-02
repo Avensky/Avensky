@@ -20,6 +20,8 @@ on:
       - "frontend/src/game/hub/hubMotionPresentation.ts"
       - ".github/workflows/driving-controls.yml"
       - "frontend/src/audio/radioRange.ts"
+      - "frontend/src/store/presentation/gameStore.ts"
+      - "frontend/src/store/selection/selectionStore.ts"
       - "frontend/src/store/radio/**"
       - "frontend/src/game/dialogue/RadioDjCaptions.tsx"
       - "frontend/src/game/dialogue/talkRadio.ts"

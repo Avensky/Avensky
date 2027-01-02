@@ -161,7 +161,7 @@ jobs:
         working-directory: frontend
       - name: Verify hairstyle fitting and portrait caches
         if: steps.scope.outputs.characters != 'false'
-        run: node --test --test-concurrency=1 tests/settled-hair.test.mjs tests/mia-ponytail.test.mjs tests/crown-braid-fit.test.mjs tests/hair-fit-refresh.test.mjs tests/catalog-hair-image.test.mjs tests/character-portrait-cadence.test.mjs
+        run: node --test --test-concurrency=1 tests/settled-hair.test.mjs tests/mia-ponytail.test.mjs tests/crown-braid-fit.test.mjs tests/hair-fit-refresh.test.mjs tests/catalog-hair-image.test.mjs tests/character-portrait-cadence.test.mjs tests/portrait-bake-policy.test.mjs tests/shared-menu-frame.test.mjs tests/theme-surfaces.test.mjs
         working-directory: frontend
       - name: Verify kaftan contour, front panels, fabric and sleeve fitting
         if: steps.scope.outputs.characters != 'false'

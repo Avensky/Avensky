@@ -1,3 +1,4 @@
+import { grSupraInstalled } from "../grSupraInstalled.ts";
 import { finishDarkAlloy } from "../tools/fleetFinish.ts";
 import {
   CylinderGeometry, ExtrudeGeometry, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial,
@@ -19,7 +20,9 @@ const fits: Record<string, Fit> = {
     "M_2022_Subaru_Impreza_WRX_rim_chrome", "M_2022_Subaru_Impreza_WRX_logo",
     "M_2022_Subaru_Impreza_WRX_plasticGlossy_ao",
   ] },
-  supra: { rim: "rim_Mat", caps: ["rim_B"] },
+  supra: grSupraInstalled
+    ? { rim: "rims:_TNRRims_142A18WaTNR_Rim142A_Material1" }
+    : { rim: "rim_Mat", caps: ["rim_B"] },
   "supra-1998": { rim: "wheel.1", caps: ["wheel.2"] },
   ae86: { rim: "RimMaterial.002" },
   camaro: { rim: "wheel.001" },
@@ -282,7 +285,8 @@ function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
     else if (name!==fit.sidewall && name!==fit.finish && !fit.caps?.includes(name)) return;
     slots.push(node);
   });
-  const segmented=model==="supra";
+  // Only the previous wide body divides each tire into eight draws.
+  const segmented = model === "supra" && !grSupraInstalled;
   if (anchors.length!==4 || tires.length!==(segmented?32:4)) return noop;
   const center=(mesh:Mesh)=>{
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();

@@ -21,12 +21,14 @@ export function applyWorkPrint(panels:WorkPanel[], texture:Texture, id:string, c
         shader.uniforms.workMatrix={value:matches[0].local};
         shader.uniforms.workFrame={value:printFrame(id,crop)};
         shader.uniforms.workShape={value:shape};
+        shader.uniforms.workSides={value:[matches[0].side,matches[1]?.side ?? 0]};
         shader.uniforms.workTexture={value:texture};
         shader.vertexShader="uniform mat4 workMatrix; varying vec3 workPoint;\n"+shader.vertexShader.replace(
           "#include <begin_vertex>","#include <begin_vertex>\nworkPoint=(workMatrix*vec4(position,1.0)).xyz;");
         let declarations=cropShader("workCrop")+`
           varying vec3 workPoint;
           uniform vec4 workFrame;
+          uniform vec2 workSides;
           uniform float workShape;
           uniform sampler2D workTexture;
         `;
@@ -39,9 +41,13 @@ export function applyWorkPrint(panels:WorkPanel[], texture:Texture, id:string, c
             vec3 p = workPoint-workPatch${i}.xyz;
             vec4 art = workCrop(workTexture, vec2(-p.z,p.y)/workPatch${i}.w, workFrame, workShape);
             float mask = art.a*(1.0-smoothstep(.035,.05,abs(p.x)));
+            if (workFacing*workSides[${i}] <= 0.0) mask = 0.0;
             diffuseColor.rgb=mix(diffuseColor.rgb,art.rgb,mask);
           }`;
         });
+        // A second skin can face inward and still pass both the depth and front-face tests.
+        // Use the visible face direction in vehicle space to select the exterior side.
+        print="float workFacing=cross(dFdx(workPoint),dFdy(workPoint)).x;\n"+print;
         shader.fragmentShader=declarations+shader.fragmentShader.replace("#include <color_fragment>",
           "#include <color_fragment>\n"+print);
       };

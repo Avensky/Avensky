@@ -1,10 +1,16 @@
+import { a91Model, grSupraInstalled } from "./grSupraInstalled.ts";
 import catalog from './generated/assetCatalog.json' with {type:'json'};
 
 export type VehicleAssetId=keyof typeof catalog.assets;
 export type VehicleLod='near'|'medium'|'far';
 export type VehicleAssetGroup=keyof typeof catalog.groups;
 export type VehicleAsset={group:VehicleAssetGroup;subgroup:string;model:string;lods:Partial<Record<VehicleLod,string>>;variants:Record<string,string>};
-export const VEHICLE_ASSETS=catalog.assets as Record<VehicleAssetId,VehicleAsset>;
+const shipped = catalog.assets as Record<VehicleAssetId, VehicleAsset>;
+// The retired wide body also has its own baked LODs. Never reintroduce
+// that body when the camera backs away from a factory Supra.
+export const VEHICLE_ASSETS: Record<VehicleAssetId, VehicleAsset> = grSupraInstalled
+  ? { ...shipped, supra: { ...shipped.supra, model: a91Model, lods: {} } }
+  : shipped;
 export const VEHICLE_ASSET_GROUPS=catalog.groups;
 export function vehicleAssetDefinition(id:string):VehicleAsset{
  if(!Object.hasOwn(VEHICLE_ASSETS,id))throw Error(`Unknown vehicle asset: ${id}`);

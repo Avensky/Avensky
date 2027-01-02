@@ -1229,6 +1229,11 @@ test("cockpit instruments keep input, display and audio updates independent", as
           await playlist.test("expanded radio puts both dials and transport before the catalog", async () => {
             const { RadioPage } = await load("ui/Cockpit/panels/HudControlPages.tsx");
             await render(h(RadioPage));
+            // Let Vite finish the lazy catalog import and React commit the Suspense boundary.
+            await act(async () => {
+              await load("ui/Cockpit/RadioCatalog.tsx");
+              await new Promise(resolve => setImmediate(resolve));
+            });
             const player = document.querySelector(".cockpit-radio-page").firstElementChild;
             assert.ok(player.matches(".cockpit-radio"));
             assert.ok(player.nextElementSibling.matches(".radio-catalog"));

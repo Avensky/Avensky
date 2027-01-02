@@ -17,7 +17,7 @@ import { HeroLoadoutSync } from "./heroes/HeroLoadoutSync";
 import { useVehicleStudioStore } from "./heroes/vehicleStudioStore";
 import { useGarageDrive } from "./preview/garageDriveStore";
 import { loadedGarageWorkshop, loadGarageWorkshop } from "./heroes/loadGarageWorkshop";
-import { MenuLoadingStatus } from "../components/menus/MenuLoadingStatus";
+import { MenuLoadingOverlay, MenuLoadingStatus } from "../components/menus/MenuLoadingStatus";
 import type { CharacterChoice } from "./characters/characterCatalog";
 import type { CharacterTab } from "./characters/CharacterPage";
 import { useCharacterPreviewStore } from "./characters/characterPreviewStore";
@@ -48,9 +48,7 @@ import { installRadioRange } from "../audio/radioRange";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSocialStore } from "../store/social/socialStore";
 import { inviteCodeFromUrl } from "./social/invitationLinks";
-import { SettingsMenu } from "./menus/SettingsMenu";
-import { CareerMenu } from "./menus/CareerMenu";
-import { MissionsMenu } from "./menus/MissionsMenu";
+import { DeferredMenu } from "./menus/DeferredMenu";
 import { SessionMenu } from "./menus/SessionMenu";
 import { VehicleMenu } from "./menus/VehicleMenu";
 import { PerformanceOverlay } from "../performance/PerformanceOverlay";
@@ -217,13 +215,7 @@ export function GameUI() {
       {screen === "sandbox" && <CombatHUD />}
       {screen === "sandbox" && !overlay && hud && <CtfMatchHUD />}
 
-      <Suspense
-        fallback={
-          <div role="status" className="menu-loading">
-            Opening game menu…
-          </div>
-        }
-      >
+      <Suspense fallback={<MenuLoadingOverlay>Opening game menu…</MenuLoadingOverlay>}>
         {screen === "hero_select" && <HeroSelection />}
         {screen === "mode_select" && <ModeSelection />}
         {screen === "queue" && <QueueScreen />}
@@ -245,25 +237,11 @@ export function GameUI() {
       {overlay === "debug_menu" && (
         <Suspense fallback={null}><DebugMenu /></Suspense>
       )}
-      {(overlay === "settings" || (screen === "settings" && !overlay)) && (
-        <SettingsMenu />
-      )}
-      {(overlay === "career" || (screen === "career" && !overlay)) && (
-        <CareerMenu />
-      )}
-      {(overlay === "missions" || (screen === "missions" && !overlay)) && (
-        <MissionsMenu />
-      )}
+      <DeferredMenu route={overlay || screen} />
       {overlay === "vehicle_select" && <VehicleMenu />}
       {overlay === "leave_game" && <SessionMenu />}
       {(screen === "social" || overlay === "social") && (
-        <Suspense
-          fallback={
-            <div role="status" className="menu-loading">
-              Opening worlds and social…
-            </div>
-          }
-        >
+        <Suspense fallback={<MenuLoadingOverlay>Opening worlds and social…</MenuLoadingOverlay>}>
           <SocialPanel />
         </Suspense>
       )}

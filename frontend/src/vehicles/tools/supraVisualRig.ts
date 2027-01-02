@@ -2,6 +2,7 @@ import { Box3, Group, Matrix4, Mesh, Quaternion, Vector3, type Object3D } from "
 import { isBrakeCaliperPart, type WheelCorner, type WheelVisualAssembly } from "./vehicleVisualRig.ts";
 import { registerWheelHub } from "./wheelAxis.ts";
 import { prepareVehicleVisual } from "./vehicleMaterials.ts";
+import { grSupraInstalled } from "../grSupraInstalled.ts";
 import { seatSupraHub } from "./factoryWheelFit.ts";
 
 export const SUPRA_WHEEL_CORNERS = ["fl", "fr", "rl", "rr"] as const;
@@ -27,6 +28,8 @@ export function createSupraVisualRig(scene: Group) {
 
 export function fittedSupraWheels(root: Object3D) {
   const wheels = extractSupraWheels(root);
+  // Already centered on a level contact plane in the normalized export.
+  if (grSupraInstalled) return wheels;
   for (const wheel of wheels) {
     if (!wheel) continue;
     seatSupraHub(wheel.carrier.position);

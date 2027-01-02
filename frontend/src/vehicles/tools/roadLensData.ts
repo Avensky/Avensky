@@ -1,3 +1,4 @@
+import { grSupraInstalled } from "../grSupraInstalled.ts";
 import { fitCharger70Rear } from "./charger70Rear.ts";
 import { fitSkylineLamps } from "./skylineLamps.ts";
 import { BufferAttribute, BufferGeometry } from "three";
@@ -10,6 +11,7 @@ export type RoadLensProfile = {floor:number; mounts:number[][]; xyz:string; role
 // cached JSON alone (the original mounts sat between the two lamps per side).
 export const lensProfiles:Record<string,RoadLensProfile> = {
   ...profiles,
+  supra: grSupraInstalled ? { ...profiles.supra, floor: 0, mounts: [[.503,.612,1.896],[-.503,.612,1.896]] } : profiles.supra,
   timecar: { ...profiles.timecar, mounts: [[.622,-.068,2.04],[-.621,-.067,2.04]] },
   charger70: { ...profiles.charger70, mounts: [[.692,-.080,2.422],[-.692,-.080,2.422]] },
 };
@@ -20,6 +22,18 @@ export const bytes=(s:string)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 // Compatibility for the existing bake. Never modify the cached profiles.
 // New bakes have both front indicators and only the four red R34 rings.
 function repairBakedPairs(profile: RoadLensProfile, mm: Int16Array, role: Uint8Array, index: Uint16Array) {
+  if (grSupraInstalled && profile === lensProfiles.supra && role.length === 748) {
+    // The two shells share the GR lamp contours. The A91 front pair,
+    // tail pair, high stop and plate recess sit at different heights (mm).
+    // Move each indicator with its own cover, including the outer return.
+    for (let i = 0; i < role.length; i++) {
+      const y = i * 3 + 1, z = y + 1;
+      if (role[i] === 5) { mm[y] += 23; mm[z] += 10; }
+      else if (role[i] === 10) { mm[y] += 23; mm[z] += 12; }
+      else if (mm[z] > 0) { mm[y] += 5; mm[z] -= 1; }
+      else mm[y] += 26;
+    }
+  }
   if (profile === lensProfiles.charger70 && role.length === 704 && index.length === 3303) {
     // The inboard pair shares the original reflector atlas but is high-only.
     for (let i = 0; i < role.length; i++) {

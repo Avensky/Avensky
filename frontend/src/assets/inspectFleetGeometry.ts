@@ -37,7 +37,7 @@ const measured = new Map<string, [number, number, number, number]>([
   // The STI has a separate high stop cap (64 triangles),
   // three covers, five unlit inserts and a separate reverse/turn insert.
   ["review-wrx-sti-sti", [192, 1088, 3, 6]],
-  ["review-wrangler-adventure-rubicon", [320, 171, 6, 0]],
+  ["review-wrangler-adventure-rubicon", [320, 391, 6, 0]],
   ["review-granvia-hybrid", [656, 2746, 3, 0]],
   ["review-corvette-stingray-c8-2019", [388, 98, 3, 0]],
 ]);

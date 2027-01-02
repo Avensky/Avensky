@@ -6,6 +6,7 @@ import { InstancedMesh, Vector2, type Matrix4, type Object3D } from "three";
 import { VehicleFlags } from "../../store/input/protocol/inputMasks.ts";
 import { prepareRoadLampSurface } from "./roadLampSurface.ts";
 import { SERVICE_BRAKE_LAMP } from "./roadLensData.ts";
+import { hideGr86LightMap } from "./gr86Lamps.ts";
 import { measureReviewLamps } from "./reviewLamps.ts";
 
 import { completeRoadLamps } from "./completeRoadLamps.ts";
@@ -28,6 +29,7 @@ export function prepareReviewLampDraw(id: string, root: Object3D, semiHitch?: Ma
   // With both front bulbs installed the halo must not double as a turn
   // signal. The dedicated amber chambers at the rear keep roles 6 and 7.
   if (signals) draw.geometry.attributes.turnEdge.array.fill(0);
+  const restoreGr86 = hideGr86LightMap(id, root);
   const a80 = id === "stage-supra-1998" ? bindSupra98Lights(root, draw.geometry) : undefined;
   const backup = a80?.reversePower ?? draw.material.uniforms.reversePower;
   const mesh = new InstancedMesh(draw.geometry, draw.material, 1);
@@ -65,6 +67,7 @@ export function prepareReviewLampDraw(id: string, root: Object3D, semiHitch?: Ma
     },
     dispose() {
       signals?.(false, false);
+      restoreGr86?.();
       a80?.dispose();
       mesh.dispose();
       draw.dispose();

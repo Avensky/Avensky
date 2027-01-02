@@ -1,3 +1,4 @@
+import { grSupraInstalled } from "../grSupraInstalled.ts";
 import type { Object3D } from "three";
 import { fitCheckedParts, type CheckedPart } from "./roadPartSlices.ts";
 
@@ -56,6 +57,73 @@ const assemblies: readonly CheckedPart[] = [
   [[kit("WindowInside"),502,1308],2859865069,[["leftDoor",0,59], ["rightDoor",59,118]]],
 ];
 
+// A91 factory shell. Keep the painted lids and plate whole. Numbers are
+// half-open triangle runs on the prepared primitives, after the recessed
+// front badge has been filled. Main lamps stay on the chassis, indicators
+// ride with their mirrors and the low reflectors follow the bumper.
+const factory: readonly CheckedPart[] = [
+  [["SupraHood0a_Paint_Geo_lodA_Hood0a_Paint_Geo_lodA_Toyot_799a048",6109,26202],1457652609,"hood"],
+  [["SupraHood0a_Grille1_Geo_lodA_Hood0a_Grille1_Geo_lodA_T_a5fb98b",128,390],350929553,"hood"],
+  [["SupraHood0a_Coloured_Geo_lodA_Hood0a_Coloured_Geo_lodA_3f19d19",555,2724],364387555,"hood"],
+  [["SupraKit0_ManufacturerPlate_Geo_lodA_Kit0_Manufacturer_9f67058",110,384],2256072293,"rear"],
+  [["SupraKit0_Paint_Geo_lodA_Kit0_Paint_Geo_lodA_Toyota_GR_ec05b5e",23723,105732],3866486144,[
+    ["leftDoor",161,3177], ["rightDoor",3177,5628], ["rear",10106,13861], ["front",15807,21171],
+    ["leftDoor",23656,23879], ["rightDoor",23879,23962], ["rightDoor",24476,24568], ["leftDoor",26036,26136],
+    ["rightDoor",26136,26240], ["front",27556,28500], ["rightDoor",28609,29275], ["leftDoor",29275,29472],
+    ["rear",29493,29897], ["front",30348,31110], ["front",33853,34523], ["rear",34523,34632],
+  ]],
+  [["SupraKit0_Coloured_Geo_lodA_Kit0_Coloured_Geo_lodA_Toy_6e89c68",32283,132912],198401891,[
+    ["leftDoor",254,378], ["rightDoor",378,502], ["leftDoor",784,1047], ["left",1047,1988],
+    ["leftDoor",1988,2187], ["left",2187,2818], ["rightDoor",2818,2932], ["right",2932,3251],
+    ["rightDoor",3251,3518], ["right",3518,4773], ["rightDoor",8763,8837], ["leftDoor",8837,8870],
+    ["rightDoor",8870,8903], ["leftDoor",9145,9219], ["rear",9219,13980], ["rear",14772,15139],
+    ["front",16403,16976], ["front",17148,19496], ["rear",29308,29685], ["front",31040,32051],
+    ["rear",32051,32809], ["front",36597,37948], ["rear",38074,40733], ["right",42740,42822],
+    ["rightDoor",42822,42965], ["left",42965,43044], ["leftDoor",43044,43106], ["rear",43464,43496],
+    ["rear",43900,43972], ["rear",44016,44304],
+  ]],
+  [["SupraKit0_Carbon1_Geo_lodA_Kit0_Carbon1_Geo_lodA_Toyot_a2db18f",2305,10914],4125294978,[
+    ["rear",238,912], ["front",2078,3498],
+  ]],
+  [["SupraKit0_GrilleAlpha2_Geo_lodA_Kit0_GrilleAlpha2_Geo__7d36eef",244,696],663795170,"front"],
+  [["SupraKit0_GrilleNoAlpha1_Geo_lodA_Kit0_GrilleNoAlpha1__80e05b1",62,168],2743327405,[
+    ["leftDoor",0,28], ["rightDoor",28,56],
+  ]],
+  [["SupraKit0_GrilleNoAlpha3_Geo_lodA_Kit0_GrilleNoAlpha3__790efbc",270,792],4144223969,"front"],
+  [["SupraKit0_GrilleNoAlpha4_Geo_lodA_Kit0_GrilleNoAlpha4__173b29a",82,222],1745221939,"rear"],
+  [["SupraKit0_GrilleNoAlpha5_Geo_lodA_Kit0_GrilleNoAlpha5__5fa3bf1",16,24],2367413117,"front"],
+  [["SupraGrilleAlpha7_Geo_lodA_GrilleAlpha7_Geo_lodA_Toyot_d7f269d",408,1494],3060112966,[
+    ["rightDoor",0,72], ["leftDoor",72,120], ["rightDoor",120,268], ["leftDoor",268,440],
+  ]],
+  [["Mesh003",55710,247116],915179614,[
+    ["leftDoor",0,320], ["rightDoor",320,704], ["rightDoor",1216,1820], ["leftDoor",1820,1930],
+    ["leftDoor",1989,2232], ["leftDoor",2352,4351], ["leftDoor",4475,4616], ["rightDoor",4616,4715],
+    ["rightDoor",4759,5146], ["rightDoor",5346,7164], ["rightDoor",62452,63050], ["leftDoor",63050,63812],
+    ["rightDoor",63812,63934], ["leftDoor",63934,64056], ["rightDoor",78235,79535], ["leftDoor",79535,80656],
+    ["rightDoor",80656,80824], ["leftDoor",80824,80992],
+  ]],
+  [["SupraKit0_Light_Geo_lodA_Kit0_Light_Geo_lodA_Toyota_GR_0f382c4",11916,36528],183915755,[
+    ["left",647,800], ["right",800,953], ["rear",3057,3095], ["rear",3133,3186],
+    ["rear",3234,3325], ["rear",3331,3363], ["rear",11708,12108],
+  ]],
+  [["Mesh019",669,3024],1714621228,[
+    ["leftDoor",0,114], ["rightDoor",114,228],
+  ]],
+  [["Mesh019_1",1730,8100],2097848000,[
+    ["rear",0,22], ["rear",1142,2456], ["right",2456,2578], ["left",2578,2700],
+  ]],
+  [["Mesh019_4",800,3918],3425767712,[
+    ["rear",984,1306],
+  ]],
+  [["Mesh019_3",140,528],3925646268,"front"],
+  [["SupraKit0_WindowInside_Geo_lodA_Kit0_WindowInside_Geo__b1ce6db",629,2844],3704008002,[
+    ["leftDoor",0,78], ["rightDoor",78,156],
+  ]],
+  [["SupraTextured_Geo_lodA_Textured_Geo_lodA_Toyota_GRSupr_57adaf5",84,210],1573014824,[
+    ["rightDoor",0,14], ["leftDoor",14,70],
+  ]],
+];
+
 export function fitGrSupra(root: Object3D) {
-  return fitCheckedParts(root, assemblies);
+  return fitCheckedParts(root, grSupraInstalled ? factory : assemblies);
 }
