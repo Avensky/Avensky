@@ -607,6 +607,19 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
             }
             _ => {}
         }
+    } else if id == crate::physics::construction::FORKLIFT {
+        // The mast raises the model pivot. Keep the battery and counterweight
+        // low enough to retain rear contact during a stop with a raised load.
+        config.center_of_mass_height = 0.68;
+    } else if id == crate::physics::construction::TATRA {
+        // Keep the six measured hubs and the existing total stroke. Reserve
+        // more compression for the soil load and support it progressively.
+        let axle = config.pickup.as_mut().expect("Tatra pickup chassis");
+        axle.empty_front = 0.44;
+        axle.helper_rate = 3.5;
+        config.center_of_mass_height = 1.15;
+        config.suspension_sag = 0.085;
+        config.suspension_damping_ratio = 1.08;
     } else {
         config.center_of_mass_height = entry.origin_y * if light { 0.8 } else { 0.85 };
     }
