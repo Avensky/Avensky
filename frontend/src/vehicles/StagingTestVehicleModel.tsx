@@ -59,6 +59,7 @@ import { prepareCabinTrim } from "./cockpit/cabinTrim";
 import { DrivingModel } from "./DrivingModel";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import { lightbodyId, tacticalId, valleyServiceId, type StagingTestVehicle } from "./stagingTestVehicles";
+import { bindTatraSuspension } from "./tools/packedSuspension.ts";
 import { bindShvanSuspension } from "./ambulance/shvanSuspension.ts";
 import { bindS730Suspension } from "./s730/suspension.ts";
 import { bindLightbodySuspension } from "./lightbody/suspension.mjs";
@@ -211,6 +212,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     // Prepare the per-copy linkage and frame before finishing the metal.
     // Restore the finish before releasing the geometry it borrowed.
     const rig = vehicle.id === lightbodyId ? bindLightbodySuspension(root, rolling)
+      : vehicle.id === HAUL_TRUCK ? bindTatraSuspension(root, rolling)
       : vehicle.id === "review-shvan-92" ? bindShvanSuspension(root, rolling)
       : vehicle.id === "review-s730-2016" ? bindS730Suspension(root, rolling) : undefined;
     const restoreSurfaces = prepareTrialSurfaces(vehicle.id, root, steering);
