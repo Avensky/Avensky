@@ -6,7 +6,7 @@ import { applyTrialPaint, finishes } from "../../vehicles/cosmetics/trialFinish.
 import { normalizedWheels } from "../../vehicles/tools/normalizedWheels.ts";
 import { splitRoadWheels } from "../../vehicles/tools/packedRoadWheels.ts";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces.ts";
-import { roadMetadata, singleCabFordId, platinumId, stockTrxId, coloradoId, centennialId, raptorCrewId, lightbodyId, tacticalId, usesPickupProfile, workshopMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
+import { roadMetadata, singleCabFordId, platinumId, stockTrxId, coloradoId, centennialId, raptorCrewId, lightbodyId, tacticalId, usesPickupProfile, usesTacomaCab, workshopMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
 import { bayFrame, trialDisplayScale } from "./workshopFraming.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "./windowTones.ts";
 import { rosterPortraitPath } from "./vehiclePortraitFrame.ts";
@@ -98,10 +98,10 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
     } else if (pickup && !surfaces || trophy || row.id==="review-tacoma-trd-pro-2024") {
       checkPickupTrim(root,trophy || row.id==="review-tacoma-baja-sprint");
     }
-    const cab = ford || row.id === "review-tacoma-single-cab";
+    const cab = ford || usesTacomaCab(row.id);
     const optics = cab || surfaces ? auditReviewLamps(row.id,root) : null;
     if (cab && (!optics?.ok || optics.headlights !== (ford ? 222 : 2488) || optics.brakes !== (ford ? 144 : 1608)))
-      throw Error("Single-cab headlight or brake lens mismatch");
+      throw Error("Single-cab lamp fit mismatch");
     if (surfaces && (!optics?.ok || !surfaces.lamps.some(([head, brake]) =>
       optics.headlights === head && optics.brakes === brake)))
       throw Error("Pickup headlight or brake lens mismatch");

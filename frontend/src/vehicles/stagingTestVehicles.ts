@@ -56,11 +56,15 @@ export const tacticalId = "review-tactical-44";
 const pickupProfiles = new Set([singleCabFordId, platinumId, stockTrxId, coloradoId, centennialId, raptorCrewId, lightbodyId, valleyServiceId, tacticalId, "review-s730-2016", "review-vito-ambulance", "review-shvan-92"]);
 export const usesPickupProfile = (id: string) => pickupProfiles.has(id);
 
+// These three exports share the same cab, glazing and road lamp assemblies.
+// Their chassis alignment, equipment and ownership remain build-specific.
+const tacomaCabs = ["review-tacoma-single-cab", "review-tacoma-baja-sprint", "review-strand-rescue-08"];
+export const usesTacomaCab = (id: string) => tacomaCabs.includes(id);
+
 // Fixed slots are independent of the garage sort and manifest order. The
 // private strip contains five 256 by 150 renders of the released trucks.
 export const workshopPortraits = [
-  "review-w09-wrecker", "review-w09-trx-recovery", "review-tacoma-single-cab",
-  "review-tacoma-baja-sprint", "review-strand-rescue-08",
+  "review-w09-wrecker", "review-w09-trx-recovery", ...tacomaCabs,
 ];
 
 // Only measured chassis have network identities. Other workshop builds

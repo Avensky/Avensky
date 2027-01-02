@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial } from "three";
@@ -7,11 +8,12 @@ import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
 import { fullPatrol, pickupPatrol } from "../src/vehicles/cosmetics/pickupPatrol.ts";
 import { streetPackage } from "../src/vehicles/cosmetics/streetParts.ts";
 import { applyTrialPaint } from "../src/vehicles/cosmetics/trialFinish.ts";
-import { stagingTestVehicle } from "../src/vehicles/stagingTestVehicles.ts";
+import { stagingTestVehicle, workshopMetadata } from "../src/vehicles/stagingTestVehicles.ts";
 import { mountPickupPatrol } from "../src/vehicles/tools/borderPatrol.ts";
 import { bindLampFit, fittedBeamHeight, fittedBeamMounts } from "../src/vehicles/tools/completeRoadLamps.ts";
 import { normalizedWheels } from "../src/vehicles/tools/normalizedWheels.ts";
-import { auditReviewLamps } from "../src/vehicles/tools/reviewLamps.ts";
+import { checkRoadModel } from "../src/game/preview/fleetCheck.ts";
+import { auditReviewLamps, usesCabLampFrame } from "../src/vehicles/tools/reviewLamps.ts";
 import { prepareReviewLampDraw } from "../src/vehicles/tools/reviewLampDraw.ts";
 import { SERVICE_BRAKE_LAMP } from "../src/vehicles/tools/roadLensData.ts";
 import { fitStreetPickup, streetDrop } from "../src/vehicles/tools/streetPickup.ts";
@@ -41,6 +43,15 @@ function check(root, id, stops = 0) {
   const counts = id === ford ? {1:0, 4:0, 5:0, 6:0, 7:0, 11:0} : {1:0, 4:0, 5:0};
   for (const vertex of geometry.index.array) {
     const code = lensRole.getX(vertex);
+    if (id === tacoma && code > 5) {
+      // The primary assembly must also work without the optional pairs.
+      if (code === 11) assert.ok(position.getZ(vertex) < -2.49);
+      else {
+        assert.equal(code, position.getX(vertex) > 0 ? 6 : 7);
+        assert.ok(position.getZ(vertex) > 2.17);
+      }
+      continue;
+    }
     counts[code]++;
     if (id === ford && code !== 1) assert.equal(geometry.attributes.turnEdge.getX(vertex),0);
     if (code === 6 || code === 7) {
@@ -89,6 +100,100 @@ test("Single Cab Tacoma uses the red cells, skips auxiliary bulbs and allows a m
   cover.position.y -= .02;
   assert.equal(prepareReviewLampDraw(tacoma, scene), undefined);
 });
+
+test("Sprint and Strand Rescue share the cab optics without powering the bumper or cargo lamps", () => {
+  const clear = "Clear polycarbonate lamp cover";
+  const root = new Group();
+  const amber = pane("Plastic_Orange_R0.15_InvertedCylinderNormal",142,444,-.864,.866,1.056,1.114,2.175,2.311);
+  const reverse = pane(clear,176,552,-.802,.804,1.056,1.072,-2.530,-2.498);
+  const stop = pane(red,438,1680,-.159,.162,1.733,1.773,-.259,-.228);
+  root.add(pane(clear,1440,7464,-.875,.877,.963,1.171,2.116,2.514),
+    pane(red,874,3144,-.833,.835,.909,1.239,-2.535,-2.371), stop, amber, reverse,
+    pane("Light_White_E50.0_",656,2304,-.446,.448,.682,.701,2.639,2.655),
+    pane("Light_White_E05.0_",392,2304,-.130,.131,1.738,1.766,-.245,-.218));
+  for (const [id, shift] of [[tacoma,.015221],["review-tacoma-baja-sprint",.081209],["review-strand-rescue-08",.015221]]) {
+    assert.equal(usesCabLampFrame(id),true);
+    root.position.set(0,.001386,-shift);
+    assert.deepEqual(auditReviewLamps(id,root),{ok:true,headlights:2488,brakes:1608});
+    const draw = prepareReviewLampDraw(id,root);
+    const {geometry,material} = draw.mesh;
+    const {lensRole,turnEdge,lampState} = geometry.attributes;
+    const counts = {};
+    for (const i of geometry.index.array) {
+      const code = lensRole.getX(i);
+      counts[code] = (counts[code] ?? 0) + 1;
+      if (code === 1) assert.equal(turnEdge.getX(i),0);
+    }
+    assert.deepEqual(counts,{1:7464,4:3144,5:1680,6:222,7:222,11:552});
+    const unbind = bindLampFit("pickup",id,geometry,0,root.position);
+    const mounts = fittedBeamMounts("pickup",id);
+    assert.equal(mounts.length,2);
+    assert.ok(mounts.every(([,y,z])=>Math.abs(z-(2.524-shift))<1e-5 && Math.abs(y-1.067)<1e-5));
+    for (const [mask,left,right] of [[0,0,0],[VehicleFlags.BLINKER_LEFT,1,0],[VehicleFlags.BLINKER_RIGHT,0,1],
+      [VehicleFlags.HAZARDS,1,1]]) for (const phase of [1,2]) for (const back of [true,false])
+      for (const brake of [0,1]) for (const beam of [0,1,2]) {
+        draw.update(mask | (beam ? VehicleFlags.HEADLIGHTS : 0),
+          brake*SERVICE_BRAKE_LAMP | (beam===2 ? 8 : 0),phase === 2 ? .15 : .65,back);
+        assert.deepEqual([...lampState.array],[beam,brake,left*phase,right*phase]);
+        assert.equal(material.uniforms.reversePower.value,Number(back));
+        assert.equal(draw.mesh.visible,!!(beam || brake || back || (mask && phase===2)));
+      }
+    unbind();
+    assert.equal(fittedBeamMounts("pickup",id),undefined);
+    draw.dispose();
+  }
+  const sprint = "review-tacoma-baja-sprint";
+  reverse.position.x += .02;
+  assert.deepEqual(auditReviewLamps(sprint,root),{ok:false,headlights:2488,brakes:1608});
+  reverse.position.x = 0;
+  amber.geometry.index.setX(0,3); // crosses from one side of the truck to the other
+  assert.deepEqual(auditReviewLamps(sprint,root),{ok:false,headlights:2488,brakes:1608});
+  amber.geometry.index.setX(0,0);
+  root.add(reverse.clone());
+  assert.equal(auditReviewLamps(sprint,root).ok,false);
+  stop.visible = false;
+  assert.equal(auditReviewLamps(sprint,root).brakes,1048);
+  root.children[0].visible = false;
+  assert.equal(prepareReviewLampDraw(sprint,root),undefined);
+});
+
+for (const [id,file,sha] of [
+  [tacoma,process.env.AVENSKY_STREET_TACOMA_GLB,"06f8191b479867c1bfe4ca222a3014d1eeb85009b1809194c3e62d5da2c07eae"],
+  ["review-tacoma-baja-sprint",process.env.AVENSKY_TACOMA_SPRINT_GLB,"0aa5dcd7e47ce90cec6721f014a90c945612e1b6ff85d1947d014e9cc9bf6e28"],
+  ["review-strand-rescue-08",process.env.AVENSKY_STRAND_RESCUE_GLB,"19732fb18542910c87d27e58b797c15950090967060341fc6565ed5c8d2eb775"],
+]) {
+  test(id+" keeps the reviewed cab optics release", () => assert.equal(workshopMetadata.get(id).sha256,sha));
+  if (!file) continue;
+  test(id+" preserves the installed lenses through hub separation and the garage audit", async () => {
+    const bytes = await readFile(file);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"),sha);
+    const {scene} = await loadVehicleGeometry(bytes);
+    const vehicle = stagingTestVehicle(id);
+    const expected = {ok:true,headlights:2488,brakes:1608};
+    assert.deepEqual(checkRoadModel(scene.clone(true),vehicle).optics,expected);
+    const garage = prepareReviewLampDraw(id,scene);
+    const axles = new Group();
+    assert.equal(normalizedWheels(scene,vehicle,axles).length,4);
+    const restore = prepareTrialSurfaces(id,scene,axles);
+    assert.deepEqual(auditReviewLamps(id,scene),expected);
+    const road = prepareReviewLampDraw(id,scene);
+    const geometry = road.mesh.geometry;
+    for (const key of ["lensRole","position","turnEdge"])
+      assert.deepEqual(geometry.attributes[key].array,garage.mesh.geometry.attributes[key].array);
+    const counts = {};
+    for (const i of geometry.index.array) {
+      const role = geometry.attributes.lensRole.getX(i);
+      counts[role] = (counts[role] ?? 0) + 1;
+    }
+    assert.deepEqual(counts,{1:7464,4:3144,5:1680,6:222,7:222,11:552});
+    road.update(VehicleFlags.BLINKER_LEFT,SERVICE_BRAKE_LAMP,.1,true);
+    assert.equal(garage.mesh.material.uniforms.reversePower.value,0);
+    assert.equal(garage.mesh.visible,false);
+    road.dispose();
+    garage.dispose();
+    restore();
+  });
+}
 
 test("F-150 uses both stacked red chambers and rejects mixed trim, duplicates and shifted donors", () => {
   const scene = new Group();
