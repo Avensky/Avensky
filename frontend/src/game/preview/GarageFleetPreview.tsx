@@ -1,3 +1,4 @@
+import { frameRim, previewWheelDetail } from "./previewWheelDetail";
 import { prepareParkedTires } from "../../vehicles/tools/packedRoadWheels.ts";
 import { fitMiataBody } from "../../vehicles/tools/miataBody";
 import { fitMiataCabin } from "../../vehicles/tools/miataCabin";
@@ -262,8 +263,11 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       restoreWheels?.();
     };
   }, [display, hologram, illustrated, vehicle, road, cabin, invalidate]);
-  const details=useMemo(()=>{
-    if((!road && !pickup && !display.archiveSupra) || vehicle.motion!=="ground")return;
+  const details=useMemo<ReturnType<typeof vehicleDetailViews> | undefined>(()=>{
+    if(vehicle.motion!=="ground")return;
+    if(!road && !pickup && !display.archiveSupra) {
+      return illustrated ? undefined : previewWheelDetail(vehicle.id, display.model);
+    }
     const views=vehicleDetailViews(display.bounds,display.bounds,vehicle.id);
     const shot=views.wheel;
     if(shot){
@@ -275,12 +279,10 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
         const socket = display.model.getObjectByName("Tire_Empty_Front_Right");
         if (socket?.parent === display.model) shot.at.copy(socket.position);
       }
-      shot.eye.copy(shot.at).add(new Vector3(-2,.2,.48));
-      shot.rise=fit.wheelRadius*3.1/display.modelScale;
-      shot.span=fit.wheelRadius*4/display.modelScale;
+      views.wheel=frameRim(shot.at, fit.wheelRadius/display.modelScale);
     }
     return views;
-  },[display,road,pickup,vehicle]);
+  },[display,road,pickup,vehicle,illustrated]);
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
   const passengerStanding = useVehicleBrowsePreview(s=>s.busPassengerStanding);
   const paintId = illustrated ? "" : vehicle.id;
@@ -392,7 +394,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   if(view==="Rims" && details?.wheel)lamp.copy(details.wheel.at).add(new Vector3(-.9,.45,.18));
   return <group rotation-y={vehicle.id === "stage-rescue-helicopter" ? -Math.PI / 2 : 0}>
     <group name="selection-vehicle-glb" userData={{ model:vehicle.id,details,showroomBounds: display.showroomBounds }} scale={display.scale} position={display.offset} dispose={null}>
-      {(road && road.kind!=="Motorcycle" || pickup && view==="Rims") && <pointLight position={lamp} intensity={view==="Engine"?8:view==="Rims"?rimPower:cabinPower(vehicle.id)} distance={2.4} color="#fff5ea"/>}
+      {(road && road.kind!=="Motorcycle" || (pickup || (!road && !display.archiveSupra && details?.wheel)) && view==="Rims") && <pointLight position={lamp} intensity={view==="Engine"?8:view==="Rims"?rimPower:cabinPower(vehicle.id)} distance={2.4} color="#fff5ea"/>}
       <primitive object={display.model} />
       {!illustrated && inspecting && vehicle.id === busId && <BusCabin preview previewStanding={passengerStanding}/>}
       {!illustrated && (road || pickup || display.archiveSupra || vehicle.id === patrolId) && <group ref={lampMount} visible={view === "Exterior"} />}
