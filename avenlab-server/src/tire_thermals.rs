@@ -2,6 +2,8 @@
 mod condition;
 #[cfg(test)]
 mod drive;
+#[cfg(test)]
+mod multi_terrain;
 pub(crate) use condition::{Condition, Contact};
 pub use crate::aven_tire::thermal::TireThermal;
 use crate::vehicle_setup::physical_axles::MAX_WHEELS;

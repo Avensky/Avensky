@@ -1246,6 +1246,9 @@ mod tests {
     #[test]
     fn compact_snapshot_fixture_covers_full_state_without_quantization() {
         let mut room=crate::world_sessions::WorldRuntime::new(9,"streaming_endless_city").unwrap();
+        // This shared decoder fixture predates the optional private tire lane.
+        // The driver-lane test above covers both settings.
+        room.physics.set_tire_thermals(false);
         let mut receivers=Vec::new();
         for (id,model) in [("alpha","tank"),("beta","brz"),("gamma","landcruiser")] {
             let (tx,rx)=crate::outbox::channel();let (frames,fr)=watch::channel(None);let (_,input)=watch::channel(None);
