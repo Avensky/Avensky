@@ -14,7 +14,7 @@ const zx = "review-kawasaki-ninja-zx-6r", custom = "review-kawasaki-ninja-cyberp
 test("the in-world picker groups installed builds and launches the exact photographed edition", async t => {
   const installed = [standard, realistic, rz, wide, zx, custom, trueno, specC, "review-wrx-sti-sti", "review-tacoma-baja"];
   const urls = installed.map(id => catalog.find(c => c.id === id).url);
-  urls.push(bajaDetail[0].url, "/textures/vehicles/normalized-portraits.webp");
+  urls.push(bajaDetail[0].url, ...installed.map(id => `/textures/vehicles/portraits/${id}.webp`));
   const paths = Object.fromEntries(urls.map(url => [url, true]));
   const vite = await createServer({
     configFile: false, appType: "custom", logLevel: "error", esbuild: { jsx: "automatic" },
@@ -71,7 +71,7 @@ test("the in-world picker groups installed builds and launches the exact photogr
     select.dispatchEvent(new Event("change", { bubbles: true }));
   });
   const launch = () => [...document.querySelectorAll('[role="button"]')].find(el => el.textContent === "Switch vehicle");
-  const portrait = () => document.querySelector(".fleet-portrait img").style.cssText;
+  const portrait = () => document.querySelector(".fleet-portrait img").dataset.rosterPortrait;
 
   for (const [current, next] of [[realistic, standard], [standard, realistic], [custom, zx], [zx, custom]]) {
     await open(current);
@@ -81,9 +81,9 @@ test("the in-world picker groups installed builds and launches the exact photogr
     assert.deepEqual(values(build()).sort(), [current, next].sort());
     assert.equal(build().selectedOptions[0].text, buildLabel(current) + " (current)");
     assert.equal(launch().getAttribute("aria-disabled"), "true");
-    const image = portrait();
+    assert.equal(portrait(), current);
     await change(build(), next);
-    assert.notEqual(portrait(), image);
+    assert.equal(portrait(), next);
     assert.equal(build().selectedOptions[0].text, buildLabel(next));
     assert.equal(launch().getAttribute("aria-disabled"), "false");
     await act(async () => launch().click());

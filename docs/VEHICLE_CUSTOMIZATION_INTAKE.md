@@ -48,6 +48,10 @@ their own revision-specific inspection.
 
 ### Wheel buffer and visibility checks
 
+Batch fitted wheels only when their measured fit, geometry, opaque materials, layers and shadow settings match. Keep distinct axle finishes and sizes separate. Mirrored or sheared transforms need independent draws. Verify steering, spin, suspension and visibility at each corner, including detached wheels. On a style change or removal, restore the source meshes, dispose each instance buffer and owned wheel set once, and release shared tire maps through their cache. Run `node --test tests/fitted-wheel-instances.test.mjs tests/tire-surface.test.mjs` from `frontend` and compare wheel draw calls with the same camera and material settings.
+
+Use the same cached tread, shoulder and sidewall maps in the garage, on the road and in baked portraits. Check rubber from the side and across the full contact patch, both duals independently, including the inner edge and any spare. Confirm that alloy, calipers and rotor faces stay outside the rubber mask. Keep a donor's original finish when the tire cannot be separated safely and flag it for fit review. Reject shader errors even if a vehicle still renders. Recheck active leases after a quick vehicle switch, a paint change and a remount. Never retire a saved wheel ID merely because its old renderer is gone.
+
 Run `node scripts/benchmark-fitted-wheels.mjs` from frontend. For the baseline use the same script on da08f95 with the same dependencies. It builds all 19 styles with black and white sidewalls. On Node 24.24.0 the combined attribute and index storage for those 38 samples fell from 11,074,560 to 4,715,744 bytes. Median construction and disposal for eight warmed batches went from 105.65 to 64.22 ms in one local comparison. Timings vary by host. The expanded position, normal, UV and group digest matched on both revisions, with 115,360 triangles and 209 groups. This measures geometry buffers and CPU preparation only. It excludes canvas textures, GPU overhead and frame time.
 
 Run `REQUIRE_GARAGE_GLB=1 node --test tests/garage-wheel-axes.test.mjs tests/remote-road-detail.test.mjs` with installed land models and the Camaro near LOD. The eight socket-based rigs use 24 synthetic poses per corner with steering up to 0.58 radians, vertical movement of ±90 mm and a complete roll. The checks cover centering, axis, material restoration and spare isolation. Collision envelopes and real loaded cornering require separate validation.
@@ -117,7 +121,7 @@ For new progressive assets, design a stable exterior with named mounts. Add comp
 Run the card sweep separately from the studio audit. Its `strip.vectorIds` identifies visible outline fallbacks on grouped cards. Inspect each family member separately, including variants hidden by grouping. The DOM fixture does not measure 3D performance. Pair it with the real viewer trace, the model loading fixture and owner review. An empty list of fallbacks alone cannot certify image quality.
 
 ```sh
-(cd frontend && node scripts/audit-vehicle-browse-ui.mjs --cards-only --images ../../private/card-audit)
+(cd frontend && node scripts/audit-vehicle-browse-ui.mjs --cards-only --release ../../published/asset-release.json --portraits ../../portraits --images ../../private/card-audit)
 (cd frontend && node --test --test-concurrency=1 tests/vehicle-browser-loading.test.mjs tests/fleet-vehicle-preview.test.mjs)
 ```
 

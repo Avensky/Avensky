@@ -35,3 +35,21 @@ test('the offline encoder keeps transparency, rejects clipped and blank frames, 
   const {format,width,height,hasAlpha} = await sharp(bytes).metadata();
   assert.deepEqual([format,width,height,hasAlpha],['webp',512,300,true]);
 });
+
+test('a released review link gets a unique portrait even when its player tile is hidden',async()=>{
+  const readRows = async file => JSON.parse(await readFile(new URL('../scripts/'+file,import.meta.url),'utf8'));
+  const review = await readRows('pending-fleet.json');
+  const portraits = await readRows('staging-road-portraits.json');
+  const spec = review.find(r=>r.id==='review-wrx-sti-spec-c');
+  const sti = review.find(r=>r.id==='review-wrx-sti-sti');
+  const release = {id:'fixture',assets:{[sti.url]:sti,[spec.url]:spec}};
+  const catalog = {release:release.id,vehicles:[sti]};
+  const jobs = portraitJobs(release,catalog);
+  assert.deepEqual(jobs.map(j=>j.options.id),[sti.id,spec.id]);
+  assert.equal(jobs[1].pin.sha256,spec.sha256);
+  const pin = row=>portraits.find(p=>p.url.endsWith('/'+row.id+'.webp')).sha256;
+  assert.notEqual(pin(sti),pin(spec));
+  assert.equal(portraitJobs(release,{...catalog,vehicles:[sti,spec]}).length,2);
+  delete release.assets[spec.url];
+  assert.deepEqual(portraitJobs(release,catalog).map(j=>j.options.id),[sti.id]);
+});

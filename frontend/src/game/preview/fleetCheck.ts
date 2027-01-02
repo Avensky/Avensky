@@ -1,4 +1,3 @@
-import { miataFamilyTile } from "./miataPortrait.ts";
 import { auditReviewLamps } from "../../vehicles/tools/reviewLamps.ts";
 import { bajaDetail, isTrophyTruck, trophyFit } from "../../vehicles/tacomaBaja.ts";
 import { checkTruenoCabin } from "./checkTruenoCabin.ts";
@@ -7,9 +6,10 @@ import { applyTrialPaint, finishes } from "../../vehicles/cosmetics/trialFinish.
 import { normalizedWheels } from "../../vehicles/tools/normalizedWheels.ts";
 import { splitRoadWheels } from "../../vehicles/tools/packedRoadWheels.ts";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces.ts";
-import { roadMetadata, singleCabFordId, platinumId, stockTrxId, coloradoId, centennialId, raptorCrewId, lightbodyId, tacticalId, usesPickupProfile, workshopMetadata, workshopPortraits, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
+import { roadMetadata, singleCabFordId, platinumId, stockTrxId, coloradoId, centennialId, raptorCrewId, lightbodyId, tacticalId, usesPickupProfile, workshopMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
 import { bayFrame, trialDisplayScale } from "./workshopFraming.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "./windowTones.ts";
+import { rosterPortraitPath } from "./vehiclePortraitFrame.ts";
 import centers from "./roadCenters.json" with {type:"json"};
 
 // Check the resulting draws on a decoded model. A changed export can
@@ -32,22 +32,14 @@ function checkPickupTrim(root: Group, sparePair: boolean) {
   if (gate!==1) throw Error("Pickup tailgate mismatch");
 }
 
-// A neutral profile owns no cell. Keep rejecting missing slots on atlas
-// trucks and check duplicates within each sheet, even during a mixed run.
-export function reserveFleetPortrait(id:string, slots:Set<string>) {
-  const pickup = workshopMetadata.get(id);
-  const row = pickup ?? roadMetadata.get(id);
-  if (!row) throw Error("Missing model metadata");
-  if (usesPickupProfile(id) && pickup?.index === -1) return row;
-  // A verified reference keeps its own model and reserves no second
-  // physical cell. Still reject repeated Base requests in the same pass.
-  const family = miataFamilyTile(id);
-  const index = family ?? row.index;
-  const slot = family !== undefined ? "family:" + id : (pickup ? "pickup" : "road") + index;
-  if (!Number.isInteger(index) || index < 0 || index >= (pickup ? workshopPortraits.length : 42))
-    throw Error("Missing portrait slot");
-  if (slots.has(slot)) throw Error("Duplicate portrait slot");
-  slots.add(slot);
+// Each selection has a dedicated portrait, including formerly unlisted truck
+// builds. A duplicate ID must not silently reuse another check's result.
+export function reserveFleetPortrait(id: string, paths: Set<string>) {
+  const row = workshopMetadata.get(id) ?? roadMetadata.get(id);
+  if (!row || row.id !== id) throw Error("Missing model metadata");
+  const path = rosterPortraitPath(id);
+  if (paths.has(path)) throw Error("Duplicate portrait path");
+  paths.add(path);
   return row;
 }
 

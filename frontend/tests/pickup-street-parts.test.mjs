@@ -128,7 +128,7 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     window.HTMLElement.prototype.scrollIntoView=()=>{};
     const {createRoot}=await import("react-dom/client");
     const paths=Object.fromEntries(trucks.map(t=>[t.url,true]));
-    for(const name of [ford,ford+"-canyon-copper",ford+"-dune-26",crew,crew+"-ridge-62",crew+"-police"]){
+    for(const name of [lightbody,ford,ford+"-canyon-copper",ford+"-dune-26",crew,crew+"-ridge-62",crew+"-police"]){
       paths[rosterPortraitPath(name)]=true;
     }
     paths[crewEquipmentUrl]=true;
@@ -388,7 +388,9 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     useSocialStore.setState({view:{...view,profile:{...view.profile,progression:lightbodyProgress}}});
     await act(async()=>root.render(h(HeroWorkshop)));
     await click("[data-vehicle-inspect]");
-    assert.ok(get('[data-showroom-car="'+lightbody+'"] .vehicle-choice-art svg'));
+    const lightbodyImage=get('[data-showroom-car="'+lightbody+'"] .vehicle-choice-art img');
+    assert.equal(lightbodyImage?.dataset.rosterPortrait,lightbody);
+    assert.equal(lightbodyImage.getAttribute("src"),"/__staging-assets/trucks"+rosterPortraitPath(lightbody));
     const lightbodyDrive=get('[data-fleet-launch="'+lightbody+'"]');
     assert.equal(lightbodyDrive.disabled,false);
     await click(".street-kit summary");

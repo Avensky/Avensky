@@ -1,3 +1,4 @@
+import { prepareParkedTires } from "../../vehicles/tools/packedRoadWheels.ts";
 import { fitMiataBody } from "../../vehicles/tools/miataBody";
 import { fitMiataCabin } from "../../vehicles/tools/miataCabin";
 import { isMiata } from "../../vehicles/miataBase";
@@ -124,6 +125,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const display = useMemo(() => {
     const model = !illustrated && vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene;
     const archiveSupra = !illustrated && vehicle.id === "stage-supra-1998";
+    if (!illustrated) prepareParkedTires(model,vehicle.id);
     if (archiveSupra) prepareWorkshopHubs(model, "supra-1998");
     // These centers were measured in scene coordinates alongside the portraits.
     // A new file digest always falls back to the exact geometry scan.

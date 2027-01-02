@@ -28,7 +28,7 @@
   height:clamp(48px,min(24cqw,14dvh),108px);
   background:radial-gradient(ellipse at 50% 85%,#a8c6df24,transparent 74%);
 }
-.kit-card .vehicle-choice-art :is(svg,img,.hero-portrait-art,.fleet-profile) {
+.kit-card .vehicle-choice-art :is(svg,img,.hero-portrait-art,.fleet-portrait) {
   width:100%; height:100%; min-height:0; object-fit:contain; background:transparent; clip-path:none;
 }
 .kit-card .vehicle-choice-art > svg { filter:drop-shadow(0 3px 3px #0004); }

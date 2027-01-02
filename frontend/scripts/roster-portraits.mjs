@@ -8,11 +8,18 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const heroes = new Map([['mechanic','fortuner'], ['logistics','landcruiser']]);
 const views = JSON.parse(readFileSync(new URL('./roster-views.json',import.meta.url),'utf8'));
 
+const reviewRows = JSON.parse(readFileSync(new URL('./pending-fleet.json',import.meta.url),'utf8'));
+
 export function portraitJobs(release, catalog) {
   if (!catalog.vehicles?.length || catalog.release !== release.id) throw Error('Catalog release mismatch');
   const rows = new Map(catalog.vehicles.map(row => [row.id,row]));
   if (rows.size !== catalog.vehicles.length) throw Error('Duplicate selection');
-  return catalog.vehicles.map(({id, access, url, sha256}) => {
+  // Saved review links can outlive a player-facing tile (WRX Spec C).
+  // Include each released review model once, skipping retired model URLs.
+  for (const {id,url,sha256} of reviewRows) {
+    if (!rows.has(id) && release.assets[url]) rows.set(id,{id,url,sha256,access:'review'});
+  }
+  return [...rows.values()].map(({id, access, url, sha256}) => {
     if (!/^[a-z0-9-]+$/.test(id) || !sha256 || sha256 !== release.assets[url]?.sha256)
       throw Error('Missing or stale model for ' + id);
     // These selections use an upgraded visual in the garage while retaining the save ID.

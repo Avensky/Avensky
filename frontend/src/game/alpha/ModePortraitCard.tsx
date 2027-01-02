@@ -1,5 +1,6 @@
 import {memo, useId} from "react";
 import type {MatchTeamSize} from "../../store/alpha/alphaStore";
+import { RosterPortrait } from "../preview/RosterPortrait";
 import "./modePortrait.css";
 
 export const MATCH_MODE_PORTRAITS = [
@@ -26,7 +27,7 @@ export const ModePortraitCard = memo(function ModePortraitCard({mode, selected, 
         <path d="M31 63v63m0-62h31l-9 10 9 10H31M149 63v63m0-62h-31l9 10-9 10h31" fill="none" stroke="var(--app-accent)" strokeWidth="3"/>
       </svg>
       <span className="mode-portrait-format">{mode.title}</span>
-      <img src={`/images/heroes/${mode.hero}.webp`} width="320" height="216" alt="" draggable={false} decoding="async"/>
+      <RosterPortrait id={mode.hero} localSrc={`/images/heroes/${mode.hero}.webp`} />
     </span>
   </button>;
 });

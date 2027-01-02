@@ -1,3 +1,4 @@
+import { applyStockRubber } from "./tools/stockRubber.ts";
 import { fitBrzFuelDoor } from "./tools/brzFuelDoor";
 import { prepareBrzFactoryRims } from "./tools/brzRimFinish";
 import { cargoView } from "../world/longbedCargo";
@@ -89,7 +90,8 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
 
   useLayoutEffect(() => {
     const finish = prepareBrzFactoryRims([vehicleVisualRoot, ...wheels.filter(wheel => wheel !== null)]);
-    return () => finish.dispose();
+    const releaseRubber = applyStockRubber(vehicleVisualRoot,"brz", ...wheels.filter(wheel => wheel !== null));
+    return () => { releaseRubber(); finish.dispose(); };
   }, [vehicleVisualRoot, wheels]);
   useLayoutEffect(() => cleanRoadMarks(vehicleVisualRoot, "brz", wheels), [vehicleVisualRoot, wheels]);
   useVehicleVisualAlignment(
