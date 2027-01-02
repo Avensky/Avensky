@@ -214,7 +214,7 @@ test('nonfinite keys and derivative results fall back without extra shape evalua
 test('memo excludes nonfinite records and bounds typed storage independently of input size', () => {
   const memo = createWardrobeWarpMemo(new Float32BufferAttribute(new Float32Array(31_000 * 3), 3));
   assert.equal(memo.capacity, 30_000);
-  assert.equal(memo.bufferBytes, 3_892_168);
+  assert.equal(memo.bufferBytes, 1_631_096, 'no derivative pages before a finite Jacobian');
   const point = new Vector3(1, 2, 3), dx = new Vector3(.1, .2, .3), dy = new Vector3(.4, .5, .6), dz = new Vector3(.7, .8, .9);
   for (const invalid of [NaN, Infinity, -Infinity]) {
     assert.equal(memo.find(invalid, 0, 0), -1);
@@ -227,11 +227,41 @@ test('memo excludes nonfinite records and bounds typed storage independently of 
   assert(entry >= 0);
   memo.rememberJacobian(entry, new Vector3(NaN, 0, 0), dy, dz);
   assert.equal(memo.readJacobian(entry, dx, dy, dz), false);
+  assert.equal(memo.bufferBytes, 1_631_096);
   memo.rememberJacobian(entry, dx, dy, dz);
+  assert.equal(memo.bufferBytes, 1_631_096 + 256 * 9 * 8);
   const result = [new Vector3(), new Vector3(), new Vector3()];
   assert.equal(memo.readJacobian(entry, ...result), true);
   assert.deepEqual(result.map(v => v.toArray()), [dx, dy, dz].map(v => v.toArray()));
   assert.deepEqual(memo.readPoint(memo.find(1, 2, 3), new Vector3()).toArray(), point.toArray());
+});
+
+test('sparse derivatives retain exact values across pages and a short final page', () => {
+  const memo = createWardrobeWarpMemo(new Float32BufferAttribute(new Float32Array(515 * 3), 3));
+  const initial = memo.bufferBytes, point = new Vector3(), entries = [];
+  for (let i = 0; i < memo.capacity; i++) {
+    assert.equal(memo.find(i, 0, 0), -1);
+    const entry = memo.remember(i, 0, 0, point.set(i, 1, 2));
+    assert(entry >= 0);
+    entries.push(entry);
+  }
+  assert.equal(memo.bufferBytes, initial);
+  const dx = new Vector3(), dy = new Vector3(4, 5, 6), dz = new Vector3(7, 8, 9);
+  // Record odd rows first so an entry number cannot double as a derivative row.
+  for (let parity = 1; parity >= 0; parity--) {
+    for (let i = parity; i < entries.length; i += 2) {
+      memo.rememberJacobian(entries[i], dx.set(i, -0, Math.PI), dy, dz);
+      memo.rememberJacobian(entries[i], dx, dy, dz);
+    }
+    if (parity) assert.equal(memo.bufferBytes, initial + 512 * 9 * 8);
+  }
+  assert.equal(memo.bufferBytes, initial + memo.capacity * 9 * 8);
+  for (let i = 0; i < entries.length; i++) {
+    assert.equal(memo.readJacobian(memo.find(i, 0, 0), dx, dy, dz), true);
+    assert.deepEqual(dx.toArray(), [i, -0, Math.PI]);
+    assert.deepEqual(dy.toArray(), [4, 5, 6]);
+    assert.deepEqual(dz.toArray(), [7, 8, 9]);
+  }
 });
 
 test('entry-budget fallback retains exact geometry for many distinct coordinates', () => {

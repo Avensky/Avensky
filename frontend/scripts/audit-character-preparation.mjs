@@ -112,6 +112,14 @@ class Audit {
         return { ...result,
           find(...args) { const entry = result.find(...args); audit.increment(entry >= 0 ? 'memoPointHits' : 'memoPointMisses'); return entry; },
           remember(...args) { const entry = result.remember(...args); audit.increment(entry >= 0 ? 'memoPointAdmissions' : 'memoPointFallbacks'); return entry; },
+          rememberJacobian(...args) {
+            const before = result.bufferBytes;
+            result.rememberJacobian(...args);
+            if (result.bufferBytes > before) {
+              audit.increment('memoBufferBytesAllocated', result.bufferBytes - before);
+              audit.maximum('largestMemoBufferBytes', result.bufferBytes);
+            }
+          },
           readJacobian(...args) { const hit = result.readJacobian(...args); audit.increment(hit ? 'memoJacobianHits' : 'memoJacobianMisses'); return hit; },
         };
       }
