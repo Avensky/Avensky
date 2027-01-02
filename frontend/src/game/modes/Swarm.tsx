@@ -1,3 +1,4 @@
+import { RosterPortrait } from "../preview/RosterPortrait";
 import { useUIStore } from "../../store";
 import {useState} from 'react';
 import {useAlphaStore} from '../../store/alpha/alphaStore';
@@ -67,11 +68,11 @@ export function Swarm() {
               <button role="tab" aria-selected={tab==='boats'} onClick={()=>setTab('boats')} className={`border px-3 py-2 text-xs font-bold ${tab==='boats'?'border-cyan-300 bg-cyan-700/30':'border-slate-700'}`}>BOATS</button>
             </div>
             {tab==='boats'?<div role="tabpanel" className="space-y-3">
-              <img src="/images/heroes/hawaii-rescue.webp" alt="USS Hawaii rescue destroyer" className="h-40 w-full object-contain"/>
+              <RosterPortrait id="hawaii-rescue" localSrc="/images/heroes/hawaii-rescue.webp" alt="USS Hawaii rescue destroyer" className="h-40 w-full object-contain"/>
               <h2 className="text-xl font-black text-cyan-100">USS HAWAII · RESCUE CRUISER</h2>
               <p className="text-sm text-slate-300">Playable sea trial in Sandbox and World Editor. Water buoyancy, propeller thrust and rudder turning are server-simulated.</p>
               <div className="flex items-center gap-3 border border-cyan-400/20 bg-slate-900/60 p-3">
-                <img src="/images/heroes/louisiana.svg" alt="Illustrated Louisiana battleship silhouette" className="h-20 w-32 object-cover"/>
+                <RosterPortrait id="louisiana" localSrc="/images/heroes/louisiana.webp" alt="Louisiana battleship" className="h-20 w-32 object-contain"/>
                 <div><strong className="text-sm">USS LOUISIANA · BATTLESHIP</strong><p className="text-xs text-slate-300">188 m hull; heavy displacement physics and simplified collision. Original gun turrets need a separated mesh rig.</p></div>
               </div>
               <p className="text-xs uppercase text-amber-300">Autonomous route, helicopter sorties, drones and live targeting: not deployed yet.</p>

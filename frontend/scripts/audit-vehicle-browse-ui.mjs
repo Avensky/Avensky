@@ -17,6 +17,25 @@ if(viewport)assert(['desktop','phone','landscape'].includes(viewport));
 if(selectedModel)assert(['brz','louisiana','hawaii-rescue'].includes(selectedModel));
 const studio=process.argv.includes('--studio');
 const cardsOnly=process.argv.includes('--cards-only');
+const portraitFolder=option('--portraits'), releaseFile=option('--release');
+assert(!releaseFile || portraitFolder, '--release needs --portraits');
+// Exercise the real private route without copying any portrait to public/.
+// The optional directory stores exact, release-pinned <selection-id>.webp files.
+const portraits = new Map();
+let release;
+if(portraitFolder){
+ const {readRelease,stagingRelease}=await import('./staging-release.mjs');
+ release=releaseFile?readRelease(releaseFile):stagingRelease(process.env.AVENSKY_PREBUILT_ASSETS);
+ for(const [path,pin] of Object.entries(release.assets)){
+  const match=path.match(/^\/textures\/vehicles\/portraits\/([a-z0-9-]+\.webp)$/);
+  if(!match)continue;
+  const bytes=await readFile(resolve(portraitFolder,match[1]));
+  assert.equal(bytes.length,pin.size,path);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),pin.sha256,path);
+  portraits.set('/__staging-assets/'+release.id+path,bytes);
+ }
+ assert(portraits.size,'No individual factory portraits in the staging release');
+}
 assert(!(cardsOnly && studio), 'Run the card sweep separately from --studio');
 const {chromium}=process.env.PLAYWRIGHT_PATH ? createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH) : createRequire(process.env.PLAYWRIGHT_MODULE_PATH||import.meta.url)('playwright');
 let vite,browser,createdFixture=false;
@@ -26,6 +45,8 @@ await writeFile(fixture,`<!doctype html><meta charset="utf-8"><meta name="viewpo
 import {createElement} from 'react';
 import {createRoot} from 'react-dom/client';
 import '/src/index.css';
+import {flushSync} from 'react-dom';
+import {VehiclePicture} from '/src/game/heroes/VehicleLayers.tsx';
 import {HeroWorkshop} from '/src/game/heroes/HeroWorkshop.tsx';
 import {entries,initialCatalogPosition} from '/src/game/heroes/workshopCatalog.ts';
 import {workshopResults} from '/src/game/heroes/workshopGroups.ts';
@@ -38,6 +59,30 @@ import {useAppTheme} from '/src/theme/useAppTheme.ts';
 const home={id:33,map:'binational_practice',mode:null,listed:true,locked:false,regional_garage_fleet:true};
 useSocialStore.setState({view:{full_garage:true,regional_world_id:home.id,main_world_id:home.id,worlds:[home],
  profile:{id:'browse-fixture',name:'Driver',progression:{default_hero:'brz',hero_loadouts:{}}}}});
+// The top-level grid groups siblings. Exercise every underlying build too.
+window.checkFactoryBuilds=async releaseId=>{
+ const host=document.createElement('div');
+ host.hidden=true;
+ document.body.append(host);
+ const root=createRoot(host), ids=[];
+ try{
+  for(let i=0;i<entries.length;i+=10){
+   const batch=entries.slice(i,i+10);
+   flushSync(()=>root.render(batch.map(item=>createElement(VehiclePicture,{key:item.id,item,appearance:null}))));
+   const images=host.querySelectorAll('img');
+   if(images.length!==batch.length || host.querySelector('svg'))throw Error('Missing build image at '+i);
+   await Promise.all(batch.map(async ({id},index)=>{
+    const image=images[index];
+    await image.decode();
+    if(image.dataset.rosterPortrait!==id || image.naturalWidth!==512 || image.naturalHeight!==300 ||
+       new URL(image.currentSrc).pathname!=='/__staging-assets/'+releaseId+'/textures/vehicles/portraits/'+id+'.webp')
+      throw Error('Incorrect variant portrait '+id);
+   }));
+   ids.push(...batch.map(item=>item.id));
+  }
+  return ids;
+ }finally{root.unmount();host.remove()}
+};
 window.fixtureIds=()=>workshopResults(entries,'all',initialCatalogPosition('brz'),'brz').results.map(item=>item.id);
 useHeroLoadouts.getState().adopt('browse-fixture','brz');
 usePreferencesStore.setState({menuHeaderStyle:'angled',inputDevice:navigator.maxTouchPoints?'touch':'controller'});
@@ -48,7 +93,9 @@ window.__retryLoads=0;globalThis.__loadCharacterControls=()=>{window.__retryLoad
 function Fixture(){useAppTheme();return createElement(HeroWorkshop);}
 createRoot(document.getElementById('root')).render(createElement(Fixture));
 </script>`,{flag:'wx'});createdFixture=true;
-vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-error',enforce:'pre',transform(source,id){if(id.endsWith('/game/heroes/HeroWorkshop.tsx'))return source.replace('import("../characters/CharacterPage")','globalThis.__loadCharacterControls()');}}],appType:'mpa',logLevel:'error',cacheDir:'node_modules/.vite-vehicle-browse-ui-audit',optimizeDeps:{entries:['tests/fixtures/vehicle-browse-ui-audit.html']},server:{host:'127.0.0.1',port:0,hmr:false,ws:false,watch:null}});
+vite=await createServer({root:frontend,
+ define:release?{__STAGING_ASSET_RELEASE__:JSON.stringify({id:release.id,paths:Object.fromEntries(Object.keys(release.assets).map(url=>[url,true]))})}:{},
+ plugins:[{name:'fixture-character-import-error',enforce:'pre',transform(source,id){if(id.endsWith('/game/heroes/HeroWorkshop.tsx'))return source.replace('import("../characters/CharacterPage")','globalThis.__loadCharacterControls()');}}],appType:'mpa',logLevel:'error',cacheDir:'node_modules/.vite-vehicle-browse-ui-audit',optimizeDeps:{entries:['tests/fixtures/vehicle-browse-ui-audit.html']},server:{host:'127.0.0.1',port:0,hmr:false,ws:false,watch:null}});
  await vite.listen();await mkdir(output,{recursive:true});
  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH}:{}),args:JSON.parse(process.env.CHROMIUM_ARGS_JSON||'[]')});
  const failures=[],models=[],views=[];
@@ -58,6 +105,10 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
   if(viewport&&viewport!==name)continue;
   console.log('Opening '+name);
   const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
+  if(release)await page.route('**/__staging-assets/**/textures/vehicles/portraits/*.webp',route=>{
+   const body=portraits.get(new URL(route.request().url()).pathname);
+   return body ? route.fulfill({body,contentType:'image/webp'}) : route.abort();
+  });
   page.on('pageerror',error=>failures.push(error.message));
   page.on('request',request=>{if(/\.glb(?:$|\?)/.test(request.url()))models.push(request.url());});
   await page.goto(vite.resolvedUrls.local[0]+'tests/fixtures/vehicle-browse-ui-audit.html',{waitUntil:'domcontentloaded',timeout:120000});
@@ -353,8 +404,8 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
   }
   // Page through the current grouped catalog, including any installed trials.
   const expected=await page.evaluate(()=>window.fixtureIds());
-  const strip=await page.evaluate(async()=>{
-   const ids=[], vectorIds=[];
+  const strip=await page.evaluate(async releaseId=>{
+   const ids=[];
    let pages=0, maximum=0, images=0;
    const query=selector=>document.querySelector(selector);
    const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -367,24 +418,31 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
     maximum=Math.max(maximum,cards.length);
     for(const card of cards){
      ids.push(id(card));
-     const image=card.querySelector('img');
-     if(!image && card.querySelector('svg.fleet-profile')?.getBoundingClientRect().height>=20){ vectorIds.push(id(card)); continue; }
-     if(!image)throw Error('Missing portrait '+id(card));
+     const image=card.querySelector('img[data-roster-portrait]');
+     if(!image || image.dataset.rosterPortrait!==id(card))throw Error('Missing or incorrect portrait '+id(card));
      await image.decode();
+     const source=new URL(image.currentSrc).pathname;
+     const privatePath='/__staging-assets/'+releaseId+'/textures/vehicles/portraits/'+id(card)+'.webp';
+     if(releaseId && (source!==privatePath || image.naturalWidth!==512 || image.naturalHeight!==300))
+       throw Error('Incorrect released portrait '+id(card));
+     if(image.clientHeight<20 || !image.naturalWidth || !image.naturalHeight || image.style.width.endsWith('%'))
+       throw Error('Invalid portrait frame '+id(card));
      images++;
-     const atlas=image.style.width.endsWith('%');
-     if((!atlas && (image.naturalWidth>320 || image.naturalHeight>216)) || image.clientHeight<20)throw Error('Unexpected portrait dimensions '+id(card));
     }
     const next=query('[aria-label="Next vehicles"]');
     if(!next)break;
     next.click();
     await frame();
    }while(id(query('[data-grid-item]'))!==first);
-   return {pages, maximum, total:ids.length, unique:new Set(ids).size, images, vectors:vectorIds.length, vectorIds, ids};
-  });
+   return {pages, maximum, total:ids.length, unique:new Set(ids).size, images, release:releaseId, ids};
+  },release?.id ?? null);
   assert.deepEqual(strip.ids.slice().sort(),expected.sort(),name+' all selectable IDs have a portrait');
   assert.equal(strip.unique,strip.total,name+' each vehicle appears once');
   assert([2,4,6].includes(strip.maximum),name+' catalog pages use whole rows');
+  if(release) {
+   strip.builds=await page.evaluate(id=>window.checkFactoryBuilds(id),release.id);
+   assert.equal(new Set(strip.builds).size,strip.builds.length,name+' distinct selections');
+  }
   views.push({name,strip});
   if(cardsOnly){
    await page.close();
@@ -454,7 +512,7 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
  }
  assert.deepEqual(failures,[]);assert.deepEqual(models,[],'static chooser must not request a full model');
  const sources=['src/game/heroes/VehicleBrowser.tsx','src/game/heroes/workshopGroups.ts','src/game/heroes/workshopCatalog.ts','src/game/heroes/HeroWorkshop.tsx','src/game/heroes/VehicleStudio.tsx','src/game/heroes/VehicleAppearance.tsx','src/theme/vehicleStudio.css','src/game/heroes/heroWorkshop.css','src/game/characters/characterTabs.ts','src/game/preview/vehicleBrowsePreviewStore.ts'];
- sources.push('src/game/heroes/FleetProfile.tsx','src/game/heroes/VehicleActions.tsx','src/game/heroes/HoldMainButton.tsx','src/game/heroes/VehicleLayers.tsx','src/game/heroes/vehicleMenuFlow.ts','src/game/heroes/vehicleFilters.css',
+ sources.push('src/game/preview/RosterPortrait.tsx','src/game/preview/vehiclePortraitFrame.ts','src/game/alpha/HeroPortrait.tsx','src/game/heroes/FleetProfile.tsx','src/game/heroes/VehicleActions.tsx','src/game/heroes/HoldMainButton.tsx','src/game/heroes/VehicleLayers.tsx','src/game/heroes/vehicleMenuFlow.ts','src/game/heroes/vehicleFilters.css',
   'src/game/preview/PreviewZoom.tsx','src/game/preview/PreviewZoomSlider.tsx','src/game/preview/previewZoomSlider.css');
  const sourceSha256=Object.fromEntries(await Promise.all(sources.map(async path=>[path,createHash('sha256').update(await readFile(resolve(frontend,path))).digest('hex')])));
  const report={cardsOnly,head:execFileSync('git',['rev-parse','HEAD'],{cwd:frontend,encoding:'utf8'}).trim(),node:process.version,browser:browser.version(),harnessSha256:createHash('sha256').update(await readFile(fileURLToPath(import.meta.url))).digest('hex'),sourceSha256,fixture:'Real HeroWorkshop UI and styles; shared 3D garage omitted. Character loading is simulated. No device/GPU timing claims.',views,failures,modelRequests:models};

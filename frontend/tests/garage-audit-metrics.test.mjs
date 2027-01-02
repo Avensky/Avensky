@@ -9,7 +9,7 @@ const rows = sources.filter(row => !retired.has(row.id));
 const record = row => ({
   id: row.id, size: row.size, sha256: row.sha256,
   shots: expectsEngine(row) ? ["browse","Rims","Engine"] : ["browse","Rims"],
-  wheel: {mean: 30}, errors: [], profile: true, requested: true, atlasVerified: true,
+  wheel: {mean: 30}, errors: [], profile: true, requested: true, factoryVerified: true,
   bay: "test", mounted: row.id + ":test", privateDiagnostic: "must stay private",
   integration: {wheels: row.kind === "Motorcycle" ? 2 : 4, paintedParts: 1, finishes: 4},
 });
@@ -34,7 +34,7 @@ test("the release roster partitions exactly once, with numeric-only public count
 });
 test("missing or invalid checks never count as a rendered vehicle", () => {
   const row = rows.find(expectsEngine);
-  for (const patch of [{requested:false}, {atlasVerified:false}, {sha256:"bad"}, {mounted:"wrong"},
+  for (const patch of [{requested:false}, {factoryVerified:false}, {sha256:"bad"}, {mounted:"wrong"},
     {profile:false}, {errors:["shader diagnostic blob"]}, {shots:["browse","Rims"]},
     {integration:{wheels:4, paintedParts:0, finishes:4}}, {wheel:{mean:NaN}}]) {
     const report = batchMetrics([row], [{...record(row), ...patch}]);
@@ -46,15 +46,15 @@ test("missing or invalid checks never count as a rendered vehicle", () => {
   assert.throws(()=>batchMetrics([],[]));
   assert.throws(()=>batchMetrics([row,row],[record(row),record(row)]));
 });
-test("distinguish a failed atlas and a page exception even when the paint checks pass", () => {
+test("distinguish a failed factory portrait and a page exception even when the paint checks pass", () => {
   const row = rows.find(expectsEngine);
   const error = new TypeError("Failed to load /private/hidden.glb");
-  const result = {...record(row), errors: [error.name], atlasVerified: false,
+  const result = {...record(row), errors: [error.name], factoryVerified: false,
     faults: [{type: pageFault(error), integration: false}, {type: "private string", integration: true}]};
   const report = batchMetrics([row], [result]);
   assert.equal(report.failed, 1);
   assert.equal(report.paintChecks, 4);
-  assert.equal(report.missingAtlases, 1);
+  assert.equal(report.missingFactoryPortraits, 1);
   assert.equal(report.pageErrors, 2);
   assert.equal(report.integrationPageErrors, 1);
   assert.equal(report.fault_model, 1);
@@ -67,7 +67,9 @@ test("hosted checks never upload captures or diagnostics", () => {
   assert.doesNotMatch(workflow, /upload-artifact|captures\//);
   assert.match(workflow,/fleetMaterialLibrary\.ts/);
   assert.match(workflow, /'furniture','wheel-service'/);
-  assert.match(workflow, /for r in batch\+room/);
+  assert.match(workflow, /for r in batch\+room\+portraits/);
+  assert.match(workflow, /staging-road-portraits\.json/);
+  assert.doesNotMatch(workflow, /normalized-portraits\.webp/);
   assert.match(workflow,/batch: \[0,1,2,3,4,5,6,7\]/);
   assert.match(workflow,/require\('\.\/published\.json'\)\.commit!==process.env.GITHUB_SHA/);
 });

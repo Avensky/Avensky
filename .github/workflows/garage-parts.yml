@@ -5,6 +5,15 @@ on:
       - "frontend/scripts/garage-*.mjs"
       - "frontend/scripts/benchmark-*.mjs"
       - "frontend/scripts/audit-wheel-clearance.mjs"
+      - "frontend/scripts/brz-progressive*"
+      - "frontend/scripts/brz-wheel-*.mjs"
+      - "frontend/src/vehicles/cosmetics/fittedWheel*.ts"
+      - "frontend/src/vehicles/cosmetics/tireSurface.ts"
+      - "frontend/src/vehicles/tools/stockRubber.ts"
+      - "frontend/tests/stock-rubber.test.mjs"
+      - "frontend/tests/tire-surface.test.mjs"
+      - "frontend/tests/fitted-wheel-instances.test.mjs"
+      - "frontend/tests/brz-wheel-pack.test.mjs"
       - "docs/VEHICLE_MENU.md"
       - "frontend/scripts/vehicle-menu-flow.mjs"
       - "frontend/scripts/audit-vehicle-browse-ui.mjs"
@@ -197,9 +206,9 @@ jobs:
             tests/hero-hold-ui.test.mjs tests/hero-abilities.test.mjs \
             tests/team-controller-navigation.test.mjs tests/fitting-orbit-pointer.test.mjs \
             tests/garage-device-motion.test.mjs
-      - name: Check portrait direction, selection identity and framing
+      - name: Check portrait direction, selection identity and fallbacks
         working-directory: frontend
-        run: node --test --test-concurrency=1 tests/vehicle-portrait-camera.test.mjs tests/roster-portraits.test.mjs
+        run: node --test --test-concurrency=1 tests/vehicle-portrait-camera.test.mjs tests/vehicle-portrait-ui.test.mjs tests/roster-portraits.test.mjs
       - name: Verify physical garage exit and walking
         working-directory: frontend
         run: node --test --test-concurrency=1 tests/garage-parking-drive.test.mjs
@@ -260,6 +269,8 @@ jobs:
         run: |
           node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garage-rims.test.mjs tests/brz-rim-finish.test.mjs tests/factory-alloy-finish.test.mjs tests/utility-alloy-finish.test.mjs \
             tests/garage-wheel-axes.test.mjs tests/garage-packed-wheels.test.mjs
+          node --test --test-concurrency=1 tests/fitted-wheel-instances.test.mjs tests/tire-surface.test.mjs tests/stock-rubber.test.mjs
+          node --test --test-concurrency=1 tests/brz-progressive.test.mjs tests/brz-wheel-pack.test.mjs
       - name: Verify fleet, camera, clearance and rendering budgets
         working-directory: frontend
         env:

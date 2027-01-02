@@ -23,7 +23,7 @@ export function batchMetrics(rows, results) {
     browse: 0, rims: 0, engines: 0, portraits: 0, paintChecks: 0,
     slowPortraits: 0, maxPortraitMs: 0,
     wheelHighlights: 0, wheelShadows: 0, renderErrors: 0, textureErrors: 0, blankModels: 0,
-    missingAtlases: 0, wrongBay: 0, badRig: 0, materialErrors: 0, pageErrors: 0, integrationPageErrors: 0,
+    missingFactoryPortraits: 0, wrongBay: 0, badRig: 0, materialErrors: 0, pageErrors: 0, integrationPageErrors: 0,
   };
   if (!rows.length || rows.length !== results.length ||
       new Set(rows.map(row => row.id)).size !== rows.length) {
@@ -46,7 +46,7 @@ export function batchMetrics(rows, results) {
     summary.blankModels += Number(r.errors.includes("Blank inspection frame"));
     summary.renderErrors += Number(r.errors.includes("WebGL error"));
     summary.textureErrors += Number(r.errors.includes("Texture decode failed"));
-    summary.missingAtlases += Number(r.atlasVerified !== true);
+    summary.missingFactoryPortraits += Number(r.factoryVerified !== true);
     summary.materialErrors += Number(Boolean(r.textures?.problems?.length || r.textures?.unassigned || r.textures?.missingUV?.length));
     summary.pageErrors += r.faults?.length ?? 0;
     summary.integrationPageErrors += r.faults?.filter(f => f.integration).length ?? 0;
@@ -60,7 +60,7 @@ export function batchMetrics(rows, results) {
     const paint = Number.isSafeInteger(rig?.finishes) && rig.finishes >= 4 && rig.paintedParts > 0;
     if (paint) summary.paintChecks += rig.finishes;
     const ok = r.id === row.id && r.sha256 === row.sha256 && r.size === row.size &&
-      r.requested === true && r.profile === true && r.atlasVerified === true &&
+      r.requested === true && r.profile === true && r.factoryVerified === true &&
       r.errors.length === 0 && Number.isFinite(r.wheel?.mean) &&
       shots.length === expected.length && expected.every((view, index) => shots[index] === view) &&
       (!expectsEngine(row) || (r.bay && r.mounted === row.id + ":" + r.bay)) &&

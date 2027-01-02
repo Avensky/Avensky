@@ -16,10 +16,10 @@ test("the F-150 has its own measured fit and never borrows a Tacoma portrait", (
   const ford = reserveFleetPortrait(singleCabFordId, slots);
   assert.equal(ford.id, "review-cars3-ford-f-150-raptor");
   assert.equal(ford.index, -1);
-  assert.equal(slots.size, 0);
+  assert.deepEqual([...slots], ["/textures/vehicles/portraits/review-cars3-ford-f-150-raptor.webp"]);
   assert.deepEqual(centers[ford.sha256], [-.004252, .96841, -.001578]);
-  for (const {id} of workshopTrucks) reserveFleetPortrait(id, slots);
-  assert.equal(slots.size, 3);
+  for (const {id} of workshopTrucks) if (id !== singleCabFordId) reserveFleetPortrait(id, slots);
+  assert.equal(slots.size, workshopTrucks.length);
   assert.deepEqual(workshopTrucks.filter(t=>workshopMetadata.get(t.id).index===-1).map(t=>t.id).sort(),
     [singleCabFordId,"review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew","review-lightbody-85","review-valley-32","review-tactical-44","review-s730-2016","review-vito-ambulance","review-shvan-92"].sort());
   assert.throws(() => reserveFleetPortrait(tacoma, slots), /Duplicate portrait/);
@@ -53,15 +53,10 @@ test("Ridge 62 uses the repaired Crew Cab bed in the garage and at distance", ()
   assert.equal(road.size, 9230412);
 });
 
-test("the neutral Ford profile cannot excuse a broken sheet index on another truck", () => {
-  const truck = workshopMetadata.get(tacoma);
-  const saved = truck.index;
-  try {
-    for (const index of [-1, 5, NaN]) {
-      truck.index = index;
-      assert.throws(() => reserveFleetPortrait(tacoma, new Set()), /Missing portrait slot/);
-    }
-  } finally { truck.index = saved; }
+test("the Tacoma has its own exact portrait path independent of legacy sheet coordinates", () => {
+  const paths = new Set();
+  reserveFleetPortrait(tacoma, paths);
+  assert.deepEqual([...paths], ["/textures/vehicles/portraits/review-tacoma-single-cab.webp"]);
 });
 
 for (const [id, file, windows, paintedParts, headlights, brakes, far] of [

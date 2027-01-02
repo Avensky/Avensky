@@ -10,11 +10,16 @@ const rows=JSON.parse(readFileSync('batch.json'));
 const release=JSON.parse(readFileSync('asset-release.json'));
 const start=()=>chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]});
 const bays=JSON.parse(readFileSync("frontend/src/vehicles/engine/fleetBays.json"));
-const atlasPath="/textures/vehicles/normalized-portraits.webp";
-const atlas=release.assets[atlasPath];
-const sheet=readFileSync(join(process.env.RUNNER_TEMP,"fleet",atlas.sha256));
-if(sheet.length!==atlas.size || createHash("sha256").update(sheet).digest("hex")!==atlas.sha256)
-  throw Error("Portrait sheet release mismatch");
+const portraitPath=id=>"/textures/vehicles/portraits/"+id+".webp";
+const portraits=new Map(rows.map(({id})=>{
+  const path=portraitPath(id);
+  const pin=release.assets[path];
+  if(!pin)throw Error("Missing factory portrait release");
+  const bytes=readFileSync(join(process.env.RUNNER_TEMP,"fleet",pin.sha256));
+  if(bytes.length!==pin.size || createHash("sha256").update(bytes).digest("hex")!==pin.sha256)
+    throw Error("Factory portrait release mismatch");
+  return ["/__staging-assets/"+release.id+path, bytes];
+}));
 // Serve the default room through the same local staging gateway as the vehicle.
 // Never stub, bypass, or suppress failed model loads.
 if (hosted || existsSync("room.json")) {
@@ -54,8 +59,8 @@ for(const row of rows){
       result.errors.push("Missing UVs or material assignments");
     await page.route('**/__staging-assets/**',route=>{
       const url=decodeURIComponent(new URL(route.request().url()).pathname);
-      if(url==='/__staging-assets/'+release.id+atlasPath)
-        return route.fulfill({body:sheet,contentType:"image/webp"});
+      if(portraits.has(url))
+        return route.fulfill({body:portraits.get(url),contentType:"image/webp"});
       if(url==='/__staging-assets/'+release.id+row.url){
         result.requested=true;
         return route.continue();
@@ -80,6 +85,11 @@ for(const row of rows){
     await page.waitForTimeout(2800);
     const selected=page.locator('.vehicle-choice[data-fleet-craft="'+row.id+'"][aria-pressed=true]');
     await selected.waitFor({state:"visible",timeout:10000});
+    const factory=selected.locator('img[data-roster-portrait="'+row.id+'"]');
+    const factoryCard=await factory.evaluate(async (image,path)=>{
+      await image.decode();
+      return new URL(image.currentSrc).pathname===path && image.naturalWidth===512 && image.naturalHeight===300;
+    },"/__staging-assets/"+release.id+portraitPath(row.id),{timeout:10000});
     const shot=async view=>{
       const frame=await page.screenshot({
         type:"jpeg",quality:89,timeout:45000,
@@ -183,9 +193,9 @@ for(const row of rows){
     if(!raw)throw Error("Fleet check: "+await item.innerText());
     result.integration=JSON.parse(raw);
     if(!result.profile)result.errors.push("Missing generated portrait");
-    result.atlasVerified=await page.locator("[data-atlas]").getAttribute("data-atlas")==="Verified";
-    if(!result.atlasVerified)
-      result.errors.push("Portrait atlas not verified");
+    result.factoryVerified=factoryCard && await page.locator("[data-roster-check]").getAttribute("data-roster-check")==="Verified";
+    if(!result.factoryVerified)
+      result.errors.push("Factory portrait not verified");
   }catch(error){
     // Emit only the public catalog position and known phases. Never log the
     // browser exception, private captures, response content or storage paths.
