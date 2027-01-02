@@ -23,7 +23,7 @@ import {SnapshotDelivery, type SnapshotReceipt} from './snapshotDelivery';
 import { clearPendingDashboardReceipt, rememberPendingDashboardReceipt } from "../store/telemetry/pendingDashboardReceipt";
 import {useScoreboardStore} from "../store/hud/scoreboardStore";
 import {receiveMatchResult} from "../store/session/matchResultsStore";
-// One socket owner. Direct imports avoid loading models/UI/CAN via the store barrel.
+// One socket owner. Direct imports keep rendering and UI dependencies out of the transport.
 import {
   useNetworkStore,
   snapshotEntity,

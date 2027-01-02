@@ -12,14 +12,14 @@ Import the public API from `store/session/index.ts`. Modules inside this section
 
 To add a server field, extend the Rust snapshot in state.rs, validate it in net/rustSocket.ts, then project it in store/telemetry. Do not write simulation values from a gauge. Session data is cleared on disconnect; it is not a saved preference.
 
-See [all state owners](../README.md) and the [project guide](../../../../docs/PROJECT_GUIDE.md).
+See [all state owners](../README.md).
 
 World migration uses resetWorld to clear old ticks/poses/diagnostics while keeping
 the socket and player identity. rustSocket filters world-tagged snapshots and
 resets vehicle setup, map and old packed controls before accepting a new world.
 Social metadata belongs to store/social and does not follow physics updates.
 
-The compact transport has one shared motion stream (~30 Hz), a changed-value owner-only driver stream (ordinary telemetry up to 10 Hz), and explicit diagnostics (up to 10 Hz). Driver fuel, engine temperature/torque, input ack and cockpit/cabin controls are not present on remote entities. Read the local body through getMe(); do not mirror its transform into physicsData. That field is a fallback for old servers before the first authoritative snapshot. Details and scope rules: [Snapshot transport](../../../../docs/NETWORK-SNAPSHOT-PROTOCOL.md).
+The compact transport has one shared motion stream (~30 Hz), a changed-value owner-only driver stream (ordinary telemetry up to 10 Hz), and explicit diagnostics (up to 10 Hz). Driver fuel, engine temperature/torque, input ack and cockpit/cabin controls are not present on remote entities. Read the local body through getMe(); do not mirror its transform into physicsData. That field is a fallback for old servers before the first authoritative snapshot. See [snapshot delivery](../../net/README.md#movement-delivery-before-a-driving-frame).
 
 ## Update frequency by store
 

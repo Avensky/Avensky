@@ -1,7 +1,7 @@
 """Apply realistic hair materials to the EXISTING fitted, skinned 12-style Blender scene.
 
 Use Blender >=5.2:
- blender -b source/AvenLab_Fitted_Hair_Pack.blend --python scripts/blender_apply_batch.py -- \
+ blender -b source/fitted-hair.blend --python scripts/hair/blender_apply_batch.py -- \
    --materials materials --catalog hair_realism_catalog.json --output-blend Hair_Realism_12_Fitted.blend \
    --glb-dir exports --preset espresso
 

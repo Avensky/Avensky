@@ -108,7 +108,7 @@ def simplify(meshes, ratio):
         bpy.ops.object.select_all(action="DESELECT")
         obj.select_set(True)
         bpy.context.view_layer.objects.active = obj
-        decimate = obj.modifiers.new(name="AvenLab_Flight_LOD", type="DECIMATE")
+        decimate = obj.modifiers.new(name="Avensky_Flight_LOD", type="DECIMATE")
         decimate.decimate_type = "COLLAPSE"
         decimate.ratio = ratio
         bpy.ops.object.modifier_apply(modifier=decimate.name)

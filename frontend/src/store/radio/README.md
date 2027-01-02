@@ -21,7 +21,7 @@ news and dispatch notices can interrupt. The title and artist appear for
 
 Run `node --test --test-concurrency=1 tests/radio-*.test.mjs tests/hub-targeting.test.mjs` in `frontend` to exercise the listener, media events, presenters and rotated door checks.
 
-See [all state owners](../README.md) and the [project guide](../../../../docs/PROJECT_GUIDE.md).
+See [all state owners](../README.md).
 
 ## Update frequency by store
 
