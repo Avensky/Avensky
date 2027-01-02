@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
+import { radioAudio } from "./helpers/radioAudio.mjs";
 import { createServer } from "vite";
 
 test("radio range follows the local listener independently of the HUD and camera", async t => {
@@ -11,11 +12,7 @@ test("radio range follows the local listener independently of the HUD and camera
     for (const [key, value] of Object.entries({
       window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
       navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement,
-      Audio: class {
-        constructor() { speaker = this; this.paused = true; }
-        async play() { this.paused = false; this.onplay?.(); }
-        pause() { this.paused = true; this.onpause?.(); }
-      },
+      Audio: radioAudio(deck => { speaker = deck; }),
     })) {
       saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
       Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });

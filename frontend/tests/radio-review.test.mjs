@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
 import { JSDOM } from "jsdom";
+import { radioAudio } from "./helpers/radioAudio.mjs";
 
 test("Discovery resumes, votes never reshuffle, and obsolete requests cannot play", async t => {
   const dom = new JSDOM("", { url: "http://localhost" });
@@ -11,13 +12,7 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
   const globals = {
     window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
     navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement,
-    Audio: class {
-      constructor() { element = this; this.paused = true; }
-      async play() { this.paused = false; this.onplay?.(); }
-      removeAttribute() { this.src = ""; }
-      load() {}
-      pause() { this.paused = true; this.onpause?.(); }
-    },
+    Audio: radioAudio(deck => { element = deck; }),
   };
   let server;
   try {

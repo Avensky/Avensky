@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
+import { radioAudio } from "./helpers/radioAudio.mjs";
 import { createServer } from "vite";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -55,11 +56,7 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
       let music;
       const original = globalThis.Audio;
-      globalThis.Audio = class {
-        constructor() { music = this; this.currentTime = 42; this.paused = true; }
-        async play() { this.paused = false; this.onplay?.(); }
-        pause() { this.paused = true; this.onpause?.(); }
-      };
+      globalThis.Audio = radioAudio(deck => { music = deck; }, 42);
       try {
         await transport.tuneRadioStation("soft-landing", radioStations.find(s => s.id === "soft-landing").tracks[0].id);
         assert.ok(radio.getState().songNotice.includes(radio.getState().artist));
@@ -260,11 +257,7 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       const { readBroadcast } = await load("game/dialogue/talkRadio.ts");
       let clip;
       try {
-        globalThis.Audio = class {
-          constructor() { clip = this; }
-          async play() { this.paused = false; }
-          pause() { this.paused = true; }
-        };
+        globalThis.Audio = radioAudio(deck => { clip = deck; });
         const line = { speaker: "Lola", text: pack.perreo.signOn[0][1] };
         const release = readBroadcast(line, .4, () => {});
         assert.equal(clip.paused, false);
