@@ -7,7 +7,7 @@ import { installFleetNormalReuse } from "./fleetNormalImage.ts";
 import { applyFleetTextureDetail } from "./fleetTextureDetail.ts";
 import { orderFleetMaterials } from "./model3MaterialOrder.ts";
 import { assetReleaseId } from "./runtimeAssets.ts";
-import { prepareRoadTextureSources } from "./roadTextureSources.ts";
+import { prepareRoadTextureSources, prepareUnderbustTextureSources } from "./roadTextureSources.ts";
 
 type ImageParser = Pick<GLTFParser, "json" | "textureLoader" | "loadImageSource" | "associations" | "getDependency"> & {
   options: Pick<GLTFParser["options"], "manager" | "path">;
@@ -25,11 +25,11 @@ export function baselineTextureImages(parser: ImageParser) {
 }
 
 function imagePlugin(parser: ImageParser, share: boolean) {
-  const road = prepareRoadTextureSources(parser);
+  const shared = prepareRoadTextureSources(parser) ?? (share ? prepareUnderbustTextureSources(parser) : undefined);
   return {
     name: "AvenskyEmbeddedTextureImages",
     afterRoot(result?: { scene: Object3D }) {
-      road?.apply();
+      shared?.apply();
       applyFleetTextureDetail(parser, assetReleaseId);
       // Both inspection passes render the same shift boot. Only the optimized
       // pass drops the unused secondary attributes.
@@ -47,11 +47,11 @@ function imagePlugin(parser: ImageParser, share: boolean) {
       installFleetNormalReuse(parser);
       if (share) installFleetImageReuse(parser);
       orderFleetMaterials(parser, assetReleaseId);
-      if (road) {
+      if (shared) {
         const load = parser.loadImageSource.bind(parser);
         parser.loadImageSource = (index, loader) => {
           const decoding = load(index, loader);
-          road.start(index, decoding);
+          shared.start(index, decoding);
           return decoding;
         };
       }
@@ -59,4 +59,3 @@ function imagePlugin(parser: ImageParser, share: boolean) {
     },
   };
 }
-
