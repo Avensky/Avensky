@@ -1,0 +1,15 @@
+[
+  {
+    "id": "review-viper-gts-patrol-2013",
+    "label": "Dodge Viper GTS · 2013 · Patrol",
+    "kind": "Car",
+    "dimensions": [
+      1.96582,
+      1.32584,
+      4.45899
+    ],
+    "url": "/models/staging-detail/cars/viper-gts-patrol-2013.glb",
+    "size": 5415612,
+    "sha256": "fb0bdd98f1b403ba7c76a1a4086adf1a609004284b89607d2b0262ee88b0bc38"
+  }
+]
