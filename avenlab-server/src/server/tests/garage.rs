@@ -667,6 +667,21 @@ async fn regional_work_fleet_tacoma_upgrades_follow_one_copy_across_saves() {
     assert_eq!(receipt["garage_collection"]["fitted"][base], trophy);
     assert_eq!(receipt["garage_collection"]["counts"], json!({(base):2}));
 
+    // Fit the first copy, then switch trucks and careers. A garage order
+    // has a separate revision and must never rewrite the spring settings.
+    let gear = |vehicle: &str, copy: u32, revision: u64, rebound: i8| json!({
+        "action":"garage_running_gear_save", "character_slot_id":slot,
+        "vehicle":vehicle, "garage_copy":copy, "revision":revision, "setup":{
+            "setting":null, "stages":{"tires":0,"suspension":0},
+            "ride":{"height":2,"spring":-1,"compression":1,"rebound":rebound,"front":-1,"rear":2},
+            "tires":{"compound":"all-terrain","front":0,"rear":0,"pressure":-1}
+        }
+    });
+    let first_fit = gear(trophy, 1, 0, 1);
+    let confirmed = s.handle(&driver, first_fit.clone()).await.unwrap();
+    assert_eq!(confirmed["revision"], 1);
+    assert_eq!(confirmed["key"], format!("{trophy}#1"));
+
     let mut order = json!({"action":"garage_order","character_slot_id":slot,"confirm":true,
         "order":{"kind":"buy","vehicle":trophy,"number":2,"avb":16000,"veyrite":0,
             "revision":1,"cosmetics":first["profile"]["progression"]["cosmetics_revision"]}});
@@ -679,6 +694,10 @@ async fn regional_work_fleet_tacoma_upgrades_follow_one_copy_across_saves() {
     assert!(s.handle(&driver, fit(trophy, 1, 0)).await.is_err());
     let other = s.handle(&driver, fit(sprint, 2, 2)).await.unwrap();
     assert_eq!(other["garage_collection"]["fitted"][base], sprint);
+    let second_fit = gear(sprint, 2, 0, -1);
+    let second_receipt = s.handle(&driver, second_fit.clone()).await.unwrap();
+    assert_eq!(second_receipt["key"], format!("{sprint}#2"));
+    assert!(s.handle(&driver, gear(sprint, 1, 1, 2)).await.is_err());
     assert!(s.handle(&driver, fit(base, 2, 2)).await.is_err());
     let stock = s.handle(&driver, fit(base, 2, 3)).await.unwrap();
     assert_eq!(stock["garage_collection"]["fitted"], json!({}));
@@ -691,13 +710,24 @@ async fn regional_work_fleet_tacoma_upgrades_follow_one_copy_across_saves() {
     let original = s.handle(&driver, order).await.unwrap();
     assert_eq!(original["garage_collection"]["fitted"][base], trophy);
     assert_eq!(original["cash"], 22000);
+    let disk = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    let saved_gear = &disk.profile(owner).unwrap().progression.garage_gear;
+    assert_eq!(saved_gear[&format!("{trophy}#1")]["setup"], first_fit["setup"]);
+    assert_eq!(saved_gear[&format!("{sprint}#2")]["setup"], second_fit["setup"]);
+    assert_eq!(s.handle(&driver, first_fit.clone()).await.unwrap(), confirmed);
+    let change = gear(trophy, 1, 1, 2);
+    assert_eq!(s.handle(&driver, change.clone()).await.unwrap()["revision"], 2);
+    assert!(s.handle(&driver, first_fit).await.is_err());
     let second = s.handle(&driver, create("Second Driver")).await.unwrap();
     assert_eq!(second["profile"]["progression"]["garage_collection"]["fitted"], json!({}));
+    assert_eq!(second["profile"]["progression"]["garage_gear"], json!({}));
     assert!(s.handle(&driver, fit(base, 1, 6)).await.is_err());
     let state = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
     let saved = state.profile(owner).unwrap().characters[slot.as_str().unwrap()].inactive.as_ref().unwrap();
     assert_eq!(saved.collection_view()["fitted"][base], trophy);
     assert_eq!(saved.garage_revision, 6);
+    assert_eq!(saved.garage_gear[&format!("{trophy}#1")], json!({"revision":2,"setup":change["setup"]}));
+    assert_eq!(saved.garage_gear[&format!("{sprint}#2")], json!({"revision":1,"setup":second_fit["setup"]}));
     drop(db);
     cleanup(s).await;
 }

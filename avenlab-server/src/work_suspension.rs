@@ -24,6 +24,10 @@ static PROFILES: LazyLock<BTreeMap<String, Profile>> = LazyLock::new(|| {
         .expect("valid work suspension profiles")
 });
 
+pub(super) fn has_profile(id: &str) -> bool {
+    PROFILES.contains_key(id)
+}
+
 pub(super) fn fit(id: &str, c: &mut VehicleConfig) {
     let Some(p) = PROFILES.get(id) else { return };
     c.pickup = Some(Pickup {

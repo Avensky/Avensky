@@ -12,6 +12,14 @@ Each vehicle needs a revision-specific review. Keep the original assembly availa
 6. List approved slots, caps, exclusions and mounts. Verify payload, bed movement, tow clearance and accessories for work vehicles. Keep tracks, rail, motorcycles, aircraft and marine hardware on their own profiles.
 7. Verify the original appearance, reset, account switch, reconnect, network views, controls, touch, low-detail fallbacks and garage return. Review preview geometry for duplicated wheels. Recheck after any model revision.
 
+### Required suspension and retention checks
+
+Assign each drivable ground model a factory suspension before admission. Record its stable chassis ID, axle layout, measured hubs, usable droop and bump, static front load share, spring sag, damping, anti-roll and any load helpers. A shared family is acceptable only through an explicit fit for that model. Recheck its own masses, wheel positions and clearance. Changing curb mass must never silently change the axle family. Run the native `vehicle_setup::suspension_audit` tests on catalog and handling changes. Keep unassigned models out of driving.
+
+For adjustable vehicles, save a non-stock setting on one numbered car. Cross several surfaces, reopen the garage, switch copies, reconnect and check both the fitted parts and actual Drive Out request. Include a tire-only edit, a delayed older profile, a factory reset and the next confirmed edit. The last confirmed suspension belongs to that career and copy until changed. A preview, a weather or surface change, temporary tire pressure, heat, load and wheel travel must leave the saved settings intact.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml` and, from `frontend`, `node --test tests/garage-panel-*.test.mjs`. Check the installed car in Free Drive separately and record its build and settings before sign-off.
+
 ## Verification
 
 Run the frontend typecheck and the vehicle-wheel-studio, garage-vehicle-paint, game-boundary, menu-routing and pose-pack-import tests. Check both orientations, focus return and the main car selection in the shared garage.

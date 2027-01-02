@@ -1,5 +1,7 @@
 pub(crate) mod electra_glide;
 mod commercial;
+#[cfg(test)]
+mod suspension_audit;
 #[path = "work_suspension.rs"]
 pub(crate) mod work_suspension;
 #[path = "physical_axles.rs"]
@@ -231,7 +233,7 @@ static WORKSHOP_TRUCKS: std::sync::LazyLock<Vec<StagingTestVehicle>> =
 pub(crate) fn workshop_truck_config(id: &str) -> Option<VehicleConfig> {
     WORKSHOP_TRUCKS.iter()
         .find(|row| row.id == id && row.fleet_group.as_deref() == Some("utility"))
-        .map(staging_road_config)
+        .and_then(staging_road_config)
 }
 
 #[cfg(test)]
@@ -313,7 +315,7 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     if let Some(craft) = staging_craft_config(id) { return Some(craft); }
     STAGING_TEST_VEHICLES.iter().find(|entry| entry.id == id)
         .filter(|entry| entry.id != "stage-silverado-ambulance" || ambulance_profile_matches(entry))
-        .map(staging_road_config)
+        .and_then(staging_road_config)
 }
 
 fn ambulance_profile_matches(entry: &StagingTestVehicle) -> bool {
@@ -497,14 +499,53 @@ fn fit_ambulance_van(id: &str, c: &mut VehicleConfig) {
     }
 }
 
-fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
+fn staging_road_config(entry: &StagingTestVehicle) -> Option<VehicleConfig> {
     // Dormant until a licensed release adds the exact Utility profile.
     // Never substitute the generic truck tune for this tall chassis.
-    if entry.id == "stage-silverado-ambulance" { return ambulance_road_config(); }
+    if entry.id == "stage-silverado-ambulance" { return Some(ambulance_road_config()); }
     let id = entry.id.as_str();
     let [width, height, length] = entry.dimensions;
-    // The compact pickup is lighter than the generic car cutoff.
-    let light = id != LIGHTBODY_85 && entry.mass < 2000.0;
+    // Model pivots can sit high in the cab. Use handling heights measured
+    // from the ground and assign trail tires by fitment, independent of mass.
+    let trail_height = match id {
+        "review-sierra-2500-hd-double-cab" => Some(0.80),
+        "review-tacoma-baja" => Some(0.75),
+        "review-tacoma-trd-pro-2024" | "review-tacoma-single-cab" | COLORADO_Z71 => Some(0.68),
+        "review-tacoma-baja-sprint" | "review-cars3-ford-f-150-raptor" | RAPTOR_CREW => Some(0.70),
+        "review-strand-rescue-08" => Some(0.72),
+        SILVERADO_CENTENNIAL => Some(0.735),
+        F450_PLATINUM => Some(0.75),
+        RAM_TRX => Some(0.71),
+        "review-fortuner-sigma4" => Some(FORTUNER.center_of_mass_height),
+        "review-land-cruiser-lc300-vxr" => Some(LAND_CRUISER.center_of_mass_height),
+        "review-wrangler-adventure-rubicon" | "review-wrangler-rubicon-4xe-2024"
+        | "review-wrangler-unlimited-rubicon-2013" | "review-wrangler-sport-s-1941-2025" => Some(0.69),
+        _ => None,
+    };
+    // Select the suspension family explicitly. Curb mass scales the spring
+    // and damper rates at registration but must never select a different
+    // rear axle, helper spring or stroke. Unknown models have no road fit.
+    let light = match id {
+        "stage-nissan-gt-r-black-edition" | "stage-supra-1998"
+        | "review-corvette-grand-sport-1962" | "review-corvette-stingray-c8-2019"
+        | "review-corvette-stingray-harlows" | "review-trueno-ae86-project-d"
+        | "review-trueno-ae86-1985" | "review-trueno-ae86-pandem-v1"
+        | "review-supra-jza80-versus" | "review-supra-jza80-bomex" | "review-supra-jza80-varis"
+        | "review-gr-supra-lb-silhouette" | "review-gr-supra-a91-cf"
+        | "review-bmw-m3-e46-gtr-2005" | "review-bmw-m3-e46-m2-motoring"
+        | "review-camry-stock-car-nascar-2015" | "review-camry-xv70-hybrid"
+        | "review-gr86-zn8-pandem-v1" | "review-gr86-zn8-xeno-rz" | "review-gr86-zn8-xeno-wide"
+        | "review-kawasaki-ninja-cyberpunk" | "review-kawasaki-ninja-zx-6r"
+        | "review-wrx-sti-spec-c" | "review-wrx-sti-sti" | "review-civic-ek9-spoon"
+        | "review-miata-mx5-mx5" | "review-miata-mx5-base"
+        | "review-model-3-realistic-graphics" | "review-model-3-standard-source"
+        // Lightweight trail rig retains long travel without a pickup helper.
+        | "review-wrangler-sport-s-1941-2025" => true,
+        "stage-semi-truck-white-trailer" | "stage-forklift" | "stage-zbl-excavator"
+        | "stage-tatra-815" | "review-granvia-hybrid" | "review-sprinter-2006" => false,
+        _ if trail_height.is_some() || work_suspension::has_profile(id) => false,
+        _ => return None,
+    };
     let mut config = if light { GT86 } else { SIERRA };
     // A borrowed donor chassis is not proof that the new body has a mount.
     config.resources.nos_seconds = 0.0;
@@ -551,23 +592,6 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
         config.chassis_half_extents[2] = 1.42;
         config.chassis_com_offset[2] = -0.51;
     }
-    // Model pivots can sit high in the cab. Use handling heights measured
-    // from the ground and assign trail tires by fitment, independent of mass.
-    let trail_height = match id {
-        "review-sierra-2500-hd-double-cab" => Some(0.80),
-        "review-tacoma-baja" => Some(0.75),
-        "review-tacoma-trd-pro-2024" | "review-tacoma-single-cab" | COLORADO_Z71 => Some(0.68),
-        "review-tacoma-baja-sprint" | "review-cars3-ford-f-150-raptor" | RAPTOR_CREW => Some(0.70),
-        "review-strand-rescue-08" => Some(0.72),
-        SILVERADO_CENTENNIAL => Some(0.735),
-        F450_PLATINUM => Some(0.75),
-        RAM_TRX => Some(0.71),
-        "review-fortuner-sigma4" => Some(FORTUNER.center_of_mass_height),
-        "review-land-cruiser-lc300-vxr" => Some(LAND_CRUISER.center_of_mass_height),
-        "review-wrangler-adventure-rubicon" | "review-wrangler-rubicon-4xe-2024"
-        | "review-wrangler-unlimited-rubicon-2013" | "review-wrangler-sport-s-1941-2025" => Some(0.69),
-        _ => None,
-    };
     config.all_terrain_tires = trail_height.is_some() || id == "stage-tatra-815";
     if let Some(height) = trail_height {
         config.center_of_mass_height = height;
@@ -632,7 +656,7 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     config.ackermann = 0.8;
     config.resources.utility = false;
     config.resources.model.final_drive = config.resources.model.effective_final_drive(config.wheel_radius, config.max_speed);
-    config
+    Some(config)
 }
 
 /// The saved marina accepts ground vehicles marked for the fleet and configured air or water craft.
