@@ -105,12 +105,23 @@ function layerFits(base: Object3D, scene: Object3D, item: RookLayerPiece | undef
   return valid;
 }
 
+export function resolveRookAssetSources(
+  requests: readonly { id: string; url?: string }[],
+  sourceFor: (url: string) => Object3D | undefined | null,
+) {
+  const cache = new Map<string, Object3D | undefined | null>();
+  return requests.map(request => {
+    if (!request.url) return { ...request, scene: null as Object3D | null | undefined };
+    if (!cache.has(request.url)) cache.set(request.url, sourceFor(request.url));
+    return { ...request, scene: cache.get(request.url) };
+  });
+}
+
 export function resolveRookLayerSources(base: Object3D, state: RookWardrobe, kind: "garage" | "portrait",
   sourceFor: (url: string) => Object3D | undefined | null) {
   const layers: RookLayerSource[] = [], pending = new Set<string>();
   let unavailable = !isCompleteRookDorian(base);
-  if (!unavailable) for (const { id, url } of rookLayerAssetRequests(state, kind)) {
-    const scene = url ? sourceFor(url) : null;
+  if (!unavailable) for (const { id, url, scene } of resolveRookAssetSources(rookLayerAssetRequests(state, kind), sourceFor)) {
     if (url && scene === undefined) { pending.add(url); continue; }
     if (!scene || !layerFits(base, scene, rookLayerSource(id, state), id === tuckedHair)) { unavailable = true; continue; }
     layers.push({ id, scene });
