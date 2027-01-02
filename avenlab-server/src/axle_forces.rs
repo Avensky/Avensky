@@ -69,8 +69,8 @@ pub(super) struct Solved {
     pub traction: DriveTraction,
     pub brake_work: f32,
     pub axle_slip: f32,
-    /// Signed demand in newtons at the two wheels before left/right transfer.
-    pub demand: [f32; MAX_AXLES],
+    /// Signed newtons at each physical mount after any left/right transfer.
+    pub demand: [f32; MAX_WHEELS],
 }
 
 /// Split a single equal-radius torque budget between the powered rows.
@@ -149,7 +149,7 @@ pub(super) fn solve(
         },
         brake_work: 0.,
         axle_slip: 0.,
-        demand: [0.; MAX_AXLES],
+        demand: [0.; MAX_WHEELS],
     };
     let mut start = 0;
     for (axle, count) in counts.into_iter().enumerate() {
@@ -172,38 +172,28 @@ pub(super) fn solve(
         state[output..output + 2].copy_from_slice(&previous[hub..hub + 2]);
         let mut control = *input;
         control.throttle = super::cornering_throttle(&local, input, pair);
-        let assessment = assess_drive(&local, input, pair);
+        let locked = lock != Lock::Off && !config.trailer_mount(hub);
+        let coast = drag * fraction[axle];
+        let (assessment, impulses) = if locked {
+            let solved = solve_locked(
+                lock, &local, &control, pair, radii, &mut state, differential, coast,
+            );
+            // Every rear row uses RL/RR locally, including after a missed ray.
+            result.demand[hub..hub + 2].copy_from_slice(&solved.demand[output..output + 2]);
+            (solved.traction(&local, pair), solved.impulses)
+        } else {
+            result.demand[hub..hub + 2].fill(control.throttle * local.engine_force * 0.5);
+            let assessment = assess_drive(&local, input, pair);
+            let solved = solve_axle_with_drag(
+                &local, &control, pair, radii, &mut state, differential, coast,
+            );
+            (assessment, solved.impulses)
+        };
         result.traction.grounded |= assessment.grounded;
         result.traction.saturated |= assessment.saturated;
         result.traction.control_active |=
             assessment.control_active || control.throttle.abs() + 1e-5 < input.throttle.abs();
         result.traction.demand_n = result.traction.demand_n.max(assessment.demand_n);
-        result.demand[axle] = control.throttle * local.engine_force * 0.5;
-        let locked = lock != Lock::Off && !config.trailer_mount(hub);
-        let coast = drag * fraction[axle];
-        let impulses = if locked {
-            solve_locked(
-                lock,
-                &local,
-                &control,
-                pair,
-                radii,
-                &mut state,
-                differential,
-                coast,
-            )
-        } else {
-            solve_axle_with_drag(
-                &local,
-                &control,
-                pair,
-                radii,
-                &mut state,
-                differential,
-                coast,
-            )
-            .impulses
-        };
         rotors[hub..hub + 2].copy_from_slice(&state[output..output + 2]);
         for i in output..output + 2 {
             result.axle_slip += state[i].slip_speed(radii[i]) * fraction[axle] * 0.5;

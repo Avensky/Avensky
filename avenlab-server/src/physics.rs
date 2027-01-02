@@ -3669,7 +3669,7 @@ mod tests {
             let impulses = if lock == Lock::Off {
                 solve_axle_with_drag(&ctx, &input, &mut patches, r, &mut rotors, config.differential, 0.).impulses
             } else {
-                solve_locked(lock, &ctx, &input, &mut patches, r, &mut rotors, config.differential, 0.)
+                solve_locked(lock, &ctx, &input, &mut patches, r, &mut rotors, config.differential, 0.).impulses
             };
             impulses.iter().map(|i| i.impulse[2]).sum::<f32>() / ctx.dt
         };

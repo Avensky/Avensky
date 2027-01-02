@@ -807,7 +807,7 @@ impl PhysicsWorld {
                 brake: pressure.max(vehicle.cockpit.drift.pitch), handbrake, steer: steer_input,
             };
             let mut assisted = control;
-            let mut demand = [0.; MAX_WHEELS / 2];
+            let mut demand = [0.; MAX_WHEELS];
             let (traction, mut tire_impulses, work) = if vehicle.config.axles.is_some() && !solo {
                 let solved = axle_forces::solve(&vehicle.config, &ctx, &control, pressure,
                     &mut contacts, suspension_contacts.iter().map(|(i, _)| *i), radii,
@@ -816,21 +816,26 @@ impl PhysicsWorld {
                 demand = solved.demand;
                 (solved.traction, solved.impulses, solved.brake_work)
             } else {
-                let traction = assess_drive(&ctx, &control, &contacts);
                 if !vehicle.config.tracked {
                     assisted.throttle = cornering_throttle(&ctx, &control, &contacts);
                 }
                 demand.fill(assisted.throttle * ctx.engine_force / ctx.driven_wheels);
                 let rotors = vehicle.rotors.first_chunk_mut::<4>().unwrap();
                 let locked = vehicle.trail.lock != crate::trail_drive::Lock::Off;
-                let solved = if vehicle.config.tracked {
-                    crate::tracked_drive::solve(&ctx,control.throttle,steer_input,control.brake.max(control.handbrake),drive_top_speed,&contacts)
-                } else if locked {
-                    crate::trail_drive::solve_locked(vehicle.trail.lock, &ctx, &assisted, &mut contacts,
-                        radii, rotors, differential, drag)
+                let (traction, solved) = if locked && !vehicle.config.tracked {
+                    let drive = crate::trail_drive::solve_locked(vehicle.trail.lock, &ctx, &assisted,
+                        &mut contacts, radii, rotors, differential, drag);
+                    demand[..4].copy_from_slice(&drive.demand);
+                    (drive.traction(&ctx, &contacts), drive.impulses)
                 } else {
-                    solve_axle_with_drag(&ctx, &assisted, &mut contacts, radii, rotors,
-                        differential, drag).impulses
+                    let traction = assess_drive(&ctx, &control, &contacts);
+                    let impulses = if vehicle.config.tracked {
+                        crate::tracked_drive::solve(&ctx,control.throttle,steer_input,control.brake.max(control.handbrake),drive_top_speed,&contacts)
+                    } else {
+                        solve_axle_with_drag(&ctx, &assisted, &mut contacts, radii, rotors,
+                            differential, drag).impulses
+                    };
+                    (traction, impulses)
                 };
                 let work = if pickup {
                     crate::brake_heat::pickup_work(&ctx, &assisted, pressure, locked, &contacts, &solved)
@@ -904,7 +909,7 @@ impl PhysicsWorld {
                         } else if locked && loads[i ^ 1] >= 50. {
                             0.
                         } else {
-                            demand[i / 2]
+                            demand[i]
                         };
                         let bias = if front { ctx.base_front_bias } else { 1. - ctx.base_front_bias };
                         let cable = if front { 0. } else { control.handbrake };
@@ -949,7 +954,7 @@ impl PhysicsWorld {
                     let cable = if patch.wheel.is_front() { 0. } else { control.handbrake };
                     let service = if ctx.abs_enabled { 0. } else { control.brake * axle_share };
                     let drive = if patch.drive {
-                        (demand[index / 2] * patch.v_long.signum()).max(0.)
+                        (demand[index] * patch.v_long.signum()).max(0.)
                     } else { 0. };
                     let locked = brake_breaks_grip(ctx.brake_force * share, cable, service, drive,
                         patch.mu_long * patch.normal_force);
@@ -970,7 +975,7 @@ impl PhysicsWorld {
                         slip);
                     vehicle.cockpit.skid_seconds[index] = age;
                     if crate::soft_ground::soft(surfaces[index]) {
-                        let force = demand[index / 2].abs();
+                        let force = demand[index].abs();
                         let excess = if patch.drive && control.brake < 0.05 && control.handbrake < 0.05 {
                             let demand = force / (patch.mu_long * patch.normal_force).max(1.);
                             (slip.abs() / 4.).max((demand - 1.).max(0.) * if ctx.tcs_enabled { 0.35 } else { 1. })
