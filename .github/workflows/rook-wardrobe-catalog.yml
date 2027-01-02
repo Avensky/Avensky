@@ -64,6 +64,8 @@ jobs:
       - name: Verify the starter, piece previews, rendering and profile restore
         run: >-
           node --test --test-concurrency=1
+          tests/rook-catalog-coverage.test.mjs
+          tests/rook-layer-source-cache.test.mjs
           tests/rook-original-outfits.test.mjs
           tests/rook-dorian.test.mjs
           tests/rook-props-wardrobe.test.mjs
