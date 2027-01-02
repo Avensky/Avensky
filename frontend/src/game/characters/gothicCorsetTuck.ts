@@ -5,6 +5,7 @@ import { wardrobeCoverageUnion } from "./wardrobeCoverageUnion";
 import { warpWardrobeGeometry } from "./warpWardrobeGeometry";
 import { triangleWeights } from "./gownBodiceFit";
 import { blendGownSkin } from "./gownDrape";
+import { seatEyeletFabric, seatRigidFasteners, type FastenerAnchor } from "./rigidFasteners";
 import { wardrobeFitCache } from "./wardrobeFitCache";
 
 const corsetTuckFit = {};
@@ -176,7 +177,9 @@ export function prepareSkirtCorsetFit(
   const parts = tuckedParts(root);
   if (!parts.length) return;
   const sources = parts.map(part => part.geometry);
-  const fitted = wardrobeFitCache.fit(corsetTuckFit, String(extend), sources, [...fabric.map(mesh => mesh.geometry), body], () => {
+  const metal = parts.map(part => extend === "riding" && !Array.isArray(part.material) && part.material.userData.color_slot === "hardware");
+  const variant = extend === "riding" ? "riding:" + metal.map(Number).join("") : String(extend);
+  const fitted = wardrobeFitCache.fit(corsetTuckFit, variant, sources, [...fabric.map(mesh => mesh.geometry), body], () => {
     const measure = createGarmentProfiler();
     const skin = profile([body], true).radius;
     let restoreHem: ReturnType<typeof extendHem>, restoreTuck: ReturnType<typeof seatHem>;
@@ -185,7 +188,15 @@ export function prepareSkirtCorsetFit(
       // Keep the accepted fit and clone its final result before releasing the
       // temporary extended/tucked geometries. Each model owns its final clone.
       restoreTuck = seatHem(parts, fabric, skin, measure, Boolean(extend), body);
-      return parts.map((part, i) => part.geometry === sources[i] ? undefined : part.geometry.clone());
+      const anchors: FastenerAnchor[] = [];
+      const result = parts.map((part, i) => {
+        if (part.geometry === sources[i]) return;
+        return metal[i] ? seatRigidFasteners(sources[i], part.geometry, anchors) : part.geometry.clone();
+      });
+      if (anchors.length) result.forEach((geometry, i) => {
+        if (geometry && !metal[i]) seatEyeletFabric(anchors, sources[i], geometry);
+      });
+      return result;
     } finally { restoreTuck?.(); restoreHem?.(); }
   });
   // Cached fits contain positions and shading only. Apply the live garment weights on hits too.

@@ -71,6 +71,7 @@ try {
   const { DEFAULT_CHARACTER, characterLook } = await actor('characterCatalog');
   const { getWardrobeGarment } = await actor('wardrobeGarments');
   const { corsetModelUrl } = await actor('wardrobe');
+  const { fitHighCollarBust } = await actor('highCollarBust');
   const { profile } = await actor('skirtWaistProfile');
   const { buildEmoteClips, findGaragePreviewEmote } = await actor('garageEmotes');
   const { measureHubGait, measureHubVaultRig, createHubCharacterEmotes } =
@@ -150,6 +151,24 @@ try {
         const shell = meshes(cloth);
         const fabric = meshes(trousers).find(mesh => mesh.name === 'CLOTH_PANTS_05_FABRIC');
         assert(shell.length && fabric, label);
+        // A tucked fastener can move with the hem, but must keep its original shape in bind space.
+        for (const mesh of shell) {
+          if (mesh.material.userData.color_slot !== 'hardware') continue;
+          const source = corsetSource.scene.getObjectByName(mesh.name);
+          assert(source, label + ' hardware source ' + mesh.name);
+          // The High Collar has already received its independent upper-body fit before the waist pass.
+          const initial = set === 'gothic-05' ? fitHighCollarBust(source.geometry) : source.geometry;
+          const before = initial.attributes.position, after = mesh.geometry.attributes.position;
+          const edges = mesh.geometry.index.array;
+          const a = new Vector3(), b = new Vector3();
+          const length = (p, i, j) => a.fromBufferAttribute(p, i).distanceTo(b.fromBufferAttribute(p, j));
+          let error = 0;
+          for (let i = 0; i < edges.length; ++i) {
+            const u = edges[i], v = edges[i % 3 === 2 ? i - 2 : i + 1];
+            error = Math.max(error, Math.abs(length(before, u, v) - length(after, u, v)));
+          }
+          assert(error < 1e-6, label + ' stretched ' + mesh.name + ' by ' + error);
+        }
         const hem = profile(shell.map(mesh => mesh.geometry)), waist = profile([fabric.geometry]);
         assert(hem.found && waist.found);
         const overlap = Math.min(...waist.upper.map((y, i) => y - hem.lower[i]));
@@ -164,8 +183,10 @@ try {
         try {
           const other = meshes(repeat.cloth);
           assert.equal(other.length, shell.length);
-          for (const [i, mesh] of other.entries()) for (const key of ['skinIndex', 'skinWeight']) {
-            assert.deepEqual(mesh.geometry.attributes[key].array, shell[i].geometry.attributes[key].array, label + ' repeat ' + key);
+          for (const [i, mesh] of other.entries()) for (const key of ['position', 'normal', 'skinIndex', 'skinWeight']) {
+            const a = mesh.geometry.attributes[key].array, b = shell[i].geometry.attributes[key].array;
+            assert.equal(a.length, b.length);
+            assert(a.every((v, j) => v === b[j]), label + ' repeat ' + key + ' ' + mesh.name);
           }
         } finally { repeat.model.dispose(); }
         console.log(label, frames, 'samples clear, minimum outline overlap', Math.round(1000 * overlap), 'mm');
