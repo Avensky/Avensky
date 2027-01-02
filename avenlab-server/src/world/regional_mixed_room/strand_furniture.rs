@@ -42,6 +42,10 @@ fn freeway_trunks() -> Vec<[f32; 5]> {
     serde_json::from_str(include_str!("../i5Trunks.json")).expect("Exit 4 tree positions")
 }
 
+fn freeway_trunk_profile(palm: f32) -> (f32, f32) {
+    if palm == 1. { (0.19, 0.75) } else { (0.26, 0.46) }
+}
+
 fn build() -> Parts {
     let data: Inventory = serde_json::from_str(include_str!("../strandFurniture.json"))
         .expect("Strand furniture");
@@ -50,7 +54,7 @@ fn build() -> Parts {
     let mut pole = |x,y:f32,z,r,h:f32| parts.push((
         Isometry::translation(x,y+h*0.5,z),SharedShape::cylinder(h*0.5,r)));
     for [x,y,z,height,palm] in freeway_trunks() {
-        let (radius,scale) = if palm == 1. { (0.19,0.75) } else { (0.26,0.46) };
+        let (radius,scale) = freeway_trunk_profile(palm);
         pole(x,y-0.12,z,radius,height*scale);
     }
     for [x,y,z,height,_] in data.palms {
@@ -152,6 +156,39 @@ pub(super) fn install(world:&mut PhysicsWorld,groups:InteractionGroups) -> usize
 mod tests {
     use super::*;
     use rapier3d::parry::query::intersection_test;
+
+    // Gameplay tuning experiment only. Keep every installed collider fixed until
+    // a server-owned fallen state can be replicated to all nearby players.
+    fn yield_candidate(sapling: bool, diameter_m: f32, mass_kg: f32, closing_mps: f32) -> bool {
+        // Positive pre-contact velocity along the inward normal. Ignore tangential speed.
+        if !sapling || !(0.02..=0.12).contains(&diameter_m)
+            || !mass_kg.is_finite() || mass_kg <= 0.
+            || !closing_mps.is_finite() || closing_mps < 3. {
+            return false;
+        }
+        let energy_j = 0.5 * mass_kg.min(6000.) * closing_mps.min(15.).powi(2);
+        // Trial values for the game, pending paired car and truck drives.
+        energy_j >= 80_000. * (diameter_m / 0.10).powi(2)
+    }
+
+    #[test]
+    fn regional_sapling_impact_calibration() {
+        for [_, _, _, _, palm] in freeway_trunks() {
+            let diameter = 2. * freeway_trunk_profile(palm).0;
+            assert!(!yield_candidate(true, diameter, 6000., 30.));
+        }
+        assert!(!yield_candidate(false, 0.08, 3500., 12.));
+        assert!(!yield_candidate(true, 0.10, 1300., 8.));
+        assert!(yield_candidate(true, 0.10, 3500., 8.));
+        assert!(yield_candidate(true, 0.06, 1300., 8.));
+        assert!(!yield_candidate(true, 0.10, 3500., 2.));
+        assert!(!yield_candidate(true, 0.12, 3500., 8.));
+        for invalid in [0., -1., f32::NAN, f32::INFINITY] {
+            assert!(!yield_candidate(true, invalid, 3500., 8.));
+            assert!(!yield_candidate(true, 0.08, invalid, 8.));
+            assert!(!yield_candidate(true, 0.08, 3500., invalid));
+        }
+    }
 
     #[test]
     fn regional_strand_furniture_reaches_vehicles_and_walkers_and_keeps_the_verge_open() {
