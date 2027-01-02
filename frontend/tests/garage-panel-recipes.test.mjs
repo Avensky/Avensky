@@ -240,7 +240,7 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     assert.equal(garage[4].wheels.front.tread,"mud");
     assert.deepEqual(installedGear("brz"),fitted);
 
-    await t.test("Restore the selected car, keep other copies intact and let the driver include cabin colors", async () => {
+    await t.test("Whole-car reset restores all stock colors and gear, with a separate reset that preserves trim", async () => {
       const {ridePayload,saveRide} = await load("net/rideSetup.ts");
       const { useBrzCabinStudio } = await load("game/heroes/vehicleStudioStore.ts");
       const { useCabinLayout, setCabinLayout } = await load("game/heroes/cabinLayout.ts");
@@ -268,7 +268,9 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
       await click("[data-look-back]");
       await click(restore);
       assert.match(description(), /seat layout/);
-      assert.match(description(), /custom interior colors won’t change/i);
+      assert.match(description(), /Reset whole car also restores seat and steering wheel colors/i);
+      assert.equal(get(apply).textContent,"Reset whole car");
+      assert.ok(!get("[data-reset-cabin]"));
       await click(discard);
       assert.equal(document.activeElement,get(restore));
       assert.equal(useCabinLayout.getState().brz,"bottle");
@@ -276,7 +278,7 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
       assert.deepEqual(colors(),first);
 
       await click(restore);
-      await click(apply);
+      await click("[data-reset-except-colors]");
       assert.equal(document.activeElement,get(restore));
       assert.equal(garage[4].trailKit,"factory");
       assert.equal(useCabinLayout.getState().brz,"seat");
@@ -292,11 +294,18 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
       await act(async () => choose(1));
       assert.deepEqual(ridePayload("brz"),{});
       assert.deepEqual(colors(),first);
+      await act(async()=>{
+        setCabinLayout("brz","bottle");
+        saveRide("brz",ridePresets.Circuit);
+        saveBuild("brz",{gearbox:"sport",stages:{engine:2,nitrous:1}});
+      });
       await click(restore);
-      await click("[data-reset-cabin]");
       assert.deepEqual(colors(),first);
+      assert.equal(ridePayload("brz").ride.gearbox,"sport");
       await click(apply);
+      assert.equal(document.activeElement,get(restore));
       assert.deepEqual(colors(),{});
+      assert.deepEqual(ridePayload("brz"),{});
       await act(async () => choose(2));
       assert.deepEqual(colors(),second);
       assert.deepEqual(ridePayload("brz"),other);

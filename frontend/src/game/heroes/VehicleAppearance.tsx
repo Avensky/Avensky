@@ -232,7 +232,6 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const [layer, setLayer] = useState<KitLayer | null>(null);
   const [page, setPage] = useState<Section | null>(null);
   const restoreDescription = useId();
-  const [includeCabin, setIncludeCabin] = useState(false);
   const [resetCopy, setResetCopy] = useState("");
   const roadBuild = supportsTires(vehicle);
   const menu = useRef<HTMLDivElement>(null);
@@ -435,7 +434,6 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     if (next) origin.current = next;
     clearKitPreview();
     if (next === "restore") {
-      setIncludeCabin(false);
       setResetCopy(garageCopyKey(vehicle, "factory."+vehicle));
     }
     tryLook(next === "restore" ? {...FACTORY_APPEARANCE} : null);
@@ -490,6 +488,22 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     if (scroll && page) scroll.scrollTop = 0;
     if (returnTo) button?.scrollIntoView?.({block:"nearest"});
   }, [page, collection, artwork, activeLayer, cabinPart]);
+
+  const resetDisabled = !changed||!canSave||coastPending||ae86Pending||!!issue;
+  const resetCar = (includeCabin:boolean) => {
+    if (page!=="restore" || resetDisabled) return;
+    const currentCopy = () => resetCopy === garageCopyKey(vehicle, "factory."+vehicle);
+    if (!currentCopy()) { back(); return; }
+    // A receipt applies only to the original car. The secondary reset has
+    // its own explicit action, never a sticky preference on the whole car.
+    const finish = () => {
+      if (!profile || !currentCopy()) return;
+      restoreFactoryEquipment(vehicle, includeCabin, saveTint);
+    };
+    if (confirmReset) confirmReset(finish, includeCabin);
+    else { apply({...FACTORY_APPEARANCE}); finish(); }
+    back();
+  };
 
   return <div className="look-menu" ref={menu} data-editor={page ?? undefined}>
     {!page ? <>
@@ -754,14 +768,13 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           <p id={restoreDescription}>
             Restore car #{garageCopyNumber(vehicle)} to factory paint, parts, wheels, seat layout and cargo?
             {roadBuild && " Tires, suspension, gearbox and performance upgrades return to stock."}
-            {" "}Owned items and other cars stay yours.
-            {vehicle==="brz" && <strong>{includeCabin
-              ? " Seat and steering wheel colors return to factory."
-              : " Your custom interior colors won’t change."}</strong>}
+            {" "}Your inventory and other cars stay unchanged.
+            {vehicle==="brz" && profile && <strong> Reset whole car also restores seat and steering wheel colors.
+              To keep your custom interior colors, choose the separate reset below.</strong>}
           </p>
-          {vehicle==="brz" && profile && <GameButton variant="custom" data-controller-row data-reset-cabin
-            aria-pressed={includeCabin} onPress={()=>setIncludeCabin(!includeCabin)}>
-            {includeCabin ? "✓ " : ""}Also reset interior colors
+          {vehicle==="brz" && profile && <GameButton variant="custom" data-controller-row data-reset-except-colors
+            aria-describedby={restoreDescription} disabled={resetDisabled} onPress={()=>resetCar(false)}>
+            Reset except interior colors
           </GameButton>}
         </>}
       </div>
@@ -779,28 +792,15 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         {canClear && <GameButton variant="custom" data-look-clear onPress={clearItem}
           aria-label={"Clear preview for "+title}>Clear preview</GameButton>}
         <GameButton variant="custom" aria-describedby={page==="restore" ? restoreDescription : undefined}
-          disabled={!changed||!canSave||coastPending||ae86Pending||!!issue} onPress={()=>{
+          disabled={resetDisabled} onPress={()=>{
           if(!changed||!canSave||coastPending||ae86Pending||issue)return;
-          if(page==="restore") {
-            const currentCopy = () => resetCopy === garageCopyKey(vehicle, "factory."+vehicle);
-            if (!currentCopy()) { back(); return; }
-            // Preview and cancellation have no persistence side effects. In a
-            // connected workshop wait for the selected copy's appearance receipt.
-            const finish = () => {
-              if (!profile || !currentCopy()) return;
-              restoreFactoryEquipment(vehicle, includeCabin, saveTint);
-            };
-            if (confirmReset) confirmReset(finish, includeCabin);
-            else { apply({...FACTORY_APPEARANCE}); finish(); }
-            back();
-            return;
-          }
+          if(page==="restore") return resetCar(true);
           if(gear && (!profile || !commitGear(vehicle,gear,unlocked ?? [],onStagesChange)))return;
           if (presetTint!==null) saveTint(presetTint);
           if (draft) apply(page==="plate" ? {...draft, ...normalizePlate(draft)} : draft);
           clearKitPreview();
           tryLook(null);
-        }}>{page==="restore"?"Restore factory":profile?"Apply":"Apply preview"}</GameButton>
+        }}>{page==="restore"&&profile?"Reset whole car":profile?"Apply":"Apply preview"}</GameButton>
       </div>}
     </>}
   </div>;
