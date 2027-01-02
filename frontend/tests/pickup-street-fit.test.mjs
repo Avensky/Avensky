@@ -44,6 +44,33 @@ test("Canyon Copper ignores incompatible Tacoma aero, even in a modified device 
 
 for (const id of [tacoma,ford]) {
   const look=streetPackage(id).look;
+  test(id+" lowers the garage lamp overlay with the shell and leaves the driving rig in charge on the road",()=>{
+    const truck=fixture(id), lamps=group("Preview lamps"), body=truck.getObjectByName(shell(id));
+    const settings={...factoryStreet.parts,lowered:true};
+    const display=new Group();
+    display.add(truck,lamps);
+    display.scale.setScalar(.6);
+    lamps.position.y=.025;
+    const gap=()=>lamps.getWorldPosition(new Vector3()).y-body.getWorldPosition(new Vector3()).y;
+    const start=gap();
+    for (let i=0;i<2;i++) {
+      const undo=fitStreetPickup(truck,id,settings,undefined,lamps);
+      assert.equal(body.position.y,-streetDrop(id));
+      assert.ok(Math.abs(gap()-start)<1e-8);
+      undo();
+      assert.equal(lamps.position.y,.025);
+      assert.equal(body.position.y,0);
+    }
+    const steering=new Group();
+    for (const hub of [...truck.children]) if (hub!==body) steering.add(hub);
+    const undo=fitStreetPickup(truck,id,settings,steering,lamps);
+    assert.equal(truck.position.y,-streetDrop(id));
+    assert.equal(body.position.y,0);
+    assert.equal(lamps.position.y,.025);
+    undo();
+    assert.equal(truck.position.y,0);
+  });
+
   test(id+" fits each option independently and restores the original assembly",()=>{
     const root=fixture(id), donor=root.clone(true);
     const body=root.getObjectByName(shell(id)), axis=id===tacoma ? "y" : "x";

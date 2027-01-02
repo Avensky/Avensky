@@ -33,26 +33,34 @@ function pane(name, count, indices, left, right, bottom, top, back, front) {
   return new Mesh(g, new MeshStandardMaterial({name}));
 }
 
-function check(root, id, stops = 0) {
+function check(root, id, stops = 0, fittedFront = false) {
   const draw = prepareReviewLampDraw(id, root);
   assert.ok(draw);
   const {geometry} = draw.mesh;
   const {lensRole, position, lensLocal, lampState} = geometry.attributes;
   const counts = id === ford ? {1:0, 4:0, 5:0, 6:0, 7:0, 11:0} : {1:0, 4:0, 5:0};
+  const signals = {6:[0,0,0], 7:[0,0,0]};
   for (const vertex of geometry.index.array) {
     const code = lensRole.getX(vertex);
     counts[code]++;
-    if (id === ford && code !== 1) assert.equal(geometry.attributes.turnEdge.getX(vertex),0);
+    if (id === ford && (code !== 1 || fittedFront)) assert.equal(geometry.attributes.turnEdge.getX(vertex),0);
     if (code === 6 || code === 7) {
       assert.equal(position.getX(vertex) > 0, code === 6);
-      assert.ok(position.getY(vertex) < .91 || position.getY(vertex) > 1.17);
+      const z = position.getZ(vertex);
+      if (z < 0) assert.ok(position.getY(vertex) < .91 || position.getY(vertex) > 1.17);
+      else assert.ok(z > 2.12 && z < 2.28);
+      signals[code][z < 0 ? 0 : Math.abs(position.getX(vertex)) < 1 ? 1 : 2]++;
     }
     if (code === 11) assert.ok(position.getY(vertex) > .92 && position.getY(vertex) < 1.01);
     if (code === 1) assert.ok(position.getZ(vertex) > 2 && position.getY(vertex) > .85);
     if (code === 4) assert.ok(position.getZ(vertex) < -2.3 && Math.abs(position.getX(vertex)) > .6);
     if (code === 5) assert.ok(position.getY(vertex) > 1.72 && Math.abs(position.getX(vertex)) < .17);
   }
-  assert.deepEqual(counts, id === ford ? {1:666, 4:420, 5:12, 6:114, 7:114, 11:48} : {1:7464, 4:3144, 5:stops});
+  if (id === ford) {
+    for (const side of [6,7]) assert.deepEqual(signals[side],fittedFront ? [114,18,312] : [114,0,0]);
+  }
+  const turns = fittedFront ? 444 : 114;
+  assert.deepEqual(counts, id === ford ? {1:666, 4:420, 5:12, 6:turns, 7:turns, 11:48} : {1:7464, 4:3144, 5:stops});
   assert.ok(lensLocal.array.every(Number.isFinite));
   for (const [mask, cluster, night, brake] of [
     [0, 0, 0, 0], [VehicleFlags.HEADLIGHTS, 0, 1, 0], [0, 8, 2, 0],
@@ -66,11 +74,12 @@ function check(root, id, stops = 0) {
     assert.deepEqual(auditReviewLamps(id,root),{ok:true, headlights:222, brakes:144});
     for (const [mask,left,right] of [
       [0,0,0],[VehicleFlags.BLINKER_LEFT,1,0],[VehicleFlags.BLINKER_RIGHT,0,1],[VehicleFlags.HAZARDS,1,1],
-    ]) for (const phase of [2,1]) for (const reverse of [true,false]) for (const brake of [1,0]) {
-      draw.update(mask,brake*SERVICE_BRAKE_LAMP,phase === 2 ? .15 : .65,reverse);
-      assert.deepEqual([...lampState.array],[0,brake,left*phase,right*phase]);
+    ]) for (const phase of [2,1]) for (const reverse of [true,false]) for (const brake of [1,0]) for (const beam of [0,1,2]) {
+      draw.update(mask | (beam ? VehicleFlags.HEADLIGHTS : 0),
+        brake*SERVICE_BRAKE_LAMP | (beam===2 ? 8 : 0),phase === 2 ? .15 : .65,reverse);
+      assert.deepEqual([...lampState.array],[beam,brake,left*phase,right*phase]);
       assert.equal(draw.mesh.material.uniforms.reversePower.value,Number(reverse));
-      assert.equal(draw.mesh.visible,!!(brake || reverse || (mask && phase===2)));
+      assert.equal(draw.mesh.visible,!!(beam || brake || reverse || (mask && phase===2)));
     }
   }
   draw.dispose();
@@ -148,12 +157,12 @@ for (const [id,file] of [[tacoma,process.env.AVENSKY_STREET_TACOMA_GLB],[ford,pr
     const axles = new Group();
     assert.equal(normalizedWheels(scene,stagingTestVehicle(id),axles).length,4);
     const stop = id === tacoma ? 1680 : 0;
-    check(scene,id,stop);
+    check(scene,id,stop,id === ford);
     const surface = prepareTrialSurfaces(id,scene,axles);
     const repaint = applyTrialPaint(scene,id,pickupPatrol(id).paint);
     const gear = mountPickupPatrol(scene,id,fullPatrol);
     assert.ok(gear);
-    check(scene,id,stop);
+    check(scene,id,stop,id === ford);
     const draw = prepareReviewLampDraw(id,scene);
     const unbind = bindLampFit("driver",id,draw.mesh.geometry,0,scene.position);
     const pair = fittedBeamMounts("driver",id);
@@ -163,7 +172,7 @@ for (const [id,file] of [[tacoma,process.env.AVENSKY_STREET_TACOMA_GLB],[ford,pr
     const restore = fitStreetPickup(scene,id,streetPackage(id).look.parts,axles);
     assert.ok(restore);
     assert.equal(fittedBeamHeight("driver",id),seated-streetDrop(id));
-    check(scene,id,stop);
+    check(scene,id,stop,id === ford);
     scene.position.y = -.018;
     assert.equal(fittedBeamHeight("driver",id),-.018);
     assert.equal(fittedBeamHeight("observer",id),0);
@@ -175,6 +184,6 @@ for (const [id,file] of [[tacoma,process.env.AVENSKY_STREET_TACOMA_GLB],[ford,pr
     gear.dispose();
     repaint();
     surface();
-    check(scene,id,stop);
+    check(scene,id,stop,id === ford);
   });
 }

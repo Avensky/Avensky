@@ -37,7 +37,7 @@ test("crew tint leaves both projector covers clear and restores shared materials
   assert.equal(geometry.groups.length,0);
 });
 
-test("crew indicators use the four measured panes or restore both headlight edges",()=>{
+test("both F-150 cabs share four signal panes and fall back to both headlight edges",()=>{
   const root=new Group(), cab=new Group(), tail=new Mesh();
   cab.name="F150_Crew_Cab";
   root.add(cab);
@@ -66,12 +66,13 @@ test("crew indicators use the four measured panes or restore both headlight edge
     assert.equal(xyz.length,roles.length*3);
     for (const role of [6,7]) assert.equal(faces.filter(i=>roles[i]===role).length,fitted?330:0);
     if (fitted) {
+      const shift=crewCab ? 0 : -.39;
       const corner=roles.findIndex((role,i)=>role===6 && xyz[i*3]>1);
       assert.ok(Math.abs(xyz[corner*3]-1.0026-offset)<1e-5);
-      assert.ok(Math.abs(xyz[corner*3+2]-2.5246-offset)<1e-5);
+      assert.ok(Math.abs(xyz[corner*3+2]-2.5246-shift-offset)<1e-5);
       const right=roles.findIndex((role,i)=>role===7 && xyz[i*3]<-1);
       assert.ok(Math.abs(xyz[right*3]+1.039+rightOffset)<1e-5);
-      assert.ok(Math.abs(xyz[right*3+2]-2.5198-rightOffset)<1e-5);
+      assert.ok(Math.abs(xyz[right*3+2]-2.5198-shift-rightOffset)<1e-5);
       assert.ok(Math.abs(xyz[roles.indexOf(7)*3]+.8589)<1e-5);
       assert.ok(Math.abs(points.getX(6)-1.0026)<1e-5);
     }
@@ -91,6 +92,24 @@ test("crew indicators use the four measured panes or restore both headlight edge
   trim.removeFromParent();
   check(true);
   check(false,false);
+  cab.name="F150_Single_Cab";
+  check(false,false); // Crew lens in a shorter cab.
+  lens.position.z=-.39;
+  check(true,false);
+  check(false,true);
+  const duplicate=lens.clone();
+  cab.add(duplicate);
+  check(false,false);
+  duplicate.removeFromParent();
+  lens.geometry.setDrawRange(0,1340);
+  check(false,false);
+  lens.geometry.setDrawRange(0,Infinity);
+  lens.material.visible=false;
+  check(false,false);
+  lens.material.visible=true;
+  check(true,false);
+  lens.position.z=0;
+  cab.name="F150_Crew_Cab";
   points.setZ(10,2.61); // Invalid last pane must roll back the first three.
   check(false);
   points.setZ(10,2.5493);
