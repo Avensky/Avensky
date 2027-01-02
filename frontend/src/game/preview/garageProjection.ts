@@ -14,6 +14,7 @@ type Social = ReturnType<typeof useSocialStore.getState>;
 export type BaySelection = {
   owner: string; career?: string | null; main: string; id: string; craft?: StagingTestVehicle;
   tacomaCopy?: number;
+  fleetCopy?: number;
 };
 
 // One temporary bay per active driver. This never writes a title, favorite, or default car.
@@ -32,22 +33,24 @@ export function eligibleProjection(selection:BaySelection|null, social:Social, m
   if (selection.craft) {
     if (selection.id !== selection.craft.id || !deliveryModels.has(selection.id) ||
         !regionalGarageWorld(view)) return null;
-    if (selection.tacomaCopy !== undefined) {
-      if (!titles || !isTacomaConversion(selection.id)) return null;
-      const garage = view.profile.progression?.garage_collection;
-      const craft = fittedTacoma(garage,titles);
-      if (!craft || !deliveryModels.has(craft.id)) return null;
-      const tacomaCopy = garage?.active[tacomaBase] ?? 1;
-      const last = resolvedTrucks.get(selection) ?? selection;
-      if (last.craft === craft && last.tacomaCopy === tacomaCopy) return last;
-      const next = {...selection,id:craft.id,craft,tacomaCopy};
-      resolvedTrucks.set(selection,next);
-      return next;
-    }
-    // A tester or standalone truck is not an owned copy. If this career
-    // acquires the base, require a fresh placement from the confirmed fit.
-    if (titles && (!titles.includes(selection.id) ||
-        (isTacomaConversion(selection.id) && titles.includes(tacomaBase)))) return null;
+    const conversion = selection.tacomaCopy !== undefined;
+    if (!titles) return conversion ? null : selection;
+    // A standalone truck can have its own numbered copies. If the career
+    // acquires the Tacoma base, require a fresh placement from its fitted rig.
+    if (conversion) {
+      if (!isTacomaConversion(selection.id)) return null;
+    } else if (!titles.includes(selection.id) ||
+        (isTacomaConversion(selection.id) && titles.includes(tacomaBase))) return null;
+    const garage = view.profile.progression?.garage_collection;
+    const craft = conversion ? fittedTacoma(garage,titles) : selection.craft;
+    if (!craft || !deliveryModels.has(craft.id)) return null;
+    const field = conversion ? "tacomaCopy" : "fleetCopy";
+    const copy = garage?.active[conversion ? tacomaBase : selection.id] ?? 1;
+    const last = resolvedTrucks.get(selection) ?? selection;
+    if (last.craft === craft && (last[field] ?? 1) === copy) return last;
+    const next = {...selection,id:craft.id,craft,[field]:copy};
+    resolvedTrucks.set(selection,next);
+    return next;
   } else {
     const hero = HEROES.find(h => h.id === selection.id);
     if (!hero || vehicleSystems(hero.vehicle) !== "road" || (titles && !titles.includes(hero.vehicle))) return null;
