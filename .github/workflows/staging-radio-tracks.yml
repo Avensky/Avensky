@@ -1,4 +1,4 @@
-name: Verify and store the staging radio catalog
+name: Verify staging radio playback
 on:
   pull_request:
     paths:
@@ -6,11 +6,24 @@ on:
       - scripts/assets/radio_tracks.py
       - frontend/scripts/radio-media.json
       - frontend/scripts/prepare-radio.mjs
+      - frontend/scripts/check-radio-playback.mjs
+      - frontend/src/store/radio/**
+      - frontend/tests/radio-*.test.mjs
+      - frontend/src/assets/assetPaths.ts
+      - deploy/staging-assets/gateway.mjs
   push:
     branches: [main]
     paths:
-      - scripts/assets/radio_tracks.py
+      - frontend/scripts/check-radio-playback.mjs
+      - frontend/scripts/radio-media.json
   workflow_dispatch:
+    inputs:
+      operation:
+        description: Verify private copies or create missing approved digest objects
+        required: true
+        type: choice
+        default: read
+        options: [read, publish]
 
 permissions:
   contents: read
@@ -19,6 +32,7 @@ jobs:
   sources:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -27,10 +41,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Verify all sources and the exact session batches without AWS
+      - name: Verify all sources and session batches without AWS
         run: |
           node frontend/scripts/prepare-radio.mjs
           for batch in {0..5}; do python3 scripts/assets/radio_tracks.py check "$batch"; done
+      - run: npm --prefix frontend ci --prefer-offline
+      - name: Test tuning, playback controls, previews and transitions
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/radio-*.test.mjs
+      - name: Check playback and seeking through the staging gateway in Chrome
+        working-directory: frontend
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          npm install --prefix "$RUNNER_TEMP/radio-browser" --no-audit --no-fund --ignore-scripts --no-package-lock playwright@1.51.1
+          export AVENSKY_TEST_CHROMIUM="$(command -v google-chrome)"
+          export AVENSKY_TEST_PLAYWRIGHT="$RUNNER_TEMP/radio-browser/node_modules/playwright"
+          node scripts/check-radio-playback.mjs
 
   staging-role:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -47,7 +75,7 @@ jobs:
           [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$ ]]
           printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
 
-  publish:
+  private-radio:
     needs: staging-role
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -62,32 +90,30 @@ jobs:
         batch: [0, 1, 2, 3, 4, 5]
     env:
       BATCH: ${{ matrix.batch }}
+      OPERATION: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'publish' && 'publish' || 'read' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
           lfs: false
-          sparse-checkout: |
-            frontend/scripts
-            frontend/src/store/radio
-            scripts/assets
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Fetch and verify this batch before requesting write access
+      - name: Restrict access to the 15 approved objects in this batch
         id: source
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: |
           python3 -m pip install --disable-pip-version-check 'boto3==1.40.76'
-          node --input-type=module <<'JS'
-          import { prepareRadio } from "./frontend/scripts/prepare-radio.mjs";
-          await prepareRadio((_, index) => index % 6 === Number(process.env.BATCH));
-          JS
-          python3 scripts/assets/radio_tracks.py check "$BATCH"
-          policy=$(python3 scripts/assets/radio_tracks.py scope "$BATCH")
+          scope=read-scope
+          if [[ "$OPERATION" == publish ]]; then
+            node --input-type=module -e 'import {prepareRadio} from "./frontend/scripts/prepare-radio.mjs"; await prepareRadio((_,i) => i % 6 === Number(process.env.BATCH))'
+            python3 scripts/assets/radio_tracks.py check "$BATCH"
+            scope=scope
+          fi
+          policy=$(python3 scripts/assets/radio_tracks.py "$scope" "$BATCH")
           [[ -n "$policy" ]]
           printf 'policy=%s\n' "$policy" >> "$GITHUB_OUTPUT"
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
@@ -101,7 +127,7 @@ jobs:
           output-env-credentials: false
           output-credentials: true
           mask-aws-account-id: true
-      - name: Create missing digest objects and verify every full readback
+      - name: Read and verify all private bytes or explicitly publish missing objects
         env:
           AWS_ACCESS_KEY_ID: ${{ steps.writer.outputs.aws-access-key-id }}
           AWS_SECRET_ACCESS_KEY: ${{ steps.writer.outputs.aws-secret-access-key }}
@@ -109,4 +135,18 @@ jobs:
           AWS_EC2_METADATA_DISABLED: 'true'
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
-        run: python3 -u scripts/assets/radio_tracks.py publish "$BATCH"
+        run: python3 -u scripts/assets/radio_tracks.py "$OPERATION" "$BATCH"
+      - run: npm --prefix frontend ci --prefer-offline
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+      - name: Check playback and seeking through the staging gateway in Chrome
+        working-directory: frontend
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          npm install --prefix "$RUNNER_TEMP/radio-browser" --no-audit --no-fund --ignore-scripts --no-package-lock playwright@1.51.1
+          export AVENSKY_TEST_CHROMIUM="$(command -v google-chrome)"
+          export AVENSKY_TEST_PLAYWRIGHT="$RUNNER_TEMP/radio-browser/node_modules/playwright"
+          node scripts/check-radio-playback.mjs

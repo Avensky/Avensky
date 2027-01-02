@@ -1,4 +1,4 @@
-"""Publish only the approved full-length staging radio recordings."""
+"""Verify or publish only the approved full-length staging radio recordings."""
 
 import argparse
 from dataclasses import dataclass
@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import re
 
-from regional_payload_delivery import publish_object
+from regional_payload_delivery import get_object, publish_object, read_object
 from verify_rook_storage import BUCKET, VerificationError, storage_client, unique_object
 
 ROOT = Path(__file__).resolve().parents[2] / "frontend"
@@ -54,10 +54,11 @@ def tracks():
     return result
 
 
-def policy(batch):
+def policy(batch, *, write=False):
     # Fifteen exact digest keys per session fit within the STS policy limit.
     value = json.dumps({"Version": "2012-10-17", "Statement": [{
-        "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:PutObjectAcl"],
+        "Effect": "Allow",
+        "Action": ["s3:GetObject", "s3:PutObject", "s3:PutObjectAcl"] if write else ["s3:GetObject"],
         "Resource": [f"arn:aws:s3:::{BUCKET}/{track.key}" for track in batch],
     }]}, separators=(",", ":"))
     if len(value) > 2048:
@@ -67,19 +68,26 @@ def policy(batch):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check", "scope", "publish"])
+    parser.add_argument("command", choices=["check", "scope", "read-scope", "read", "publish"])
     parser.add_argument("batch", type=int, choices=range(BATCHES))
     args = parser.parse_args()
     batch = tracks()[args.batch::BATCHES]
-    scope = policy(batch)
-    if args.command == "scope":
+    scope = policy(batch, write=args.command in ("scope", "publish"))
+    if args.command in ("scope", "read-scope"):
         print(scope)
     else:
-        client = storage_client() if args.command == "publish" else None
+        client = storage_client() if args.command in ("read", "publish") else None
         for track in batch:
             if client is None:
                 if len(track.data) != track.size:
                     raise VerificationError("radio_size_mismatch")
+            elif args.command == "read":
+                _, data = read_object(get_object(client, track.key), track, retain=True)
+                destination = ROOT / "public/audio/radio" / track.file
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                # Require fresh storage bytes. Never reuse a local or downloaded file.
+                with destination.open("xb") as stream:
+                    stream.write(data)
             else:
                 receipt = publish_object(client, track)
                 print(json.dumps(receipt, separators=(",", ":")))

@@ -88,6 +88,8 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
     const song = station.tracks[3];
     await api.tuneRadioStation(station.id, song.id);
     assert.equal(state().credits.id, song.id);
+    assert.match(element.src, /^\/__staging-assets\/[a-f0-9]{64}\/models\/radio\//);
+    assert.ok(element.src.endsWith("/" + song.file + ".bin"));
     assert.equal(requests.length, 4);
     await api.tuneRadioStation(station.id, station.tracks[1].id);
     assert.equal(state().credits.id, station.tracks[1].id);

@@ -18,7 +18,7 @@ Owns built-in stations, local audio playback and radio feedback, including tempo
 
 Press **Play** to start the saved station, or choose Dance, Pop, Rap, Perreo 99.7, La Desvelada 104.5, or Local files from the radio source control. Stations play full shuffled rotations and hold their place when the player tunes away. Power and pause share the same audio element. The source menu links the current artist and recording to its source and license.
 
-The [station catalog](stations.json) records artist, license, content label, and production disclosures. It includes both independently produced and AI-assisted tracks. The [media manifest](../../../scripts/radio-media.json) pins each original recording by source URL, byte count, and SHA-256. Builds verify the recordings and serve them as same-origin files. Players download audio only on demand. To prepare these files in a local dev checkout, run `npm --prefix frontend run assets:radio`. For a new track, record the source license and the original bytes, then update both manifests in the same change.
+The [station catalog](stations.json) records artist, license, content label, and production disclosures. It includes both independently produced and AI-assisted tracks. The [media manifest](../../../scripts/radio-media.json) pins each original recording by source URL, byte count, and SHA-256. Staging streams all 90 recordings through the same-origin private asset gateway. The release contains their sizes and hashes. Both tuning and crossfades support range requests, and local development keeps its own audio cache. To prepare these files in a local dev checkout, run `npm --prefix frontend run assets:radio`. For new recordings, preserve the source license, update both manifests and verify the private copies before changing the release pins.
 
 
 ## Spanish radio shows
@@ -59,7 +59,7 @@ When the server reports that the occupied road vehicle has gone into water, the 
 
 ## Station browsing and overlap
 
-Use **All stations** to browse one lineup without changing playback. **Tune in** starts or resumes its rotation. On staging each preview has one editorial station assignment in addition to its permanent Discovery position. Some specialty shows include related styles. Only Discovery keeps sequential order and updates its saved audition number. The 62 full songs stay available outside staging. Soft Landing shares four full recordings, so station totals overlap.
+Use **All stations** to browse one lineup without changing playback. **Tune in** starts or resumes its rotation. On staging each preview has one editorial station assignment in addition to its permanent Discovery position. Some specialty shows include related styles. Only Discovery keeps sequential order and updates its saved audition number. All 90 full songs stay available outside staging. The 14 regular stations each play six or seven full recordings.
 
 Station playback prepares one upcoming recording in the final ten seconds. When supported it starts at zero gain about three seconds before the end and uses an equal-power curve tied to the outgoing playback clock. The title and vote target switch at handoff. Manual changes cancel the incoming deck. Both decks share volume, mute and presenter ducking. Long calls pause music. Browsers without writable volume or permission for a second stream fall back to ordinary track changes. Local files keep sequential playback. This does not match tempos.
 

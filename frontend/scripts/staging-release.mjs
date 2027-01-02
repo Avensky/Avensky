@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { isAssetPath } from "../src/assets/assetPaths.ts";
+import { isAssetPath, radioAssetPath } from "../src/assets/assetPaths.ts";
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
 export const publicRoot = new URL("../public/", import.meta.url);
@@ -179,6 +179,19 @@ export function approvedPrivateAssets() {
     }
     return JSON.parse(readFileSync(new URL("../../" + path, import.meta.url), "utf8"));
   });
+  // Reuse the recording manifest without exposing source URLs in the release.
+  const media = JSON.parse(readFileSync(new URL("./radio-media.json", import.meta.url), "utf8"));
+  const pins = digest(media.map(row => row.sha256).join(""));
+  if (media.length !== 90 || pins !== "68883ca4241b2c69c85d9fd1fca6b4dceb92a9fa91c6d9aa7ba325ae82d2cd5c" ||
+      media.reduce((sum, row) => sum + row.bytes, 0) !== 433356275) {
+    throw new Error("Verify the new private radio catalog before activating it");
+  }
+  catalogs.push(media.map(({ file, sha256, bytes }) => {
+    if (!/^[a-z0-9-]+-[a-f0-9]{12}\.(mp3|m4a)$/.test(file) || !file.includes("-" + sha256.slice(0, 12) + ".")) {
+      throw new Error("Invalid radio recording name");
+    }
+    return { url: radioAssetPath(file), sha256, size: bytes };
+  }));
   return collectApprovedPrivateAssets(catalogs);
 }
 
