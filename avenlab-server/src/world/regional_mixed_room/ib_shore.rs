@@ -42,6 +42,13 @@ fn regional_ib_shore_pavement_and_cross_block_braking() {
         (2913.31,15454.,2913.44,15048.44,true),
         (2913.44,15048.44,2914.51,14652.,true),
         (2914.,15048.44,3519.,15050.51,true),
+        (2914.5,14728.52,3317.59,14730.23,true), // Dahlia
+        (2914.11,14887.93,3317.49,14890.2,true), // Daisy
+        (2914.1,14968.96,3316.27,14970.34,true), // Date
+        (2913.72,15128.26,3316.55,15130.86,true), // Evergreen
+        (2913.05,15209.29,3316.83,15211.34,true), // Elder
+        (2913.05,15288.89,3315.88,15291.71,true), // Elkwood
+        (2913.04,15369.59,3315.51,15371.86,true), // Ebony
         (3090.,14940.,3390.,14940.,false),
         (3730.,15190.,3730.,15462.,false),
     ] {
@@ -168,11 +175,11 @@ fn regional_ib_powered_brz_crosses_blocks_and_turnoffs() {
 fn regional_ib_brz_continuous_residential_crossings() {
     use super::{race_pages, tests::palm_fixture, wheel_support, SIMULATION_DT};
     use rapier3d::prelude::*;
-    // Cross two streets in one powered run. The two directions exercise
+    // Check every crossed street in order during a powered run. The two directions exercise
     // different 320 m client blocks and many 10 m native page changes.
-    for (label,x,z,dx,dz,first,second) in [
-        ("Donax and Elm",3200.,14775.,0_f32,1_f32,34.,275.),
-        ("Second and Third",3080.,14940.,1.,0.,36.,236.),
+    for (label,x,z,dx,dz,stations) in [
+        ("Donax through Elm",3200.,14775.,0_f32,1_f32,&[34_f32,115.,195.,275.][..]),
+        ("Second and Third",3080.,14940.,1.,0.,&[36.,236.][..]),
     ] {
         let (mut w,mut room)=palm_fixture();
         room.swap(&mut w,&race_pages(x,z,0.,0.).unwrap()).unwrap();
@@ -210,7 +217,7 @@ fn regional_ib_brz_continuous_residential_crossings() {
             if loaded==4 && support.nearby==4 && matches!(support.pavement,0|4)
                 && sequence.last()!=Some(&support.pavement) {
                 if support.pavement==4 {
-                    let expected=if sequence.len()==1 {first} else {second};
+                    let expected=stations[sequence.len()/2];
                     assert!((progress-expected).abs()<10.,"{label} unexpected crossing at {progress}");
                 }
                 sequence.push(support.pavement);
@@ -218,6 +225,7 @@ fn regional_ib_brz_continuous_residential_crossings() {
             if progress>=300. {break;}
         }
         assert!(progress>=300.,"{label} stopped after {progress} metres");
-        assert_eq!(sequence,vec![0,4,0,4,0],"{label} surface order");
+        let expected: Vec<usize>=std::iter::once(0).chain(stations.iter().flat_map(|_|[4,0])).collect();
+        assert_eq!(sequence,expected,"{label} surface order");
     }
 }

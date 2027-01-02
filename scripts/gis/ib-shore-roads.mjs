@@ -69,6 +69,21 @@ for(const key of ["second","third","fourthNorth","fourthSouth","fifth","connecti
   if(key==="elmBeach")pts.push([4204,15055.9]);
   road(key,pts,local);
 }
+// Match each east-facing Seacoast arm to its nearest 2nd and 3rd
+// Street trace vertices. The links between anchors are estimated.
+const crossStreets=["Dahlia","Daisy","Date","Evergreen","Elder","Elkwood","Ebony"];
+for(const name of crossStreets){
+  const starts=trace.junctions.filter(j=>j.arms.some(([street,dir])=>street===name+" Ave"&&dir==="E")
+    &&j.arms.some(([street])=>street==="Seacoast Dr"));
+  if(starts.length!==1)throw Error("Check Seacoast junction "+name);
+  const start=starts[0].point;
+  const anchors=[links.second,links.third].map(line=>{
+    const near=line.filter(p=>Math.abs(p[1]-start[1])<4);
+    if(near.length!==1)throw Error("Ambiguous street anchor "+name);
+    return near[0];
+  });
+  road(name,[start,...anchors],local);
+}
 // Round off the county offset between the two Elm junctions at Seventh.
 // Seventh is already paved for 82 m below Palm. Join its actual end
 // and ease back to the surveyed centre before Donax.
