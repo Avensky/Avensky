@@ -113,7 +113,12 @@ test("rack and spare are distinct, and Sierra 45 hardware stays inside the frame
   const box=new Box3(new Vector3(-1.38,0,-3.329),new Vector3(1.38,2.44518,3.32819));
   const stock=box.clone(),envelope=equipmentBounds(box,id);
   assert.ok(box.equals(stock));
-  assert.ok(equipmentBounds(box,"review-silverado-centennial").equals(stock));
+  assert.ok(equipmentBounds(box,"review-tacoma-single-cab").equals(stock));
+  // Reserve the Centennial's open tailgate before checking that neither
+  // the Ford guard nor its rack bar extends the other truck's frame.
+  const camper=stock.clone();
+  camper.min.z=-3.46;
+  assert.ok(equipmentBounds(camper.clone(),"review-silverado-centennial").equals(camper));
   for(const guard of [false,true])for(const lightbar of [false,true]){
     if(!guard&&!lightbar)continue;
     const kit=mountF450Patrol(root,{guard,lightbar,graphics:false},"45");
