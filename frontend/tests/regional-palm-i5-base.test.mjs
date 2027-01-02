@@ -36,7 +36,8 @@ test("I-5 cross sections distinguish coincident seams, stacked decks, missing wh
 });
 
 test("I-5 alignment looks to both sides without following a crossing or switching decks",()=>{
-  const trace=x=>[["east",13950,x,25],["east",13975,x,0],["east",14000,x,-25]];
+  const trace=x=>Array.from({length:162},(_,i)=>["east",9975+25*i,x,25-25*i]);
+  assert.equal(screenAlignment(pack(2),trace(0)).length,160);
   const check=(width,x,levels)=>screenAlignment(pack(width,levels),trace(x))[0].label;
   assert.equal(check(2,0),"aligned");
   assert.equal(check(2,5),"shifted");
