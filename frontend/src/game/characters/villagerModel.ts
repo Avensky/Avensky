@@ -266,13 +266,16 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     const fittedRest = fitted && !(side === "l" && bag);
     const handRoom: number | undefined = root.userData.skirtHandRoom;
     const skirtRest = handRoom !== undefined && !(side === "l" && bag);
-    const elbowSpread = fittedRest ? .12 : fitted ? .20 : .43;
+    // The bag hangs inside the grip on the return stroke. Share the measured
+    // skirt allowance and cap the reach so a wide hem cannot pull the arm out.
+    const bagRoom = female && bag && side === "l" ? Math.min(.28, .16 + 2 * (handRoom ?? 0)) : 0;
+    const elbowSpread = fittedRest ? .12 : Math.max(fitted ? .20 : .43, .20 + bagRoom);
     aimDriverJoint(shoulder, elbow, new Vector3(sideSign * elbowSpread, -1, -.06));
     // Keep the shoulder pose and open the forearm just enough to clear the skirt.
     const forearm = skirtRest ? new Vector3(sideSign * ((fittedRest ? .64 : .29) + 4 * handRoom), -.96, .32 + handRoom)
       : fittedRest ? new Vector3(sideSign * .035, -.96, .25) : side === "r" ? new Vector3(-sideSign * .62, .36, .72)
       : female && !bag ? new Vector3(sideSign * .12, -.83, .56)
-        : new Vector3(sideSign * .32, -.73, .64);
+        : new Vector3(sideSign * (.32 + bagRoom), -.73, .64);
     aimDriverJoint(elbow, hand, forearm);
   }
 
