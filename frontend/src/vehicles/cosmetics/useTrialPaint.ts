@@ -13,7 +13,8 @@ import { crewEquipment } from "./crewEquipment";
 import { createCrewLoader, useCrewEquipment } from "./crewEquipmentLoader";
 import { loadTrialPreview } from "../../game/preview/loadTrialPreview";
 import { assetAvailable } from "../../assets/runtimeAssets";
-import { transportId, valleyId } from "./pickupPatrol";
+import { mountCentennialBed } from "../tools/centennialBed";
+import { centennialPatrolId, transportId, valleyId } from "./pickupPatrol";
 import { mountValleyAppearance } from "../tools/valleyAppearance";
 import { mountPickupPatrol } from "../tools/borderPatrol";
 import { mountPatrolKit } from "../tools/patrolKit";
@@ -94,8 +95,12 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
   const portraitKey=usePortraitKey(id,key,choice,tone,fitted,miata.body,street);
   const {scene:equipment,key:readyKey}=useCrewEquipment(crewLoader,id,patrol,portraitKey,key);
   const removed=street?.parts.removed;
+  const openBed=id===centennialPatrolId && street?.parts.openBed;
   const registration=usePlayerPlate(remote?.entityId);
   const model=remote?.model ?? id;
+  useLayoutEffect(()=>{
+    if (model===centennialPatrolId) return mountCentennialBed(root);
+  },[root,model]);
   const plate=useRef<ReturnType<typeof mountLicensePlate>>(undefined);
   useLayoutEffect(()=>{
     const road = roadMetadata.get(model);
@@ -129,7 +134,12 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
   useLayoutEffect(()=>{
     if (!paintable(id) && id!==harborId && model!==strandId) return;
     const restore=choice.color ? applyTrialPaint(root,id,choice) : undefined;
-    const restoreProps=removed && hidePickupProps(root,id,removed);
+    const camper=id===centennialPatrolId && root.getObjectByName("CEN_Camper");
+    // Stow the rack as a unit before fitting patrol lights to the bare cab.
+    // The saved rack and spare choices survive refitting the shell.
+    if (camper) camper.visible=!openBed;
+    const restoreProps=camper && openBed ? hidePickupProps(root,id,[...(removed ?? []),"rack"]) :
+      removed && hidePickupProps(root,id,removed);
     // Fit each service vehicle’s decals over the selected finish, including the stock shell.
     const active=model===strandId ? mountLifeguardKit(root,{
       board:!removed?.includes("board"), cans:!removed?.includes("cans"),
@@ -143,9 +153,10 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
       kit.current=undefined;
       active?.dispose();
       restoreProps?.();
+      if (camper) camper.visible=true;
       restore?.();
     };
-  },[root,id,model,choice,invalidate,fitted,patrol,removed,equipment]);
+  },[root,id,model,choice,invalidate,fitted,patrol,removed,equipment,openBed]);
   // A hologram or steering-rig remount can replace the fitted shell even
   // when the saved parts have not changed. set() skips an unchanged fit.
   useLayoutEffect(()=>{
@@ -160,4 +171,3 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
   });
   return readyKey;
 }
-

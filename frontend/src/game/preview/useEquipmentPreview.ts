@@ -11,7 +11,8 @@ export function useEquipmentPreview(root: Object3D, id: string) {
   const invalidate = useThree(s => s.invalidate);
   const advance = useRef<((dt: number) => void) | undefined>(undefined);
   useLayoutEffect(() => {
-    if (!supportsWorkEquipment(id)) return;
+    // A private pickup can be inspected here without becoming a work vehicle.
+    if (id !== "review-silverado-centennial" && !supportsWorkEquipment(id)) return;
     const rig = cargoEquipment(id, root) ?? serviceEquipment(id, root);
     if (!rig) return;
     let current = 0, goal = 0;

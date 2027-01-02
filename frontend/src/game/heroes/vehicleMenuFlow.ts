@@ -10,7 +10,7 @@ export const collectionLabel = "My cars";
 // names in the mobile controls, controller history and generated flowchart.
 export const kitLayers = {
   variants:"Variants", base:"Base model", wide:"Widebody", ae86:"AE86 builds", aeParts:"AE86 parts",
-  cab:"Cab", trail:"Off-road equipment", wing:"Rear wing", diffuser:"Rear diffuser", doors:"Inspect doors",
+  bed:"Pickup bed", cab:"Cab", trail:"Off-road equipment", wing:"Rear wing", diffuser:"Rear diffuser", doors:"Inspect doors",
   lifeguard:"Lifeguard equipment",
   spoiler:"Spoiler", frontBumper:"Front bumper", rearBumper:"Rear bumper", exhaust:"Exhaust tips",
   hood:"Hood", vents:"Hood vents", donors:"Shared parts", presets:"Saved presets", skins:"Skins", cars:collectionLabel,
