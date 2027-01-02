@@ -80,7 +80,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
   const patrol=usePatrolChoice(id);
   const owner = useSocialStore(s => s.view?.profile.id ?? s.profileOwner);
   const editor=useStreetEditor(id);
-  const [paintOpen,setPaintOpen]=useState(!hasPickupEditor(id));
+  const [paintOpen,setPaintOpen]=useState(!hasPickupEditor(id) || (id===strandId && !editor));
   const {choice,change:savePaint,key,street,miata}=useChoice(id,true);
   const a80 = id === "stage-supra-1998";
   const tint = choice.color || (isEmsVan(id) ? "#f3f5f7" : id==="review-s730-2016" ? "#23596a" : id===transportId ? transportKit.stock : id===valleyId ? valleyKit.stock : a80 ? "#ea510e" : id === "review-civic-ek9-spoon" ? "#087b79" : "#286fdd");
@@ -105,7 +105,9 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
       </KitGrid>}
     </div>
   </details> : null;
-  if (!key || (hasPickupEditor(id) && !editor)) return bodyKits;
+  // The regional trial can use Strand’s original device finish without a
+  // garage title. Only the scoped editor below may change its equipment.
+  if (!key || (id!==strandId && hasPickupEditor(id) && !editor)) return bodyKits;
   return <>
   {bodyKits}
   {isMiata(id) && <MiataSetup key={key} id={id} color={choice.color} setup={miata}/>}

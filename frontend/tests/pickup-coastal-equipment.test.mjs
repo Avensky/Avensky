@@ -55,6 +55,18 @@ test(id+" restores the selected copy and changes its portrait with its equipment
       root.render(h(Inspector));
     });
     const copy=n=>act(async()=>setGarageCopyContext("owner","first",{[id]:n}));
+    if (id===strandId) {
+      await show(false);
+      assert.ok(get("[aria-label='Paint finish']"));
+      assert.equal(get("[data-pickup-prop]"),null);
+      const finish=get("[aria-label='Paint finish']");
+      await act(async()=>{
+        finish.value="Satin";
+        finish.dispatchEvent(new Event("change",{bubbles:true}));
+      });
+      assert.equal(writes().length,0);
+      assert.equal(finish.value,"Satin");
+    }
     await show(true);
     await copy(1);
     const initial=portrait;
@@ -75,6 +87,7 @@ test(id+" restores the selected copy and changes its portrait with its equipment
       await click(cans);
       await click("[data-street-apply]");
       assert.deepEqual(saved.parts.removed,["cans"]);
+      assert.equal(saved.paint.finish,"Satin");
       assert.notEqual(portrait,initial);
       assert.equal(writes().length,1);
       await copy(2);
