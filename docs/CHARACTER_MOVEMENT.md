@@ -155,12 +155,14 @@ animating an unrelated panel or claiming that every vehicle is fitted.
 For a normal left-side wheel station (positive vehicle X, without a passenger
 seat override), the exterior opening uses the left hand even when the approach
 ends ahead of the handle. The shared cockpit owns this choice for garage
-boarding and world entry. Both use absolute-phase playback. Mirrored right-hand-drive layouts, passenger
-fallbacks, inside pulls and exit/closing choreography retain their existing
-behavior.
+boarding and world entry. Both use absolute-phase playback. If the driver
+door is blocked and the server selects the BRZ passenger door, the right
+hand reaches the latch before returning to the passenger rest pose. The
+existing cross-cabin motion handles the final move into the driver's seat.
 
-The full exterior grip remains at 0.47–0.78 seconds. Release finishes at
-1.14 seconds, before stepping into the car at 1.25 seconds. Door anchors,
+Both cars hold the handle throughout 0.47–0.78 seconds after the approach.
+The Camaro releases by 1.14 seconds and steps in at 1.25. The BRZ holds
+through 0.80 seconds, releases by 1.43 and steps in at 1.48. Door anchors,
 opening angles and authoritative durations are unchanged.
 
 The source-safe world regression uses the shipped stripped skeletons and
@@ -186,8 +188,16 @@ Camaro every 10 ms from 0 to 1.25 seconds. Both stripped rigs must stay
 within 1 mm of the moving handle at all 32 full-grip samples. The sweep
 also checks both feet, arm length, opposite hand separation and continuity
 of the upper arm, elbow and wrist. Late samples at 0.31, 0.74 and 0.98
-seconds must still agree with sequential playback. The BRZ keeps its
-baseline reach limits and separate garage contact tests.
+seconds must still agree with sequential playback.
+
+The BRZ world stance is 1.44 m from the centerline on either side. The
+hips lower and move back as the gap to the closed latch increases. The
+garage approach already ends farther behind the door and closer to its
+side, so the additional shift fades out there. The world test samples
+both doors at 30, 60 and 120 Hz, including the exact grip endpoints. It
+checks 1 mm contact and foot placement, bounds wrist, head and shoulder
+speeds, and compares a fresh 0.635-second observation before cancellation.
+Keep the separate garage approach and interior pull tests.
 
 Review torso and sleeve clearance, the speed of the reach and release,
 and the complete boarding motion on dressed models and physical devices.
