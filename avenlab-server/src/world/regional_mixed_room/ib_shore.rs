@@ -72,3 +72,40 @@ fn regional_ib_shore_pavement_and_cross_block_braking() {
         assert!(tags[1] && (street || tags[0]));
     }
 }
+
+#[test]
+fn regional_ib_shore_side_streets_meet_palm_and_elm_without_a_curb_step() {
+    use super::{native_pavement, race_pages, tests::palm_fixture};
+    use rapier3d::prelude::*;
+    let (mut w,mut room)=palm_fixture();
+    // Paired wheel tracks along each side of the entrance. Probe every
+    // quarter metre in both travel directions with a 12 m/s stopping window.
+    for (cx,cz,dx,dz) in [
+        (3117.41,14650.7,0.,1.), (3317.6,14647.85,0.,1.),
+        (3517.5,14652.4,0.,1.), (3792.02,14654.5,0.,1.),
+        (4183.635,14734.8,0.,1.), (4202.0,15055.8,1.,0.),
+        (4338.81,15060.43,1.,0.),
+    ] {
+        for direction in [-1_f32,1.] {
+            let mut last=[None::<f32>;4];
+            for tick in -36..=36 {
+                let along=tick as f32*0.25*direction;
+                if dz>0. && cz<14700. && along < -4. { continue; }
+                let (x,z)=(cx+dx*along,cz+dz*along);
+                let keys=race_pages(x,z,dx*direction*12.,dz*direction*12.).unwrap();
+                room.swap(&mut w,&keys).unwrap();
+                for (i,lateral) in [-2.45,-0.85,0.85,2.45].into_iter().enumerate() {
+                    let (u,v)=(x+dz*lateral,z-dx*lateral);
+                    let ray=Ray::new(point![u,25.,v],-Vector::y());
+                    let (handle,hit)=w.query_pipeline.cast_ray_and_get_normal(
+                        &w.bodies,&w.colliders,&ray,26.,true,QueryFilter::only_fixed().exclude_sensors(),
+                    ).unwrap_or_else(|| panic!("no support at {u},{v}"));
+                    assert!(native_pavement(&w.colliders[handle]),"lost pavement at {u},{v}");
+                    if let Some(y)=last[i].replace(hit.time_of_impact) {
+                        assert!((hit.time_of_impact-y).abs()<0.05,"step at {u},{v}");
+                    }
+                }
+            }
+        }
+    }
+}

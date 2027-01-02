@@ -193,7 +193,7 @@ export function streamRoadSectors(
       if (rainbow) {
         stream("palm-walks",x>=3780 && x<=7640 && z>=14150 && z<=15170,palmSidewalk);
         stream("palm-medians",x>=3780 && x<=7190 && z>=14150 && z<=15170,palmMedians);
-        stream("palm-rainbow",x>=2480 && x<=4710 && z>=13250 && z<=15170,palmRainbow);
+        stream("palm-rainbow",x>=2480 && x<=4710 && z>=13250 && z<=15170,()=>palmRainbow(hasShore));
       }
       if (west) {
         stream("palm-west",x>=3780 && x<=6970 && z>=14150 && z<=15170,palmWest);

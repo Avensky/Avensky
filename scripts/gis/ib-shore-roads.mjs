@@ -5,6 +5,37 @@ const world=n=>JSON.parse(readFileSync("avenlab-server/src/world/"+n+".json","ut
 const ib=world("ibGround"),legacy=world("streetGround");
 const trace=JSON.parse(readFileSync("frontend/src/worldBuilder/roads/palmShoreTrace.json","utf8"));
 const {links,routes}=trace;
+const palm=world("palmRainbow"),eighth=world("ibEighth").guides[2];
+const mouths=["second","third","fourthNorth","fifth"].map(k=>links[k][0][0]);
+function sample(line,axis,s){
+  const i=line.findIndex(p=>p[axis]>=s);
+  if(i<=0)throw Error("Outside road profile: "+s);
+  const a=line[i-1],b=line[i],t=(s-a[axis])/(b[axis]-a[axis]);
+  return a.map((v,k)=>v+t*(b[k]-v));
+}
+// Cut four street openings through the old south walk. Both the client
+// and the server substitute the same tapered ends for these raised faces.
+const openings={remove:[],walk:[]};
+for(let i=1;i<palm.beach.length;i++){
+  const a=palm.beach[i-1],b=palm.beach[i];
+  const x=mouths.find(u=>u+5.5>a[0]&&u-5.5<b[0]);
+  if(x===undefined)continue;
+  const ids=palm.deck.flatMap((t,j)=>t.every(([u,y,z])=>
+    [a,b].some(r=>u===r[0]&&Math.abs(y-r[1]-.13)<.001&&(z===r[3]||z===r[4])))?[j]:[]);
+  if(ids.length!==2)throw Error("Palm walk changed at "+a[0]);
+  openings.remove.push(...ids);
+  const stops=[a[0],...[x-5.5,x-3.65,x+3.65,x+5.5].filter(v=>v>a[0]&&v<b[0]),b[0]];
+  function end(u){
+    const [,y,,z,w]=sample(palm.beach,0,u);
+    const h=y+.13*clamp((Math.abs(u-x)-3.65)/1.85);
+    return [[u,h,z],[u,h,w]];
+  }
+  for(let j=1;j<stops.length;j++){
+    if(Math.abs((stops[j]+stops[j-1])/2-x)<3.65)continue;
+    const [l,m]=end(stops[j-1]),[r,n]=end(stops[j]);
+    openings.walk.push([l,m,n],[l,n,r]);
+  }
+}
 const runs=[];
 function road(name,points,width){
   const horizontal=Math.abs(points.at(-1)[0]-points[0][0])>Math.abs(points.at(-1)[1]-points[0][1]);
@@ -12,12 +43,16 @@ function road(name,points,width){
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i];
     const ring=[edge(a,-1),edge(b,-1),edge(b,1),edge(a,1)];
+    if(i===1&&!horizontal&&mouths.includes(a[0])){
+      // Tilt the entry line to the actual south edge of Palm.
+      for(const p of [ring[0],ring[3]])p[1]=sample(palm.beach,0,p[0])[3]-.002;
+    }
     if(cross(...ring)<0)ring.reverse();
     const x=ring.map(p=>p[0]),z=ring.map(p=>p[1]);
     runs.push({name,ring,w:Math.min(...x),e:Math.max(...x),n:Math.min(...z),s:Math.max(...z)});
   }
 }
-const clamp=t=>Math.max(0,Math.min(1,t));
+function clamp(t){return Math.max(0,Math.min(1,t));}
 const local=()=>3.65;
 // Maintain the centre lane east of Third. Match the installed west lip at 9th.
 road("boulevard",[[4515.635,15462.16],...routes.boulevard.filter(p=>p[0]<4515),[2909.5,15454.95]],
@@ -26,14 +61,26 @@ road("seacoast",[[2913.31,15451],...routes.seacoast.slice(1,-1),[2914.51,14643.4
 road("palmTie",[[2911,14649],[2925,14649]],()=>5.55);
 for(const key of ["second","third","fourthNorth","fourthSouth","fifth","connecticut","delaware","elmBeach","donaxBeach"]){
   const pts=links[key].map(p=>p.slice());
-  if(pts[0][1]<14700)pts[0][1]=({second:14650,third:14647,fourthNorth:14652,fifth:14654})[key];
+  if(mouths.includes(pts[0][0])&&pts[0][1]<14700){
+    const x=pts[0][0];
+    pts[0][1]=sample(palm.beach,0,x)[3];
+    pts.splice(1,0,[x,pts[0][1]+3]);
+  }
+  if(key==="elmBeach")pts.push([4204,15055.9]);
   road(key,pts,local);
 }
 // Round off the county offset between the two Elm junctions at Seventh.
-road("seventh",[[4200.27,14652],...links.seventh.slice(1).filter(p=>p[1]<15005||p[1]>15080)],local);
+// Seventh is already paved for 82 m below Palm. Join its actual end
+// and ease back to the surveyed centre before Donax.
+const bend=Array.from({length:13},(_,i)=>{
+  const t=i/12;
+  return [4183.635+(4200.4-4183.635)*t*t*(3-2*t),14734.8+56.32*t];
+});
+road("seventh",[...bend,...links.seventh.filter(p=>p[1]>14792&&(p[1]<15005||p[1]>15080))],
+  z=>6-2.35*clamp((z-14734.8)/30));
 road("elmWestArm",[...links.elmEast.filter(p=>p[0]<4293),[4293.06,15002.9]],local);
 road("elmEastArm",[[4374.06,15002.9],...links.elmEast.filter(p=>p[0]>4375)],local);
-road("encinaWest",[...links.encina.filter(p=>p[0]<4333),[4335,15060.4]],local);
+road("encinaWest",[[4204,15055.9],[4208,15055.9],...links.encina.filter(p=>p[0]>4208&&p[0]<4333),[4335,15060.4]],local);
 road("encinaEast",[[4342,15060.6],...links.encina.filter(p=>p[0]>4344)],local);
 road("donaxEast",[...links.donaxEast.filter(p=>p[0]<4500),[4540,14815.387]],local);
 
@@ -57,6 +104,16 @@ function split(poly,a,b){
 const vertices=[],faces=[],ids=new Map();
 function vertex([x,z,h]){
   let y=h+.032;
+  if(z<14680&&mouths.some(u=>Math.abs(x-u)<4)){
+    const [,lip,,south]=sample(palm.beach,0,x);
+    y+=(lip-y)*clamp(1-(z-south)/12);
+  }
+  if(x>4175&&x<4195&&Math.abs(z-14734.8)<10)
+    y+=(6.21-y)*clamp(1-(z-14734.8)/10);
+  if(Math.abs(z-15060.43)<5&&Math.abs(x-4338.81)<18){
+    const [cx,level]=sample(eighth,2,z);
+    y+=(level-y)*clamp((18-Math.abs(x-cx))/12);
+  }
   // The existing east approach has a camber of 2.1 percent.
   if(x>4490&&z>15445)y+=(2.86-.021*Math.abs(z-15462.16)-y)*clamp((x-4490)/25.635);
   if(x>4510&&Math.abs(z-14815)<15)y+=(4.36-y)*clamp((x-4510)/30);
@@ -168,7 +225,9 @@ apron(2886,15475,4486,15485);
 const data=JSON.stringify({vertices,faces})+"\n";
 const path="avenlab-server/src/world/ibShoreRoads.json";
 const apronPath="avenlab-server/src/world/ibShoreApron.json",apronData=JSON.stringify(patches)+"\n";
+const walkPath="avenlab-server/src/world/ibPalmOpenings.json",walkData=JSON.stringify(openings)+"\n";
 if(process.argv.includes("--check")){
+  if(readFileSync(walkPath,"utf8")!==walkData)throw Error("Palm walk openings are stale");
   if(readFileSync(apronPath,"utf8")!==apronData)throw Error("IB dry braking margins are stale");
   if(readFileSync(path,"utf8")!==data)throw Error("IB shore roads are stale");
-}else {writeFileSync(path,data);writeFileSync(apronPath,apronData);}
+}else {writeFileSync(walkPath,walkData);writeFileSync(path,data);writeFileSync(apronPath,apronData);}
