@@ -1,3 +1,4 @@
+import { strandId, harborId } from "../../vehicles/coastalEquipment.ts";
 import { cityElectra, sheriffElectra, touringElectra } from "../../vehicles/electraFleet.ts";
 import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses.ts";
 import type { HEROES } from "../../store/alpha/alphaStore";
@@ -58,7 +59,7 @@ const fleet: Record<string, Description> = {
   "review-f450-platinum": ["Pickups", "Pickup", undefined, "Ford Super Duty F450 F-450 Platinum work truck dually diesel palm utility"],
   "review-cars3-2021-ram-1500-trx": ["Pickups", "Pickup", undefined, "Ram Dodge 1500 TRX 2021 stock supercharged V8 off-road work truck palm courier"],
   "review-tacoma-baja-sprint": ["Pickups", "Pickup", undefined, "Toyota Tacoma Baja Sprint off-road work truck palm parts courier"],
-  "review-strand-rescue-08": ["Work pickups", "Rescue pickup", undefined, "work truck palm beach patrol supplies"],
+  [strandId]: ["Work pickups", "Rescue pickup", undefined, "work truck palm beach patrol supplies lifeguard silver strand rescue cans paddleboard"],
   "stage-van": ["Bus & van", "Van", "Work Van", "cargo delivery"],
   "stage-garbage-truck": ["Service", "Refuse truck", "Garbage Truck", "sanitation refuse waste collection"],
   "stage-heavy-truck-01": ["Freight", "Tractor trailer", undefined, "Heavy Truck 01 cargo pallets enclosed trailer"],
@@ -73,7 +74,7 @@ const fleet: Record<string, Description> = {
   "stage-ah-64": ["Helicopters", "Helicopter", "AH-64 Apache", "heli rotorcraft"],
   "stage-ah-64-detailed": ["Helicopters", "Helicopter", "AH-64 Apache HD", "heli rotorcraft"],
   "stage-rescue-helicopter": ["Helicopters", "Helicopter", "Rescue Helicopter", "heli rotorcraft"],
-  "stage-harbor-rib": ["Powerboats", "Inflatable", "Harbor RIB", "rigid inflatable speedboat"],
+  [harborId]: ["Powerboats", "Inflatable", "Harbor RIB", "rigid inflatable speedboat marine rescue"],
   "stage-marina-red-center-console": ["Powerboats", "Center console", "Red T-Top"],
   "stage-marina-classic-wood-runabout": ["Powerboats", "Runabout", "Wooden Runabout", "speedboat"],
   "stage-marina-cruising-catamaran": ["Sailing", "Catamaran", "Cruising Catamaran", "sailboat"],

@@ -1,11 +1,17 @@
+import { strandId } from "../coastalEquipment.ts";
 import { removeCentennialSpare } from "../tools/centennialSpare.ts";
 import type { Object3D } from "three";
 import { centennialPatrolId, coloradoPatrolId, pickupPatrol } from "./pickupPatrol.ts";
 
 // Persist only slot names. Mesh and group names always come from this list.
-export type PickupProp = "guard" | "bedBar" | "steps" | "cargo" | "spots" | "rack" | "spare" | "winch";
-type Fit = { slot:PickupProp; title:string; node:string };
+export type PickupProp = "guard" | "bedBar" | "steps" | "cargo" | "spots" | "rack" | "spare" | "winch" | "board" | "cans";
+// Loose accessories have named nodes. The rescue truck packs its gear into shared draws.
+type Fit = { slot:PickupProp; title:string; node?:string };
 const equipment = new Map<string, readonly Fit[]>([
+  [strandId, [
+    {slot:"board", title:"Rescue board"},
+    {slot:"cans", title:"Rescue cans"},
+  ]],
   ["review-lightbody-85", [
     {slot:"guard", title:"Front guard", node:"LB85_Guard"},
     {slot:"bedBar", title:"Bed bar + lights", node:"LB85_Bed_Bar"},
@@ -63,7 +69,7 @@ export function hidePickupProps(root:Object3D, id:string, removed:readonly Picku
 function hideNodes(root:Object3D, id:string, removed:readonly PickupProp[]) {
   const hidden:Object3D[]=[];
   for (const fit of pickupEquipment(id)) {
-    if (!removed.includes(fit.slot)) continue;
+    if (!fit.node || !removed.includes(fit.slot)) continue;
     const node=root.getObjectByName(fit.node);
     if (!node?.visible) continue;
     node.visible=false;

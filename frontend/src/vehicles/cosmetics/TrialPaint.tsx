@@ -1,3 +1,4 @@
+import { harborId, strandId } from "../coastalEquipment";
 import { MiataSetup } from "./MiataSetup";
 import { isMiata } from "../miataBase";
 import { isEmsVan } from "../emergency/emergencyLenses";
@@ -9,7 +10,7 @@ import { VEHICLE_PAINT_PRESETS } from "../../game/heroes/vehiclePaintPresets";
 import { KitCard, KitGrid } from "../../game/heroes/KitCard";
 import { FleetPortrait } from "../../game/heroes/FleetProfile";
 import { lightbodyId, stagingTestVehicle } from "../stagingTestVehicles";
-import { KitThumb, TrialPart, TrialProfile } from "./TrialKitArt";
+import { HarborProfile, KitThumb, TrialPart, TrialProfile } from "./TrialKitArt";
 import { usePatrolChoice } from "./usePatrolChoice";
 import { FamilyPaintChoices, type PaintBuild } from "./FamilyPaintChoices";
 import { useEffect, useState, type ReactNode } from "react";
@@ -79,7 +80,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
   const patrol=usePatrolChoice(id);
   const owner = useSocialStore(s => s.view?.profile.id ?? s.profileOwner);
   const editor=useStreetEditor(id);
-  const [paintOpen,setPaintOpen]=useState(!hasPickupEditor(id));
+  const [paintOpen,setPaintOpen]=useState(!hasPickupEditor(id) || (id===strandId && !editor));
   const {choice,change:savePaint,key,street,miata}=useChoice(id,true);
   const a80 = id === "stage-supra-1998";
   const tint = choice.color || (isEmsVan(id) ? "#f3f5f7" : id==="review-s730-2016" ? "#23596a" : id===transportId ? transportKit.stock : id===valleyId ? valleyKit.stock : a80 ? "#ea510e" : id === "review-civic-ek9-spoon" ? "#087b79" : "#286fdd");
@@ -89,21 +90,24 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
   const change=(paint:TrialStyle)=>editor ? editor.preview({...look,paint}) : savePaint(paint);
   const save=(tone:WindowTone)=>editor ? editor.preview({...look,tone}) : saveTone(tone);
   const craft=stagingTestVehicle(id);
+  const marine=id===harborId;
   const body=id==="review-fortuner-sigma4" ? "suv" : "sedan";
   const bodyKits = (familyBuilds || (patrol.kit && patrol.key)) ? <details key={patrol.key || id} className="work-print" name="trial-finish">
     <summary data-controller-row style={{minHeight:44}}>{craft && <KitThumb><FleetPortrait craft={craft}/></KitThumb>}Body kits</summary>
     <div className="look-menu">
       {familyBuilds}
       {patrol.kit && patrol.key && <KitGrid label="Patrol equipment">
-        <KitCard label={familyBuilds ? "Civilian" : "Factory"}
-          picture={<TrialProfile body={body} fit="factory" color={choice.color || "#a2b3c1"}/>}
+        <KitCard label={marine ? "Factory RIB" : familyBuilds ? "Civilian" : "Factory"}
+          picture={marine ? <HarborProfile patrol={false}/> : <TrialProfile body={body} fit="factory" color={choice.color || "#a2b3c1"}/>}
           fitted={!patrol.fitted} aria-pressed={!patrol.fitted} onPress={()=>patrol.change(false)}/>
-        <KitCard label={patrol.kit.label} picture={<TrialProfile body={body} fit="patrol" color={choice.color || "#f3f6ee"}/>}
+        <KitCard label={patrol.kit.label} picture={marine ? <HarborProfile patrol/> : <TrialProfile body={body} fit="patrol" color={choice.color || "#f3f6ee"}/>}
           fitted={patrol.fitted} aria-pressed={patrol.fitted} onPress={()=>patrol.change(true)}/>
       </KitGrid>}
     </div>
   </details> : null;
-  if (!key || (hasPickupEditor(id) && !editor)) return bodyKits;
+  // The regional trial can use Strand’s original device finish without a
+  // garage title. Only the scoped editor below may change its equipment.
+  if (!key || (id!==strandId && hasPickupEditor(id) && !editor)) return bodyKits;
   return <>
   {bodyKits}
   {isMiata(id) && <MiataSetup key={key} id={id} color={choice.color} setup={miata}/>}
@@ -142,7 +146,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
       <button type="button" data-controller-row className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
     </div>
   </details>
-  {(hasFleetPopups(id) || isEmsVan(id) || id === transportId || id === valleyId || id === lightbodyId || id === WRX_STI || id === "review-wrx-sti-spec-c" ||
+  {(hasFleetPopups(id) || id === strandId || isEmsVan(id) || id === transportId || id === valleyId || id === lightbodyId || id === WRX_STI || id === "review-wrx-sti-spec-c" ||
     id === "review-camry-xv70-hybrid" || id === "review-model-3-standard-source" || id === "review-model-3-realistic-graphics") &&
     <TrialLights key={JSON.stringify([id, owner, key])} id={id} color={tint}/>}
   {editor && <StreetActions editor={editor}/>}

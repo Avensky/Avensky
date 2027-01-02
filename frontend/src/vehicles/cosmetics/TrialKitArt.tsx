@@ -133,6 +133,22 @@ export function TrialPart({part, color, desert}:{part:Part; color:string; desert
 
 export function PickupPropArt({slot}:{slot:PickupProp}) {
   return <svg viewBox="0 0 160 80" aria-hidden="true" fill="#202f41" stroke="#adbfcc" strokeWidth="3" strokeLinejoin="round">
+    {slot==="board" && <g strokeWidth="2" transform="rotate(-7 80 40)">
+      <path d="M10 22Q70 4 129 19L152 30L129 41Q70 56 10 38Z" stroke="#fb6945" fill="#fff1c9"/>
+      <path d="M14 30H149" stroke="#eb402c" strokeWidth="3"/>
+      <path d="M41 19H92L99 26H41ZM41 41H92L99 34H41Z" fill="#225273" stroke="none"/>
+      <path d="M21 23V37M108 17V43" stroke="#253049" strokeWidth="4"/>
+      <path d="M27 61H133M132 55V67" strokeWidth="4" strokeLinecap="round"/>
+      <path d="M21 53H42L53 61L42 69H21Q15 61 21 53Z" fill="#f34427"/>
+    </g>}
+    {slot==="cans" && <g strokeWidth="2.5">
+      {[21,58].map(y=><g key={y} transform={"translate(13 "+y+")"}>
+        <path d="M85 0C104 0 106 18 123 8C146 -6 115 -21 110 -4C106 10 129 15 134 4" fill="none" stroke="#ffe9bd"/>
+        <rect x="10" y="-14" width="61" height="28" rx="9" fill="none" stroke="#fc714a" strokeWidth="4"/>
+        <path d="M0 -7Q-5 0 0 7L65 9L86 0L65 -9Z" fill="#fa3c2e" stroke="#ff8657"/>
+        <path d="M14 0H70" stroke="#ffd7b7"/><path d="M20 -8V8M59 -8V8" stroke="#992e29"/>
+      </g>)}
+    </g>}
     {slot==="guard" && <>
       <path d="M37 63V31Q37 15 46 15H114Q123 15 123 31V63M37 22H16Q10 22 10 29V47H37M123 22H144Q150 22 150 29V47H123M37 38H123M37 54H123" fill="none" strokeWidth="5"/>
       <path d="M31 33H43V62H31ZM117 33H129V62H117Z" fill="#131c22"/>
@@ -174,5 +190,25 @@ export function PickupPropArt({slot}:{slot:PickupProp}) {
       <path d="M51 37H111" strokeWidth="27" strokeDasharray="4 3"/>
       <path d="M79 39V60Q84 77 96 61" fill="none" stroke="#f4ba48" strokeWidth="6"/>
     </>}
+  </svg>;
+}
+
+export function HarborProfile({patrol}:{patrol:boolean}) {
+  const tube=patrol ? "#182e4c" : "#414a4f";
+  return <svg viewBox="0 0 160 84" aria-hidden="true" strokeLinejoin="round">
+    <path d="M18 46V30Q25 26 35 31V50L25 72H18Z" fill="#1b2a38" stroke="#8da7bc" strokeWidth="2"/>
+    <path d="M31 47L57 36L140 39L125 54L89 70L35 62Z" fill="#384552" stroke="#b2c2c6" strokeWidth="2"/>
+    <path d="M44 43L57 37H141L122 49Z" fill="#97a8b0"/>
+    {patrol && <>
+      <path d="M37 45L46 17H59L64 43M53 17V5" fill="none" stroke="#bfced6" strokeWidth="3"/>
+      <path d="M41 16H53" stroke="#ff3b38" strokeWidth="5"/><path d="M53 16H65" stroke="#35baff" strokeWidth="5"/>
+      <path d="M70 48V32H82L90 19H96L103 49Z" fill="#f5f7f3"/>
+      <path d="M78 34L90 18H96L100 34Z" fill="#65c0d2" stroke="#def8ff"/>
+      <circle cx="44" cy="34" r="8" fill="none" stroke="#ff792b" strokeWidth="4"/>
+    </>}
+    <path d="M31 41L102 46Q119 44 135 37Q148 33 149 44Q148 52 125 61L98 66L31 59Q18 50 31 41Z"
+      fill={tube} stroke="#8395a7" strokeWidth="2"/>
+    <path d="M32 45L98 51Q129 49 141 41" stroke="#788da3" strokeWidth="2" fill="none"/>
+    {patrol && <path d="M38 53L98 59L125 54" fill="none" stroke="#ffcb57" strokeWidth="3"/>}
   </svg>;
 }

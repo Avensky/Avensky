@@ -1,3 +1,4 @@
+import { harborId } from "../../vehicles/coastalEquipment";
 import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses";
 import { placeInBay, useProjectedVehicle } from "../preview/garageProjection";
 import { deliveryModels } from "../hub/longbed";
@@ -300,7 +301,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   (trial.id==="stage-supra-1998" || trialWorld?.regional_garage_fleet===true) && inspecting && !!owner && !referenceOnly && fleetPhase==="ready";
  const shopOpen=canFitTrial && !!trialShop;
  const finishAvailable=!!trial&&(!!owner||!!reviewHero)&&
-  (!referenceOnly||((conversion||hasPickupEditor(trial.id)||isEmsVan(trial.id))&&!!reviewHero&&hasFleetTrial(trial.id)))&&hasTrialPaint(trial.id);
+  (!referenceOnly||((conversion||hasPickupEditor(trial.id)||isEmsVan(trial.id))&&!!reviewHero&&hasFleetTrial(trial.id)))&&(hasTrialPaint(trial.id)||trial.id===harborId);
  const artAvailable=!!trial&&!!owner&&!referenceOnly&&supportsWorkPrint(trial.id);
  const equipmentAvailable=!!trial&&!referenceOnly&&supportsWorkEquipment(trial.id);
  const fleetOptions=!!trial;
