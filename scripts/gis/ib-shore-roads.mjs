@@ -62,6 +62,7 @@ road("boulevard",[[4515.635,15462.16],...routes.boulevard.filter(p=>p[0]<4515),[
   x=>4+1.82*clamp((x-3300)/30));
 road("seacoast",[[2913.31,15451],...routes.seacoast.slice(1,-1),[2914.51,14643.45]],local);
 road("palmTie",[[2911,14649],[2925,14649]],()=>5.55);
+const elmJoin=[4204,15055.9];
 for(const key of ["second","third","fourthNorth","fourthSouth","fifth","connecticut","delaware","elmBeach","donaxBeach"]){
   const pts=links[key].map(p=>p.slice());
   if(mouths.includes(pts[0][0])&&pts[0][1]<14700){
@@ -69,17 +70,17 @@ for(const key of ["second","third","fourthNorth","fourthSouth","fifth","connecti
     pts[0][1]=sample(palm.beach,0,x)[3];
     pts.splice(1,0,[x,pts[0][1]+3]);
   }
-  if(key==="elmBeach")pts.push([4204,15055.9]);
+  if(key==="elmBeach")pts.push(elmJoin);
   road(key,pts,local);
 }
 // Match each east-facing Seacoast arm to its nearest 2nd, 3rd and 4th
 // Street trace vertices. The links between anchors are estimated.
 const crossStreets=["Dahlia","Daisy","Date","Evergreen","Elder","Elkwood","Ebony"];
 const turns=[];
-function corners(line,indices){
+function corners(line,indices,vertical=[-1,1]){
   for(const i of indices){
     const [x,z]=line[i];
-    for(const sx of [-1,1])for(const sz of [-1,1]){
+    for(const sx of [-1,1])for(const sz of vertical){
       if(!line[i+sx])continue; // no through movement at a T
       turns.push([x,z,sx,sz]);
     }
@@ -112,11 +113,15 @@ const bend=Array.from({length:13},(_,i)=>{
   const t=i/12;
   return [4183.635+(4200.4-4183.635)*t*t*(3-2*t),14734.8+56.32*t];
 });
-road("seventh",[...bend,...links.seventh.filter(p=>p[1]>14792&&(p[1]<15005||p[1]>15080))],
+// Ease the jog between the two Elm arms. Keep the last 10 m
+// straight at the crossing to meet both corner returns tangentially.
+road("seventh",[...bend,...links.seventh.filter(p=>p[1]>14792&&p[1]<15005),
+  [4200.72,15012.3],[4204,15045.9],elmJoin,[4204,15065.9],
+  ...links.seventh.filter(p=>p[1]>15080)],
   z=>6-2.35*clamp((z-14734.8)/30));
 road("elmWestArm",[...links.elmEast.filter(p=>p[0]<4293),[4293.06,15002.9]],local);
 road("elmEastArm",[[4374.06,15002.9],...links.elmEast.filter(p=>p[0]>4375)],local);
-road("encinaWest",[[4204,15055.9],[4208,15055.9],...links.encina.filter(p=>p[0]>4208&&p[0]<4333),[4335,15060.4]],local);
+road("encinaWest",[elmJoin,[4214,15055.9],...links.encina.filter(p=>p[0]>4220&&p[0]<4333),[4335,15060.4]],local);
 road("encinaEast",[[4342,15060.6],...links.encina.filter(p=>p[0]>4344)],local);
 road("donaxEast",[...links.donaxEast.filter(p=>p[0]<4500),[4540,14815.387]],local);
 
@@ -127,6 +132,21 @@ for(const line of [links.donaxBeach,links.elmBeach]){
   if(indices.length!==2)throw Error("Check Donax and Elm intersections");
   corners(line,indices);
 }
+// Fifth ends at Elm from the north. Connecticut and Delaware start
+// south of Elm and Encina. Use only the mapped arm at each junction.
+function tee(line,[x,z],side){
+  const i=line.findIndex(([u,v])=>x===u&&z===v);
+  if(i<1||i>=line.length-1)throw Error("Missing T junction "+[x,z]);
+  corners(line,[i],[side]);
+}
+tee(links.elmBeach,links.fifth.at(-1),-1);
+tee(links.elmBeach,links.connecticut[0],1);
+tee(links.encina,links.delaware[0],1);
+// Donax resumes east of Seventh. Elm East is a separate T, 54 m
+// north of the installed Elm to Encina crossing.
+corners(links.donaxEast,[0]);
+corners(links.elmEast,[0]);
+corners([links.elmBeach.at(-1),elmJoin,links.encina[1]],[1]);
 // Estimated 5.5 m residential corner returns. Overlap the approach edges
 // slightly to absorb local skew. Clip after the main strips so the old
 // road surfaces keep priority and only the uncovered wedges are added.
