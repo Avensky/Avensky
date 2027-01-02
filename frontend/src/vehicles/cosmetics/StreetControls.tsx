@@ -1,3 +1,4 @@
+import { PickupBedControls } from "./PickupBedControls";
 import { ValleyControls } from "./ValleyControls";
 import { KitCard, KitGrid } from "../../game/heroes/KitCard";
 import { RimIcon } from "../../game/heroes/WheelStudioPanel";
@@ -30,6 +31,7 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
   const update = (patch:Partial<StreetLook["parts"]>) => {
     const next={...parts,...patch};
     // Keep reset state identical in memory and after a JSON round trip.
+    if (!next.openBed) delete next.openBed;
     if (!next.removed) delete next.removed;
     editor.preview({...look,parts:next});
   };
@@ -39,6 +41,12 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
     <div>
       <KitGrid label={kitLayers.trail}>
         {equipment.map(({slot,title})=>{
+          if (parts.openBed && (slot==="rack" || slot==="spare")) {
+            const removed=parts.removed?.filter(item=>item!=="rack" && item!==slot);
+            return <KitCard key={slot} data-pickup-prop={slot} label={title} badge="+ Shell"
+              picture={<PickupPropArt slot={slot}/>} aria-pressed={false}
+              onPress={()=>update({openBed:undefined,removed:removed?.length ? removed : undefined})}/>;
+          }
           const needsRack=slot==="spare" && parts.removed?.includes("rack");
           return <KitCard key={slot} data-pickup-prop={slot} label={title} badge={needsRack ? "+ Rack" : undefined}
             picture={<PickupPropArt slot={slot}/>} aria-pressed={!needsRack && !parts.removed?.includes(slot)}
@@ -50,7 +58,7 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
   if (!patrol) return trail || null;
   const gear = parts.patrol ?? { graphics:false, lightbar:false, guard:false };
   const desert=id!=="review-tacoma-single-cab";
-  const cab=kit ? undefined : id===f450PatrolId ? "rack" : id===centennialPatrolId ? "canopy" : "crew";
+  const cab=kit ? undefined : id===f450PatrolId ? "rack" : id===centennialPatrolId && !parts.openBed ? "canopy" : "crew";
   const stock=patrol.stock ?? (id===singleCabFordId ? "#979fa8" : cab==="rack" ? "#335469" : "#993d29");
   const samePaint=(other:StreetLook["paint"])=>paint.color===other.color && paint.finish===other.finish;
   const matches=(other:StreetLook)=>samePaint(other.paint) && look.tone===other.tone &&
@@ -65,6 +73,8 @@ export function StreetControls({id,look,editor}:{id:string; look:StreetLook; edi
   const police=id===crewPatrolId && <RaptorProfile crew color={crewKit.policePaint.color} trim="police"/>;
   return <>
   {trail}
+  {id===centennialPatrolId && <PickupBedControls id={id} color={paint.color || stock}
+    open={!!parts.openBed} select={open=>update({openBed:open || undefined})}/>}
   {kit && <details name="trial-finish" className="work-print street-kit">
     <summary data-controller-row style={{minHeight:44}}><KitThumb>{full}</KitThumb>{streetKitLabel} · {kit.label}</summary>
     <div>
