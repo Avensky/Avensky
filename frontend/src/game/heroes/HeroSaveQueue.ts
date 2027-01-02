@@ -65,7 +65,10 @@ export class HeroSaveQueue<Result = void> {
  private ack:(job:HeroSaveJob,result:Result)=>void;
  private status:SaveListener;
  private delay:number;
- constructor(send:(job:HeroSaveJob)=>Promise<Result>,ack:(job:HeroSaveJob,result:Result)=>void,status:SaveListener,delay=300){
+ private adoptDetachedReset?: (job:HeroSaveJob,result:Result)=>void;
+ constructor(send:(job:HeroSaveJob)=>Promise<Result>,ack:(job:HeroSaveJob,result:Result)=>void,status:SaveListener,
+             delay=300,adoptDetachedReset?:(job:HeroSaveJob,result:Result)=>void){
+  this.adoptDetachedReset=adoptDetachedReset;
   this.send=send;this.ack=ack;this.status=status;this.delay=delay;
  }
  private notify(saved?:HeroSaveJob){
@@ -149,7 +152,10 @@ export class HeroSaveQueue<Result = void> {
     const result=await this.send(job);
     if(generation!==this.generation){
      // Disposal invalidates this view. The server still accepted the reset.
-     if(receipt)deferReset(receipt);
+     if(receipt){
+      if(selected(job) && receipt===receiptKey(job.vehicle))this.adoptDetachedReset?.(job,result);
+      deferReset(receipt);
+     }
      return false;
     }
     if(selected(job) && (!receipt || receipt===receiptKey(job.vehicle)))this.ack(job,result);

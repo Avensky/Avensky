@@ -86,7 +86,7 @@ import {useGarageDrive} from "../preview/garageDriveStore";
 import type {CharacterChoice} from "../characters/characterCatalog";
 import {ControllerAction} from "../../components/controller";
 import {useMenuInputDevice} from "../../components/controller/useMenuInputDevice";
-import {HeroSaveQueue,watchConfirmedReset,type HeroSaveStatus} from "./HeroSaveQueue";
+import {HeroSaveQueue,watchConfirmedReset,type HeroSaveJob,type HeroSaveStatus} from "./HeroSaveQueue";
 import {garageCopyNumber} from "../../net/garageCopyContext";
 import { notifyVehicleCommitted, notifyVehiclePaintCommitted } from "../dialogue/garageDialogueRuntime";
 import { BodyworkControls } from "./BodyworkControls";
@@ -447,31 +447,42 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    if(vehicleSystems(vehicle)==="road")saveBuild(vehicle,{stages});
    setVehicleModStages(previous=>({...previous,[lookKey]:stages}));
  }},[vehicle,lookKey]);
- const queue=useMemo(()=>new HeroSaveQueue(async job=>{
-  const session=useSocialStore.getState();
-  if(!owner||session.view?.profile.id!==owner||selectCharacterSlot(session)!==characterSlot)throw Error("Connect with your player profile to save.");
-  if(job.copy && job.copy!==(session.view.profile.progression?.garage_collection?.active[job.vehicle]??1))throw Error("Select this car again before saving.");
-  return requestSocial("hero_loadout_save",{hero:job.hero,...(job.copy?{garage_copy:job.copy}:{}),appearance:job.appearance,make_default:job.makeDefault,...(characterSlot?{character_slot_id:characterSlot}:{})});
- },(job,result)=>{
-  const session=useSocialStore.getState();
-  if(!owner||session.view?.profile.id!==owner||selectCharacterSlot(session)!==characterSlot||useHeroLoadouts.getState().ownerId!==owner)return;
-  if(job.copy && job.copy!==(session.view.profile.progression?.garage_collection?.active[job.vehicle]??1))return;
-  const previous = useHeroLoadouts.getState();
-  useSocialStore.getState().acknowledgeProgression(owner,progression=>({
-   ...progression,
-   default_hero:job.makeDefault?job.hero:progression.default_hero,
-   hero_loadouts:{...progression.hero_loadouts,[job.vehicle]:job.appearance},
-  }),result);
-  const progression=useSocialStore.getState().view?.profile.progression;
-  if(progression) {
-    useHeroLoadouts.getState().adopt(owner,progression.default_hero,progression.hero_loadouts);
+ const queue=useMemo(()=>{
+  // Server receipts belong to this profile even if its workshop has closed.
+  // Keep the old view's controls and notifications out of that path.
+  const adopt=(job:HeroSaveJob,result:Record<string,unknown>)=>{
+   const session=useSocialStore.getState();
+   if(!owner||session.view?.profile.id!==owner||selectCharacterSlot(session)!==characterSlot||useHeroLoadouts.getState().ownerId!==owner)return;
+   if(job.copy && job.copy!==(session.view.profile.progression?.garage_collection?.active[job.vehicle]??1))return;
+   const previous = useHeroLoadouts.getState();
+   session.acknowledgeProgression(owner,progression=>({
+    ...progression,
+    default_hero:job.makeDefault?job.hero:progression.default_hero,
+    hero_loadouts:{...progression.hero_loadouts,[job.vehicle]:job.appearance},
+   }),result);
+   const progression=useSocialStore.getState().view?.profile.progression;
+   if(!progression)return;
+   useHeroLoadouts.getState().adopt(owner,progression.default_hero,progression.hero_loadouts);
+   return previous;
+  };
+  return new HeroSaveQueue(async job=>{
+   const session=useSocialStore.getState();
+   if(!owner||session.view?.profile.id!==owner||selectCharacterSlot(session)!==characterSlot)throw Error("Connect with your player profile to save.");
+   if(job.copy && job.copy!==(session.view.profile.progression?.garage_collection?.active[job.vehicle]??1))throw Error("Select this car again before saving.");
+   return requestSocial("hero_loadout_save",{hero:job.hero,...(job.copy?{garage_copy:job.copy}:{}),appearance:job.appearance,make_default:job.makeDefault,...(characterSlot?{character_slot_id:characterSlot}:{})});
+  },(job,result)=>{
+   const previous=adopt(job,result);
+   if(previous){
     const current = useHeroLoadouts.getState();
     job.afterReset?.();
     if (job.makeDefault && current.defaultHero === job.hero && previous.defaultHero !== current.defaultHero)
       notifyVehicleCommitted(previous.defaultHero, current.defaultHero);
     else notifyVehiclePaintCommitted(previous.loadouts[job.vehicle]?.body ?? FACTORY_APPEARANCE.body, current.loadouts[job.vehicle]?.body);
-  }
- },(status,message,drafts,hero)=>setSaveState({scope,status,message,drafts,hero})),[owner,characterSlot,scope]);
+   }
+  },(status,message,drafts,hero)=>setSaveState({scope,status,message,drafts,hero}),undefined,(job,result)=>{
+   if(Number.isSafeInteger(result.cosmetics_revision))adopt(job,result);
+  });
+ },[owner,characterSlot,scope]);
  useLayoutEffect(()=>()=>queue.dispose(),[queue]);
  useEffect(()=>{if(connected)queue.resume();},[connected,queue]);
  useEffect(()=>{root.current?.focus();},[]);
