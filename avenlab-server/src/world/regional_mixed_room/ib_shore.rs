@@ -109,3 +109,57 @@ fn regional_ib_shore_side_streets_meet_palm_and_elm_without_a_curb_step() {
         }
     }
 }
+
+#[test]
+fn regional_ib_powered_brz_crosses_blocks_and_turnoffs() {
+    use super::{race_pages, tests::palm_fixture, wheel_support, SIMULATION_DT};
+    use rapier3d::prelude::*;
+    // Travel south on engine power only. Start on Palm at the four lowered
+    // walk openings, then drive across Donax and Elm from the adjoining dirt.
+    for (label,x,z,crossing) in [
+        ("second",3117.41,14646.,false),
+        ("third",3317.6,14644.,false),
+        ("fourth",3517.5,14646.,false),
+        ("fifth",3792.02,14648.,false),
+        ("donax",3200.,14796.,true),
+        ("elm",3200.,15037.,true),
+    ] {
+        let (mut w,mut room)=palm_fixture();
+        room.swap(&mut w,&race_pages(x,z,0.,0.).unwrap()).unwrap();
+        let ray=Ray::new(point![x,25.,z],-Vector::y());
+        let (_,distance)=w.query_pipeline.cast_ray(&w.bodies,&w.colliders,&ray,26.,true,
+            QueryFilter::only_fixed().exclude_sensors()).expect("missing IB departure surface");
+        let fit=crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+        let h=room.street_departure(&mut w,"ib","brz","red",[x,25.-distance,z,0.],fit)
+            .unwrap_or_else(||panic!("blocked departure at {label}"));
+        let mut sequence=Vec::new();
+        let mut reached=false;
+        for tick in 0..540 {
+            if tick>=90 { w.vehicles.get_mut("ib").unwrap().throttle=0.55; }
+            assert!(room.before_step(&mut w),"{label} failed streaming at {tick}");
+            w.step(SIMULATION_DT);
+            let moved=*w.bodies[h].position();
+            room.after_step(&mut w);
+            if tick<90 { continue; }
+            let body=&w.bodies[h];
+            assert_eq!(*body.position(),moved,"forced recovery at {label} tick {tick}");
+            assert_eq!(w.vehicles["ib"].handbrake,0.,"auto-park at {label} tick {tick}");
+            let support=wheel_support(&w,fit,moved);
+            assert_eq!(support.fixed,4,"missing surface at {label} tick {tick}");
+            let contacts=w.wheels[&h].iter().filter(|wheel|wheel.grounded).count();
+            assert!(contacts>=3,"only {contacts} grounded wheels at {label} tick {tick}");
+            if contacts==4 && support.nearby==4 && matches!(support.pavement,0|4)
+                && sequence.last()!=Some(&support.pavement) {
+                sequence.push(support.pavement);
+            }
+            if body.translation().z>=z+24. {
+                assert!(body.linvel().z>1.,"lost forward drive at {label}");
+                reached=true;
+                break;
+            }
+        }
+        assert!(reached,"BRZ stalled at {label} {:?}",w.bodies[h].translation());
+        let expected=if crossing {vec![0,4,0]} else {vec![4]};
+        assert_eq!(sequence,expected,"unexpected surface sequence at {label}");
+    }
+}
