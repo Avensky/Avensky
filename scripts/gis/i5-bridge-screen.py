@@ -1,7 +1,6 @@
 """Screen public I-5 alignment against bare earth. Never infer a deck elevation."""
 import argparse
 import json
-import re
 import runpy
 import urllib.request
 from collections import defaultdict
@@ -77,6 +76,7 @@ def traverse(graph, lines, seed):
 
 
 def main(cache, fetch):
+    control = json.loads((HERE/"data/i5-bridge-screen.json").read_text())
     graph, lines = cuts(cache, fetch)
     probes, stations = [], []
     for side,seed,sign in (("west",637661932,1),("east",637660979,-1)):
@@ -85,18 +85,24 @@ def main(cache, fetch):
             probes.extend([x,z]+normal*sign*d for d in (0,24,32,40))
         print("END", stations[-1], flush=True)
     x,z = np.transpose(probes)
-    raw, pins = dem["tile_samples"](x,z,cache,fetch,None)
-    print("TILES", json.dumps(pins,sort_keys=True),flush=True)
+    raw, pins = dem["tile_samples"](x,z,cache,fetch,control["d24"])
+    if pins != control["d24"]:
+        raise ValueError("Check D24 footprint")
     void = ~np.isfinite(raw)
     if void.any():
         import coronado_county_dem as county
         e,n = dem["ORIGIN"]
-        older, legacy = county.samples(e+x[void],n-z[void],cache,fetch,None)
-        print("COUNTY",json.dumps(legacy, sort_keys=True))
+        older, legacy = county.samples(e+x[void],n-z[void],cache,fetch,control["county"])
+        if legacy != control["county"]:
+            raise ValueError("Check county footprint")
         raw[void] = older
+    result = []
     for row,h,flags in zip(stations,(raw-.765).reshape(-1,4),void.reshape(-1,4),strict=True):
         values = [round(v,2) if np.isfinite(v) else None for v in h]
-        print("PROFILE",json.dumps([*row,*values,"".join("C" if f else "D" for f in flags)]))
+        result.append([*row,*values,"".join("C" if f else "D" for f in flags)])
+    if result != control["rows"]:
+        raise ValueError("I-5 profile changed. Review source and control positions.")
+    print("Verified",len(result),"stations and",len(raw),"terrain probes")
 
 
 if __name__ == "__main__":
