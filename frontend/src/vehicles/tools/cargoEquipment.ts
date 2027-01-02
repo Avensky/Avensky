@@ -75,5 +75,10 @@ export function equipmentBounds(bounds: Box3, id: string) {
   else if (id === "stage-medium-truck") box.min.z -= 1.6;
   else if (id === "stage-heavy-truck-01") box.min.z -= 1.3;
   else if (id === "review-sprinter-2006") box.min.z -= .9;
+  else if (id === "review-cars3-2021-ram-1500-trx") {
+    // Keep the Mesa 38 guard and roof bar in frame at both detail levels.
+    box.max.z = Math.max(box.max.z, 3.03);
+    box.max.y = Math.max(box.max.y, 2.13);
+  }
   return box;
 }

@@ -47,15 +47,24 @@ function check(root,id,headlights,brakes,stop,backup){
   assert.ok(draw);
   const {geometry,material}=draw.mesh;
   const {lensRole,position,lampState,turnEdge}=geometry.attributes;
-  const roles={1:0,4:0,5:0,11:0};
+  const roles={1:0,4:0,5:0,11:0}, extra={};
   for (const i of geometry.index.array) {
     const r=lensRole.getX(i);
-    roles[r]++;
+    if (r in roles) roles[r]++;
+    else extra[r]=(extra[r]??0)+1;
     if(r===1) assert.ok(position.getZ(i)>2 && position.getY(i)>.9);
     if(r===5) assert.ok(position.getY(i)>1.9);
     if(r===11) assert.ok(position.getZ(i)<-2.7 && turnEdge.getX(i)===0);
   }
   assert.deepEqual(roles,{1:3*headlights,4:3*(brakes-stop),5:3*stop,11:3*backup});
+  if(id===ram) {
+    const counts=headlights===359 ? [165,114,164,26,184] : [57,22,60,4,50];
+    assert.deepEqual(extra,Object.fromEntries([3,10,13,14,15].map((role,i)=>[role,3*counts[i]])));
+    assert.equal(material.defines.TRX_LAMPS,1);
+  } else {
+    assert.deepEqual(extra,{});
+    assert.equal(material.defines.TRX_LAMPS,undefined);
+  }
   const unbind=bindLampFit("rig",id,geometry,0,root.position);
   const mounts=fittedBeamMounts("rig",id);
   assert.equal(mounts.length,2);

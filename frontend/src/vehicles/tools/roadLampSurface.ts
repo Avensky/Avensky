@@ -51,6 +51,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
     uniforms:{...(backup ? {reversePower:{value:0}} : {}),hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
     defines: { ...(backup ? { REVERSE_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry ? { MEASURED_COVER:1 } : {}),
+      ...(profile instanceof BufferGeometry && profile.userData.trxLamps ? { TRX_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.tacticalLamps ? { TACTICAL_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.camryLamps ? { CAMRY_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.model3Lamps ? { MODEL3_LAMPS:1 } : {}),
@@ -175,6 +176,12 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           if(code==11.) lightColor=vec4(.90,.94,1.,.92*reversePower);
         #endif
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
+        #ifdef TRX_LAMPS
+          if(code==3.) lightColor=vec4(.96,.94,.87,night==1. ? .82 : 0.);
+          if(code==13.) lightColor=vec4(amber,night>.5 ? .81 : 0.);
+          if(code==14.) lightColor=vec4(.94,.012,.005,night>.5 ? .70 : 0.);
+          if(code==15.) lightColor=vec4(amber,(p.x>0. ? l : r)>1.5 ? .93 : 0.);
+        #endif
         #ifdef FITTED_LENSES
           optic = vec4(lensLocal, code, night);
           #ifdef TACTICAL_LAMPS

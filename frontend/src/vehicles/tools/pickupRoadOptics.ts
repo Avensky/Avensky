@@ -5,7 +5,7 @@ import {Box3, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, Ski
 // material, topology and local bounds before copying any vertices. The TRX
 // uses one clear draw for projectors, mirrors, fog lamps and backup lights.
 type Cell = {
-  role: 1 | 4 | 5 | 11;
+  role: 1 | 3 | 4 | 5 | 10 | 11 | 13 | 14 | 15;
   start?: number;
   left: number;
   right: number;
@@ -33,6 +33,19 @@ function ram(far:boolean): Source[] {
     ["TRX_ClearLens","Lens",far?439:1651,far?1785:8073,[
       {role:1, left:far?65:172, right:far?72:187, min:[.5794,1.0502,2.2699], max:[.9575,1.1994,2.6923]},
       {role:11, left:far?93:576, right:far?99:624, min:[.8329,1.1358,-2.9674], max:[.9479,1.2569,-2.8261]},
+      // Fog lamps, plate lamps and rear fender markers. Leave the
+      // tailgate camera and the extra clear rear chambers unlit.
+      {role:3, left:far?27:83, right:far?30:82, min:[.7499,.6926,2.4833], max:[.9154,.746,2.6174]},
+      {role:10, left:far?12:56, right:far?10:58, min:[.3045,.717,-3.046], max:[.3249,.7399,-2.9867]},
+      {role:14, left:far?2:12, right:far?2:14, min:[1.0521,.8467,-2.3861], max:[1.0712,.8555,-2.3477]},
+      // Mirror repeaters supplement the front flash. Dedicated roles
+      // 6 and 7 would suppress the indicator in the headlight cluster.
+      {role:15, left:far?23:92, right:far?27:92, min:[1.1208,1.4884,.8478], max:[1.2554,1.5345,1.0148]},
+    ]],
+    ["TRX_AmberLens","Amber lens",far?54:130,far?180:492,[
+      {role:13, left:far?4:9, right:far?6:9, min:[1.0101,.8079,2.3306], max:[1.0388,.8163,2.3664]},
+      {role:13, left:far?17:51, right:far?18:56, min:[.1309,1.4293,2.4014], max:[.1757,1.4397,2.4052]},
+      {role:13, left:far?15:39, right:0, min:[-.0224,1.4323,2.4017], max:[.0224,1.4417,2.4052]},
     ]],
     ["TRX_RubyLens","Ruby lens",far?261:1040,far?1137:5163,[
       {role:4, left:far?183:820, right:far?186:842, min:[.8005,1.005,-2.9739], max:[.9530,1.3765,-2.7305]},
@@ -134,19 +147,27 @@ export function measurePickupOptics(id:string, root:Object3D) {
     const found:Mesh[]=[];
     root.traverseVisible(m=>{ if (m instanceof Mesh && m.name===name) found.push(m); });
     const mesh=found[0];
+    const markers=name==="TRX_AmberLens";
     if (found.length!==1 || mesh.parent!==cab || mesh instanceof InstancedMesh || mesh instanceof SkinnedMesh ||
-        Array.isArray(mesh.material) || !mesh.material.visible || mesh.material.name!==material) return;
+        Array.isArray(mesh.material) || !mesh.material.visible || mesh.material.name!==material) {
+      if (markers) continue;
+      return;
+    }
     if (sources===crew && name==="F150_Tail") crewTail=mesh;
     const g=mesh.geometry, p=g.getAttribute("position"), idx=g.index;
     if (p?.itemSize!==3 || p.count!==vertices || idx?.count!==indices ||
-        g.drawRange.start || g.drawRange.count<indices) return;
+        g.drawRange.start || g.drawRange.count<indices) {
+      if (markers) continue;
+      return;
+    }
     const frame=new Matrix4().multiplyMatrices(local,mesh.matrixWorld);
     for (const {role,start,left,right,min,max} of cells) {
       const box=new Box3(new Vector3(...min),new Vector3(...max));
       const envelope=box.clone().expandByScalar(.003);
       const bounds=[new Box3(),new Box3()], counts=[0,0];
       const remap=new Map<string,number>();
-      const central=role===5 && right===0;
+      const central=(role===5 || markers) && right===0;
+      const vertexStart=roles.length, faceStart=faces.length;
       const first=start ?? 0, end=start===undefined ? indices : first+(left+right)*3;
       // Skip unrelated vertices in the crew's shared trim. Preserve signed
       // coordinates for the overlay while comparing mirrored bounds.
@@ -165,7 +186,7 @@ export function measurePickupOptics(id:string, root:Object3D) {
       for (let i=first;i<end;i+=3) {
         const a=read(idx.getX(i)), b=read(idx.getX(i+1)), c=read(idx.getX(i+2));
         if (!a || !b || !c) continue;
-        if (a.side!==b.side || a.side!==c.side) return;
+        if (a.side!==b.side || a.side!==c.side) { counts[0]=-1; break; }
         counts[a.side]++;
         for (const {key,v,side} of [a,b,c]) {
           if (!remap.has(key)) {
@@ -179,10 +200,17 @@ export function measurePickupOptics(id:string, root:Object3D) {
           faces.push(remap.get(key)!);
         }
       }
-      if (counts[0]!==left || counts[1]!==right) return;
-      if (bounds.some((b,i)=>counts[i] && (b.min.distanceTo(box.min)>.003 || b.max.distanceTo(box.max)>.003))) return;
+      if (counts[0]!==left || counts[1]!==right ||
+          bounds.some((b,i)=>counts[i] && (b.min.distanceTo(box.min)>.003 || b.max.distanceTo(box.max)>.003))) {
+        if (role===1 || role===4 || role===5 || role===11) return;
+        // A missing accessory pair must not disable the stock road lamps.
+        roles.length=vertexStart;
+        xyz.length=3*vertexStart;
+        faces.length=faceStart;
+        continue;
+      }
       if (role===1) headlights+=left+right;
-      else if (role!==11) brakes+=left+right;
+      else if (role===4 || role===5) brakes+=left+right;
     }
   }
   const geometry = new BufferGeometry();
@@ -195,5 +223,6 @@ export function measurePickupOptics(id:string, root:Object3D) {
   geometry.setAttribute("lensRole",new BufferAttribute(new Uint8Array(roles),1));
   geometry.setIndex(faces);
   geometry.userData.pickupReverse=true;
+  if (plan.sources===nearRam) geometry.userData.trxLamps=true;
   return {geometry,headlights,brakes};
 }
