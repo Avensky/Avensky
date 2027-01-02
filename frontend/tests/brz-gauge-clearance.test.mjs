@@ -31,16 +31,35 @@ test('the BRZ knee fit stays on the stock skirt and lining and leaves footwear a
   const sample = seat => seat.sample(new Group(), new Vector3(.36, .75, .25), .14, 1);
   const garage = cockpitWardrobe(driver), road = cockpitWardrobe(driver, 'brz');
   const layers = () => [skirt, lining, otherSkirt].map(mesh => compileCloth(mesh).uniforms.garageSkirtLayer.value);
+  const tuck = () => [skirt, lining, otherSkirt].map(mesh => compileCloth(mesh).uniforms.garageLiningTuck.value);
   sample(garage);
   assert.deepEqual(layers(), [0, 0, 0]);
+  assert.deepEqual(tuck(), [0, 0, 0]);
   sample(road);
   assert.deepEqual(layers(), [1, 2, 0], 'only the two measured BRZ layers use the knee fit');
   assert.equal(compileCloth(skirt).uniforms.garageLap.value, 1);
   for (const shoe of [stock, other]) assert.equal(compileCloth(shoe).uniforms.garageLap, undefined);
+  assert.deepEqual(tuck(), [0, 1, 0], 'only the inner skirt gets the extra tuck');
+  const group = new Group();
+  driver.add(group);
+  group.add(skirt);
+  group.visible = false;
+  sample(road);
+  assert.deepEqual(tuck(), [0, 0, 0], 'keep the old drape when the outer skirt is hidden');
+  group.visible = true;
+  skirt.geometry.setDrawRange(0, 0);
+  sample(road);
+  assert.deepEqual(tuck(), [0, 0, 0], 'an empty replacement does not cover the petticoat');
+  skirt.geometry.setDrawRange(0, Infinity);
+  driver.add(skirt);
+  group.removeFromParent();
+  sample(road);
+  assert.deepEqual(tuck(), [0, 1, 0]);
   road.stop();
   assert.equal(compileCloth(skirt).uniforms.garageLap.value, 0);
   sample(garage);
   assert.deepEqual(layers(), [0, 0, 0], 'a later garage pose reuses the ordinary fold');
+  assert.deepEqual(tuck(), [0, 0, 0]);
   driver.children.forEach(mesh => { mesh.geometry.dispose(); mesh.material.dispose(); });
 });
 
@@ -105,6 +124,10 @@ function hem(mesh, mode = 'fitted') {
   const layer = u.garageSkirtLayer.value;
   assert.equal(layer, mesh.name === 'CLOTH_BOTTOM_SKIRT' ? 1 : 2);
   assert.match(shader.vertexShader, /ceiling \+= knees \* max\(0.0, height - ceiling\)/);
+  assert.equal(u.garageLiningTuck.value, layer === 2 ? 1 : 0);
+  assert.ok(shader.vertexShader.includes('garageLiningTuck * 0.007 * knees'));
+  assert.ok(shader.vertexShader.includes('vec2(0.018, 0.010) * garageLiningTuck * knees * smoothstep(0.195, 0.235, delta.x)'));
+  assert.ok(shader.vertexShader.includes('lap.xz -= drape * liningTuck'));
   const rim = u.garageRim.value, radius = u.garageRadius.value, width = radius + .025;
   return Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) => {
     const p = mesh.getVertexPosition(i, new Vector3()).applyMatrix4(u.garageToCar.value);
@@ -113,7 +136,7 @@ function hem(mesh, mode = 'fitted') {
     // Negative control reproduces the old, prematurely released folds.
     const fade = mode !== 'unrestrained' ? 1 : (1 - MathUtils.smoothstep(dz, .10, .23)) *
       (1 - MathUtils.smoothstep(Math.abs(dx), radius + .06, radius + .18));
-    let ceiling = rim.y - radius - .035, doorWidth = width;
+    let tuck = 0, ceiling = rim.y - radius - .035, doorWidth = width;
     if (mode === 'fitted') {
       const knees = MathUtils.smoothstep(dz, -.17, -.075) * (1 - MathUtils.smoothstep(dz, .105, .20));
       const height = .510 + .038 * MathUtils.smoothstep(Math.abs(dx), .022, .092)
@@ -121,10 +144,14 @@ function hem(mesh, mode = 'fitted') {
       ceiling += knees * Math.max(0, height - ceiling);
       doorWidth = MathUtils.lerp(width, .237, knees);
       const fold = Math.max(0, p.y - ceiling);
-      ceiling += .006 * fold / (.15 + fold) - (layer - 1) * .006;
+      const lining = u.garageLiningTuck.value * knees;
+      ceiling += .006 * fold / (.15 + fold) - (layer - 1) * .006 - .007 * lining;
+      tuck = weight * lining * MathUtils.smoothstep(dx, .195, .235);
     }
     p.y = MathUtils.lerp(p.y, Math.min(p.y, ceiling), weight * fade);
     if (mode !== 'unrestrained') p.x = MathUtils.lerp(p.x, rim.x + MathUtils.clamp(dx, -width, doorWidth), weight * .9);
+    p.x -= .018 * tuck;
+    p.z -= .010 * tuck;
     return p;
   });
 }
